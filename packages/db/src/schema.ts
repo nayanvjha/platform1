@@ -2599,6 +2599,8 @@ export const AI_09_SHOP_TABLES = [
   'supplier_enquiry_pictures',
   'shop_preferences',
 ] as const;
+/** 0414 and 0415 (AI-11): single-picture eval ratings, and the staff review of suggested products. */
+export const AI_11_REVIEW_TABLES = ['ai_eval_image_ratings', 'concept_shop_reviews'] as const;
 
 export const conceptShopViews = pgTable('concept_shop_views', {
   outputId: uuid('output_id').notNull(),
@@ -2609,6 +2611,19 @@ export const conceptShopViews = pgTable('concept_shop_views', {
   firstShownAt: tstz('first_shown_at').notNull().defaultNow(),
   lastShownAt: tstz('last_shown_at').notNull().defaultNow(),
 });
+
+/** One staff member's yes or no on one suggested product (AI-11). */
+export const conceptShopReviews = pgTable(
+  'concept_shop_reviews',
+  {
+    outputId: uuid('output_id').notNull(),
+    productId: uuid('product_id').notNull(),
+    raterStaffId: uuid('rater_staff_id').notNull(),
+    isSimilar: boolean('is_similar').notNull(),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.outputId, t.productId, t.raterStaffId] })],
+);
 
 export const supplierEnquiryPictures = pgTable('supplier_enquiry_pictures', {
   enquiryId: uuid('enquiry_id').primaryKey(),
@@ -2666,6 +2681,7 @@ export const ALL_TABLES = [
   ...SAMPLE_ROOM_TABLES,
   ...INT_02_SELECTION_TABLES,
   ...AI_09_SHOP_TABLES,
+  ...AI_11_REVIEW_TABLES,
   ...PT_10_RIGHTS_TABLES,
   ...M1_TABLES,
   ...M2_AUTH_TABLES,
@@ -4745,6 +4761,24 @@ export const aiEvalRatings = pgTable('ai_eval_ratings', {
   choice: text('choice').notNull(),
   scores: jsonb('scores').notNull().default({}),
   failures: text('failures').array().notNull().default([]),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A staff rating of one picture of an image evaluation round (AI-11). */
+export const aiEvalImageRatings = pgTable('ai_eval_image_ratings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  evalRunId: uuid('eval_run_id')
+    .notNull()
+    .references(() => aiEvalRuns.id, { onDelete: 'cascade' }),
+  caseId: text('case_id').notNull(),
+  outputRef: text('output_ref').notNull(),
+  raterStaffId: uuid('rater_staff_id')
+    .notNull()
+    .references(() => staff.id),
+  quality: smallint('quality').notNull(),
+  styleChoice: text('style_choice'),
+  styleRight: boolean('style_right'),
+  flags: text('flags').array().notNull().default([]),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 

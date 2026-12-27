@@ -27,6 +27,8 @@ export * from './fal';
 export * from './prompt-engine';
 export * from './image-metrics';
 export * from './room-check';
+export * from './eval-stats';
+export * from './eval-candidates';
 export * from './knowledge';
 export * from './workflows';
 export * from './guided';

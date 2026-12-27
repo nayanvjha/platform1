@@ -119,3 +119,73 @@
   text-align: start;
   border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
+
+/* AI-11: the model comparison and the suggested product review. */
+.round {
+  display: grid;
+  gap: var(--tv-space-12);
+  min-width: 0;
+  padding-top: var(--tv-space-16);
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+}
+.scroll {
+  overflow-x: auto;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+.detail {
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  padding-block: var(--tv-space-8);
+}
+.detail > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--tv-text-primary);
+}
+.criteria {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: var(--tv-space-16);
+  margin: 0;
+  padding: var(--tv-space-12) 0;
+  list-style: none;
+}
+.criterion {
+  display: grid;
+  gap: var(--tv-space-4);
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+}
+.criterionName {
+  font-weight: 600;
+}
+.bar {
+  appearance: none;
+  inline-size: 100%;
+  block-size: var(--tv-space-4);
+  border: 0;
+  background: var(--tv-bg-sunken);
+}
+.bar::-webkit-progress-bar {
+  background: var(--tv-bg-sunken);
+}
+.bar::-webkit-progress-value {
+  background: var(--tv-text-secondary);
+}
+.bar::-moz-progress-bar {
+  background: var(--tv-text-secondary);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: var(--tv-space-12) var(--tv-space-16);
+  margin: 0;
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

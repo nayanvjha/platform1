@@ -1,6 +1,9 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import {
+  AdminEvalImageRatingRequest,
   AdminEvalRatingRequest,
+  type AdminEvalComparison,
+  type AdminEvalNextImage,
   type AdminEvalNextPair,
   type AdminEvalRunList,
   type AdminEvalSummaryResponse,
@@ -9,23 +12,55 @@ import { Access } from '../../common/access/access.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { CurrentStaff, type StaffActor } from '../../common/access/current-user.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { AdminAiEvalImagesService } from './admin-ai-eval-images.service';
 import { AdminAiEvalService } from './admin-ai-eval.service';
 
 /**
  * ARD 12 staff blind A/B review (prompt 12 E): Ops and Super admin. Pair responses never carry a
  * provider or model; the summary reveals them only after the rater has rated every pair, or to a
- * super admin. Each rating writes an `ai.eval_rating` audit row.
+ * super admin. Each rating writes an `ai.eval_rating` audit row. AI-11 adds the single-picture
+ * queue (blind in the same way) and the comparison of the candidates of each round.
  */
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
 
 @Controller('admin/ai/eval-runs')
 export class AdminAiEvalController {
-  constructor(private readonly evals: AdminAiEvalService) {}
+  constructor(
+    private readonly evals: AdminAiEvalService,
+    private readonly images: AdminAiEvalImagesService,
+  ) {}
 
   @Get()
   @Access({ realm: 'admin', auth: 'staff', staffRoles: ['ops', 'super_admin'] })
   list(@CurrentStaff() staff: StaffActor): Promise<AdminEvalRunList> {
     return this.evals.list(staff.staffId);
+  }
+
+  // Before the `:id` routes, so "comparison" is never read as an id.
+  @Get('comparison')
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: ['ops', 'super_admin'] })
+  comparison(@CurrentStaff() staff: StaffActor): Promise<AdminEvalComparison> {
+    return this.images.comparison(staff.staffId, staff.role === 'super_admin');
+  }
+
+  @Get(':id/images/next')
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: ['ops', 'super_admin'] })
+  nextImage(
+    @CurrentStaff() staff: StaffActor,
+    @Param('id', uuid) id: string,
+  ): Promise<AdminEvalNextImage> {
+    return this.images.next(id, staff.staffId);
+  }
+
+  @Post(':id/images/ratings')
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: ['ops', 'super_admin'] })
+  @HttpCode(201)
+  rateImage(
+    @CurrentStaff() staff: StaffActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(AdminEvalImageRatingRequest)) body: AdminEvalImageRatingRequest,
+  ): Promise<{ id: string }> {
+    return this.images.rate(id, staff.staffId, body);
   }
 
   @Get(':id/pairs/next')

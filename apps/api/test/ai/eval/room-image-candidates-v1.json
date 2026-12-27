@@ -1,0 +1,53 @@
+{
+  "set": "room-image-candidates",
+  "round": 1,
+  "note": "AI-11 (FR-2): the routes the room evaluation compares. Model names come only from this repository's adapters and their price tables; a model or a price that is not recorded there stays unknown (model_id null) and cannot run until it is. No price is written here. A run of any of them needs --real, --confirm-spend, --max-cases, the provider's key, staging and room under the monthly cap.",
+  "candidates": [
+    {
+      "id": "standard-1k",
+      "label": "Nano Banana 2.1, 1K",
+      "provider": "gemini",
+      "model_id": "gemini-nano-banana-2.1",
+      "long_edge": 1024,
+      "orchestration_model": "claude-haiku-5-5",
+      "note": "The standard recommended route. The harness compiles the prompt in code, so the planning model is recorded and not called."
+    },
+    {
+      "id": "standard-2k",
+      "label": "Nano Banana 2.1, 2K",
+      "provider": "gemini",
+      "model_id": "gemini-nano-banana-2.1",
+      "long_edge": 2048,
+      "orchestration_model": "claude-haiku-5-5",
+      "note": "The standard route at the 2K line."
+    },
+    {
+      "id": "flash-image-2k",
+      "label": "Flash image, 2K",
+      "provider": "gemini",
+      "model_id": null,
+      "long_edge": 2048,
+      "orchestration_model": null,
+      "note": "Unknown model. The registry records gemini-2.5-flash-image (up to 1024 px, shuts down 15 Mar 2027) and gemini-3.1-flash-lite-image (1K price only); neither has a recorded 2K line."
+    },
+    {
+      "id": "pro-image-2k",
+      "label": "Pro image, 2K",
+      "provider": "gemini",
+      "model_id": null,
+      "long_edge": 2048,
+      "orchestration_model": null,
+      "note": "Unknown model and price. No adapter or price table in this repository records a pro image model."
+    },
+    {
+      "id": "gpt-image-2-medium",
+      "label": "GPT Image 2, medium, 1536 px",
+      "provider": "openai-image",
+      "model_id": "gpt-image-2",
+      "long_edge": 1536,
+      "quality": "medium",
+      "orchestration_model": null,
+      "note": "The route that is not Gemini. It runs only where its key is set. OpenAI retires this model on 10 Feb 2027 (openai-image adapter note)."
+    }
+  ]
+}

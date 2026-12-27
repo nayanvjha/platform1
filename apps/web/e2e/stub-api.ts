@@ -539,6 +539,62 @@ const READS: Record<string, unknown> = {
     ],
     next_cursor: null,
   },
+  // AI-11: members' thumbs over 7 days, and one round of the model comparison with two raters.
+  '/api/v1/admin/ai/feedback': {
+    computed_at: '2026-12-27T06:00:00.000Z',
+    days: 7,
+    up: 6,
+    down: 4,
+    up_rate: 0.6,
+    target_rate: 0.6,
+    reasons: [{ reason: 'wrong_style', count: 4 }],
+  },
+  '/api/v1/admin/ai/eval-runs/comparison': {
+    min_raters: 3,
+    report_only: true,
+    rounds: [
+      {
+        state: 'revealed',
+        eval_run_id: id(121),
+        created_at: '2026-12-27T06:00:00.000Z',
+        set_version: 'room-image/v1',
+        real: true,
+        pictures: 1,
+        pictures_left: 0,
+        recommended: null,
+        candidates: [
+          {
+            provider: 'gemini',
+            model_id: 'test-model',
+            result: 'not_enough_ratings',
+            verdicts: {
+              'AI-Q1': 'NO DATA',
+              'AI-Q2': 'NO DATA',
+              'AI-Q3': 'NO DATA',
+              'AI-Q6': 'PASS',
+              'AI-Q7': 'PASS',
+              'AI-Q8': 'PASS',
+            },
+            stats: {
+              candidate: 'standard-1k',
+              median_rating: 4,
+              rated_one_by_two: 0,
+              openings_moved: 0,
+              structure_pass_rate: null,
+              style_identified_rate: 1,
+              reliability_rate: 1,
+              silent_failures: 0,
+              p50_ms: 20000,
+              p95_ms: 30000,
+              mean_cost_paise: 330,
+              outputs: 1,
+              min_raters: 2,
+            },
+          },
+        ],
+      },
+    ],
+  },
   // ARD 12: the eval runs list, one fake run with two pairs (the same row as e2e/eval-fixtures.ts,
   // which the review spec uses for the browser calls; kept inline so this file has no imports).
   '/api/v1/admin/ai/eval-runs': {

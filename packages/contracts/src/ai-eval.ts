@@ -1,5 +1,8 @@
 import { AiCapability } from './ai';
+import { AI_ACCEPTANCE, AiCandidateOutcome, AiCandidateStats, AiVerdict } from './ai-acceptance';
 import { PreservationChecks } from './preservation-checks';
+import { NormBox } from './room-photos';
+import { STYLE_SPECS, StyleSlug } from './style-specs';
 import { PreservationMode } from './workspace';
 import { z } from './zod';
 
@@ -62,6 +65,7 @@ export const METRIC_METHOD_VERSIONS = {
   frame: 'frame_v1',
   phash: 'phash_v1',
   judge: 'judge_v1',
+  openings: 'openings_v1',
 } as const;
 
 export const MetricValue = z
@@ -99,6 +103,36 @@ export const QualityMetrics = z
   .strict();
 export type QualityMetrics = z.infer<typeof QualityMetrics>;
 
+/** One window or door as stored for a picture: from a room reading, marked by hand, or drawn. */
+export const OpeningElement = z
+  .object({ kind: z.enum(['window', 'door']), box: NormBox.nullable() })
+  .strict();
+export type OpeningElement = z.infer<typeof OpeningElement>;
+
+/**
+ * AI-11 (FR-3) `openings_v1`: the windows and doors of the room photo against those of the picture
+ * made from it, by count and place. It compares stored elements only and calls no model, so it needs
+ * them for both pictures: without them the result is `not_checked` with its reason, never `same`.
+ */
+export const OpeningCheck = z
+  .object({
+    result: z.enum(['same', 'changed', 'not_checked']),
+    reason: z
+      .enum(['no_input_elements', 'no_output_elements', 'reading_unsure', 'no_positions'])
+      .nullable(),
+    windows: z
+      .object({ before: z.number().int().nullable(), after: z.number().int().nullable() })
+      .strict(),
+    doors: z
+      .object({ before: z.number().int().nullable(), after: z.number().int().nullable() })
+      .strict(),
+    /** Windows and doors with no partner of their kind near the same place; null when not compared. */
+    moved: z.number().int().min(0).nullable(),
+    method_version: z.string().min(1).max(40),
+  })
+  .strict();
+export type OpeningCheck = z.infer<typeof OpeningCheck>;
+
 /** J-43 (ARD 12): `ai_run_outputs.checks.quality`. Informational; never blocks or hides. */
 export const OutputQualityChecks = z
   .object({
@@ -115,6 +149,8 @@ export const OutputQualityChecks = z
       'skipped_flag_off',
       'skipped_trains_on_inputs',
     ]),
+    /** AI-11 (FR-3): absent on rows written before it. */
+    openings: OpeningCheck.optional(),
   })
   .strict();
 export type OutputQualityChecks = z.infer<typeof OutputQualityChecks>;
@@ -224,6 +260,10 @@ export const RoomEvalCase = z
     edit_kind: z.enum(['material', 'colour', 'replace', 'remove', 'add', 'lighting']).optional(),
     instruction: z.string().min(1).max(500).optional(),
     expected_keep: z.array(z.string().min(1).max(60)).max(10),
+    /** AI-11 (FR-4): the style asked for, when the brief does not name exactly one. */
+    style: StyleSlug.optional(),
+    /** AI-11 (FR-3): the windows and doors of the photo, marked by hand (a drawn room knows its own). */
+    openings: z.array(OpeningElement).max(14).optional(),
   })
   .strict()
   .superRefine((c, ctx) => {
@@ -253,6 +293,71 @@ export const RoomEvalManifest = z
 export type RoomEvalManifest = z.infer<typeof RoomEvalManifest>;
 
 // ---------------------------------------------------------------------------------------------
+// AI-11 (FR-2): the candidate matrix (`apps/api/test/ai/eval/room-image-candidates-v1.json`)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * One route the harness can compare. `model_id` is null while the repository's own registry does not
+ * record the model: such a candidate is listed, is never estimated and can never run. Nothing here
+ * holds a price: prices come from the adapters' price tables.
+ */
+export const RoomEvalCandidate = z
+  .object({
+    id: z.string().regex(/^[a-z0-9][a-z0-9.-]{2,58}[a-z0-9]$/),
+    label: z.string().min(1).max(80),
+    provider: z.string().min(1).max(40),
+    model_id: z.string().min(1).max(120).nullable(),
+    /** The long edge asked for in pixels: 1024 is the 1K line, 2048 the 2K line. */
+    long_edge: z.number().int().min(512).max(4096),
+    /** Only for an adapter with quality steps. */
+    quality: z.enum(['low', 'medium', 'high']).optional(),
+    /** The text model that plans the prompt in the app. The harness compiles the prompt in code. */
+    orchestration_model: z.string().min(1).max(120).nullable(),
+    note: z.string().min(1).max(500),
+  })
+  .strict();
+export type RoomEvalCandidate = z.infer<typeof RoomEvalCandidate>;
+
+export const RoomEvalCandidateMatrix = z
+  .object({
+    set: z.literal('room-image-candidates'),
+    round: z.number().int().min(1),
+    note: z.string().min(1).max(1000),
+    candidates: z.array(RoomEvalCandidate).min(1).max(12),
+  })
+  .strict()
+  .superRefine((m, ctx) => {
+    const ids = m.candidates.map((c) => c.id);
+    if (new Set(ids).size !== ids.length)
+      ctx.addIssue({ code: 'custom', message: 'duplicate_candidate_id' });
+  });
+export type RoomEvalCandidateMatrix = z.infer<typeof RoomEvalCandidateMatrix>;
+
+/** What a run used, stored in its summary (FR-2: model id and settings of each run). */
+export const RoomEvalCandidateRun = RoomEvalCandidate.pick({
+  id: true,
+  label: true,
+  long_edge: true,
+  quality: true,
+  orchestration_model: true,
+}).strict();
+export type RoomEvalCandidateRun = z.infer<typeof RoomEvalCandidateRun>;
+
+/** The style a case asks for: its own field, else the one library style its brief names. */
+export function requestedStyle(c: {
+  kind: 'redesign' | 'edit';
+  brief: string;
+  style?: StyleSlug | undefined;
+}): StyleSlug | null {
+  if (c.kind === 'edit') return null;
+  if (c.style) return c.style;
+  const named = STYLE_SPECS.filter((s) =>
+    new RegExp(`\\b${s.display_name.replace(/[-\s]+/g, '[-\\s]+')}\\b`, 'i').test(c.brief),
+  );
+  return named.length === 1 ? named[0]!.slug : null;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Eval run results (`ai_eval_runs.results` and `.summary`, capability room_redesign or room_edit)
 // ---------------------------------------------------------------------------------------------
 
@@ -276,6 +381,12 @@ export const RoomEvalCaseResult = z
     failures: z.array(z.object({ code: FailureCode, source: FailureSource }).strict()).max(20),
     latency_ms: z.number().int().min(0),
     cost_paise: z.number().int().min(0),
+    /** AI-11 (FR-5): the picture alone, without the judge; absent on results written before it. */
+    image_latency_ms: z.number().int().min(0).optional(),
+    image_cost_paise: z.number().int().min(0).optional(),
+    /** AI-11 (FR-3, FR-4): the window and door check, and the style asked for. */
+    openings: OpeningCheck.optional(),
+    style: StyleSlug.nullable().optional(),
     retries: z.number().int().min(0),
     /** Opaque private-bucket keys of the eval outputs (never shown to members); null on the fake CI run. */
     output_refs: z.array(z.string().max(300)).max(4),
@@ -321,6 +432,8 @@ export const RoomEvalSummary = z
     group: z.string().max(80),
     method_versions: z.array(z.string()),
     real: z.boolean(),
+    /** AI-11 (FR-2): the matrix candidate this run used; absent on a plain provider run. */
+    candidate: RoomEvalCandidateRun.optional(),
   })
   .strict();
 export type RoomEvalSummary = z.infer<typeof RoomEvalSummary>;
@@ -419,3 +532,130 @@ export const AdminEvalSummaryResponse = z.discriminatedUnion('state', [
     .strict(),
 ]);
 export type AdminEvalSummaryResponse = z.infer<typeof AdminEvalSummaryResponse>;
+
+// ---------------------------------------------------------------------------------------------
+// AI-11 (FR-4): single pictures, rated one by one (`/admin/ai/eval-runs/:id/images`)
+// ---------------------------------------------------------------------------------------------
+
+export const EVAL_IMAGE_FLAGS = ['window_moved', 'door_removed', 'furniture_floating'] as const;
+export const EvalImageFlag = z.enum(EVAL_IMAGE_FLAGS);
+export type EvalImageFlag = z.infer<typeof EvalImageFlag>;
+export const EVAL_IMAGE_FLAG_LABEL: Record<EvalImageFlag, string> = {
+  window_moved: 'Window moved',
+  door_removed: 'Door removed',
+  furniture_floating: 'Furniture floating',
+};
+/** The flags that count as a moved or removed window or door (`AI-Q2`). */
+export const EVAL_OPENING_FLAGS: readonly EvalImageFlag[] = ['window_moved', 'door_removed'];
+
+export const EvalStyleChoice = z
+  .object({ slug: StyleSlug, name: z.string().min(1).max(40) })
+  .strict();
+export type EvalStyleChoice = z.infer<typeof EvalStyleChoice>;
+
+/**
+ * One picture of a comparison round, from any of its candidates. It carries no model, provider,
+ * candidate or brief: the brief can name the style, which the rater has to recognise.
+ */
+export const AdminEvalImage = z
+  .object({
+    case_id: z.string(),
+    ref: z.string().max(80),
+    url: z.string().max(4000),
+    input_url: z.string().max(4000).nullable(),
+    kind: z.enum(['redesign', 'edit']),
+    /** Four styles, one of them the style asked for; null when the case asks for none. */
+    styles: z.array(EvalStyleChoice).length(AI_ACCEPTANCE['AI-Q3'].choices).nullable(),
+    /** Pictures of this round left for this rater, this one included. */
+    left: z.number().int().min(1),
+    total: z.number().int().min(1),
+    expires_in_s: z.number().int().min(1),
+  })
+  .strict();
+export type AdminEvalImage = z.infer<typeof AdminEvalImage>;
+
+/** `GET .../images/next`. */
+export const AdminEvalNextImage = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('image'), image: AdminEvalImage }).strict(),
+  z.object({ state: z.literal('done'), rated: z.number().int().min(0) }).strict(),
+  z.object({ state: z.literal('empty') }).strict(),
+]);
+export type AdminEvalNextImage = z.infer<typeof AdminEvalNextImage>;
+
+/** `POST .../images/ratings`. `style` is required when the picture came with four styles. */
+export const AdminEvalImageRatingRequest = z
+  .object({
+    ref: z.string().min(1).max(80),
+    quality: score,
+    style: StyleSlug.nullable(),
+    flags: z
+      .array(EvalImageFlag)
+      .max(EVAL_IMAGE_FLAGS.length)
+      .refine((f) => new Set(f).size === f.length, { message: 'duplicate_flag' }),
+  })
+  .strict();
+export type AdminEvalImageRatingRequest = z.infer<typeof AdminEvalImageRatingRequest>;
+
+// ---------------------------------------------------------------------------------------------
+// AI-11 (FR-5, section 6): the Model comparison tab (`GET /admin/ai/eval-runs/comparison`)
+// ---------------------------------------------------------------------------------------------
+
+export const AdminEvalComparisonRow = z
+  .object({
+    stats: AiCandidateStats,
+    provider: z.string(),
+    model_id: z.string(),
+    verdicts: z
+      .object({
+        'AI-Q1': AiVerdict,
+        'AI-Q2': AiVerdict,
+        'AI-Q3': AiVerdict,
+        'AI-Q6': AiVerdict,
+        'AI-Q7': AiVerdict,
+        'AI-Q8': AiVerdict,
+      })
+      .strict(),
+    /** `not_enough_ratings` until every picture has the raters `AI-Q1` asks for. */
+    result: AiCandidateOutcome,
+  })
+  .strict();
+export type AdminEvalComparisonRow = z.infer<typeof AdminEvalComparisonRow>;
+
+const roundBase = {
+  /** Any run of the round: the review and the picture queue open with it. */
+  eval_run_id: id,
+  created_at: isoInstant,
+  set_version: z.string(),
+  real: z.boolean(),
+  /** Pictures of this round this staff member has not rated yet. */
+  pictures_left: z.number().int().min(0),
+  pictures: z.number().int().min(0),
+};
+
+/** One round. Models stay hidden from a rater who still has pictures or pairs of it to rate. */
+export const AdminEvalRound = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('hidden'), ...roundBase }).strict(),
+  z
+    .object({
+      state: z.literal('revealed'),
+      ...roundBase,
+      candidates: z.array(AdminEvalComparisonRow),
+      /**
+       * The cheapest candidate that passes everything, or null, also while any candidate still needs
+       * raters. A staff member applies it (FR-6).
+       */
+      recommended: z.string().nullable(),
+    })
+    .strict(),
+]);
+export type AdminEvalRound = z.infer<typeof AdminEvalRound>;
+
+export const AdminEvalComparison = z
+  .object({
+    min_raters: z.number().int().min(1),
+    /** FR-9: true until D-AIB-10 is recorded. */
+    report_only: z.literal(true),
+    rounds: z.array(AdminEvalRound).max(20),
+  })
+  .strict();
+export type AdminEvalComparison = z.infer<typeof AdminEvalComparison>;
