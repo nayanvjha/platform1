@@ -6,7 +6,6 @@ import {
   MilestoneDetail,
   MilestoneOwnerChoices,
   type MilestoneOwner as Owner,
-  type MilestoneOwnerRef,
   type ProjectSide,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
@@ -71,7 +70,7 @@ export function MilestoneOwner({
       MilestoneDetail,
       {
         method: 'PUT',
-        body: { owner: (chosen || null) },
+        body: { owner: chosen || null },
         headers: READS_OWNER,
       },
     );
