@@ -3,14 +3,11 @@ import {
   ProfessionalProfile,
   PublicClaims,
   type PublicReview,
-  type ReviewSummary,
 } from '@tatva/contracts';
-import { istMonth, profilePhotoOf } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Icon, type IconName } from '@tatva/icons/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  Image,
   Linking,
   Pressable,
   ScrollView,
@@ -22,24 +19,14 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
-import { RequestConsultation } from '@/components/messaging/RequestConsultation';
+import { useRequestConsultation } from '@/components/messaging/RequestConsultation';
 import { ProfileShortlist } from '@/components/projects/ShortlistActions';
 import { ContactBar, type ContactState } from '@/components/discovery/ContactBar';
-import { monogram, PROFILE, repliesIn, firstName as firstOf } from '@/components/discovery/copy';
-import { FactsSheet } from '@/components/discovery/FactsSheet';
+import { PROFILE, firstName as firstOf } from '@/components/discovery/copy';
 import { useMessageAction } from '@/components/discovery/MessageAction';
-import { OrderingSheet } from '@/components/discovery/OrderingSheet';
-import { ProfessionalExtras } from '@/components/discovery/ProfessionalExtras';
-import { ProfileClaims } from '@/components/discovery/ProfileClaims';
-import { ProfilePageFacts, ReportAndHelp } from '@/components/discovery/ProfilePageFacts';
-import { ProfileReviews } from '@/components/reviews/ProfileReviews';
-import { ProjectCard } from '@/components/discovery/ProjectCard';
-import { ProfileBadges } from '@/components/discovery/TrustBadges';
-import { useProfileBadges } from '@/lib/trust-badges';
-import { VerificationRow } from '@/components/discovery/VerificationRow';
-import { Avatar, SampleTag, Tag, VerifiedBadge } from '@/components/Display';
-import { BottomSheet } from '@/components/Overlays';
-import { Bone, Bones } from '@/components/pro/parts';
+import { ProfileBody } from '@/components/discovery/ProfileBody';
+import { ReportAndHelp } from '@/components/discovery/ProfilePageFacts';
+import { VerifiedBadge } from '@/components/Display';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { AFTER, MENU } from '@/components/safety/copy';
 import { OverflowMenu } from '@/components/safety/OverflowMenu';
@@ -50,15 +37,15 @@ import { useAuth } from '@/lib/auth';
 import { formatDay, formatTime } from '@/lib/dates';
 import { useFeatures } from '@/lib/features';
 import { REVIEW_COPY } from '@/lib/reviews';
+import { shortlistOn } from '@/lib/shortlist';
 import {
   PROFILE_V2,
-  priceBandText,
   profileClaimsApi,
   profileClaimsOn,
   profilePageApi,
   profileV2On,
 } from '@/lib/profile-page';
-import { discoveryApi, lastOrderingText, peekOf, usePublicRead } from '@/lib/discovery';
+import { discoveryApi, peekOf, usePublicRead } from '@/lib/discovery';
 import { siteUrl } from '@/lib/links';
 import { discoverHref } from '@/lib/nav-v3';
 import { onSafetyChange } from '@/lib/safety';
@@ -68,10 +55,6 @@ import { color, elevation, radius, size, space } from '@/theme';
 import { useLocale } from '@/lib/i18n';
 
 const SCREEN = 'H-32';
-/** Areas named before "and n more" (H-32 "Long content"). */
-const AREAS_SHOWN = 3;
-/** Projects shown before "Show all n projects" (W4). */
-const WORK_SHOWN = 6;
 
 function RoundButton({
   icon,
@@ -128,21 +111,13 @@ export default function ProfileScreen() {
   const v2 = v2On && pageRead.status !== 'not_found';
   // HZ-03 part 2 seam: "Checked by Tatva" reads its own route; a 404 or a failure leaves it out.
   const claimsOn = v2 && profileClaimsOn(features);
-  const badges = useProfileBadges(slug);
   const claimsRead = usePublicRead(
     claimsOn && slug ? `profile-claims:${slug}` : null,
     () => profileClaimsApi(slug, SCREEN),
     PublicClaims,
   );
   const facts = v2 ? pageRead.data : null;
-  const [summary, setSummary] = useState<ReviewSummary | null>(null);
-  const onSummary = useCallback((s: ReviewSummary) => setSummary(s), []);
   const [solid, setSolid] = useState(false);
-  const [sheet, setSheet] = useState<
-    'facts' | 'ordering' | 'areas' | 'switch' | 'add' | 'roles' | null
-  >(null);
-  const [allWork, setAllWork] = useState(false);
-  const [bioOpen, setBioOpen] = useState(false);
 
   // D-P8-18: the API follows the 301 to the current slug; the route takes it over.
   useEffect(() => {
@@ -218,6 +193,11 @@ export default function ProfileScreen() {
     });
   };
 
+  const consult = useRequestConsultation(
+    p?.slug ?? slug,
+    own || Boolean(p?.viewer?.contact_disabled_reason),
+  );
+
   if (read.status === 'not_found') {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
@@ -275,80 +255,14 @@ export default function ProfileScreen() {
                     p.viewer.conversation_status === 'active')
                 ? 'open'
                 : 'ready';
-  const cover = p ? (p.cover ?? null) : (peek?.cover ?? null);
-  const trade = p?.primary_category.name ?? peek?.primary_category.name ?? '';
-  const areas = p?.localities.map((l) => l.name) ?? [];
-  const projects = p?.projects ?? [];
-  const shown = allWork ? projects : projects.slice(0, WORK_SHOWN);
   const openProject = (id: string) =>
     router.push({
       pathname: '/professionals/[slug]/work/[projectId]',
       params: { slug: p?.slug ?? slug, projectId: id, from: SCREEN },
     });
-  const replies = p ? repliesIn(p.first_reply_median_s) : null;
-  const priceBand = facts ? priceBandText(facts.budget_bands) : null;
-  // FR-2: the count always beside the rating; "New on Tatva" below the minimum (HZ-05).
-  const ratingLine = summary
-    ? summary.rating_avg !== null
-      ? REVIEW_COPY.ratingLine(summary.rating_avg, summary.review_count)
-      : `${REVIEW_COPY.newOnTatva} · ${REVIEW_COPY.count(summary.review_count)}`
-    : null;
-
-  // The projects section; the old page shows it first, the page v2 after the rates (FR-1).
-  const work = p ? (
-    <View style={styles.section}>
-      <Text variant="title2" accessibilityRole="header">
-        {PROFILE.work}
-      </Text>
-      {projects.length === 0 ? (
-        <View style={styles.empty}>
-          <Text variant="body" tone="secondary">
-            {PROFILE.noWork(first)}
-          </Text>
-        </View>
-      ) : projects.length <= 3 ? (
-        projects.map((pr) => (
-          <ProjectCard
-            key={pr.id}
-            project={pr}
-            trade={trade}
-            compact={false}
-            onPress={() => openProject(pr.id)}
-          />
-        ))
-      ) : (
-        <>
-          <ProjectCard
-            project={shown[0]!}
-            trade={trade}
-            compact={false}
-            onPress={() => openProject(shown[0]!.id)}
-          />
-          <View style={styles.grid}>
-            {shown.slice(1).map((pr) => (
-              <View key={pr.id} style={styles.cell}>
-                <ProjectCard
-                  project={pr}
-                  trade={trade}
-                  compact
-                  onPress={() => openProject(pr.id)}
-                />
-              </View>
-            ))}
-          </View>
-          {projects.length > WORK_SHOWN && !allWork ? (
-            <Button
-              label={PROFILE.showAllProjects(projects.length)}
-              accessibilityHint={`${projects.length - WORK_SHOWN} more`}
-              variant="tertiary"
-              fullWidth={false}
-              onPress={() => setAllWork(true)}
-            />
-          ) : null}
-        </>
-      )}
-    </View>
-  ) : null;
+  // HZ-07 FR-3: consultation and shortlist join Message in the sticky bar.
+  const pro = p ?? peek;
+  const canShortlist = !own && shortlistOn(features);
 
   return (
     <View style={styles.safe}>
@@ -374,191 +288,35 @@ export default function ProfileScreen() {
             />
           </View>
         ) : null}
-        <View style={[styles.cover, { height: coverH }, !cover && styles.coverMark]}>
-          {/* The list's small copy stays underneath, so the picture never blanks while the large one loads. */}
-          {cover && peek?.cover && peek.cover.url !== cover.url ? (
-            <Image
-              testID="cover-small"
-              source={{ uri: peek.cover.url }}
-              style={StyleSheet.absoluteFill}
-              accessible={false}
-              accessibilityIgnoresInvertColors
-            />
-          ) : null}
-          {cover ? (
-            <Image
-              source={{ uri: cover.url }}
-              style={styles.fill}
-              accessibilityLabel={cover.alt}
-              accessibilityIgnoresInvertColors
-            />
-          ) : trade ? (
-            <Text variant="display" tone="secondary" accessible={false}>
-              {monogram(trade)}
-            </Text>
-          ) : null}
-        </View>
-        <View style={styles.column}>
-          <View style={styles.avatar}>
-            {/* MVP-T5: the professional's own approved photo, else initials. */}
-            <Avatar
-              name={name || ' '}
-              uri={p ? (profilePhotoOf(p)?.url ?? null) : null}
-              size="lg"
-              loading={!name}
-            />
-          </View>
-          {name ? (
-            <Text variant="title1" accessibilityRole="header">
-              {name}
-            </Text>
-          ) : null}
-          {!p ? (
-            <Bones label={PROFILE.loading}>
-              <Bone width="55%" height={space[16]} />
-              <Bone width="80%" height={space[40]} round />
-              <Bone width="70%" height={space[16]} />
-              <Bone width="60%" height={space[16]} />
-              <Bone width="50%" height={space[16]} />
-              <Bone height={coverH * 0.8} />
-              <Bone height={coverH * 0.8} />
-            </Bones>
-          ) : (
-            <>
-              {p.is_sample ? <SampleTag /> : null}
-              {p.business_name ? (
-                <Text variant="body" tone="secondary">
-                  {p.business_name}
-                </Text>
-              ) : null}
-              {p.viewer?.reported_at ? (
-                <Banner
-                  tone="info"
-                  title={AFTER.reportedProfile(formatDay(p.viewer.reported_at))}
-                />
-              ) : null}
-              <VerificationRow
-                checks={p.verification.checks}
-                verifiedAt={p.verification.verified_at}
-                onPress={() => {
-                  track('verification_facts_opened', { professional_id: p.id }, SCREEN);
-                  setSheet('facts');
-                }}
+        <ProfileBody
+          p={p}
+          peek={peek}
+          own={own}
+          v2={v2}
+          page={{ data: facts, failed: pageRead.status === 'failed', retry: pageRead.retry }}
+          claims={claimsOn ? claimsRead.data : null}
+          updated={
+            (offline || read.fromCache) && read.loadedAt
+              ? v2
+                ? `${PROFILE_V2.savedCopy} · ${PROFILE.lastUpdated(formatTime(read.loadedAt))}`
+                : PROFILE.lastUpdated(formatTime(read.loadedAt))
+              : null
+          }
+          promise={!!consult || canShortlist}
+          onChecks={() => {
+            if (p) track('verification_facts_opened', { professional_id: p.id }, SCREEN);
+          }}
+          onProject={openProject}
+          onReportReview={own ? undefined : reportReview}
+          foot={
+            v2 ? (
+              <ReportAndHelp
+                onReport={own ? undefined : openSafety}
+                onHelp={() => void Linking.openURL(siteUrl('/help')).catch(() => undefined)}
               />
-              <ProfileBadges badges={badges} />
-              {claimsOn ? <ProfileClaims claims={claimsRead.data} /> : null}
-              <View style={styles.facts}>
-                {v2 && ratingLine ? (
-                  <Text variant="label" testID="profile-rating">
-                    {ratingLine}
-                  </Text>
-                ) : null}
-                <Text variant="body">{p.categories.map((c) => c.name).join(', ')}</Text>
-                {priceBand ? (
-                  <Text variant="body" testID="profile-price-band">
-                    {priceBand}
-                  </Text>
-                ) : null}
-                {areas.length > 0 ? (
-                  <Text variant="body">
-                    {PROFILE.worksIn(areas.slice(0, AREAS_SHOWN).join(', '))}
-                    {areas.length > AREAS_SHOWN ? (
-                      <Text
-                        variant="body"
-                        tone="link"
-                        accessibilityRole="button"
-                        onPress={() => setSheet('areas')}
-                      >
-                        {` ${PROFILE.andMore(areas.length - AREAS_SHOWN)}`}
-                      </Text>
-                    ) : null}
-                  </Text>
-                ) : null}
-                {p.years_experience !== null ? (
-                  <Text variant="body">{PROFILE.years(p.years_experience)}</Text>
-                ) : null}
-                {p.team_size !== null ? (
-                  <Text variant="body">{PROFILE.team(p.team_size)}</Text>
-                ) : null}
-                {replies ? (
-                  <Text variant="small" tone="secondary">
-                    {replies}
-                  </Text>
-                ) : null}
-                {(offline || read.fromCache) && read.loadedAt ? (
-                  <Text variant="caption" tone="tertiary">
-                    {v2
-                      ? `${PROFILE_V2.savedCopy} · ${PROFILE.lastUpdated(formatTime(read.loadedAt))}`
-                      : PROFILE.lastUpdated(formatTime(read.loadedAt))}
-                  </Text>
-                ) : null}
-              </View>
-
-              {!v2 ? work : null}
-
-              <RequestConsultation
-                slug={p.slug}
-                hidden={own || Boolean(p.viewer?.contact_disabled_reason)}
-              />
-              {p.bio ? (
-                <View style={styles.section}>
-                  <Text variant="title2" accessibilityRole="header">
-                    {PROFILE.about}
-                  </Text>
-                  <Text variant="bodyLg" numberOfLines={bioOpen ? undefined : 4}>
-                    {p.bio}
-                  </Text>
-                  {!bioOpen && p.bio.length > 160 ? (
-                    <Button
-                      label={PROFILE.readMore}
-                      variant="tertiary"
-                      size="sm"
-                      fullWidth={false}
-                      onPress={() => setBioOpen(true)}
-                    />
-                  ) : null}
-                </View>
-              ) : null}
-              {p.services.length > 0 ? (
-                <View style={styles.section}>
-                  <Text variant="title2" accessibilityRole="header">
-                    {PROFILE.services}
-                  </Text>
-                  <View style={styles.tags}>
-                    {p.services.map((s) => (
-                      <Tag key={s.id} label={s.name} />
-                    ))}
-                  </View>
-                </View>
-              ) : null}
-              {v2 ? (
-                <ProfilePageFacts
-                  page={facts}
-                  failed={pageRead.status === 'failed'}
-                  onRetry={pageRead.retry}
-                />
-              ) : null}
-              <ProfessionalExtras pro={p} />
-              <ProfileShortlist
-                professionalId={p.id}
-                own={own}
-                returnTo={`/professionals/${p.slug}`}
-              />
-              {v2 ? work : null}
-              <ProfileReviews
-                slug={p.slug}
-                onSummary={onSummary}
-                onReport={own ? undefined : reportReview}
-              />
-              {v2 ? (
-                <ReportAndHelp
-                  onReport={own ? undefined : openSafety}
-                  onHelp={() => void Linking.openURL(siteUrl('/help')).catch(() => undefined)}
-                />
-              ) : null}
-            </>
-          )}
-        </View>
+            ) : null
+          }
+        />
       </ScrollView>
 
       <View
@@ -598,6 +356,17 @@ export default function ProfileScreen() {
           onMessage={onMessage}
           loadingReason={PROFILE.loading}
           waitDate={p?.viewer?.reenquiry_after ? formatDay(p.viewer.reenquiry_after) : undefined}
+          onConsult={consult ?? undefined}
+          shortlist={
+            pro && canShortlist ? (
+              <ProfileShortlist
+                compact
+                professionalId={pro.id}
+                own={own}
+                returnTo={`/professionals/${pro.slug}`}
+              />
+            ) : undefined
+          }
         />
       ) : null}
 
@@ -609,37 +378,6 @@ export default function ProfileScreen() {
         items={[{ label: MENU.blockOrReport, icon: 'report', onPress: openSafety }]}
       />
       {safety.sheet}
-      {p ? (
-        <>
-          <FactsSheet
-            visible={sheet === 'facts'}
-            onClose={() => setSheet(null)}
-            firstName={first}
-            checks={p.verification.checks}
-            verifiedAt={p.verification.verified_at}
-            verifiedMonth={istMonth(p.verification.verified_at)}
-            onOrdering={() => setSheet('ordering')}
-            onHowItWorks={() => void Linking.openURL(siteUrl('/trust')).catch(() => undefined)}
-            offline={offline}
-          />
-          <OrderingSheet
-            visible={sheet === 'ordering'}
-            onClose={() => setSheet(null)}
-            text={lastOrderingText()}
-          />
-          <BottomSheet
-            visible={sheet === 'areas'}
-            onClose={() => setSheet(null)}
-            title={PROFILE.areasTitle}
-          >
-            {areas.map((a) => (
-              <Text key={a} variant="body" style={styles.areaRow}>
-                {a}
-              </Text>
-            ))}
-          </BottomSheet>
-        </>
-      ) : null}
     </View>
   );
 }
@@ -647,38 +385,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.bgPage },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: size.gutter },
-  cover: {
-    width: '100%',
-    backgroundColor: color.bgSunken,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  coverMark: { backgroundColor: color.bgSubtle },
-  fill: { width: '100%', height: '100%' },
-  column: {
-    width: '100%',
-    maxWidth: size.readingMax,
-    alignSelf: 'center',
-    paddingHorizontal: size.gutter,
-    gap: space[12],
-  },
-  avatar: { marginTop: -size.avatar.lg / 2 },
   ownBanner: { paddingHorizontal: size.gutter, paddingBottom: space[12] },
-  // Prototype 9 (05c): the facts sit between two hairlines, one quiet block under the name.
-  facts: {
-    gap: space[4],
-    paddingVertical: space[12],
-    borderTopWidth: size.hairline,
-    borderBottomWidth: size.hairline,
-    borderColor: color.borderSubtle,
-  },
-  section: { gap: space[16], paddingTop: space[40] - space[12] },
-  empty: { padding: space[20], borderRadius: radius.tile, backgroundColor: color.bgSubtle },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12] },
-  cell: { width: '47%', flexGrow: 1 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
-  pressed: { transform: [{ scale: 0.98 }] },
-  tabular: { fontVariant: ['tabular-nums'] },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   topSolid: {
     backgroundColor: color.bgPage,
@@ -705,5 +412,4 @@ const styles = StyleSheet.create({
     ...elevation.soft,
   },
   roundPressed: { backgroundColor: color.bgSubtle },
-  areaRow: { paddingVertical: space[12] },
 });
