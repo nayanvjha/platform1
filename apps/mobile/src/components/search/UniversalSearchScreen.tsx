@@ -20,7 +20,11 @@ import {
   type SearchEntityKind,
   type SearchSection,
 } from '@/lib/universal-search';
+import { searchV2On, takeHandedSearch } from '@/lib/search-scope';
 import { color, size, space } from '@/theme';
+import { BoardsResults } from './BoardsResults';
+import { ScopeSwitch } from './ScopeSwitch';
+import { SEARCH_SCOPE } from './search-scope-copy';
 import { SearchResultRow } from './SearchResultRow';
 
 /**
@@ -241,9 +245,14 @@ export function UniversalSearchScreen() {
   const large = useLargeText();
   // This page says why itself (design 040), so the app's own strip stays off it.
   const offline = useScreenOffline();
-  const shop = productsSearchable(useFeatures());
-  const [q, setQ] = useState('');
-  const sections = useUniversalSearch(q, offline);
+  const features = useFeatures();
+  const shop = productsSearchable(features);
+  // PT-06: "All" and "My boards" live here; the scope switch brings the words from the other two.
+  const [handed] = useState(() => takeHandedSearch('all', 'boards'));
+  const [picked, setPicked] = useState(handed?.place === 'boards');
+  const inBoards = picked && searchV2On(features);
+  const [q, setQ] = useState(handed?.text ?? '');
+  const sections = useUniversalSearch(q, offline, !inBoards);
   const tooShort = q.trim().length > 0 && q.trim().length < SEARCH_MIN_LENGTH;
   const started = sections.some((x) => x.status !== 'idle');
 
@@ -265,9 +274,11 @@ export function UniversalSearchScreen() {
             placeholder={
               large
                 ? SEARCH_COPY.placeholderShort
-                : shop
-                  ? SEARCH_COPY.placeholderShop
-                  : SEARCH_COPY.placeholder
+                : inBoards
+                  ? SEARCH_SCOPE.boardsPlaceholder
+                  : shop
+                    ? SEARCH_COPY.placeholderShop
+                    : SEARCH_COPY.placeholder
             }
             autoFocus
             maxLength={100}
@@ -276,9 +287,20 @@ export function UniversalSearchScreen() {
           />
         </View>
       </View>
+      <ScopeSwitch
+        value={inBoards ? 'boards' : 'all'}
+        text={q}
+        here={(place) => {
+          if (place !== 'all' && place !== 'boards') return false;
+          setPicked(place === 'boards');
+          return true;
+        }}
+      />
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
         {offline ? (
           <Offline />
+        ) : inBoards ? (
+          <BoardsResults q={q} />
         ) : started ? (
           <>
             {sections.map((section) => (

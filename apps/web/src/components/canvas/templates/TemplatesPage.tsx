@@ -48,8 +48,8 @@ export function TemplatesPage({
     if (!chosen) return setNote(C.pickProject);
     setBusy(true);
     setNote('');
-    const r = await createDocument(C.untitled, chosen);
-    // If only the page fails the member still gets the canvas, and can set the size there.
+    const r = await createDocument(C.untitledMoodboard, chosen);
+    // If only the page fails the member still gets the moodboard, and can set the size there.
     if (r.ok) await sendOps(r.data.id, r.data.version, [blankPage(crypto.randomUUID(), page)]);
     setBusy(false);
     if (!r.ok) return setNote(C.notMade);

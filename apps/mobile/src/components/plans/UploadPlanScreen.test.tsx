@@ -53,4 +53,15 @@ it('says the upload is done on a computer and copies the upload link', async () 
   await act(() => Promise.resolve());
   expect(mockCopy).toHaveBeenCalledWith('https://app.example.test/studio/plan?upload=1');
   expect(screen.getByText(UPLOAD_PLAN_COPY.copied)).toBeTruthy();
+  expect(screen.queryByText(UPLOAD_PLAN_COPY.inProject)).toBeNull();
+});
+
+it('from a project: the link puts the plan into that project, and the screen says so', async () => {
+  show(<UploadPlanScreen projectId="p 1" />);
+  expect(screen.getByText(UPLOAD_PLAN_COPY.inProject)).toBeTruthy();
+  fireEvent.press(screen.getByTestId('upload-plan-copy'));
+  await act(() => Promise.resolve());
+  expect(mockCopy).toHaveBeenLastCalledWith(
+    'https://app.example.test/studio/plan?upload=1&project=p%201',
+  );
 });

@@ -45,6 +45,10 @@ export const PLAN_APP = {
   tooLarge: "This home is too large for the phone's 3D view. The 2D plan shows everything.",
   isoEmpty: 'Nothing to show in 3D yet: the plan has no walls.',
   noRooms: 'This plan has no rooms yet.',
+  /** PS-05: one blocker of "Fix these first", marked on the drawing. */
+  markedPlan: 'Fix this part of the plan',
+  showHint: 'Shows it on the plan',
+  markedBody: 'Marked on the plan below.',
   roomUnscaled: 'not scaled yet. Set the scale from one length you know, then ask again.',
   roomOpen: 'Size not known yet: the room is not closed by walls',
   notKnown: 'Not known yet',

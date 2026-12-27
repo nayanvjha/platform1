@@ -202,6 +202,18 @@ describe('PT-01 taste step', () => {
     expect(done).toHaveBeenCalled();
   });
 
+  it('finds a city by its Hindi name, and still shows it as Pune (FR-2)', async () => {
+    render(wrap(<TasteStep onDone={jest.fn()} />));
+    await flush();
+    for (const t of ['Kitchen', 'Living room', 'Japandi'])
+      fireEvent.press(screen.getByLabelText(t));
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.changeText(screen.getByLabelText('Search your city'), 'पुणे');
+    expect(screen.getByLabelText('Pune')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Search your city'), 'मुंबई');
+    expect(screen.queryByLabelText('Pune')).toBeNull();
+  });
+
   it.each([
     [['Living room', 'Kitchen', 'Japandi'], { rooms: ['living', 'kitchen'], styles: ['japandi'] }],
     [['Kitchen', 'Living room', 'Japandi'], { rooms: ['kitchen', 'living'], styles: ['japandi'] }],

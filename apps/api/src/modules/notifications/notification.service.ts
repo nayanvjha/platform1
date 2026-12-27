@@ -385,6 +385,13 @@ export class NotificationService {
       ],
       ['data_request', (list) => sql`SELECT id FROM data_requests WHERE id IN ${list}`],
       [
+        // INT-08: a Tatva AI run the member has deleted since.
+        'ai_run',
+        (list) => sql`
+          SELECT id FROM ai_runs
+           WHERE id IN ${list} AND user_id = ${userId} AND deleted_at IS NULL`,
+      ],
+      [
         // AI-12 FR-5: a sent design that was stopped, or whose picture is gone.
         'redesign_share',
         (list) => sql`

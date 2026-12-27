@@ -8,6 +8,7 @@ import {
   PortfolioIdeasTags,
   RecentIdeas,
   RelatedIdeas,
+  SearchCounts,
   StyleList,
   TagList,
   TrendingIdeas,
@@ -97,6 +98,16 @@ export const ideasApi = {
       schema: IdeasSearchResult,
       screenId: 'C-03',
     }),
+  /** PT-06 FR-5: how many ideas each of these searches would find, in order. */
+  searchCounts: (searches: readonly { q: string; filters: IdeasSearchFilters }[]) =>
+    api
+      .request('/ideas/search/counts', {
+        method: 'POST',
+        body: { searches: searches.map(({ q, filters }) => ({ ...(q ? { q } : {}), filters })) },
+        schema: SearchCounts,
+        screenId: 'C-03',
+      })
+      .then((r) => r.counts),
   related: (id: string) =>
     api.request(`/ideas/${enc(id)}/related`, { schema: RelatedIdeas, screenId: 'C-02' }),
   /** EC-007: the member's own recently viewed Ideas, and clearing them. */
@@ -208,6 +219,8 @@ export interface IdeasSearchState {
   residual: string;
   /** Names for the slugs in `filters` ("style:japandi" to "Japandi"), for the applied chips. */
   labels?: Record<string, string>;
+  /** PT-06 FR-6: the word lists read this sentence, not Tatva AI, so the results say so. */
+  byWords?: boolean;
 }
 
 let current: IdeasSearchState | null = null;

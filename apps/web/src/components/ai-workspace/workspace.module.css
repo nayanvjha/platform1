@@ -374,6 +374,13 @@
   line-height: var(--tv-type-small-line);
 }
 
+.usageLow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-2);
+  color: var(--tv-status-warning-text);
+}
+
 .warn {
   margin: 0;
   color: var(--tv-status-warning-text);

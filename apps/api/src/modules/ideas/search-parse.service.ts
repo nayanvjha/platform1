@@ -100,7 +100,14 @@ export class SearchParseService {
       body.scope === 'professionals'
         ? (await this.taxonomy.activeCategories()).map((c) => ({ slug: c.slug, name: c.name }))
         : [];
-    const scoped = scopeChips(body.scope, result.chips, body.q, { trades });
+    const budgetWords = await this.settings.getOptional(
+      SETTING.searchBudgetWords.key,
+      SETTING.searchBudgetWords.schema,
+    );
+    const scoped = scopeChips(body.scope, result.chips, body.q, {
+      trades,
+      budgetWords: budgetWords ?? {},
+    });
     return { ...result, scope_chips: scoped.chips, scope_not_used: scoped.not_used_here };
   }
 

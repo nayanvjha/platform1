@@ -4,6 +4,8 @@ import { ConversationsModule } from '../conversations/conversations.module';
 import { LibraryModule } from '../library/library.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { BoardAccess } from './board-access';
+import { BoardsSearchController } from './boards-search.controller';
+import { BoardsSearchService } from './boards-search.service';
 import { BoardsController, SharedBoardsController } from './boards.controller';
 import { BoardsService } from './boards.service';
 import { CanvasService } from './canvas.service';
@@ -24,6 +26,7 @@ import { SharesService } from './shares.service';
   imports: [ConversationsModule, LibraryModule, CatalogueModule, NotificationsModule],
   // PT-05: members first, so `boards/invitations` and `boards/shared-with-me` beat `boards/:id`.
   controllers: [
+    BoardsSearchController,
     BoardMembersController,
     BoardCommentsController,
     BoardSectionsController,
@@ -35,6 +38,7 @@ import { SharesService } from './shares.service';
     BoardMembersService,
     BoardCommentsService,
     BoardSectionsService,
+    BoardsSearchService,
     BoardsService,
     SharesService,
     CanvasService,

@@ -33,6 +33,7 @@ import { CatalogueBrowseService } from '../catalogue/catalogue-browse.service';
 import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { BoardAccess } from './board-access';
+import { likedAspectsOf, textArray } from './boards-search.service';
 import { itemColumns, itemJoins, loadItems, toItem, type ItemRow } from './views';
 
 interface SectionRow {
@@ -428,7 +429,8 @@ export class BoardSectionsService {
   // Search and facets
 
   /**
-   * Items of this board that match everything asked for. A board holds few items, so the text is a
+   * Items of this board that match everything asked for. The words may be in a note, a name, a title,
+   * the item's section or what was liked about it (PT-06 FR-8). A board holds few items, so the text is a
    * plain search inside the board and needs no index.
    */
   async search(
@@ -447,7 +449,10 @@ export class BoardSectionsService {
                  : sql`(concat_ws(E'\n', i.note_text, i.label_text, i.item_note, i.swatch->>'name',
                                   i.snapshot->>'title', i.snapshot->>'professional_name') ILIKE ${like}
                         OR EXISTS (SELECT 1 FROM catalogue_products p
-                                    WHERE p.id = i.product_id AND p.name ILIKE ${like}))`
+                                    WHERE p.id = i.product_id AND p.name ILIKE ${like})
+                        OR EXISTS (SELECT 1 FROM board_sections s
+                                    WHERE s.id = i.section_id AND s.name ILIKE ${like})
+                        OR i.liked_aspects && ${textArray(likedAspectsOf(body.q!))})`
              } AS said
         FROM board_items i WHERE i.board_id = ${boardId}
        ORDER BY i.sort_order, i.created_at, i.id`)) as unknown as {

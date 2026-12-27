@@ -28,7 +28,7 @@ describe('import failure words', () => {
     expect(new Set(words).size).toBe(words.length);
     expect(
       importFailureWords({ code: 'INVALID_STATE', details: { reason: 'already_placed' } }),
-    ).toBe('That picture is already on this canvas.');
+    ).toBe('That picture is already on this moodboard.');
     for (const w of words) expect(w).not.toMatch(/\bAI\b/);
   });
 

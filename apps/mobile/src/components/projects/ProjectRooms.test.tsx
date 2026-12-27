@@ -224,6 +224,35 @@ describe('Rooms in the project hub (P2.9)', () => {
     mockUpload = false;
   });
 
+  it('PS-06 FR-1: "Upload a plan" into this project, with and without a plan, for an editor only', async () => {
+    mockUpload = true;
+    for (const plans of [[hubPlan], []]) {
+      mockPush.mockReset();
+      serve({ plans });
+      const { unmount } = show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+      await flush();
+      await press(screen.getByRole('tab', { name: 'Rooms' }));
+      await flush();
+      await press(screen.getByTestId('rooms-upload-plan'));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/plans/upload',
+        params: { project: HP },
+      });
+      unmount();
+    }
+    serve({ role: 'viewer' });
+    const viewer = show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByRole('tab', { name: 'Rooms' }));
+    await flush();
+    expect(screen.queryByTestId('rooms-upload-plan')).toBeNull();
+    viewer.unmount();
+    mockUpload = false;
+    serve();
+    await openRooms();
+    expect(screen.queryByTestId('rooms-upload-plan')).toBeNull();
+  });
+
   it('a project with no plan shows a real empty state', async () => {
     serve({ plans: [] });
     await openRooms();

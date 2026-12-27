@@ -1,5 +1,5 @@
 import { LastOpened, type SetLastOpened, type SpineProject } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
 import { api } from './api';
 import { featureOn, useFeatures, type Features } from './features';
@@ -76,6 +76,8 @@ export function useLatestProjectLoad(active: boolean): {
   latest: LatestProject | null;
   loaded: boolean;
   failed: boolean;
+  /** Reads again after a failure (UX-04 FR-3); `loaded` is false until it answers. */
+  retry: () => void;
 } {
   const remembers = featureOn(useFeatures(), LAST);
   const [returns, setReturns] = useState(0);
@@ -88,6 +90,11 @@ export function useLatestProjectLoad(active: boolean): {
     loaded: boolean;
     failed: boolean;
   }>({ latest: null, loaded: false, failed: false });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setState({ latest: null, loaded: false, failed: false });
+    setAttempt((n) => n + 1);
+  }, []);
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -117,6 +124,6 @@ export function useLatestProjectLoad(active: boolean): {
     return () => {
       live = false;
     };
-  }, [active, remembers, returns]);
-  return state;
+  }, [active, remembers, returns, attempt]);
+  return { ...state, retry };
 }

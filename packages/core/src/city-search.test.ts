@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { cityMatches, cityNamed } from './city-search';
+import { cityName } from './places';
+
+const city = (slug: string) => ({ slug, name: cityName(slug) });
+
+describe('cityMatches (PT-01 FR-2)', () => {
+  it('finds a city by its name, in any case, and by nothing typed at all', () => {
+    expect(cityMatches(city('gurugram'), ' GURU ')).toBe(true);
+    expect(cityMatches(city('gurugram'), '')).toBe(true);
+    expect(cityMatches(city('gurugram'), 'pune')).toBe(false);
+  });
+
+  it.each([
+    ['gurugram', 'गुरु'],
+    ['gurugram', 'गुड़गांव'],
+    ['gurugram', 'Gurgaon'],
+    ['new-delhi', 'दिल्ली'],
+    ['mumbai', 'मुंबई'],
+    ['bengaluru', 'बैंगलोर'],
+    ['varanasi', 'बनारस'],
+  ])('finds %s by another name for it: %s', (slug, typed) => {
+    expect(cityMatches(city(slug), typed)).toBe(true);
+  });
+
+  it('reads a letter with and without its dot as the same letter', () => {
+    expect(cityMatches(city('gurugram'), 'गुडगांव')).toBe(true);
+    expect(cityMatches(city('faridabad'), 'फरीदाबाद')).toBe(true);
+    // One letter with a built-in dot (U+095C) and the pair (U+0921 U+093C).
+    expect(cityMatches(city('gurugram'), 'गु\u095cगांव')).toBe(true);
+  });
+
+  it('a city with no other names is still found by its name', () => {
+    expect(cityMatches(city('brand-new-town'), 'new town')).toBe(true);
+  });
+});
+
+describe('cityNamed', () => {
+  const list = [city('new-delhi'), city('gurugram'), city('pune')];
+  it('takes a whole name in either language, never a part of one', () => {
+    expect(cityNamed(list, 'गुरुग्राम')?.slug).toBe('gurugram');
+    expect(cityNamed(list, ' gurgaon ')?.slug).toBe('gurugram');
+    expect(cityNamed(list, 'gur')).toBeUndefined();
+    expect(cityNamed(list, '')).toBeUndefined();
+  });
+});

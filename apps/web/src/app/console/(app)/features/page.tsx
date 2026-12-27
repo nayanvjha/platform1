@@ -1,5 +1,6 @@
 import { AdminFeatureStatus } from '@tatva/contracts';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import styles from '@/components/admin/console.module.css';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { DataTable, loadFailed } from '@/components/ui/DataTable';
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: 'Feature status' };
  * changes go through `settings:set features.flags` with a reason (spec 4.8 row 1).
  */
 export default async function FeatureStatusPage() {
-  await requireStaff();
+  const me = await requireStaff();
   const res = await adminGet('/features', AdminFeatureStatus);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   const data = res.ok ? res.data : null;
@@ -29,6 +30,12 @@ export default async function FeatureStatusPage() {
           <p className="t-title-3">{FEATURES_COPY.here(data.environment)}</p>
           <p>{FEATURES_COPY.intro}</p>
           <p className="t-small">{FEATURES_COPY.change}</p>
+          {/* QA-09 FR-1: the table shows the last change; the audit log holds the rest. */}
+          {me.role === 'super_admin' ? (
+            <p>
+              <Link href="/audit?action=settings.update">{FEATURES_COPY.history}</Link>
+            </p>
+          ) : null}
         </section>
       ) : null}
       <DataTable

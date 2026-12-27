@@ -4,9 +4,11 @@ import {
   IdeaList,
   IdeasQuery,
   IdeasSearchBody,
+  IdeasSearchCountsBody,
   IdeasSearchResult,
   RelatedIdeas,
   StyleList,
+  SearchCounts,
 } from '../ideas';
 import { InspirationBands, RecentIdeas, TrendingIdeas } from '../inspiration';
 import { PortfolioIdeasTags } from '../portfolio';
@@ -84,6 +86,24 @@ export function registerIdeas(registry: OpenAPIRegistry, { error, requestIdHeade
       400: error('VALIDATION_FAILED (text length, digits_not_allowed), INVALID_CURSOR'),
       404: error('Ideas off'),
       429: error('RATE_LIMITED (guest 60 per minute per IP, member 300)'),
+      503: error('SERVICE_UNAVAILABLE (statement timeout)'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/ideas/search/counts',
+    operationId: 'countIdeasSearches',
+    summary:
+      'PT-06: how many ideas each looser search would find, for "Remove Pune to see 24 more"; nothing is stored',
+    tags: ['Ideas'],
+    security: optional,
+    request: { body: json(IdeasSearchCountsBody) },
+    responses: {
+      200: ok('One count per search, in order', registry.register('SearchCounts', SearchCounts)),
+      400: error('VALIDATION_FAILED (as the search itself; a cursor or a limit)'),
+      404: error('Ideas off, or mvx_search_v2 off'),
+      429: error('RATE_LIMITED (shares the Ideas search allowance)'),
       503: error('SERVICE_UNAVAILABLE (statement timeout)'),
     },
   });

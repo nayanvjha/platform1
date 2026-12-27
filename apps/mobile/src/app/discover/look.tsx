@@ -1,9 +1,11 @@
 import { ProjectChip } from '@/components/projects/ProjectChip';
 import {
   DIRECTORY_BUDGET_LABEL,
+  LOOK_WIDENED_LINE,
   type LookQuery,
   type LookResult,
   type LookResults,
+  type TrustBadge,
 } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -39,6 +41,7 @@ const COPY = {
   loading: 'Finding professionals',
   count: (n: number) => `${n} ${n === 1 ? 'professional' : 'professionals'}`,
   style: 'Nobody listed here shows these styles yet.',
+  widened: (cities: readonly string[]) => `${LOOK_WIDENED_LINE} Added: ${cities.join(', ')}.`,
   budget: 'Nobody listed here has said they take this budget.',
   emptyTitle: 'No one fits this look yet',
   emptyBody: 'No listed professional matches this trade and place.',
@@ -262,6 +265,11 @@ export default function LookScreen() {
                 ))}
               </View>
             ) : null}
+            {data.widened ? (
+              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+                {COPY.widened(data.widened.cities.map((c) => c.name))}
+              </Text>
+            ) : null}
             {data.unmatched.map((u) => (
               <Text key={u} variant="small" tone="secondary">
                 {u === 'style' ? COPY.style : COPY.budget}
@@ -325,7 +333,7 @@ function LookCard({
   project,
 }: {
   result: LookResult;
-  badges?: string;
+  badges?: TrustBadge[];
   look: string;
   /** AI-12 FR-9: the concept goes along with the consultation request, still for the member to send. */
   concept?: string;

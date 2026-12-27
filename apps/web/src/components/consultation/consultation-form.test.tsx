@@ -267,7 +267,10 @@ describe('the consultation form', () => {
     await show(true);
     const press = (text: string) =>
       act(async () => {
-        [...host.querySelectorAll('button')].find((b) => b.textContent === text)!.click();
+        [...host.querySelectorAll('button')]
+          .filter((b) => b.textContent === text)
+          .at(-1)!
+          .click();
         await settle();
       });
     await press(CONSULT_COPY.addTime);

@@ -3,10 +3,20 @@ import { badgeDate } from './badge-words';
 import styles from './trust-badges.module.css';
 
 /** HZ-11 FR-3: each badge opens to what it means, the numbers behind it and when it was given. */
-export function TrustBadges({ badges }: { badges: TrustBadge[] }) {
+export function TrustBadges({
+  badges,
+  of,
+}: {
+  badges: TrustBadge[];
+  /** On a card in a list: whose they are, so each card's badges are told apart. */
+  of?: string;
+}) {
   if (badges.length === 0) return null;
   return (
-    <ul className={styles.list} aria-label="Badges from Tatva">
+    <ul
+      className={of ? `${styles.list} ${styles.onCard}` : styles.list}
+      aria-label={of ? `Badges from Tatva for ${of}` : 'Badges from Tatva'}
+    >
       {badges.map((b) => (
         <li key={b.code}>
           <details>

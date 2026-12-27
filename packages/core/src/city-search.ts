@@ -1,0 +1,86 @@
+/**
+ * PT-01 FR-2: finding a city by typing, in English or Hindi. The other names people use for each
+ * city: the Hindi spelling, a former name and common English spellings. Search only, as in
+ * `trade-search.ts`: none of these names is ever shown, the city keeps the name it has.
+ * The Hindi names wait for a native reader, like the rest of the Hindi catalogue.
+ */
+const NAMES: Record<string, readonly string[]> = {
+  gurugram: ['gurgaon', 'गुरुग्राम', 'गुरूग्राम', 'गुड़गांव', 'गुड़गाँव'],
+  'new-delhi': ['dilli', 'नई दिल्ली', 'दिल्ली'],
+  delhi: ['new delhi', 'dilli', 'दिल्ली', 'नई दिल्ली'],
+  noida: ['नोएडा'],
+  'greater-noida': ['ग्रेटर नोएडा'],
+  ghaziabad: ['गाज़ियाबाद'],
+  faridabad: ['फ़रीदाबाद'],
+  mumbai: ['bombay', 'मुंबई', 'मुम्बई', 'बंबई'],
+  'navi-mumbai': ['new bombay', 'नवी मुंबई', 'नवी मुम्बई'],
+  thane: ['ठाणे'],
+  pune: ['poona', 'पुणे', 'पूना'],
+  nagpur: ['नागपुर'],
+  nashik: ['nasik', 'नासिक', 'नाशिक'],
+  bengaluru: ['bangalore', 'बेंगलुरु', 'बेंगलूरु', 'बैंगलोर', 'बंगलौर'],
+  mysuru: ['mysore', 'मैसूरु', 'मैसूर'],
+  chennai: ['madras', 'चेन्नई', 'मद्रास'],
+  coimbatore: ['कोयंबटूर', 'कोयम्बटूर'],
+  hyderabad: ['हैदराबाद'],
+  visakhapatnam: ['vizag', 'विशाखापत्तनम', 'विशाखापट्टनम'],
+  kochi: ['cochin', 'कोच्चि', 'कोचीन'],
+  thiruvananthapuram: ['trivandrum', 'तिरुवनंतपुरम', 'त्रिवेंद्रम'],
+  kolkata: ['calcutta', 'कोलकाता', 'कलकत्ता'],
+  bhubaneswar: ['bhubaneshwar', 'भुवनेश्वर'],
+  guwahati: ['gauhati', 'गुवाहाटी'],
+  ahmedabad: ['amdavad', 'अहमदाबाद'],
+  surat: ['सूरत'],
+  vadodara: ['baroda', 'वडोदरा', 'बड़ौदा'],
+  rajkot: ['राजकोट'],
+  jaipur: ['जयपुर'],
+  jodhpur: ['जोधपुर'],
+  udaipur: ['उदयपुर'],
+  chandigarh: ['चंडीगढ़', 'चण्डीगढ़'],
+  mohali: ['sahibzada ajit singh nagar', 'मोहाली'],
+  ludhiana: ['लुधियाना'],
+  amritsar: ['अमृतसर'],
+  dehradun: ['dehra dun', 'देहरादून'],
+  lucknow: ['लखनऊ'],
+  kanpur: ['cawnpore', 'कानपुर'],
+  agra: ['आगरा'],
+  varanasi: ['banaras', 'benares', 'kashi', 'वाराणसी', 'बनारस', 'काशी'],
+  prayagraj: ['allahabad', 'प्रयागराज', 'इलाहाबाद'],
+  patna: ['पटना'],
+  darbhanga: ['दरभंगा'],
+  ranchi: ['रांची', 'राँची'],
+  indore: ['इंदौर', 'इन्दौर'],
+  bhopal: ['भोपाल'],
+  raipur: ['रायपुर'],
+  goa: ['गोवा'],
+};
+
+/**
+ * One spelling to compare. The dot under a letter is dropped (फ़ and फ, ड़ and ड): many Hindi
+ * keyboards leave it out, and Unicode writes the same letter in two ways.
+ */
+const plain = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\u093c/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+
+const namesOf = (city: { slug: string; name: string }) =>
+  [city.name, ...(NAMES[city.slug] ?? [])].map(plain);
+
+/** Whether a city answers what was typed: in its name, or in another name for it. */
+export function cityMatches(city: { slug: string; name: string }, typed: string): boolean {
+  const q = plain(typed);
+  return !q || namesOf(city).some((n) => n.includes(q));
+}
+
+/** The city whose whole name, or another name for it, was typed; undefined when there is none. */
+export function cityNamed<T extends { slug: string; name: string }>(
+  cities: readonly T[],
+  typed: string,
+): T | undefined {
+  const q = plain(typed);
+  return q ? cities.find((c) => namesOf(c).includes(q)) : undefined;
+}

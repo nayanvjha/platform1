@@ -665,6 +665,7 @@ export function HomeProjectScreen({
       >
         <ProjectRooms
           projectId={me?.role === 'owner' ? id : undefined}
+          uploadTo={labels && me && !viewOnly ? id : undefined}
           projectName={projectName ?? TEAM_APP.title}
           plans={detail.data?.plans ?? null}
           plansFailed={!!detail.error && !detail.data}

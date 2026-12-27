@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type React from 'react';
+import { Image } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CompareScreen, ShortlistScreen } from '@/components/projects/ShortlistScreens';
 import { ToastProvider } from '@/components/Overlays';
@@ -205,6 +206,45 @@ describe('ShortlistScreen', () => {
       pathname: '/home-projects/compare',
       params: { project: 'p-1', ids: `${P1},${P2}` },
     });
+  });
+
+  it('shows the photo and rating beside each name, and works without them (section 6)', async () => {
+    const photo = {
+      file_id: P1,
+      url: 'https://img.test/asha/thumb',
+      width: 800,
+      height: 600,
+      alt: 'Work by Asha Rao',
+    };
+    const faces = {
+      faces: [
+        { professional_id: P1, photo, rating_avg: 4.25, review_count: 4 },
+        { professional_id: P2, photo: null, rating_avg: null, review_count: 2 },
+      ],
+    };
+    const entries = [entry(P1, 'Asha Rao'), entry(P2, 'Ravi Kumar')];
+    let ok = true;
+    mockRequest.mockImplementation((path: string) =>
+      path.endsWith('/faces')
+        ? ok
+          ? Promise.resolve(faces)
+          : Promise.reject(new Error('an older server'))
+        : Promise.resolve(list(path.startsWith('/me/') ? [] : entries)),
+    );
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(mockRequest.mock.calls.map(([p]) => p)).toContain('/home-projects/p-1/shortlist/faces');
+    expect(screen.getByText('Architects, Asha Rao · 4.3 (4 reviews)')).toBeTruthy();
+    // Two reviews give no number (HZ-05 AC-3).
+    expect(screen.getByText('Architects, Ravi Kumar · New on Tatva')).toBeTruthy();
+    expect(
+      screen.UNSAFE_getAllByType(Image).map((i) => (i.props.source as { uri?: string }).uri),
+    ).toContain(photo.url);
+    expect(screen.getByText('RK', { includeHiddenElements: true })).toBeTruthy();
+    screen.unmount();
+    ok = false;
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.getByText('Architects, Asha Rao')).toBeTruthy();
+    expect(screen.getByText('AR', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('hides the edit buttons from a viewer', async () => {

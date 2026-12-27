@@ -27,6 +27,8 @@ import { SearchField } from '@/components/SearchField';
 import { EmptyState } from '@/components/EmptyState';
 import { Banner, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
+import { Relaxed } from '@/components/search/Relaxed';
+import { UNDERSTOOD } from '@/components/search/understood-copy';
 import { STUDIO } from '@/components/studio/copy';
 import { designItem } from '@/components/studio/DesignTile';
 import { LooksEntry } from '@/components/ai-workspace/LooksScreen';
@@ -775,6 +777,30 @@ export function IdeasFeed({
             onPress={() => ideasSearchSession.set(null)}
           />
         </View>
+      ) : null}
+      {search.byWords && status !== 'error' ? (
+        <Text variant="small" tone="secondary" testID="ideas-by-words">
+          {UNDERSTOOD.simple}
+        </Text>
+      ) : null}
+      {status === 'empty' ? (
+        <Relaxed
+          options={applied.flatMap((c) => {
+            const next = removeApplied(search, c.id);
+            return next
+              ? [
+                  {
+                    id: c.id,
+                    label: c.label.slice(c.label.indexOf(': ') + 1).trim(),
+                    search: { q: next.q, filters: next.filters },
+                  },
+                ]
+              : [];
+          })}
+          count={ideasApi.searchCounts}
+          disabled={off}
+          onPick={(o) => ideasSearchSession.set(removeApplied(search, o.id))}
+        />
       ) : null}
     </View>
   ) : null;

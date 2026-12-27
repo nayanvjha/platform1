@@ -3,10 +3,10 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
-import { BottomSheet } from '@/components/Overlays';
 import { Text } from '@/components/Text';
 import { badgeDay, fetchMyBadges, useBadgesOn } from '@/lib/trust-badges';
 import { space } from '@/theme';
+import { BadgeSheet } from './BadgeSheet';
 
 /**
  * HZ-11 FR-3: the profile's badges; a tap says what one means and the numbers behind it. The verified
@@ -21,21 +21,7 @@ export function ProfileBadges({ badges: held }: { badges: TrustBadge[] }) {
       {badges.map((b) => (
         <ListRow key={b.code} title={b.label} onPress={() => setOpen(b)} />
       ))}
-      <BottomSheet visible={open !== null} onClose={() => setOpen(null)} title={open?.label ?? ''}>
-        {open ? (
-          <View style={styles.sheet}>
-            <Text variant="body">{open.meaning}</Text>
-            {open.basis.map((line) => (
-              <Text key={line.label} variant="body">
-                {line.label}: {line.value}
-              </Text>
-            ))}
-            <Text variant="small" tone="secondary">
-              Given by Tatva on {badgeDay(open.granted_at)}. Badges cannot be bought.
-            </Text>
-          </View>
-        ) : null}
-      </BottomSheet>
+      <BadgeSheet badge={open} onClose={() => setOpen(null)} />
     </View>
   );
 }
@@ -80,5 +66,4 @@ export function MyTrustBadges({ held }: { held?: number }) {
 
 const styles = StyleSheet.create({
   column: { gap: space[8], paddingHorizontal: space[16] },
-  sheet: { gap: space[8], paddingBottom: space[16] },
 });

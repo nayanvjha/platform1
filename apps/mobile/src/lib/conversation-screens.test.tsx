@@ -1182,8 +1182,8 @@ describe('M-02 composer menus (Amendment A, D-NG-21 to D-NG-24)', () => {
       await press('More actions');
       await press(/^Share a board/);
       expect(screen.getByText('You have no boards yet.')).toBeTruthy();
-      expect(screen.getByText('Make one in Canvas, then share it here.')).toBeTruthy();
-      await press('Go to Canvas');
+      expect(screen.getByText('Save a few ideas to a board, then share it here.')).toBeTruthy();
+      await press('Go to Ideas');
       expect(mockNavigate).toHaveBeenCalledWith('/canvas');
       expect(screen.queryByText('Choose a board')).toBeNull();
     });

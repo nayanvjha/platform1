@@ -5,6 +5,7 @@ import type { SiteFeatures } from '@/lib/site-features';
 import { createItems, HELP_ITEM, navItems, signInItem, START_DESIGNING } from '@/lib/site-nav';
 import { HeaderCreate } from './HeaderCreate';
 import { AiNavLink } from '../ai-helpers/AiNavLink';
+import { SearchLink } from '../site/SearchLink';
 import { Wordmark } from '../Wordmark';
 import { SiteNavSheet } from './SiteNavSheet';
 import { SiteNavLink } from './SiteNavLink';
@@ -91,7 +92,9 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
           <span className={styles.wide}>
             {v3 ? <HeaderCreate items={createItems(features)} signedOut={start} /> : start}
           </span>
-          {features.editorial || features.productSearch ? (
+          {features.editorial && features.searchV2 ? (
+            <SearchLink className={styles.narrowIcon} />
+          ) : features.editorial || features.productSearch ? (
             <Link
               href={features.editorial ? '/search' : '/products/search'}
               className={styles.narrowIcon}

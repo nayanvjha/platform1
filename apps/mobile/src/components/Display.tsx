@@ -221,16 +221,19 @@ export function Badge({
  */
 export function VerifiedBadge({
   compact = false,
+  since,
   onPress,
 }: {
   compact?: boolean;
+  /** QA-04 FR-6: the month Tatva verified them, "Aug 2026", where no line beside it says so. */
+  since?: string | null;
   onPress?: () => void;
 }) {
   const content = (
     <View style={[styles.verified, !compact && styles.verifiedPill]}>
       <Icon name="verified" size={size.iconSm} color={color.verifiedIcon} />
       <Text variant="small" style={styles.verifiedText}>
-        Verified
+        {since ? `Verified, ${since}` : 'Verified'}
       </Text>
     </View>
   );

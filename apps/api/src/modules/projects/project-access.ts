@@ -95,6 +95,7 @@ export const PROJECT_ROUTE_NEEDS: Record<
   // HZ-08: the shortlist and the facts-only compare (a member reads; edit rights write).
   'GET /home-projects/:id/shortlist': 'view',
   'GET /home-projects/:id/shortlist/compare': 'view',
+  'GET /home-projects/:id/shortlist/faces': 'view',
   'PUT /home-projects/:id/shortlist/:professionalId': 'edit',
   'DELETE /home-projects/:id/shortlist/:professionalId': 'edit',
   // INT-02: Tatva AI choices, the household's own (the service turns the professional role away).

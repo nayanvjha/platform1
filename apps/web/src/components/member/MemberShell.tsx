@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { SiteFeatures } from '@/lib/site-features';
 import { createIntents, shellItems, type MemberRole } from '@/lib/site-nav';
+import { SearchLink } from '../site/SearchLink';
 import { Wordmark } from '../Wordmark';
 import { AccountMenu, InboxBell, MemberBar, MemberRail } from './MemberNav';
 import { ProLink } from './ProLink';
@@ -40,7 +41,9 @@ export function MemberShell({
           ) : features.photoQuestions ? (
             <ProLink href="/pro/questions" label="Questions" />
           ) : null}
-          {features.editorial ? (
+          {features.editorial && features.searchV2 ? (
+            <SearchLink className={styles.headerIcon} />
+          ) : features.editorial ? (
             <Link href="/search" className={styles.headerIcon} aria-label="Search" prefetch={false}>
               <Icon name="search" size={20} />
             </Link>

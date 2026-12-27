@@ -6,6 +6,7 @@ export * from './verification-notifications';
 export * from './verification-facts';
 export * from './professional-extras';
 export * from './trade-search';
+export * from './city-search';
 export * from './profile-photo';
 export * from './rooms';
 export * from './places';

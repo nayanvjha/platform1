@@ -815,6 +815,8 @@ export const CREDITS = {
  * `AiFeedback` value; 052's "It changed too much" has no value in the enum, so it is not offered.
  */
 export const FEEDBACK = {
+  /** PT-10 FR-1: beside "What is wrong?", for a picture our team should see. */
+  report: 'Report this design',
   problemTitle: 'What is wrong?',
   usefulTitle: 'Was this useful?',
   useful: 'Feedback',

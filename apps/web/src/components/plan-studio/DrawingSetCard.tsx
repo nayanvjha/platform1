@@ -7,10 +7,12 @@ import {
   type PlanScene,
 } from '@tatva/contracts';
 import { useEffect, useRef, useState } from 'react';
+import { useOnline } from '@/components/ui/useOnline';
 import {
   SHEETS_DELETE_AFTER_MS,
   SHEETS_DELIVERED,
   SHEETS_OFF,
+  SHEETS_OFFLINE,
   SHEETS_REMOVED,
   SHEETS_RENDER_FAILED,
   SHEETS_SIGNED_OUT,
@@ -103,6 +105,7 @@ export function DrawingSetCard({
     };
   }, [planId, savedVersion, listIssues]);
 
+  const online = useOnline();
   if (!account || !account.client.createSet) {
     return (
       <div className={styles.card} data-testid="set-card">
@@ -188,6 +191,11 @@ export function DrawingSetCard({
           ))}
         </fieldset>
       )}
+      {online ? null : (
+        <p className={styles.muted} role="note">
+          {SHEETS_OFFLINE}
+        </p>
+      )}
       <p className={styles.muted} role="status" aria-live="polite">
         {status}
       </p>
@@ -219,7 +227,7 @@ export function DrawingSetCard({
           <button
             type="button"
             className={styles.btn}
-            disabled={nothing}
+            disabled={nothing || !online}
             aria-describedby={nothing ? `${account.planId}-set-nothing` : undefined}
             onClick={() => void make()}
           >

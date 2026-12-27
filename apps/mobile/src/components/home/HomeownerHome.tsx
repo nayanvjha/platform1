@@ -51,6 +51,7 @@ import { ContinueDraftChip } from './ContinueDraftChip';
 import { ContinueList } from './ContinueList';
 import { DescribeRoomField } from './DescribeRoomField';
 import { HomeLead } from './HomeLead';
+import { IdeasRail } from './IdeasRail';
 import { IntentTiles } from './IntentTiles';
 import { NextStepCard } from './NextStepCard';
 import { FeatureTile } from './FeatureTile';
@@ -77,6 +78,7 @@ export interface HomeSlot {
     | 'area'
     | 'designer'
     | 'intents'
+    | 'ideas'
     | 'tiles'
     | 'near_you'
     | 'how_it_works';
@@ -418,6 +420,13 @@ export function HomeownerHome() {
     canvas: (flags.canvas || flags.boards) && !hasIntent('inspiration'),
     ai: lead ? null : aiLine,
   };
+  // UX-04 FR-1: "Saved for you", while the Ideas feed is a place this phone can open.
+  const inspiration = intents.find((c) => c.id === 'inspiration');
+  if (inspiration)
+    slots.push({
+      key: 'ideas',
+      node: <IdeasRail refreshKey={focusCount} offline={offline} allIdeas={inspiration.route} />,
+    });
   if (doors.professionals || doors.canvas || doors.ai)
     slots.push({
       key: 'tiles',

@@ -12,7 +12,7 @@ import {
   type Milestone,
   type ProjectIssue,
 } from '@tatva/contracts';
-import { jobTitle, projectWord } from '@tatva/contracts';
+import { jobTitle, ProjectContext, projectWord } from '@tatva/contracts';
 import { MILESTONE_CONFIRM_WORDING_VERSION, milestoneConfirmWording } from '@tatva/core';
 import { buttonClass } from '@tatva/ui-web';
 import { ApprovalSheet } from '@tatva/ui-web/kit/ApprovalSheet';
@@ -72,9 +72,12 @@ type Sheet =
  */
 export function JobBreadcrumb({
   projectHref,
+  projectName,
   professionalName,
 }: {
   projectHref: string;
+  /** The project's own name; the plain word until it is read. */
+  projectName?: string | null;
   professionalName: string | null | undefined;
 }) {
   return (
@@ -85,13 +88,30 @@ export function JobBreadcrumb({
         </li>
         <li aria-hidden="true">/</li>
         <li>
-          <Link href={projectHref}>{projectWord('project').singular}</Link>
+          <Link href={projectHref}>{projectName || projectWord('project').singular}</Link>
         </li>
         <li aria-hidden="true">/</li>
         <li aria-current="page">{jobTitle(professionalName)}</li>
       </ol>
     </nav>
   );
+}
+
+/** UX-07 FR-6: the project's own name for the breadcrumb; null until it is read, or when it cannot be. */
+function useProjectName(id: string | null): string | null {
+  const [read, setRead] = useState<{ id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!id) return undefined;
+    const ctl = new AbortController();
+    void memberFetch(`/home-projects/${encodeURIComponent(id)}/context?for=self`, ProjectContext, {
+      signal: ctl.signal,
+    }).then((r) => {
+      const name = r.ok ? r.data.project.name : null;
+      if (name && !ctl.signal.aborted) setRead({ id, name });
+    });
+    return () => ctl.abort();
+  }, [id]);
+  return read && read.id === id ? read.name : null;
 }
 
 /** INT-06 AC-4: what the other person does shows within 5 seconds while the page is open. */
@@ -125,6 +145,7 @@ export function JobDecisions({
   const [refresh, setRefresh] = useState(0);
   const [option, setOption] = useState<string | null>(null);
   const back = `/projects/${projectId}`;
+  const projectName = useProjectName(projectWords ? projectId : null);
   const base = `/projects/${jobId}`;
 
   /** Reads the job, its milestones and its issues; null after sending a signed-out person away. */
@@ -423,7 +444,11 @@ export function JobDecisions({
   return (
     <article className={styles.page} aria-labelledby="job-title">
       {projectWords ? (
-        <JobBreadcrumb projectHref={back} professionalName={project.professional_name} />
+        <JobBreadcrumb
+          projectHref={back}
+          projectName={projectName}
+          professionalName={project.professional_name}
+        />
       ) : null}
       <div className={styles.head}>
         <div>

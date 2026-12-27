@@ -142,6 +142,12 @@ export const HOME = defineCopy({
   },
   'home.blocks.jobs': { en: 'Jobs in progress', hi: 'चल रहे काम', review: 'draft' },
   'home.blocks.saved': { en: 'Recently saved', hi: 'हाल में सहेजा गया', review: 'draft' },
+  'home.blocks.ideas': { en: 'Saved for you', hi: 'आपके लिए चुने गए', review: 'draft' },
+  'home.blocks.ideas_sub': {
+    en: 'Ideas from professionals on Tatva',
+    hi: 'Tatva के प्रोफ़ेशनल के आइडिया',
+    review: 'draft',
+  },
   'home.blocks.job_proposed': { en: 'Proposed', hi: 'प्रस्तावित', review: 'draft' },
   'home.blocks.job_active': { en: 'Active', hi: 'चालू', review: 'draft' },
   'home.blocks.job_handover': { en: 'Handover', hi: 'हैंडओवर', review: 'draft' },

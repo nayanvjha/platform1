@@ -44,6 +44,13 @@ describe('G-25 console', () => {
     expect(button.disabled).toBe(true);
   });
 
+  it('starts from the action another page asked for (QA-09 FR-1)', () => {
+    act(() => root.render(<AuditSearch action="settings.update" />));
+    expect(host.querySelector<HTMLInputElement>('input[placeholder="credits.grant"]')!.value).toBe(
+      'settings.update',
+    );
+  });
+
   it('shows prices read-only and no grant form to ops, editable to super admins', () => {
     act(() => root.render(<CreditsConsole prices={prices} superAdmin={false} />));
     expect(host.textContent).toContain('Provisional');

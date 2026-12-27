@@ -35,6 +35,12 @@
   font-size: var(--tv-type-small-size);
   line-height: var(--tv-type-small-line);
 }
+.group {
+  padding: var(--tv-space-8) var(--tv-space-8) var(--tv-space-4);
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-small-size);
+  line-height: var(--tv-type-small-line);
+}
 .list {
   margin: 0;
   padding: 0;

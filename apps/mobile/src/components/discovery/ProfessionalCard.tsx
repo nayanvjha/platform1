@@ -2,8 +2,9 @@ import {
   REVIEW_RATING_MIN_COUNT,
   type DirectoryCard,
   type ProfessionalCard as Card,
+  type TrustBadge,
 } from '@tatva/contracts';
-import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
+import { istMonth, PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useFailedPhoto } from '@/lib/failed-photo';
 import { inr } from '@/lib/project-record';
@@ -12,6 +13,7 @@ import { color, radius, size, space } from '@/theme';
 import { Avatar, SampleTag, VerifiedBadge } from '../Display';
 import { Bone } from '../pro/parts';
 import { Text } from '../Text';
+import { CardBadgeRow } from './BadgeSheet';
 import { monogram, repliesIn, shortList } from './copy';
 
 /** The cover box is 4:3 on the rail card (kit k-procard__cover). */
@@ -28,8 +30,8 @@ type Variant = 'list' | 'lead' | 'compact';
  * 21 Dec 2026, TATVA-UX-BLUEPRINT/05c): a wide portfolio photo leads, then the name beside the
  * initials, and one quiet block of facts. Cover, name, business, trades, the compact
  * Verified mark, area and years, and "Usually replies in" when known. The whole card is one
- * target named "{name}, {trade}, verified"; the badge is not a separate button. No phone or
- * "featured" label exists; a price, checked claims and the reasons show on directory v2 cards. A cover that fails, or none, shows the trade monogram
+ * target named "{name}, {trade}, verified {month}"; the verified mark is not a separate button. An
+ * HZ-11 badge is one, beside that target, and opens what it means. No phone or "featured" label exists; a price, checked claims and the reasons show on directory v2 cards. A cover that fails, or none, shows the trade monogram
  * on the subtle ground (H-30 "Long names, failed cover").
  */
 export function ProfessionalCard({
@@ -47,8 +49,8 @@ export function ProfessionalCard({
    * where the check may no longer stand.
    */
   unverified?: boolean;
-  /** HZ-11: up to three badge names, when the card list read them. */
-  badges?: string;
+  /** HZ-11: up to three badges, when the card list read them; never from a saved copy. */
+  badges?: readonly TrustBadge[];
 }) {
   const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const trades = card.categories.map((c) => c.name);
@@ -82,6 +84,8 @@ export function ProfessionalCard({
             : ''
         }`
       : null;
+  // QA-04 FR-6: the mark says when, as the profile does. The narrow rail card has no room for it.
+  const since = !unverified && !compact && card.verified_at ? istMonth(card.verified_at) : null;
   const uri = !failed ? card.cover?.url : undefined;
   const list = !compact;
   const body = (
@@ -143,14 +147,9 @@ export function ProfessionalCard({
             </View>
           ) : null}
           <View style={styles.marks}>
-            {unverified ? null : <VerifiedBadge compact />}
+            {unverified ? null : <VerifiedBadge compact since={since} />}
             {card.is_sample ? <SampleTag /> : null}
           </View>
-          {badges ? (
-            <Text variant="caption" tone="secondary" numberOfLines={2}>
-              {badges}
-            </Text>
-          ) : null}
           {replies && !compact ? (
             <Text variant="caption" tone="tertiary">
               {replies}
@@ -175,16 +174,9 @@ export function ProfessionalCard({
       </View>
     </>
   );
-  const label = `${card.display_name}, ${primary}${unverified ? '' : ', verified'}${card.is_sample ? ', sample' : ''}${badges ? `, ${badges}` : ''}`;
+  const label = `${card.display_name}, ${primary}${unverified ? '' : since ? `, verified ${since}` : ', verified'}${card.is_sample ? ', sample' : ''}`;
   const style = [styles.card, compact && styles.compact];
-  if (!onPress) {
-    return (
-      <View style={style} accessible accessibilityLabel={label}>
-        {body}
-      </View>
-    );
-  }
-  return (
+  const main = onPress ? (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={label}
@@ -193,6 +185,17 @@ export function ProfessionalCard({
     >
       {body}
     </Pressable>
+  ) : (
+    <View style={style} accessible accessibilityLabel={label}>
+      {body}
+    </View>
+  );
+  if (!badges?.length || compact) return main;
+  return (
+    <View>
+      {main}
+      <CardBadgeRow badges={badges} name={card.display_name} />
+    </View>
   );
 }
 

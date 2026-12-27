@@ -17,6 +17,7 @@ import {
   recentSearches,
   searchRefusal,
 } from '@/lib/ideas';
+import { takeHandedSearch } from '@/lib/search-scope';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChips } from '../canvas/FilterChips';
@@ -26,10 +27,40 @@ import { IconButton } from '../IconButton';
 import { SearchField } from '../SearchField';
 import { useOffline } from '../States';
 import { Text } from '../Text';
+import { ScopeSwitch } from '../search/ScopeSwitch';
+import {
+  PopularSearches,
+  SearchSuggestions,
+  splitLastWord,
+  useSearchSuggestions,
+  type SuggestPick,
+} from '../search/SearchSuggestions';
 import { Understood, useUnderstanding, type Understanding } from '../search/Understood';
 import { useSearchHint } from './search-hint';
 import { IDEAS } from './copy';
 import { track } from '@/lib/analytics';
+
+/** What a suggested word filters by, or null for one that is only searched for. */
+function filterOf({ kind, slug }: SuggestPick): IdeasSearchFilters | null {
+  switch (kind) {
+    case 'room':
+      return { room: [slug as RoomType] };
+    case 'style':
+      return { style: [slug] };
+    case 'trade':
+      return { category: slug };
+    case 'area':
+      return { locality: [slug] };
+    case 'city':
+      return { city: slug };
+    case 'colour_family':
+      return { colour_family: [slug] };
+    case 'material':
+      return { material: [slug] };
+    default:
+      return null;
+  }
+}
 
 const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
 
@@ -45,12 +76,19 @@ const ROOMS = Object.keys(ROOM_LABEL) as RoomType[];
  * results page shows it without asking again (A2 T-E12). A long number is refused as an error
  * with an icon (T-E10); a 429 says to wait a minute (T-E06). SMC-10, while `smc_nl_search` is on:
  * a submit first shows the filters read in the words, and "Show results" searches with those kept.
+ * PT-06, while `mvx_search_v2` is on: the scope switch under the field, Tatva's own words suggested
+ * from the second letter and the popular ones before it. Reached by the switch, a search goes on to
+ * the Ideas feed, which is not the screen behind this one.
  */
 export function SearchScreen() {
   const searchHint = useSearchHint(true);
   const start = ideasSearchSession.get();
   const offline = useOffline();
-  const [q, setQ] = useState(start?.q ?? '');
+  const [handed] = useState(() => takeHandedSearch('ideas'));
+  const [q, setQ] = useState(handed?.text || (start?.q ?? ''));
+  const [typing, setTyping] = useState(false);
+  const suggestions = useSearchSuggestions(q, 'ideas', offline);
+  const toResults = () => (handed ? router.navigate('/canvas') : router.back());
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState<'failed' | 'rate_limited' | null>(null);
   const [styles, setStyles] = useState<Style[]>([]);
@@ -73,6 +111,7 @@ export function SearchScreen() {
     filters: IdeasSearchFilters,
     labels = start?.labels,
     typed = text,
+    byWords = false,
   ) => {
     if (submitting || offline) return;
     setSubmitting(true);
@@ -93,11 +132,12 @@ export function SearchScreen() {
             chips: r.meta.interpreted,
             residual: r.meta.residual,
             labels,
+            ...(byWords ? { byWords } : {}),
           },
           r,
         );
         setSubmitting(false);
-        router.back();
+        toResults();
       },
       (err: unknown) => {
         setSubmitting(false);
@@ -113,11 +153,12 @@ export function SearchScreen() {
   /** Reads the words into filters first (SMC-10), or searches at once while that is off. */
   const ask = (text: string) => {
     if (offline) return;
-    const plain = () => submit(text, start?.filters ?? {});
     if (!sentence.on) {
-      plain();
+      submit(text, start?.filters ?? {});
       return;
     }
+    // The sentence could not be read, so the words are matched as they stand, and the results say so.
+    const plain = () => submit(text, start?.filters ?? {}, start?.labels, text, true);
     setFailed(null);
     sentence.read(text, {
       plain,
@@ -127,19 +168,27 @@ export function SearchScreen() {
     });
   };
 
-  const show = ({ text, chips }: Understanding) => {
+  const show = ({ text, chips, result }: Understanding) => {
+    const byWords = result.reason !== undefined;
     const { q: words = '', filters: read } = ideasSearchOf(chips, text);
     const filters = { ...start?.filters, ...read };
     const names = Object.fromEntries(chips.map((c) => [`${c.kind}:${c.slug}`, c.label]));
     const labels = { ...start?.labels, ...names };
     if (words || needsPost(filters)) {
-      submit(words, filters, labels, text);
+      submit(words, filters, labels, text, byWords);
       return;
     }
     // Filters the feed knows: C-01 reads it, as for a suggestion chip.
     recentSearches.add(text);
-    ideasSearchSession.set({ q: '', filters, chips: [], residual: '', labels });
-    router.back();
+    ideasSearchSession.set({
+      q: '',
+      filters,
+      chips: [],
+      residual: '',
+      labels,
+      ...(byWords ? { byWords } : {}),
+    });
+    toResults();
   };
 
   const onSubmit = () => {
@@ -147,17 +196,34 @@ export function SearchScreen() {
   };
 
   /** A Rooms or Styles suggestion: narrows valid text, else applies as a filters-only search. */
-  const suggest = (picked: IdeasSearchFilters, names: Record<string, string>) => {
+  const suggest = (
+    picked: IdeasSearchFilters,
+    names: Record<string, string>,
+    text = valid ? q : '',
+  ) => {
     // The chip joins the filters already chosen in the sheet (a room or style replaces its kind).
     const filters = { ...start?.filters, ...picked };
     const labels = { ...start?.labels, ...names };
-    if (valid) {
-      submit(q, filters, labels);
+    if (text || needsPost(filters)) {
+      submit(text, filters, labels);
       return;
     }
     ideasSearchSession.set({ q: '', filters, chips: [], residual: '', labels });
-    router.back();
+    toResults();
   };
+
+  /** PT-06: a suggested or popular word takes the place of the one being typed. */
+  const pick = (p: SuggestPick) => {
+    const { before } = splitLastWord(q);
+    const rest = searchRefusal(before) === null ? before.trim() : '';
+    const filter = filterOf(p);
+    if (filter) suggest(filter, { [`${p.kind}:${p.slug}`]: p.label }, rest);
+    else submit([rest, p.label].filter(Boolean).join(' '), start?.filters ?? {});
+  };
+  const suggesting =
+    typing &&
+    (suggestions.state.kind === 'loading' ||
+      (suggestions.state.kind === 'rows' && suggestions.state.rows.length > 0));
 
   const message =
     refusal === 'too_short'
@@ -178,6 +244,7 @@ export function SearchScreen() {
             value={q}
             onChangeText={(v) => {
               setQ(v);
+              setTyping(true);
               setFailed(null);
               // Filters read from other words would mislead.
               sentence.clear();
@@ -205,6 +272,7 @@ export function SearchScreen() {
           onPress={() => router.back()}
         />
       </View>
+      <ScopeSwitch value="ideas" text={q} />
       {sentence.reading || sentence.understanding ? (
         <Understood
           understanding={sentence.understanding}
@@ -214,6 +282,10 @@ export function SearchScreen() {
           onClear={sentence.clear}
           onShow={show}
         />
+      ) : suggesting ? (
+        <ScrollView contentContainerStyle={s.suggest} keyboardShouldPersistTaps="handled">
+          <SearchSuggestions state={suggestions.state} onPick={pick} />
+        </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           {recent.length > 0 ? (
@@ -257,6 +329,7 @@ export function SearchScreen() {
               </View>
             </View>
           ) : null}
+          <PopularSearches chips={suggestions.popular} onPick={pick} />
           <View style={s.group}>
             <Text variant="eyebrow" tone="secondary">
               {IDEAS.focusRooms}
@@ -311,6 +384,7 @@ const s = StyleSheet.create({
     paddingBottom: space[24],
     gap: space[24],
   },
+  suggest: { paddingTop: space[16], paddingBottom: space[24], gap: space[24] },
   group: { gap: space[12] },
   start: { alignItems: 'flex-start' },
 });

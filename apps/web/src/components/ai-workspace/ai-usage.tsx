@@ -15,6 +15,7 @@ import {
   usageLine,
   type AiAllowanceEntry,
 } from '@tatva/contracts';
+import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -121,7 +122,12 @@ export function UsageView() {
       ) : null}
       {allowance.kind === 'ready' && entries.length === 0 ? <p>{C.noLimit}</p> : null}
       {entries.map((e) => (
-        <p key={e.capability} data-usage-left={e.capability}>
+        <p
+          key={e.capability}
+          data-usage-left={e.capability}
+          className={e.remaining <= e.warn_at ? styles.usageLow : undefined}
+        >
+          {e.remaining <= e.warn_at ? <Icon name="score" size={16} /> : null}
           {allowanceLine(e, shortDate(e.next_free_at))}
         </p>
       ))}

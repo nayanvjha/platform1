@@ -262,6 +262,31 @@ describe('EC-R-06 and EC-R-07 generating and results (EC-009)', () => {
     expect(screen.getByRole('button', { name: 'Kept in your designs' })).toBeTruthy();
   });
 
+  it('"Report this design" sends that picture to the team through the shared sheet (PT-10 FR-1)', async () => {
+    serve('on', {
+      [`GET /rooms/redesigns/${RUN}`]: () => Promise.resolve(redesign()),
+      'POST /reports': () => Promise.resolve(undefined),
+    });
+    show(<RoomRedesign runId={RUN} />);
+    await flush();
+    await press('Design 2');
+    await press('Report this design');
+    await act(async () => {
+      fireEvent.press(screen.getAllByRole('radio')[0]!);
+      await Promise.resolve();
+    });
+    // Nobody made it, so there is nobody to block.
+    expect(screen.queryByText(/^Also block/)).toBeNull();
+    await press('Send report');
+    const sent = calls('POST', '/reports');
+    expect(sent).toHaveLength(1);
+    const body = sent[0]![1]!.body as Record<string, unknown>;
+    // The picture's own record, which is what a report is about, not its file.
+    expect(body).toMatchObject({ target_type: 'ai_output', target_id: run().outputs[1]!.id });
+    expect(body.reason).toBeTruthy();
+    expect(body).not.toHaveProperty('source_screen_id');
+  });
+
   it('before and after: the buttons show the photo or the design, and the divider is adjustable', async () => {
     serve('on', { [`GET /rooms/redesigns/${RUN}`]: () => Promise.resolve(redesign()) });
     show(<RoomRedesign runId={RUN} />);

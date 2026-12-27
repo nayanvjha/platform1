@@ -77,6 +77,14 @@ describe('UX-07 part C: web and console words', () => {
     expect(html).toContain(`href="/projects">${PROJECT_WORDS.project.en.plural}</a>`);
     expect(html).toContain(`href="/projects/p1">${PROJECT_WORDS.project.en.singular}</a>`);
     expect(html).toContain('aria-current="page">Job with Asha Interiors</li>');
+    const named = renderToStaticMarkup(
+      <JobBreadcrumb
+        projectHref="/projects/p1"
+        projectName="Rao residence"
+        professionalName="Asha Interiors"
+      />,
+    );
+    expect(named).toContain('href="/projects/p1">Rao residence</a>');
   });
 
   it('the help texts carry the founder-confirmed meanings (22 Dec 2026)', () => {

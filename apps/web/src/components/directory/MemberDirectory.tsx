@@ -10,6 +10,7 @@ import {
   type DirectoryFilterKey,
   type DirectoryMeta,
   type SpineProject,
+  type TrustBadge,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -41,7 +42,7 @@ export function MemberDirectory({
   const [meta, setMeta] = useState<DirectoryMeta | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [badges, setBadges] = useState<ReadonlyMap<string, string>>(new Map());
+  const [badges, setBadges] = useState<ReadonlyMap<string, TrustBadge[]>>(new Map());
   const [saved, setSaved] = useState<SavedSearchList | null>(null);
   const [name, setName] = useState('');
   /** The member's own projects a search can be saved for; empty when they cannot be read. */
@@ -75,12 +76,7 @@ export function MemberDirectory({
       if (b.ok)
         setBadges(
           (old) =>
-            new Map([
-              ...old,
-              ...b.data.items.map(
-                (i) => [i.professional_id, i.badges.map((x) => x.label).join(' · ')] as const,
-              ),
-            ]),
+            new Map([...old, ...b.data.items.map((i) => [i.professional_id, i.badges] as const)]),
         );
     },
     [key, match],
