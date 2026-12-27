@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-188 switches. Intended staging: 81 on, 107 off.
-Intended production: 65 on, 123 off.
+200 switches. Intended staging: 81 on, 119 off.
+Intended production: 65 on, 135 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -230,4 +230,16 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `lab_room_looks` | A look chosen from pictures, seen on the room | House plans | yes | off | off |
 | `lab_send_room` | A designed room sent to a professional | People and projects | yes | off | off |
 | `lab_quote_check` | A quotation beside the planned room | People and projects | yes | off | off |
+| `lab_firms` | Firm accounts and outside clients | People and projects | yes | off | off |
+| `lab_firm_support` | Support access to a firm | People and projects | yes | off | off |
+| `lab_firm_rates` | A firm's own rate file | People and projects | yes | off | off |
+| `lab_client_rooms` | A client's room, from their message to a priced design | People and projects | yes | off | off |
+| `lab_firm_today` | What waits on a person of a firm today | People and projects | yes | off | off |
+| `lab_firm_site` | A job's site work, after its client agreed | People and projects | yes | off | off |
+| `lab_firm_privacy` | A firm's data and what it allows | People and projects | yes | off | off |
+| `lab_firm_exports` | Client and internal files of a firm's quote | People and projects | yes | off | off |
+| `lab_cost_sheet` | A design's cost at the firm's own rates | People and projects | yes | off | off |
+| `lab_proposal` | A proposal and the client's yes | People and projects | yes | off | off |
+| `lab_pilot_measure` | Timing a task for the test | People and projects | yes | off | off |
+| `lab_actuals` | A person's check of a quote, and what a job cost | People and projects | yes | off | off |
 | `lab_room_walk` | Walking through the planned room | House plans | yes | off | off |
