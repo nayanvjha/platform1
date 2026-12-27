@@ -99,7 +99,7 @@ test('a firm times tasks, with and without a connection', async ({ page, context
   test.skip(info.project.name !== 'real-api', 'the phone width is set inside');
   test.setTimeout(240_000);
   page.setDefaultTimeout(15_000);
-  const { firm, job } = await aJob(page, PHONES.plan);
+  const { firm, job } = await aJob(page, PHONES.estimateOwner);
   const url = `${WEB}/firm/${firm}/jobs/${job}/time`;
 
   // Off until an owner allows it, on the page that says what is kept.

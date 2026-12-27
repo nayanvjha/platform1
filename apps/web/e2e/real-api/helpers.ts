@@ -10,7 +10,10 @@ import { REAL_API, TEST_CODE, TEST_PHONES } from './stack-config';
 export const WEB = 'http://localhost:3000';
 export const API = `${REAL_API}/api/v1`;
 
-/** The test number for one flow at one width (see TEST_PHONES; at most ten). */
+/**
+ * The test number for one flow at one width (see TEST_PHONES; at most ten). A person may start five
+ * firms, so the walks that start one are spread over four numbers, at most three on each.
+ */
 export const PHONES = {
   signIn: TEST_PHONES[0]!,
   signInPhone: TEST_PHONES[1]!,

@@ -26,7 +26,7 @@ test('an owner decides what the firm allows and takes its data out', async ({ pa
     `UPDATE settings SET value = '{"enabled":true}'::jsonb
       WHERE key IN ('features.lab_firms', 'features.lab_firm_privacy')`,
   );
-  await signInBrowser(page, PHONES.plan, 'Meera Owner');
+  await signInBrowser(page, PHONES.estimateOwner, 'Meera Owner');
   const firm = await must<{ id: string }>(page, 201, 'POST', '/firms', {
     business_name: 'Neem Interiors',
   });

@@ -29,7 +29,7 @@ test('a client agrees to one version, and is asked again about a change only', a
   test.setTimeout(240_000);
   page.setDefaultTimeout(20_000);
   await query(`UPDATE settings SET value = '{"enabled":true}'::jsonb WHERE key IN ${SWITCHES}`);
-  await signInBrowser(page, PHONES.plan, 'Meera Owner');
+  await signInBrowser(page, PHONES.sharePhone, 'Meera Owner');
   const firm = await must<{ id: string }>(page, 201, 'POST', '/firms', {
     business_name: 'Neem Interiors',
   });

@@ -44,7 +44,7 @@ test('a firm quotes with its own rate file', async ({ page, browser }, info) => 
     `UPDATE settings SET value = '{"enabled":true}'::jsonb
       WHERE key IN ('features.lab_firms', 'features.lab_firm_rates')`,
   );
-  await signInBrowser(page, PHONES.plan, 'Meera Owner');
+  await signInBrowser(page, PHONES.sharePhone, 'Meera Owner');
   const firm = await must<{ id: string }>(page, 201, 'POST', '/firms', {
     business_name: 'Neem Interiors',
   });

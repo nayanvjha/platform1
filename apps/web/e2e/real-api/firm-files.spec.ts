@@ -56,7 +56,7 @@ test('a firm downloads what its client gets, and keeps its own copy apart', asyn
       WHERE key IN ('features.lab_firms', 'features.lab_firm_exports',
                     'features.project_record', 'features.quotation_studio')`,
   );
-  await signInBrowser(page, PHONES.plan, 'Meera Owner');
+  await signInBrowser(page, PHONES.export, 'Meera Owner');
   const firm = await must<{ id: string }>(page, 201, 'POST', '/firms', {
     business_name: 'Neem Interiors',
   });
