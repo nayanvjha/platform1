@@ -21,6 +21,9 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as ReactModule from 'react';
+import { StyleSheet } from 'react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { Text as SvgText } from 'react-native-svg';
 import type * as Zod from 'zod';
 import AccountScreen from '@/app/(tabs)/account';
@@ -287,6 +290,41 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getByRole('tab', { name: 'By room' }).props.accessibilityState).toMatchObject({
       selected: true,
     });
+  });
+
+  it('a pinch zooms the plan already drawn, one finger then moves it, and Fit puts it back', async () => {
+    viewer();
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 300, x: 0, y: 0 } },
+    });
+    const stage = () => {
+      const style = screen.getByTestId('plan-2d-stage').props.style as { transform: object[] };
+      return Object.assign({}, ...StyleSheet.flatten(style).transform) as { scale: number };
+    };
+    expect(stage()).toEqual({ scale: 1, translateX: 0, translateY: 0 });
+    act(() =>
+      fireGestureHandler(getByGestureTestId('plan-2d-pinch'), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 1.5 },
+        { state: State.ACTIVE, scale: 2 },
+        { state: State.END, scale: 2 },
+      ]),
+    );
+    expect(stage().scale).toBe(2);
+    await flush(); // One finger may move the plan only once it is zoomed.
+    act(() =>
+      fireGestureHandler(getByGestureTestId('plan-2d-pan'), [
+        { state: State.BEGAN, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, translationX: 20, translationY: 10 },
+        { state: State.ACTIVE, translationX: 40, translationY: 20 },
+        { state: State.END, translationX: 40, translationY: 20 },
+      ]),
+    );
+    expect(stage()).toEqual({ scale: 2, translateX: 40, translateY: 20 });
+    fireEvent.press(screen.getByLabelText('Fit the whole plan on screen'));
+    expect(stage()).toEqual({ scale: 1, translateX: 0, translateY: 0 });
   });
 
   it('PS-05: opens on the parts a blocker names, in the finding words, and can be put away', async () => {
