@@ -54,10 +54,14 @@ import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { designerOn } from '../ai-workspace/designer-model';
+import { groupBySection } from './board-groups';
+import { BoardFaces, useBoardPeople } from './BoardFaces';
 import { BoardInProject } from './BoardInProject';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { SuspendedBoardsNotice, useSignedOutReturn } from './BoardNotices';
 import { BoardJourneyRows, liveProducts, useBoardCompare } from './BoardJourney';
+import { SECTIONS, useBoardSections } from './BoardSections';
 import { BoardProductsSection, useBoardProducts } from './BoardProductsSection';
 import { JOURNEY_BOARD } from './journey-copy';
 import { BOARDS } from './copy';
@@ -155,6 +159,9 @@ export function BoardDetailScreen({
   // PT-05: who added what, for the owner: a note someone else wrote is not "Your note".
   const [addedBy, setAddedBy] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [privacy, setPrivacy] = useState<BoardPrivacy | null>(null);
+  // PT-05 FR-9: who else is here, read again with the board.
+  const [visit, setVisit] = useState(0);
+  const people = useBoardPeople(id, collab, visit);
   const spine = spineOn(features);
   // SMC-26: the links from this board to a project, a comparison and its suppliers.
   const journey = featureOn(features, 'smc_journey');
@@ -230,6 +237,7 @@ export function BoardDetailScreen({
 
   const reload = useCallback(() => {
     const mine = ++seq.current;
+    setVisit(mine);
     void fetchBoardLimits().then((l) => {
       if (mine === seq.current) setLimits(l);
     });
@@ -366,6 +374,14 @@ export function BoardDetailScreen({
   const canWrite = !readOnly && !offline && !fromCache;
   const full = !!board && limits !== null && board.item_count >= limits.items_per_board;
 
+  const arrange = useBoardSections({
+    boardId: id,
+    sections,
+    onChange: setSections,
+    onStale: reload,
+    offline: !canWrite,
+  });
+
   const failAction = (err: unknown) => {
     if (isSignedOut(err)) {
       signedOut(BOARDS.signedOutBoard(board?.name ?? ''), `/boards/${id}`);
@@ -498,6 +514,12 @@ export function BoardDetailScreen({
         ),
       });
     }
+    if (sections)
+      out.push({
+        label: SECTIONS.moveItem,
+        icon: 'dashboard' as const,
+        onPress: close(() => arrange.move(item.id)),
+      });
     out.push({
       label: BOARDS.moveTo,
       icon: 'arrow-right' as const,
@@ -725,6 +747,7 @@ export function BoardDetailScreen({
           shared ? BOARDS.shared : PRIVACY.options[privacy ?? 'private'].label,
         ].join(' · ')}
       </Text>
+      <BoardFaces people={people} onPress={() => router.push(`/boards/${id}/share`)} />
       {load.kind === 'ready' && load.board.fromCache ? (
         <Text variant="caption" tone="tertiary">
           {BOARDS.lastUpdated(formatTime(load.board.loadedAt))}
@@ -858,6 +881,52 @@ export function BoardDetailScreen({
             onRetry={reload}
           />
         </View>
+      ) : items.length === 0 && boardProducts.items.length === 0 && saveV2 ? (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.pad}>
+            {header}
+            <Text variant="title2">{COPY['B02.empty.title']}</Text>
+            <View testID="board-starters">
+              <Text variant="label" accessibilityRole="header">
+                {BOARDS.starters.title}
+              </Text>
+              <ListRow
+                icon="search"
+                title={BOARDS.starters.ideas}
+                supporting={BOARDS.starters.ideasHint}
+                onPress={() => router.push(flags.canvas ? '/canvas' : '/')}
+              />
+              {/* The photo goes on the board's canvas, whose own first step is "Add a photo". */}
+              {featureOn(features, 'canvas_phone') && !readOnly ? (
+                <ListRow
+                  icon="image-add"
+                  title={BOARDS.starters.photo}
+                  supporting={BOARDS.starters.photoHint}
+                  disabled={!canWrite}
+                  disabledReason={BOARDS.offlineAction}
+                  onPress={openCanvas}
+                />
+              ) : null}
+              {designerOn(features) && !readOnly ? (
+                <ListRow
+                  icon="edit"
+                  title={BOARDS.starters.room}
+                  supporting={BOARDS.starters.roomHint}
+                  disabled={!canWrite}
+                  disabledReason={BOARDS.offlineAction}
+                  onPress={() => router.push('/ai/designer')}
+                />
+              ) : null}
+            </View>
+            {canWrite ? (
+              <Button
+                label={COPY['B02.empty.note']}
+                variant="secondary"
+                onPress={() => setNoteOpen(true)}
+              />
+            ) : null}
+          </View>
+        </ScrollView>
       ) : items.length === 0 && boardProducts.items.length === 0 ? (
         <View style={styles.pad}>
           {header}
@@ -989,6 +1058,7 @@ export function BoardDetailScreen({
 
       {toProject.sheet}
       {compare.sheet}
+      {arrange.sheets}
       <OverflowMenu
         visible={barMenu}
         title={board?.name ?? ''}
@@ -1022,6 +1092,18 @@ export function BoardDetailScreen({
                   onPress: () => {
                     setBarMenu(false);
                     toProject.open();
+                  },
+                },
+              ]
+            : []),
+          ...(sections
+            ? [
+                {
+                  label: SECTIONS.manage,
+                  icon: 'dashboard' as const,
+                  onPress: () => {
+                    setBarMenu(false);
+                    arrange.manage();
                   },
                 },
               ]
@@ -1253,32 +1335,6 @@ export function BoardDetailScreen({
 
 const COACH_KEY = 'tatva.a4.coach_dismissed';
 const THUMB_W = 280;
-
-/**
- * PT-04 (SCR-15): the shown items under their room sections in board order, "Unsorted" last; empty
- * sections are left out. Null (one plain grid) when sections are off, unread, or the board has none.
- */
-export function groupBySection(
-  items: readonly BoardItem[],
-  sections: BoardSections | null,
-): { key: string; name: string; items: BoardItem[] }[] | null {
-  if (!sections || sections.sections.length === 0) return null;
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const placed = new Set<string>();
-  const groups = sections.sections.map((s) => {
-    const list = s.item_ids.flatMap((itemId) => {
-      const item = byId.get(itemId);
-      if (!item || placed.has(itemId)) return [];
-      placed.add(itemId);
-      return [item];
-    });
-    return { key: s.id, name: s.name, items: list };
-  });
-  const rest = items.filter((i) => !placed.has(i.id));
-  return [...groups, { key: 'unsorted', name: BOARDS.unsorted, items: rest }].filter(
-    (g) => g.items.length > 0,
-  );
-}
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

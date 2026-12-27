@@ -11,7 +11,7 @@ import { resetAppFlags } from './boards';
 import { ASKED_KEY, resetCanvasPrefs } from './canvas-prefs';
 import { resetCommunityStatus } from './community';
 import { resetFeatures } from './features';
-import { resetInterests } from './member-controls';
+import { hideItem, resetInterests } from './member-controls';
 import { ideasSearchSession } from './ideas';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -362,6 +362,52 @@ describe('"Not for me" on a C-01 tile (TC-6a, D-TC-93)', () => {
     await flush();
     expect(screen.getAllByLabelText(/Kitchen, by Kavya R/)).toHaveLength(2);
     expect(screen.getByText('Could not hide. Try again.')).toBeTruthy();
+  });
+
+  it("PT-03 FR-7: reports a photo from its menu, and never one's own", async () => {
+    await show(<IdeasFeed />);
+    fireEvent(tile(0), 'longPress');
+    fireEvent.press(screen.getByLabelText('Report this photo'));
+    await flush();
+    mockRequest.mockImplementationOnce(() =>
+      Promise.resolve({ report_id: uuid(0xabc), status: 'open' }),
+    );
+    fireEvent.press(screen.getByText('Spam'));
+    fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+    await flush();
+    expect(calls('/reports', 'POST')[0]![1]!.body).toMatchObject({
+      target_type: 'portfolio_image',
+      target_id: uuid(0x200),
+      reason: 'spam',
+      source_screen_id: 'C-01',
+    });
+    screen.unmount();
+    mockAuth.state = {
+      kind: 'signed_in',
+      me: { ...ME('professional'), professional: { id: uuid(0x400) } },
+    };
+    await show(<IdeasFeed />);
+    fireEvent(tile(0), 'longPress');
+    expect(screen.getByLabelText('Not for me')).toBeTruthy();
+    expect(screen.queryByLabelText('Report this photo')).toBeNull();
+  });
+
+  it('PT-03 FR-7: a photo hidden on its own page leaves the grid, and Undo puts it back', async () => {
+    await show(<IdeasFeed />);
+    let done: Awaited<ReturnType<typeof hideItem>> = null;
+    await act(async () => {
+      done = await hideItem({
+        kind: 'idea',
+        id: uuid(0x200),
+        from: 'detail',
+        screenId: 'C-02',
+        remove: () => () => undefined,
+        onFailed: () => undefined,
+      });
+    });
+    expect(screen.getAllByLabelText(/Kitchen, by Kavya R/)).toHaveLength(1);
+    await act(async () => void (await done!.undo()));
+    expect(screen.getAllByLabelText(/Kitchen, by Kavya R/)).toHaveLength(2);
   });
 
   it('offers the overflow to screen readers as "More options", and never to guests', async () => {

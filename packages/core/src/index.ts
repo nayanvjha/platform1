@@ -15,6 +15,7 @@ export * from './text-screen';
 export * from './call-link';
 export * from './messaging-notifications';
 export * from './message-preview';
+export * from './moodboard-notes';
 export * from './safety';
 export * from './push';
 export * from './notification-channels';

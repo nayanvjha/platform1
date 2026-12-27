@@ -205,15 +205,18 @@ describe('Projects tab', () => {
     expect(screen.queryByLabelText(/^Professionals/)).toBeNull();
     mock.features = { smc_nav_v3: on, project_spine: on, mvx_shortlist: on };
     await show(<ProjectsTabScreen />);
-    expect(screen.getByLabelText('Professionals, 3 of 3')).toBeTruthy();
+    expect(screen.getByLabelText('Professionals, 4 of 4')).toBeTruthy();
     expect(screen.getByText('Saved list, empty shown')).toBeTruthy();
   });
-  it('one switch on: its list alone, with no segments', async () => {
+  it('without Homes: the boards, and the ideas on them (UX-06 FR-1)', async () => {
     mock.features = { smc_nav_v3: on };
     mock.segment = 'homes';
     await show(<ProjectsTabScreen />);
     expect(screen.getByText('My boards list')).toBeTruthy();
-    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.getAllByRole('tab').map((n) => n.props.accessibilityLabel as string)).toEqual([
+      'Boards, 1 of 2',
+      'Ideas, 2 of 2',
+    ]);
   });
   it('offline, New project is off with the reason beside it (UX-03, never silently)', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports

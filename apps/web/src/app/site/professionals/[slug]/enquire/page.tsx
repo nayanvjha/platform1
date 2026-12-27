@@ -3,7 +3,14 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { ConsultationForm } from '@/components/consultation/ConsultationForm';
 import { replyTime } from '@/components/consultation/consultation-copy';
-import { conceptFrom, enquireHref, lookFrom, lookOf, projectFrom } from '@/lib/enquiry-look';
+import {
+  conceptFrom,
+  enquireHref,
+  lookFrom,
+  lookOf,
+  notesFrom,
+  projectFrom,
+} from '@/lib/enquiry-look';
 import { publicPost } from '@/lib/public-api';
 import { loadProfile } from '@/lib/public-pages';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
@@ -29,8 +36,10 @@ export default async function EnquirePage({
   const asked = lookFrom(query);
   const projectId = projectFrom(query);
   const conceptId = conceptFrom(query);
+  const notes = notesFrom(query);
   const read = await loadProfile(slug);
-  if (read.kind === 'moved') permanentRedirect(enquireHref(read.slug, asked, projectId, conceptId));
+  if (read.kind === 'moved')
+    permanentRedirect(enquireHref(read.slug, asked, projectId, conceptId, notes));
   if (read.kind === 'failed') throw new Error('profile_unavailable');
   if (read.kind !== 'ok') notFound();
   const p = read.data;
@@ -46,6 +55,7 @@ export default async function EnquirePage({
       look={look}
       projectId={projectId}
       conceptId={conceptId}
+      notesFrom={notes}
       prefill={features.consultationPrefill === true}
     />
   );

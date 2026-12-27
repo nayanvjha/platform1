@@ -399,6 +399,44 @@ describe('collaborative boards, part 2 (PT-05)', () => {
     await call('delete', `/${b}/member-items/${itemId}`, family).expect(204);
   });
 
+  it('"Recent" joins adds made together and names the section, for apps that read it (FR-8)', async () => {
+    await overrides({ ...ON, smc_board_sections: true, mvx_save_v2: true });
+    const b = await withMember('editor');
+    const ids: string[] = [];
+    for (const text of ['Open shelves', 'Brass tap', 'Terrazzo']) {
+      const res = await addAsMember(b, { kind: 'note', note_text: text }, family).expect(201);
+      ids.push((res.body as { item: { id: string } }).item.id);
+    }
+    const read = async (feature?: string) => {
+      const req = call('get', `/${b}/activity`);
+      if (feature) void req.set('x-tatva-client-features', feature);
+      return BoardActivity.parse((await req.expect(200)).body).data.filter(
+        (a) => a.kind === 'items_added',
+      );
+    };
+    expect((await read('board_activity')).map((a) => [a.count, a.section_name, a.ideas])).toEqual([
+      [3, null, false],
+    ]);
+    for (const item_id of ids.slice(0, 2))
+      await call('post', `/${b}/sections/file-item`, family)
+        .send({ item_id, room_type: 'kitchen' })
+        .expect(200);
+    expect((await read('board_activity')).map((a) => [a.count, a.section_name])).toEqual([
+      [1, null],
+      [2, 'Kitchen'],
+    ]);
+    // An installed app parses a line strictly: it meets no new key.
+    for (const a of await read()) expect(Object.keys(a)).not.toContain('section_name');
+    // The line follows a new name, and keeps the last one when the section goes.
+    const [s] = await h.db.sql<
+      { id: string }[]
+    >`SELECT id FROM board_sections WHERE board_id = ${b}`;
+    await call('patch', `/${b}/sections/${s!.id}`).send({ name: 'Wet kitchen' }).expect(200);
+    expect((await read('board_activity'))[1]!.section_name).toBe('Wet kitchen');
+    await call('delete', `/${b}/sections/${s!.id}`).expect(200);
+    expect((await read('board_activity'))[1]!.section_name).toBe('Kitchen');
+  });
+
   it('a viewer or commenter reads 403 on a write; a stranger 404', async () => {
     const b = await withMember('viewer');
     await addAsMember(b, { kind: 'note', note_text: 'Hello' }, family).expect(403);

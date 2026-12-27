@@ -24,6 +24,13 @@ export const CONSULT_COPY = {
   noLocality: 'Not chosen',
   pincode: 'Pincode (optional)',
   fromProject: 'From your project',
+  fromNotes: (used: number, total: number) =>
+    used < total
+      ? `The first ${used} of your ${total} moodboard notes fit here. Change anything before you send.`
+      : 'From your moodboard notes. Change anything before you send.',
+  notesUse: 'Use my moodboard notes instead',
+  notesFailed: 'Your moodboard notes did not load.',
+  notesRetry: 'Load the notes again',
   prefilled: 'What your project already knows is filled in. Change anything you like.',
   mode: 'How would you like to meet',
   times: 'Times that suit you (up to three, optional)',

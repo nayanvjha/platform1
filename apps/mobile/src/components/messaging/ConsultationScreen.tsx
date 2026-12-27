@@ -1,6 +1,7 @@
 import {
   ASK_CONCEPT_COPY,
   CONSULTATION_CONCEPTS_MAX,
+  CONSULTATION_MESSAGE_MAX,
   ProfessionalProfile,
   withConceptNote,
   type ConsultationWindow,
@@ -9,10 +10,11 @@ import {
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { containsPhoneNumber, IdempotencyKeys } from '@tatva/core';
+import { containsPhoneNumber, IdempotencyKeys, notesAsMessage } from '@tatva/core';
 import { useAskConcept } from '@/lib/ask-concept';
 import { useAuth } from '@/lib/auth';
-import { useFeatures } from '@/lib/features';
+import { commentsApi } from '@/lib/canvas/comments';
+import { featureState, useFeatures } from '@/lib/features';
 import { discoverHref } from '@/lib/nav-v3';
 import { discoveryApi, useLocalities, usePublicRead } from '@/lib/discovery';
 import {
@@ -74,6 +76,7 @@ import { ProjectShareSheet, WillSeeBox } from './ProjectShareSheet';
 const keys = new IdempotencyKeys();
 /** Past this the form opens without the project's answers, and they fill in when they come. */
 const PROJECT_WAIT_MS = 1500;
+const MESSAGE_MAX = CONSULTATION_MESSAGE_MAX;
 
 /**
  * HZ-09 SCR-55: the consultation request. Room, size, budget, timeline, pincode, how to meet, up to
@@ -92,11 +95,14 @@ export function ConsultationScreen({
   slug,
   projectId,
   conceptId,
+  notesFrom,
 }: {
   slug: string;
   projectId?: string;
   /** AI-12 FR-9: the Tatva AI picture "Ask a professional" was pressed on. */
   conceptId?: string;
+  /** The moodboard whose notes start the message (MB-07 FR-6). Only the words go with it. */
+  notesFrom?: string;
 }) {
   const features = useFeatures();
   const on = consultationOn(features);
@@ -117,6 +123,8 @@ export function ConsultationScreen({
   /** Fields answered here, an emptied one included: the project never fills them again. */
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const [restored, setRestored] = useState(false);
+  /** The unsent answers have been looked for, and are in the form if there were any. */
+  const [draftRead, setDraftRead] = useState(false);
   const touched = useRef(false);
   const [day, setDay] = useState<string | null>(null);
   const [part, setPart] = useState<string | null>('morning');
@@ -154,14 +162,46 @@ export function ConsultationScreen({
   useEffect(() => {
     let live = true;
     void consultationDrafts.read(slug).then((d) => {
-      if (!live || !d || touched.current) return;
-      setForm(noted.current ? { ...d, message: withConceptNote(d.message, true) } : d);
-      setRestored(true);
+      if (!live) return;
+      if (d && !touched.current) {
+        setForm(noted.current ? { ...d, message: withConceptNote(d.message, true) } : d);
+        setRestored(true);
+      }
+      setDraftRead(true);
     });
     return () => {
       live = false;
     };
   }, [slug, account]);
+  // MB-07 FR-6: the notes of the moodboard this was opened from. They fill an empty message; a
+  // message that is already there is the member's, so the notes only offer to take its place.
+  const [notes, setNotes] = useState<ReturnType<typeof notesAsMessage> | 'failed' | null>(null);
+  const [notesTry, setNotesTry] = useState(0);
+  useEffect(() => {
+    if (!on || !account || !notesFrom || !draftRead) return;
+    let live = true;
+    commentsApi.notes(notesFrom).then(
+      (r) => {
+        if (!live) return;
+        const got = notesAsMessage(
+          r.lines.map((l) => l.line),
+          MESSAGE_MAX,
+        );
+        setNotes(got);
+        setForm((was) => {
+          if (was.message.trim() || !got.text) return was;
+          const now = { ...was, message: got.text };
+          consultationDrafts.write(slug, now);
+          return now;
+        });
+      },
+      () => live && setNotes('failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [on, account, notesFrom, draftRead, notesTry, slug]);
+  const fromNotes = notes && notes !== 'failed' && notes.text ? notes : null;
   const set = (next: Partial<ConsultationDraft>) => {
     touched.current = true;
     setAnswered((was) => new Set([...was, ...Object.keys(next)]));
@@ -509,10 +549,14 @@ export function ConsultationScreen({
               </View>
               <TextField
                 label={C.message}
-                helper={C.messageHelper}
+                helper={
+                  fromNotes && message === fromNotes.text
+                    ? `${C.fromNotes(fromNotes.used, fromNotes.total)} ${C.messageHelper}`
+                    : C.messageHelper
+                }
                 value={message}
                 onChangeText={(v) => set({ message: v })}
-                maxLength={500}
+                maxLength={MESSAGE_MAX}
                 showCounter
                 multiline
                 optional
@@ -553,6 +597,32 @@ export function ConsultationScreen({
                 <Text variant="small" tone="secondary">
                   {ASK_CONCEPT_COPY.noProject}
                 </Text>
+              ) : null}
+              {notes === 'failed' ? (
+                <View style={styles.times}>
+                  <Text variant="small">{C.notesFailed}</Text>
+                  <Button
+                    label={C.notesRetry}
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => {
+                      setNotes(null);
+                      setNotesTry((n) => n + 1);
+                    }}
+                  />
+                </View>
+              ) : fromNotes && message !== fromNotes.text ? (
+                <View style={styles.times}>
+                  {restored ? <Text variant="small">{C.notesKept}</Text> : null}
+                  <Button
+                    label={C.notesUse}
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => set({ message: fromNotes.text })}
+                  />
+                </View>
               ) : null}
               {shareOn ? (
                 <ProjectShareBlock

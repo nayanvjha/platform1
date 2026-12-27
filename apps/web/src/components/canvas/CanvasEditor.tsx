@@ -75,6 +75,7 @@ import {
   shouldOffer,
   type PendingRecord,
 } from './pending-store';
+import { productIdOf, ProductSheet } from './ProductSheet';
 import { SelectionBar } from './SelectionBar';
 import { ShareDialog } from './ShareDialog';
 import { VersionsPanel } from './VersionsPanel';
@@ -249,6 +250,8 @@ export interface CanvasFeatures {
   redesign?: boolean;
   /** MB-06 (`features.mvx_moodboard_products`): the list of real products on the moodboard. */
   products?: boolean;
+  /** MB-07 FR-6 with HZ-08 and HZ-09: the notes can start an enquiry to a saved professional. */
+  enquiry?: boolean;
   /** MB-05 (`features.mvx_moodboard_palette`): palettes, finishes and recolour. */
   palette?: boolean;
   /** MB-08 (`features.mvx_moodboard_assist`): "Suggest with Tatva AI". */
@@ -320,6 +323,8 @@ export function CanvasEditor({
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
   /** MB-07: the item a note is being written for. */
   const [noting, setNoting] = useState<string | null>(null);
+  /** MB-06 FR-2: the product whose sheet is open, while it is the one selected. */
+  const [productAt, setProductAt] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
     'export' | 'share' | 'list' | 'notes' | 'palette' | 'assist' | null
   >(null);
@@ -1328,6 +1333,11 @@ export function CanvasEditor({
               : [hit]
             : [],
         );
+        setProductAt(
+          features.products && hit && !shift && productIdOf(docRef.current!.scene.get(hit))
+            ? hit
+            : null,
+        );
         if (hit) {
           const el = docRef.current!.scene.get(hit)!;
           const said = declaredLabel(el, declared.current);
@@ -1420,7 +1430,7 @@ export function CanvasEditor({
       const box = host.current?.getBoundingClientRect();
       setMenu({ x: ev.evt.clientX - (box?.left ?? 0), y: ev.evt.clientY - (box?.top ?? 0), ids });
     });
-  }, [doc, tool, canEdit, canComment, apply, selected, stageReady]);
+  }, [doc, tool, canEdit, canComment, apply, selected, stageReady, features.products]);
 
   const zoomTo = useCallback(
     (to: 'in' | 'out' | 'fit' | 'selection' | '100') => {
@@ -2592,6 +2602,21 @@ export function CanvasEditor({
               }}
             />
           ) : null}
+          {only && only.id === productAt && productIdOf(only) && !cropping && !present ? (
+            <ProductSheet
+              key={only.id}
+              element={only}
+              onApply={
+                canEdit && !only.locked
+                  ? (props) => apply([{ op: 'update', id: only.id, fields: { props } }])
+                  : undefined
+              }
+              onClose={() => {
+                setProductAt(null);
+                stageBox.current?.focus();
+              }}
+            />
+          ) : null}
           {cropping && cropEl ? (
             <CropOverlay
               key={cropping.id}
@@ -2764,23 +2789,21 @@ export function CanvasEditor({
         <MoodboardListDialog
           docId={id}
           onClose={closeDialog}
-          onSize={
-            canEdit
-              ? (el, variant_id, size_line) => {
-                  const props = { ...doc?.scene.get(el)?.props, variant_id };
-                  apply([
-                    {
-                      op: 'update',
-                      id: el,
-                      fields: { props: size_line ? { ...props, size_line } : props },
-                    },
-                  ]);
-                }
-              : undefined
-          }
+          canEdit={canEdit}
+          onOpen={(el) => {
+            setDialog(null);
+            setSelected([el]);
+            setProductAt(el);
+          }}
         />
       ) : null}
-      {dialog === 'notes' ? <NotesDialog docId={id} onClose={closeDialog} /> : null}
+      {dialog === 'notes' ? (
+        <NotesDialog
+          docId={id}
+          askFor={features.enquiry ? (meta?.project_id ?? null) : null}
+          onClose={closeDialog}
+        />
+      ) : null}
       {dialog === 'share' ? (
         <ShareDialog
           docId={id}

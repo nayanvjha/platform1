@@ -123,7 +123,14 @@ export const BoardActivity = z
           /** The member it was about, for member lines; null otherwise. */
           subject_name: z.string().nullable(),
           role: BoardMemberRole.nullable(),
+          /** Adds made one after another by one person are one line, so this may be more than 1. */
           count: z.number().int().min(1).nullable(),
+          /**
+           * The section the items went to ("Asha added 3 ideas to Kitchen"), and whether they are all
+           * ideas. Only for a client that sent `CLIENT_FEATURE.boardActivity`.
+           */
+          section_name: z.string().nullable().optional(),
+          ideas: z.boolean().optional(),
           created_at: z.iso.datetime({ offset: false }),
         })
         .strict(),

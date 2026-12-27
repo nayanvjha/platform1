@@ -25,6 +25,7 @@ import { BOARDS } from './copy';
 import { SuspendedBoardsNotice } from './BoardNotices';
 import { openCanvasOn } from './CanvasSegments';
 import { DeleteBoardDialog } from './DeleteBoardDialog';
+import { SavedEmpty } from '../saved/SavedEmpty';
 import { useSavedToProject } from '../saved/useSavedToProject';
 import { useScreenViewed } from '@/lib/analytics';
 import examplePhoto from '../../../assets/boards/example-real-work.jpg';
@@ -66,11 +67,14 @@ export function MyBoards({
   onBrowseIdeas,
   openId,
   onOpen = (id) => router.push(`/boards/${id}`),
+  savedSpace = false,
 }: {
   onBrowseIdeas?: () => void;
   /** SMC-06: the board open beside this list, on a tablet. */
   openId?: string | null;
   onOpen?: (id: string) => void;
+  /** UX-06: this list is the Boards part of Saved, so an empty one offers Saved's ways to begin. */
+  savedSpace?: boolean;
 } = {}) {
   useScreenViewed('B-01');
   const { state } = useAuth();
@@ -194,25 +198,32 @@ export function MyBoards({
       <View style={styles.hero}>
         {suspended}
         <SharedBoardsEntry />
-        <Text variant="eyebrow" tone="tertiary">
-          {COPY['B01.empty.eyebrow']}
-        </Text>
-        <Text variant="title1" accessibilityRole="header">
-          {COPY['B01.empty.title']}
-        </Text>
-        <Text variant="body" tone="secondary">
-          {COPY['B01.empty.body']}
-        </Text>
+        {savedSpace ? (
+          <SavedEmpty kind="all" />
+        ) : (
+          <>
+            <Text variant="eyebrow" tone="tertiary">
+              {COPY['B01.empty.eyebrow']}
+            </Text>
+            <Text variant="title1" accessibilityRole="header">
+              {COPY['B01.empty.title']}
+            </Text>
+            <Text variant="body" tone="secondary">
+              {COPY['B01.empty.body']}
+            </Text>
+          </>
+        )}
         {readOnly ? null : (
           <Button
             label={COPY['B01.empty.create']}
+            variant={savedSpace ? 'tertiary' : undefined}
             onPress={create}
             disabled={createReason !== null}
             reason={createReason ?? undefined}
           />
         )}
         {browse}
-        <ExampleTiles />
+        {savedSpace ? null : <ExampleTiles />}
       </View>
     );
   }

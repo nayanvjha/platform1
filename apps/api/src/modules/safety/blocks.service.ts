@@ -22,7 +22,13 @@ import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { commentAuthor, otherInQuestion, otherParticipant, visibleTo } from './visibility';
+import {
+  canvasCommentAuthor,
+  commentAuthor,
+  otherInQuestion,
+  otherParticipant,
+  visibleTo,
+} from './visibility';
 
 const DAY_MS = 86_400_000;
 const PAGE = 20;
@@ -106,7 +112,9 @@ export class BlocksService {
             ? otherInQuestion(me, body.question_id)
             : body.board_comment_id
               ? commentAuthor(me, body.board_comment_id)
-              : sql`SELECT id AS user_id FROM users WHERE id = ${body.user_id!}`,
+              : body.canvas_comment_id
+                ? canvasCommentAuthor(me, body.canvas_comment_id, null)
+                : sql`SELECT id AS user_id FROM users WHERE id = ${body.user_id!}`,
     )) as unknown as { user_id: string }[];
     if (!rows[0]) throw new ApiError('NOT_FOUND');
     return rows[0].user_id;
@@ -149,10 +157,13 @@ export class BlocksService {
     return this.db.db.transaction(async (tx) => {
       const target = await this.targetUser(tx, me, body);
       if (target === me) throw new ApiError('SELF_TARGET');
-      const [visible] = (await tx.execute(
-        sql`SELECT ${visibleTo(me, sql`${target}::uuid`)} AS ok`,
-      )) as unknown as { ok: boolean }[];
-      if (!visible?.ok) throw new ApiError('NOT_FOUND');
+      // MB-07: whoever can read a moodboard comment may block its writer; `targetUser` checked that.
+      if (!body.canvas_comment_id) {
+        const [visible] = (await tx.execute(
+          sql`SELECT ${visibleTo(me, sql`${target}::uuid`)} AS ok`,
+        )) as unknown as { ok: boolean }[];
+        if (!visible?.ok) throw new ApiError('NOT_FOUND');
+      }
       const [existing] = (await tx.execute(sql`
         SELECT 1 FROM blocks WHERE blocker_user_id = ${me} AND blocked_user_id = ${target}`)) as unknown[];
       if (existing) throw new ApiError('BLOCK_EXISTS');

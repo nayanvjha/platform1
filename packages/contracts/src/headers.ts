@@ -120,6 +120,13 @@ export const CLIENT_FEATURE = {
   selectionFacts: 'selection_facts',
   /** AI-12: a shared or received room design may carry `style`. Pages from before it parse strictly. */
   conceptStyle: 'concept_style',
+  /**
+   * PT-04 FR-2: a board item's likes may say `lighting`, `storage` and `whole_look`. Older builds
+   * parse the reasons as a closed list, so they are sent only the first five.
+   */
+  likeAspects: 'like_aspects',
+  /** PT-05 FR-8: a board's activity line may carry `section_name` and `ideas`. Same reason. */
+  boardActivity: 'board_activity',
 } as const;
 
 export const API_PREFIX = '/api/v1';

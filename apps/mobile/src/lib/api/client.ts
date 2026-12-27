@@ -48,6 +48,8 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.aiReferences,
   CLIENT_FEATURE.selectionFacts,
   CLIENT_FEATURE.conceptStyle,
+  CLIENT_FEATURE.likeAspects,
+  CLIENT_FEATURE.boardActivity,
 ].join(',');
 
 /**

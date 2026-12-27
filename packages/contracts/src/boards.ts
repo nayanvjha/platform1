@@ -241,16 +241,46 @@ export type AddBoardItemResult = z.infer<typeof AddBoardItemResult>;
  * Design parity P1.3 (screens 036-037): "What do you like about it?", the reasons a member saved an
  * item. Stored on the board item (0141) and read through `GET /boards/{id}/likes`.
  */
-export const BOARD_LIKED_ASPECTS = ['colour', 'layout', 'material', 'furniture', 'mood'] as const;
+export const BOARD_LIKED_ASPECTS_FIRST = [
+  'colour',
+  'layout',
+  'material',
+  'furniture',
+  'mood',
+] as const;
+/**
+ * PT-04 FR-2 (0408) added the last three. They are answered only to a client that sent
+ * `CLIENT_FEATURE.likeAspects`; the first five are what every installed build reads.
+ */
+export const BOARD_LIKED_ASPECTS = [
+  ...BOARD_LIKED_ASPECTS_FIRST,
+  'lighting',
+  'storage',
+  'whole_look',
+] as const;
 export const BoardLikedAspect = z.enum(BOARD_LIKED_ASPECTS);
 export type BoardLikedAspect = z.infer<typeof BoardLikedAspect>;
+/** The chips a save offers, in order. `furniture` and `mood` stay readable where already chosen. */
+export const BOARD_LIKE_CHIPS = [
+  'colour',
+  'layout',
+  'material',
+  'lighting',
+  'storage',
+  'whole_look',
+] as const satisfies readonly BoardLikedAspect[];
 
 /** The likes of one board's items; items with none are not listed (as `BoardExtras.notes`). */
 export const BoardLikes = z
   .object({
     board_id: id,
     likes: z.array(
-      z.object({ item_id: id, aspects: z.array(BoardLikedAspect).min(1).max(5) }).strict(),
+      z
+        .object({
+          item_id: id,
+          aspects: z.array(BoardLikedAspect).min(1).max(BOARD_LIKED_ASPECTS.length),
+        })
+        .strict(),
     ),
   })
   .strict();
@@ -271,7 +301,7 @@ export const UpdateBoardItem = z
      * Design parity P1.3: the whole set of reasons, replacing the last one; an empty array clears
      * it. Duplicates are dropped by the server. Read through `GET /boards/{id}/likes`.
      */
-    liked_aspects: z.array(BoardLikedAspect).max(5).optional(),
+    liked_aspects: z.array(BoardLikedAspect).max(BOARD_LIKED_ASPECTS.length).optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: 'nothing to change', path: ['(root)'] });
@@ -304,12 +334,24 @@ export type Share = z.infer<typeof Share>;
 export const ShareList = z.object({ data: z.array(Share) }).strict();
 export type ShareList = z.infer<typeof ShareList>;
 
-export const SaveSuggestionQuery = z.object({ room_type: RoomType.optional() }).strict();
+export const SaveSuggestionQuery = z
+  .object({
+    room_type: RoomType.optional(),
+    /** PT-04 FR-1: the project the member is working on; one of its boards is suggested first. */
+    project_id: id.optional(),
+  })
+  .strict();
 export type SaveSuggestionQuery = z.infer<typeof SaveSuggestionQuery>;
 
-/** C-04 one tap: same-room board, else the last used, else none (D-MB3-04). */
+/**
+ * C-04 one tap: same-room board, else the last used, else none (D-MB3-04). `project` answers only a
+ * request that named a `project_id`, so a build that does not know the word never reads it.
+ */
 export const SaveSuggestion = z
-  .object({ board_id: id.nullable(), reason: z.enum(['same_room', 'last_used', 'none']) })
+  .object({
+    board_id: id.nullable(),
+    reason: z.enum(['project', 'same_room', 'last_used', 'none']),
+  })
   .strict();
 export type SaveSuggestion = z.infer<typeof SaveSuggestion>;
 

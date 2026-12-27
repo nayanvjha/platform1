@@ -4,6 +4,7 @@ import type * as ReactModule from 'react';
 import type * as RN from 'react-native';
 import { Image, Share, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import PreviewAsClient from '@/app/pro/preview-as-client';
 import ProfileScreen from '@/app/professionals/[slug]/index';
 import ProjectAtWebPathRoute from '@/app/professionals/[slug]/work/[projectId]';
 import ProjectByIdRoute from '@/app/projects/[id]';
@@ -11,6 +12,7 @@ import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { flushEvents, resetAnalytics } from '@/lib/analytics';
 import { peekCard, resetDiscoveryCache } from '@/lib/discovery';
+import { resetFeatures } from '@/lib/features';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { routeFor } from '@/lib/routing';
 import { isReturnPath, signInFlow } from '@/lib/sign-in-flow';
@@ -1053,5 +1055,169 @@ describe('Hindi (P3.1, screen 119)', () => {
     show(<ProfileScreen />);
     await flush();
     expect(screen.getByText('Kavya ने अभी कोई प्रोजेक्ट प्रकाशित नहीं किया है।')).toBeTruthy();
+  });
+});
+
+describe('HZ-07 FR-3: the sticky bar carries all three actions', () => {
+  const NEVER = 'Tatva never shares phone numbers. Message Kavya here to start.';
+  const withFlags = (...on: string[]) => {
+    resetFeatures();
+    const before = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) => {
+      if (path === '/app/features')
+        return Promise.resolve({
+          flags: Object.fromEntries(on.map((k) => [k, { state: 'on', missing: [] }])),
+        });
+      if (path === '/me/projects') return Promise.resolve({ data: [] });
+      if (path === '/me/saved-professionals') return Promise.resolve({ entries: [] });
+      return before(path, opts);
+    });
+  };
+  afterEach(() => resetFeatures());
+
+  it('leads with the consultation, with Message and the shortlist beside it', async () => {
+    withFlags('mvx_consultation', 'mvx_shortlist');
+    show(<ProfileScreen />);
+    await flush();
+    const bar = within(screen.getByTestId('contact-bar'));
+    expect(bar.getAllByRole('button').map((b) => b.props.accessibilityLabel as string)).toEqual([
+      'Request a consultation',
+      'Message Kavya',
+      'Add to shortlist',
+    ]);
+    // Once each on the page, and the caption stands in the page instead of the bar.
+    expect(screen.getAllByText('Request a consultation')).toHaveLength(1);
+    expect(screen.getAllByText('Add to shortlist')).toHaveLength(1);
+    expect(bar.queryByText(NEVER)).toBeNull();
+    expect(screen.getByText(NEVER)).toBeTruthy();
+    await press('Request a consultation');
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/messages/consultation/[slug]',
+      params: { slug: 'kavya-rao' },
+    });
+  });
+
+  it('a guest who adds to the shortlist signs in and comes back to this profile', async () => {
+    withFlags('mvx_consultation', 'mvx_shortlist');
+    mockAuth.state = { kind: 'signed_out' };
+    show(<ProfileScreen />);
+    await flush();
+    await press('Add to shortlist');
+    expect(mockPush).toHaveBeenCalledWith('/sign-in');
+    expect(signInFlow.get().returnTo).toBe('/professionals/kavya-rao');
+  });
+
+  it('keeps Message, and no consultation, while contact is not possible', async () => {
+    withFlags('mvx_consultation', 'mvx_shortlist');
+    onProfile = () => ({
+      ...PROFILE,
+      viewer: { ...VIEWER, can_contact: false, contact_disabled_reason: 'blocked' },
+    });
+    show(<ProfileScreen />);
+    await flush();
+    const bar = within(screen.getByTestId('contact-bar'));
+    expect(bar.queryByText('Request a consultation')).toBeNull();
+    expect(bar.getByRole('button', { name: 'Message Kavya' })).toBeDisabled();
+    expect(bar.getByText('Add to shortlist')).toBeTruthy();
+  });
+
+  it('draws no bar on your own profile', async () => {
+    withFlags('mvx_consultation', 'mvx_shortlist');
+    onProfile = () => ({ ...PROFILE, viewer: { ...VIEWER, is_self: true } });
+    show(<ProfileScreen />);
+    await flush();
+    expect(screen.queryByTestId('contact-bar')).toBeNull();
+    expect(screen.queryByText('Add to shortlist')).toBeNull();
+  });
+});
+
+describe('HZ-02 FR-4: Preview as client draws the page clients see', () => {
+  const FACTS = {
+    page: {
+      budget_bands: ['5_to_15l'],
+      languages: ['en'],
+      styles: [],
+      pincodes: [],
+      travel_limit_km: null,
+      remote_ok: false,
+    },
+    claims: null,
+    extras: {
+      logo: null,
+      qualifications: [],
+      rates: [
+        {
+          basis: 'per_day',
+          amount_min_paise: 250000,
+          amount_max_paise: null,
+          note: null,
+        },
+      ],
+    },
+  };
+  const preview = (verified: boolean, facts: () => Promise<unknown>) => {
+    resetFeatures();
+    asPro(['professional']);
+    mockRequest.mockImplementation((path) => {
+      if (path === '/app/features')
+        return Promise.resolve({
+          flags: {
+            mvx_pro_completeness: { state: 'on', missing: [] },
+            mvx_profile_v2: { state: 'on', missing: [] },
+          },
+        });
+      if (path === '/professionals/me/preview')
+        return Promise.resolve({
+          preview_of: 'profile',
+          banner: 'Only you can see this preview',
+          profile: verified
+            ? PROFILE
+            : {
+                ...PROFILE,
+                verification: {
+                  ...PROFILE.verification,
+                  verified_at: null,
+                  checked_doc_types: [],
+                  checks: [],
+                },
+              },
+        });
+      if (path === '/professionals/me/preview/facts') return facts();
+      return Promise.reject(new ApiError('NOT_FOUND', 404, 'r'));
+    });
+  };
+  afterEach(() => resetFeatures());
+
+  it('an owner not verified yet sees the whole page, with nothing to press that contacts them', async () => {
+    preview(false, () => Promise.resolve(FACTS));
+    show(<PreviewAsClient />);
+    await flush();
+    await flush();
+    const page = within(screen.getByTestId('preview-profile'));
+    expect(screen.getByText('Only you can see this preview')).toBeTruthy();
+    expect(page.getByText('Rao Design Studio')).toBeTruthy();
+    expect(page.getByText(/Not verified yet\./)).toBeTruthy();
+    expect(page.getByTestId('profile-page-facts')).toBeTruthy();
+    expect(page.getByText('Rs 2,500 per day')).toBeTruthy();
+    expect(page.getByText('Wardrobes')).toBeTruthy();
+    expect(page.getByLabelText(/^Project 1/)).toBeTruthy();
+    expect(screen.queryByTestId('contact-bar')).toBeNull();
+    expect(screen.queryByText(/^Message /)).toBeNull();
+  });
+
+  it('keeps the page when only its facts fail, and reads them again', async () => {
+    let ok = false;
+    preview(true, () =>
+      ok ? Promise.resolve(FACTS) : Promise.reject(new NetworkError('r', false)),
+    );
+    show(<PreviewAsClient />);
+    await flush();
+    await flush();
+    const page = within(screen.getByTestId('preview-profile'));
+    expect(page.getByText('Rao Design Studio')).toBeTruthy();
+    expect(page.queryByText('Rs 2,500 per day')).toBeNull();
+    ok = true;
+    await press('Try again');
+    expect(page.getByText('Rs 2,500 per day')).toBeTruthy();
   });
 });

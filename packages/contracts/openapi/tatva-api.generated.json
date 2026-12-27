@@ -18739,6 +18739,7 @@
                     "photo_question",
                     "photo_answer",
                     "board_comment",
+                    "canvas_comment",
                     "publication",
                     "file"
                   ]
@@ -18896,6 +18897,7 @@
               "photo_question",
               "photo_answer",
               "board_comment",
+              "canvas_comment",
               "publication",
               "file"
             ]
@@ -19127,6 +19129,7 @@
                         "photo_question",
                         "photo_answer",
                         "board_comment",
+                        "canvas_comment",
                         "publication"
                       ]
                     },
@@ -21443,6 +21446,7 @@
           "reason": {
             "type": "string",
             "enum": [
+              "project",
               "same_room",
               "last_used",
               "none"
@@ -21485,6 +21489,635 @@
         },
         "required": [
           "portfolio_image_ids"
+        ],
+        "additionalProperties": false
+      },
+      "SavedItems": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "idea",
+                    "library_design",
+                    "product"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "unavailable"
+                  ]
+                },
+                "idea": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "portfolio_image_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "project_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "professional": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "slug": {
+                          "type": "string"
+                        },
+                        "display_name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slug",
+                        "display_name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "url": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "url",
+                        "width",
+                        "height",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "portfolio_image_id",
+                    "project_id",
+                    "professional",
+                    "image"
+                  ],
+                  "additionalProperties": false
+                },
+                "design": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 80
+                    },
+                    "summary": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 280
+                    },
+                    "category": {
+                      "type": "object",
+                      "properties": {
+                        "slug": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "slug",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "is_seed": {
+                      "type": "boolean"
+                    },
+                    "published_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "label": {
+                      "type": "string",
+                      "enum": [
+                        "licensed",
+                        "product_photo",
+                        "tatva_editorial",
+                        "ai_concept"
+                      ]
+                    },
+                    "source_name": {
+                      "type": "string"
+                    },
+                    "attribution": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "room": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "living",
+                        "bedroom",
+                        "master_bedroom",
+                        "kids_bedroom",
+                        "kitchen",
+                        "dining",
+                        "bathroom",
+                        "balcony",
+                        "study",
+                        "pooja",
+                        "foyer",
+                        "utility",
+                        "other",
+                        null
+                      ]
+                    },
+                    "image": {
+                      "type": "object",
+                      "properties": {
+                        "file_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "display": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "thumb": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "w400": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "w800": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "width": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "placeholder_hash": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "alt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "display",
+                        "thumb",
+                        "w400",
+                        "w800",
+                        "width",
+                        "height",
+                        "placeholder_hash",
+                        "alt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "summary",
+                    "category",
+                    "is_seed",
+                    "published_at",
+                    "label",
+                    "source_name",
+                    "attribution",
+                    "room",
+                    "image"
+                  ],
+                  "additionalProperties": false
+                },
+                "product": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "brand": {
+                      "type": "string"
+                    },
+                    "brand_slug": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60,
+                      "pattern": "^[a-z0-9][a-z0-9-]*$"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "bed",
+                        "wardrobe",
+                        "side_table",
+                        "desk",
+                        "chair",
+                        "dresser",
+                        "bench",
+                        "sofa",
+                        "coffee_table",
+                        "tv_unit",
+                        "rug",
+                        "other",
+                        "cot",
+                        "bookshelf",
+                        "console_table",
+                        "dining_set",
+                        "cabinet",
+                        "kitchen_base",
+                        "appliance",
+                        "pooja_unit",
+                        "shoe_rack",
+                        "dining_table",
+                        "dining_chair",
+                        "kitchen_wall",
+                        "vanity"
+                      ]
+                    },
+                    "styles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 20
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "solid_wood",
+                          "engineered_wood",
+                          "plywood",
+                          "mdf",
+                          "laminate",
+                          "veneer",
+                          "cane_rattan",
+                          "bamboo",
+                          "metal",
+                          "glass",
+                          "marble",
+                          "stone",
+                          "ceramic",
+                          "fabric",
+                          "leather",
+                          "faux_leather",
+                          "jute",
+                          "cotton",
+                          "wool",
+                          "plastic"
+                        ]
+                      },
+                      "maxItems": 12
+                    },
+                    "colours": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "white",
+                          "off_white",
+                          "cream",
+                          "beige",
+                          "grey",
+                          "black",
+                          "brown",
+                          "natural_wood",
+                          "walnut",
+                          "teak",
+                          "red",
+                          "orange",
+                          "yellow",
+                          "green",
+                          "olive",
+                          "blue",
+                          "navy",
+                          "pink",
+                          "gold",
+                          "silver",
+                          "multicolour"
+                        ]
+                      },
+                      "maxItems": 12
+                    },
+                    "cover": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "image": {
+                          "type": "object",
+                          "properties": {
+                            "file_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "url": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "width": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "height": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "exclusiveMinimum": 0
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "file_id",
+                            "url",
+                            "width",
+                            "height",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "credit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "image",
+                        "credit"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "data_state": {
+                      "type": "string",
+                      "enum": [
+                        "verified",
+                        "indicative",
+                        "unverified",
+                        "unavailable",
+                        "discontinued"
+                      ]
+                    },
+                    "size": {
+                      "type": "object",
+                      "properties": {
+                        "min_width_mm": {
+                          "type": "integer"
+                        },
+                        "max_width_mm": {
+                          "type": "integer"
+                        },
+                        "min_depth_mm": {
+                          "type": "integer"
+                        },
+                        "max_depth_mm": {
+                          "type": "integer"
+                        },
+                        "min_height_mm": {
+                          "type": "integer"
+                        },
+                        "max_height_mm": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "min_width_mm",
+                        "max_width_mm",
+                        "min_depth_mm",
+                        "max_depth_mm",
+                        "min_height_mm",
+                        "max_height_mm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "size_count": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "brand",
+                    "brand_slug",
+                    "category",
+                    "styles",
+                    "materials",
+                    "colours",
+                    "cover",
+                    "data_state",
+                    "size",
+                    "size_count"
+                  ],
+                  "additionalProperties": false
+                },
+                "snapshot": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "professional_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 80
+                    },
+                    "placeholder_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "w": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "h": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "professional_name",
+                    "placeholder_hash",
+                    "w",
+                    "h"
+                  ],
+                  "additionalProperties": false
+                },
+                "board": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 60
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "board_count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "saved_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "state",
+                "idea",
+                "design",
+                "product",
+                "snapshot",
+                "board",
+                "board_count",
+                "saved_at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
         ],
         "additionalProperties": false
       },
@@ -23352,11 +23985,14 @@
                       "layout",
                       "material",
                       "furniture",
-                      "mood"
+                      "mood",
+                      "lighting",
+                      "storage",
+                      "whole_look"
                     ]
                   },
                   "minItems": 1,
-                  "maxItems": 5
+                  "maxItems": 8
                 }
               },
               "required": [
@@ -31591,6 +32227,7 @@
                         "photo_question",
                         "photo_answer",
                         "board_comment",
+                        "canvas_comment",
                         "publication"
                       ]
                     },
@@ -32638,6 +33275,46 @@
                   "type",
                   "comment_id",
                   "board_id",
+                  "body",
+                  "removed",
+                  "held"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "canvas_comment"
+                    ]
+                  },
+                  "comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "document_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "body": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "removed": {
+                    "type": "boolean"
+                  },
+                  "held": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "comment_id",
+                  "document_id",
                   "body",
                   "removed",
                   "held"
@@ -34744,6 +35421,348 @@
           "pincodes",
           "travel_limit_km",
           "remote_ok"
+        ],
+        "additionalProperties": false
+      },
+      "ProfessionalPreviewFacts": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "budget_bands": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "under_5l",
+                    "5_to_15l",
+                    "15_to_40l",
+                    "40l_plus"
+                  ]
+                }
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "en",
+                    "hi",
+                    "mr",
+                    "gu",
+                    "ta",
+                    "te",
+                    "kn",
+                    "ml",
+                    "bn",
+                    "pa"
+                  ]
+                }
+              },
+              "styles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 5
+              },
+              "pincodes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{5}$"
+                },
+                "maxItems": 30
+              },
+              "travel_limit_km": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "enum": [
+                      5
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      10
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      25
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      50
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "remote_ok": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "budget_bands",
+              "languages",
+              "styles",
+              "pincodes",
+              "travel_limit_km",
+              "remote_ok"
+            ],
+            "additionalProperties": false
+          },
+          "claims": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "verified": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "coa",
+                        "gstin",
+                        "qualification",
+                        "experience_years",
+                        "award"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "decided_on": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "label",
+                    "decided_on"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "self_declared": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "coa",
+                        "gstin",
+                        "qualification",
+                        "experience_years",
+                        "award"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "decided_on": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "label",
+                    "decided_on"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "verified",
+              "self_declared"
+            ],
+            "additionalProperties": false
+          },
+          "extras": {
+            "type": "object",
+            "properties": {
+              "logo": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "width": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0
+                  },
+                  "alt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file_id",
+                  "url",
+                  "width",
+                  "height",
+                  "alt"
+                ],
+                "additionalProperties": false
+              },
+              "qualifications": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "degree",
+                        "diploma",
+                        "certificate",
+                        "licence",
+                        "training"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "institution": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "year": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "checked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "title",
+                    "institution",
+                    "year",
+                    "checked"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "rates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "design_fee_sqft",
+                        "per_sqft",
+                        "per_running_ft",
+                        "per_room",
+                        "per_piece",
+                        "per_point",
+                        "per_visit",
+                        "per_hour",
+                        "per_day",
+                        "per_project"
+                      ]
+                    },
+                    "amount_min_paise": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "amount_max_paise": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "basis",
+                    "amount_min_paise",
+                    "amount_max_paise",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "logo",
+              "qualifications",
+              "rates"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "page",
+          "claims",
+          "extras"
         ],
         "additionalProperties": false
       },
@@ -104705,6 +105724,10 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "canvas_comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "source_screen_id": {
                     "type": "string",
                     "pattern": "^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR|COL|HP)-\\d{2}$"
@@ -105107,6 +106130,7 @@
                       "photo_question",
                       "photo_answer",
                       "board_comment",
+                      "canvas_comment",
                       "publication"
                     ]
                   },
@@ -105121,6 +106145,10 @@
                   "conversation_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "share_token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{16,64}$"
                   },
                   "reason": {
                     "type": "string",
@@ -106342,6 +107370,7 @@
                 "photo_question",
                 "photo_answer",
                 "board_comment",
+                "canvas_comment",
                 "publication",
                 "file"
               ]
@@ -108422,6 +109451,15 @@
             "required": false,
             "name": "room_type",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "project_id",
+            "in": "query"
           }
         ],
         "responses": {
@@ -108644,6 +109682,127 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SavedIdeas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Signed out",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/boards/saved": {
+      "get": {
+        "operationId": "boardsSaved",
+        "summary": "The ideas or the products on the caller's own boards, across boards (Saved)",
+        "tags": [
+          "Boards"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "idea",
+                "product"
+              ]
+            },
+            "required": true,
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 400
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One line per thing, newest save first",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedItems"
                 }
               }
             }
@@ -109572,10 +110731,13 @@
                         "layout",
                         "material",
                         "furniture",
-                        "mood"
+                        "mood",
+                        "lighting",
+                        "storage",
+                        "whole_look"
                       ]
                     },
-                    "maxItems": 5
+                    "maxItems": 8
                   }
                 },
                 "additionalProperties": false
@@ -113644,6 +114806,15 @@
                               "null"
                             ],
                             "minimum": 1
+                          },
+                          "section_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ideas": {
+                            "type": "boolean"
                           },
                           "created_at": {
                             "type": "string",
@@ -125647,6 +126818,7 @@
                 "photo_question",
                 "photo_answer",
                 "board_comment",
+                "canvas_comment",
                 "publication"
               ]
             },
@@ -126618,6 +127790,7 @@
                       "photo_question",
                       "photo_answer",
                       "board_comment",
+                      "canvas_comment",
                       "publication"
                     ]
                   },
@@ -129463,6 +130636,94 @@
           },
           "429": {
             "description": "Rate limited (L-14)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/professionals/me/preview/facts": {
+      "get": {
+        "operationId": "getMyPreviewFacts",
+        "summary": "What the caller's own profile page shows beside the profile, for Preview as client",
+        "tags": [
+          "Discovery"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page facts, prices, credentials and claims",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfessionalPreviewFacts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No profile yet, or the switch is off",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
             "headers": {
               "X-Request-Id": {
                 "schema": {

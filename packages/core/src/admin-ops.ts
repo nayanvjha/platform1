@@ -586,6 +586,8 @@ export type ReportTargetType =
   | 'photo_answer'
   /** PT-05: a comment on a shared board. */
   | 'board_comment'
+  /** MB-07: a comment on a moodboard. */
+  | 'canvas_comment'
   /** PT-10: a page a member published (a board or a Tatva AI concept). */
   | 'publication';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
@@ -609,6 +611,7 @@ const HIDEABLE: ReadonlySet<ReportTargetType> = new Set([
   'photo_question',
   'photo_answer',
   'board_comment',
+  'canvas_comment',
   'publication',
 ]);
 

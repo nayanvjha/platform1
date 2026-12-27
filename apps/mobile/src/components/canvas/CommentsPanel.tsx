@@ -10,6 +10,7 @@ import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, FilterChip } from '../Display';
 import { ErrorState, Skeleton } from '../States';
+import { useBlockReport } from '../safety/useBlockReport';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { CanvasSheet } from './CanvasSheet';
@@ -57,6 +58,7 @@ export function CommentsPanel({
   onShowResolved: (on: boolean) => void;
 }) {
   const { seen, unread } = c;
+  const safety = useBlockReport('B-04');
   const close = useCallback(() => {
     // FR-5: what was on the screen has been read once the panel closes.
     if (unread && !offline) seen();
@@ -135,7 +137,28 @@ export function CommentsPanel({
           <Skeleton preset="avatar" />
         </View>
       ) : thread ? (
-        <Thread t={thread} canComment={canComment && !offline} onChanged={c.put} />
+        <Thread
+          t={thread}
+          canComment={canComment && !offline}
+          onChanged={c.put}
+          offline={offline}
+          onReport={(cm) =>
+            safety.open({
+              target: {
+                kind: 'board_comment',
+                first: cm.author_name ?? W.former,
+                quote: cm.body ?? '',
+              },
+              report: { target_type: 'canvas_comment', target_id: cm.id },
+              block: { canvas_comment_id: cm.id },
+              // It has left this person's list, and may take its thread with it.
+              onDone: () => {
+                onAt({ on: 'all' });
+                void c.reload();
+              },
+            })
+          }
+        />
       ) : list.length ? (
         <View accessibilityRole="list">
           {list.map((t) => (
@@ -152,6 +175,7 @@ export function CommentsPanel({
           {anyResolved ? W.emptyOpen : canComment ? W.empty : W.emptyViewer}
         </Text>
       )}
+      {safety.sheet}
     </CanvasSheet>
   );
 }
@@ -212,10 +236,14 @@ function Thread({
   t,
   canComment,
   onChanged,
+  offline,
+  onReport,
 }: {
   t: CanvasThread;
   canComment: boolean;
   onChanged: (t: CanvasThread) => void;
+  offline: boolean;
+  onReport: (c: CanvasThread['comments'][number]) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -240,21 +268,37 @@ function Thread({
         </Text>
       ) : null}
       {t.comments.map((cm) => (
-        <View key={cm.id} accessible style={styles.comment}>
-          <Avatar name={cm.author_name ?? W.former} size="md" />
-          <View style={styles.words}>
-            <View style={styles.row}>
-              <Text variant="label" numberOfLines={1} style={styles.grow}>
-                {nameOf(cm)}
-              </Text>
-              <Text variant="caption" tone="secondary">
-                {inboxTime(cm.created_at)}
+        <View key={cm.id}>
+          <View accessible style={styles.comment}>
+            <Avatar name={cm.author_name ?? W.former} size="md" />
+            <View style={styles.words}>
+              <View style={styles.row}>
+                <Text variant="label" numberOfLines={1} style={styles.grow}>
+                  {nameOf(cm)}
+                </Text>
+                <Text variant="caption" tone="secondary">
+                  {inboxTime(cm.created_at)}
+                </Text>
+              </View>
+              <Text variant="body" tone={cm.body ? 'primary' : 'secondary'}>
+                {cm.body ?? W.removedComment}
               </Text>
             </View>
-            <Text variant="body" tone={cm.body ? 'primary' : 'secondary'}>
-              {cm.body ?? W.removedComment}
-            </Text>
           </View>
+          {!cm.mine && cm.author_name && cm.body ? (
+            <View style={styles.row}>
+              <Button
+                size="sm"
+                variant="tertiary"
+                fullWidth={false}
+                label={W.report}
+                accessibilityLabel={W.reportA11y(cm.author_name)}
+                disabled={offline}
+                onPress={() => onReport(cm)}
+                testID={`comment-report-${cm.id}`}
+              />
+            </View>
+          ) : null}
         </View>
       ))}
       {canComment ? (

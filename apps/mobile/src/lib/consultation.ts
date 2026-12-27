@@ -156,6 +156,14 @@ export const CONSULT_COPY = {
   remove: 'Remove',
   message: 'Your message',
   messageHelper: 'Optional. Up to 500 characters. Do not put a phone number here.',
+  fromNotes: (used: number, total: number) =>
+    used < total
+      ? `The first ${used} of your ${total} moodboard notes fit here. Change anything before you send.`
+      : 'From your moodboard notes. Change anything before you send.',
+  notesKept: 'Your message from before is still here.',
+  notesUse: 'Use my moodboard notes instead',
+  notesFailed: 'Your moodboard notes did not load.',
+  notesRetry: 'Load the notes again',
   newToTatva: 'New to Tatva. No reply time yet.',
   sharedNothing: 'Nothing from your project is shared unless you tick it.',
   sharedOff: 'Nothing from your project is shared. Only these answers are sent.',

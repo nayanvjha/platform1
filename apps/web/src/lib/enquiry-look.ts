@@ -9,34 +9,39 @@ import { profilePath } from './seo';
 type Params = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (typeof v === 'string' && v ? v : undefined);
 
-/** `projectId` is the home project the request starts from (a shortlist entry, HZ-09). */
+/** `projectId` is the home project the request starts from (a shortlist entry, HZ-09); `notesFrom` the moodboard. */
 export function enquireHref(
   slug: string,
   look?: EnquiryLookInput | null,
   projectId?: string | null,
   /** AI-12 FR-9: the Tatva AI picture the member asked a professional about. */
   conceptId?: string | null,
+  /** The moodboard whose notes start the message (MB-07 FR-6). */
+  notesFrom?: string | null,
 ): string {
   const q = new URLSearchParams(look ? { look: look.source } : {});
   if (look?.portfolio_image_id) q.set('image', look.portfolio_image_id);
   if (look?.style_ids?.length) q.set('styles', look.style_ids.join(','));
   if (projectId) q.set('project', projectId);
   if (conceptId) q.set('concept', conceptId);
+  if (notesFrom) q.set('notes', notesFrom);
   const query = q.toString();
   return `${profilePath(slug)}/enquire${query ? `?${query}` : ''}`;
 }
 
-/** The home project in an address: an id, or null. */
-export function projectFrom(params: Params): string | null {
-  const read = z.uuid().safeParse(one(params.project));
+const idIn = (v: Params[string]) => {
+  const read = z.uuid().safeParse(one(v));
   return read.success ? read.data : null;
-}
+};
+
+/** The home project in an address: an id, or null. */
+export const projectFrom = (params: Params): string | null => idIn(params.project);
+
+/** The moodboard whose notes start the message (MB-07 FR-6): an id, or null. */
+export const notesFrom = (params: Params): string | null => idIn(params.notes);
 
 /** The Tatva AI picture in an address: an id, or null. The server still checks whose it is. */
-export function conceptFrom(params: Params): string | null {
-  const read = z.uuid().safeParse(one(params.concept));
-  return read.success ? read.data : null;
-}
+export const conceptFrom = (params: Params): string | null => idIn(params.concept);
 
 /** The look in an address, or null when there is none or it names nothing. */
 export function lookFrom(params: Params): EnquiryLookInput | null {

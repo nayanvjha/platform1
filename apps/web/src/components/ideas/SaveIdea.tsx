@@ -2,7 +2,7 @@
 
 import {
   AddBoardItemResult,
-  BOARD_LIKED_ASPECTS,
+  BOARD_LIKE_CHIPS,
   BoardDetail,
   BoardItem,
   BoardList,
@@ -35,11 +35,14 @@ export const SAVE_IDEA_COPY = {
   sectionHint: 'Untick to keep it unsorted.',
   likeTitle: 'What do you like about it?',
   like: {
-    colour: 'Colour',
+    colour: 'Colours',
     layout: 'Layout',
     material: 'Material',
     furniture: 'Furniture',
     mood: 'Mood',
+    lighting: 'Lighting',
+    storage: 'Storage',
+    whole_look: 'Whole look',
   } satisfies Record<BoardLikedAspect, string>,
   note: 'Note',
   noteCount: (n: number, max: number) => `${n} of ${max}`,
@@ -296,7 +299,7 @@ export function SaveIdea({
             <fieldset className={styles.field}>
               <legend className="t-label">{C.likeTitle}</legend>
               <div className={styles.chips}>
-                {BOARD_LIKED_ASPECTS.map((a) => (
+                {BOARD_LIKE_CHIPS.map((a) => (
                   <button
                     key={a}
                     type="button"

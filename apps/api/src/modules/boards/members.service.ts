@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   BOARD_MEMBERS_MAX,
+  CLIENT_FEATURE,
   type AddBoardItem,
   type AddBoardItemResult,
   type BoardAddedBy,
@@ -25,14 +26,18 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { blockedBetween, type Runner } from '../conversations/conversation-views';
 import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { joinAdds, type ActivityRow } from './activity-lines';
 import { BoardAccess, NOT_BLOCKED } from './board-access';
 import { BoardsService } from './boards.service';
 
 const ACTIVITY_SHOWN = 50;
+/** Rows read to make those lines: adds made together are joined into one. */
+const ACTIVITY_READ = 400;
 const SENT: InvitationSent = { status: 'sent' };
 
 /**
@@ -314,7 +319,12 @@ export class BoardMembersService {
     await this.assertOn();
     const result = await this.boards.addItem(actor, boardId, body, key, true);
     if (!result.replayed) {
-      await this.log(this.db, boardId, actor.userId, 'items_added', { count: 1 });
+      // The item and its kind, so the line can later say "3 ideas" and, once filed, its section.
+      await this.log(this.db, boardId, actor.userId, 'items_added', {
+        count: 1,
+        item_id: result.body.item.id,
+        item_kind: body.kind,
+      });
     }
     return result;
   }
@@ -473,7 +483,10 @@ export class BoardMembersService {
     });
   }
 
-  /** GET /boards/{id}/activity: the newest lines, names as members see them. */
+  /**
+   * GET /boards/{id}/activity: the newest lines, names as members see them. Adds made together are
+   * one line, and it names the section they went to by its name now (FR-8).
+   */
   async activity(actor: UserActor, boardId: string): Promise<BoardActivity> {
     await this.assertOn();
     await this.access.accessible(this.db, actor.userId, boardId, 'viewer', true);
@@ -484,14 +497,32 @@ export class BoardMembersService {
              CASE WHEN s.id IS NULL THEN NULL ELSE coalesce(nullif(s.name, ''), 'Tatva member') END
                AS subject_name,
              a.detail->>'role' AS role,
-             (a.detail->>'count')::int AS count,
+             (a.detail->>'count')::int AS count, a.actor_user_id,
+             CASE WHEN a.kind = 'items_added'
+                  THEN coalesce(bs.name, a.detail->>'section_name') END AS section_name,
+             coalesce(a.detail->>'item_kind' IN ('idea', 'library_design'), false) AS ideas,
              to_char(a.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
         FROM board_activity a
         LEFT JOIN users u ON u.id = a.actor_user_id
         LEFT JOIN users s ON s.id = (a.detail->>'user_id')::uuid
+        LEFT JOIN board_sections bs
+          ON bs.board_id = a.board_id AND bs.id = (a.detail->>'section_id')::uuid
        WHERE a.board_id = ${boardId}
        ORDER BY a.created_at DESC, a.id DESC
-       LIMIT ${ACTIVITY_SHOWN}`)) as unknown as BoardActivity['data'];
-    return { board_id: boardId, data: rows.map((r) => ({ ...r, role: r.role ?? null })) };
+       LIMIT ${ACTIVITY_READ}`)) as unknown as ActivityRow[];
+    const named = clientHasFeature(CLIENT_FEATURE.boardActivity);
+    return {
+      board_id: boardId,
+      data: joinAdds(rows, ACTIVITY_SHOWN).map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        actor_name: r.actor_name,
+        subject_name: r.subject_name,
+        role: r.role ?? null,
+        count: r.count,
+        ...(named ? { section_name: r.section_name, ideas: r.ideas } : {}),
+        created_at: r.created_at,
+      })),
+    };
   }
 }

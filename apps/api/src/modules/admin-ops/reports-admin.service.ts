@@ -49,6 +49,7 @@ const RESTORABLE: ReadonlySet<string> = new Set<RestoreTarget>([
   'photo_question',
   'photo_answer',
   'board_comment',
+  'canvas_comment',
   'publication',
 ]);
 const EXCERPT_EACH_SIDE = 5;
@@ -736,6 +737,23 @@ export class ReportsAdminService {
         );
         if (!c) throw new ApiError('NOT_FOUND');
         return { target: { type: 'board_comment', comment_id: r.target_id, ...c } };
+      }
+      case 'canvas_comment': {
+        // MB-07: the words and their state. Never the moodboard, nor who else can open it.
+        const c = await one<{
+          document_id: string;
+          body: string | null;
+          removed: boolean;
+          held: boolean;
+        }>(
+          tx,
+          sql`SELECT t.document_id, c.body, c.deleted_at IS NOT NULL AS removed,
+                     c.hidden_at IS NOT NULL AS held
+                FROM canvas_comments c JOIN canvas_threads t ON t.id = c.thread_id
+               WHERE c.id = ${r.target_id}`,
+        );
+        if (!c) throw new ApiError('NOT_FOUND');
+        return { target: { type: 'canvas_comment', comment_id: r.target_id, ...c } };
       }
       case 'photo_question':
       case 'photo_answer': {

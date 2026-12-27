@@ -37,7 +37,7 @@ import { imagePublicSql, professionalPublicSql } from './visibility';
 import { MIGRATIONS_DIR, migrate, seed, status } from './migrator';
 import { SAMPLE_PHONE_PATTERN } from './sample-content';
 import * as schema from './schema';
-import { createTempDatabase } from './testing/temp-database';
+import { connectAs, createTempDatabase } from './testing/temp-database';
 
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: Temp;
@@ -336,6 +336,10 @@ describe('migrations', () => {
       '0406',
       // PT-08: a Tatva AI concept can be published.
       '0407',
+      // PT-04: a like may be lighting, storage or the whole look.
+      '0408',
+      // MB-07: a comment on a moodboard can be reported and held.
+      '0409',
       // PT-08 FR-8: a published board can be edited, each edit with its own proof.
       '0410',
       '0411',
@@ -3931,8 +3935,9 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
 
   it('appends library_design to the report, moderation and board item enums', async () => {
     // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`,
-    // PT-09 (0399) `photo_question` and `photo_answer`, PT-05 (0406) `board_comment`, PT-10 (0407) `publication`.
-    expect((await values('report_target')).slice(-8)).toEqual([
+    // PT-09 (0399) `photo_question` and `photo_answer`, PT-05 (0406) `board_comment`, PT-10 (0407) `publication`,
+    // MB-07 (0409) `canvas_comment`.
+    expect((await values('report_target')).slice(-9)).toEqual([
       'library_design',
       'plan_comment',
       'project',
@@ -3941,8 +3946,9 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       'photo_answer',
       'board_comment',
       'publication',
+      'canvas_comment',
     ]);
-    expect((await values('moderation_target')).slice(-8)).toEqual([
+    expect((await values('moderation_target')).slice(-9)).toEqual([
       'library_design',
       'plan_comment',
       'project',
@@ -3951,6 +3957,7 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       'photo_answer',
       'board_comment',
       'publication',
+      'canvas_comment',
     ]);
     expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
   });
@@ -4020,6 +4027,43 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
     await expect(
       temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,
     ).rejects.toThrow(/board_items_liked_aspects_ck/);
+  });
+
+  it('0408: a like may also be lighting, storage or the whole look, and nothing else', async () => {
+    const u = await member();
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${u}, 'Living') RETURNING id`;
+    const [item] = await temp.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
+      VALUES (${b!.id}, 'note', 'Lamp', ${u}) RETURNING id`;
+    const all = 'colour,layout,material,furniture,mood,lighting,storage,whole_look';
+    await temp.sql`UPDATE board_items SET liked_aspects = string_to_array(${all}, ',')
+                    WHERE id = ${item!.id}`;
+    await expect(
+      temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,
+    ).rejects.toThrow(/board_items_liked_aspects_ck/);
+  });
+
+  it('0409: staff hold and release a moodboard comment, and never edit its words', async () => {
+    const u = await member();
+    const [d] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_documents (owner_user_id, title) VALUES (${u}, 'TEST home') RETURNING id`;
+    const [t] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_threads (document_id, made_on_version, anchor_kind, x, y, created_by)
+      VALUES (${d!.id}, 1, 'point', 0, 0, ${u}) RETURNING id`;
+    const [c] = await temp.sql<{ id: string; hidden_at: Date | null }[]>`
+      INSERT INTO canvas_comments (thread_id, author_user_id, body)
+      VALUES (${t!.id}, ${u}, 'TEST words') RETURNING id, hidden_at`;
+    expect(c!.hidden_at).toBeNull();
+    const admin = connectAs(temp.url, 'tatva_admin');
+    try {
+      await admin`UPDATE canvas_comments SET hidden_at = now() WHERE id = ${c!.id}`;
+      await expect(
+        admin`UPDATE canvas_comments SET body = 'Changed' WHERE id = ${c!.id}`,
+      ).rejects.toThrow(/permission denied/);
+    } finally {
+      await admin.end();
+    }
   });
 
   it('adds studio_preferences: off by default, one row per member, cascades with the user', async () => {
