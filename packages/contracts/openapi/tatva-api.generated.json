@@ -110622,6 +110622,12 @@
                       "product_id": {
                         "type": "string",
                         "format": "uuid"
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "shop_the_look"
+                        ]
                       }
                     },
                     "required": [
@@ -115221,6 +115227,12 @@
                       "product_id": {
                         "type": "string",
                         "format": "uuid"
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "shop_the_look"
+                        ]
                       }
                     },
                     "required": [

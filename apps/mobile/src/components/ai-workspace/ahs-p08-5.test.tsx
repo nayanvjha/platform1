@@ -400,6 +400,7 @@ describe('AI-08 FR-2: before and after works with pinch zoom', () => {
     act(() => {
       fireGestureHandler(getByGestureTestId('before-after-pinch'), [
         { state: State.BEGAN, focalX: from, focalY: 150, scale: 1 },
+        { state: State.ACTIVE, focalX: from, focalY: 150, scale: 1 },
         { state: State.ACTIVE, focalX: to, focalY: 150, scale },
         { state: State.END, focalX: to, focalY: 150, scale },
       ]);
@@ -430,6 +431,7 @@ describe('AI-08 FR-2: before and after works with pinch zoom', () => {
     act(() => {
       fireGestureHandler(getByGestureTestId('before-after-pan'), [
         { state: State.BEGAN, x: 60, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, x: 60, translationX: 0, translationY: 0 },
         { state: State.ACTIVE, x: 100, translationX: 40, translationY: 10 },
         { state: State.END, x: 100, translationX: 40, translationY: 10 },
       ]);
@@ -439,6 +441,7 @@ describe('AI-08 FR-2: before and after works with pinch zoom', () => {
     act(() => {
       fireGestureHandler(getByGestureTestId('before-after-pan'), [
         { state: State.BEGAN, x: 205, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, x: 205, translationX: 0, translationY: 0 },
         { state: State.ACTIVE, x: 300, translationX: 95, translationY: 0 },
         { state: State.END, x: 300, translationX: 95, translationY: 0 },
       ]);
