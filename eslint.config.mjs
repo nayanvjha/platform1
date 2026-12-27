@@ -115,8 +115,6 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/mobile/src/components/design/PlanView.tsx',
   'apps/mobile/src/components/editor/EditorSheets.tsx',
   'apps/mobile/src/components/plans/PlanIso.tsx',
-  // PS-03: the plan's outline with the wall to measure picked out (a plan drawing).
-  'apps/mobile/src/components/plans/SiteWallSketch.tsx',
   // A layout's still picture in a list: a plan drawing, not an icon.
   'apps/mobile/src/components/plans/PlanThumb.tsx',
   'apps/mobile/src/components/plans/PlanView2D.tsx',

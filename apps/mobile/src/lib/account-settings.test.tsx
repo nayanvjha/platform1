@@ -183,6 +183,41 @@ describe('A-09 homeowner', () => {
     act(() => resetFeatures());
   });
 
+  it('UX-07 FR-8: a professional reaches every job from Account, a homeowner is not shown it', async () => {
+    const answer = (words: boolean) => ({
+      'GET /app/features': () =>
+        Promise.resolve({
+          flags: words ? { mvx_project_words: { state: 'on', missing: [] } } : {},
+        }),
+      'GET /projects?limit=1': () => Promise.resolve({ data: [], next_cursor: null }),
+    });
+    for (const [words, label] of [
+      [true, 'All jobs'],
+      [false, 'All client projects'],
+    ] as const) {
+      serve(proMe, answer(words));
+      await act(() => refreshFeatures());
+      const { unmount } = show(<AccountScreen />);
+      fireEvent.press(await screen.findByLabelText(label));
+      expect(mockPush).toHaveBeenLastCalledWith('/pro/records');
+      unmount();
+    }
+    // Jobs switched off for this account: the list answers 404 and the row leaves.
+    serve(proMe, {
+      'GET /projects?limit=1': () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r')),
+    });
+    const off = show(<AccountScreen />);
+    await waitFor(() => expect(screen.queryByTestId('row-all-jobs')).toBeNull());
+    off.unmount();
+    mockRequest.mockClear();
+    serve(baseMe);
+    show(<AccountScreen />);
+    await screen.findByText('Priya Malhotra');
+    expect(screen.queryByTestId('row-all-jobs')).toBeNull();
+    expect(mockRequest.mock.calls.some(([p]) => p.startsWith('/projects'))).toBe(false);
+    act(() => resetFeatures());
+  });
+
   it('a professional sees Blocked people too, "20+" with more pages', async () => {
     serve(proMe, {
       'GET /blocks': () =>

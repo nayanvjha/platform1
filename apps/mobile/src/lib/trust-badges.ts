@@ -29,13 +29,13 @@ export function useProfileBadges(slug: string | undefined): TrustBadge[] {
 }
 
 /**
- * Badge names for the cards on screen, by professional id (at most three each). Not the verified one:
- * every card carries that mark already.
+ * The badges of the cards on screen, by professional id (at most three each). Not the verified one:
+ * every card carries that mark already. Kept in memory only, never on the phone (P-10).
  */
-export function useCardBadges(ids: string[]): Record<string, string> {
+export function useCardBadges(ids: string[]): Record<string, TrustBadge[]> {
   const on = useBadgesOn();
-  const [names, setNames] = useState<Record<string, string>>({});
-  // The newest page of a long list; names already read are kept.
+  const [held, setHeld] = useState<Record<string, TrustBadge[]>>({});
+  // The newest page of a long list; badges already read are kept.
   const key = ids.slice(-50).join(',');
   useEffect(() => {
     if (!on || !key) return;
@@ -45,22 +45,16 @@ export function useCardBadges(ids: string[]): Record<string, string> {
       .then((r) => {
         if (!active) return;
         const read = Object.fromEntries(
-          r.items.map((i) => [
-            i.professional_id,
-            i.badges
-              .filter((b) => b.code !== 'verified')
-              .map((b) => b.label)
-              .join(' · '),
-          ]),
+          r.items.map((i) => [i.professional_id, i.badges.filter((b) => b.code !== 'verified')]),
         );
-        setNames((before) => ({ ...before, ...read }));
+        setHeld((before) => ({ ...before, ...read }));
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
   }, [on, key]);
-  return names;
+  return held;
 }
 
 export const fetchMyBadges = () => api.request('/professionals/me/badges', { schema: MyBadges });

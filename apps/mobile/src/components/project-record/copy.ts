@@ -465,6 +465,8 @@ export const EDITOR_JOB: typeof EDITOR = {
 export const LIST = {
   title: 'Projects',
   homeTitle: 'Your projects',
+  /** UX-07 FR-8: the professional's Account row. "Projects" there is the homes themselves. */
+  accountRow: 'All client projects',
   seeAll: 'See all projects',
   showMore: 'Show more',
   groups: {
@@ -496,6 +498,7 @@ export const LIST_JOB: typeof LIST = {
   ...LIST,
   title: 'Jobs',
   homeTitle: 'Your jobs',
+  accountRow: 'All jobs',
   seeAll: 'See all jobs',
   emptyTitle: 'No jobs yet',
   emptyBody: 'Start one from a conversation: open Tools and choose Start a job.',

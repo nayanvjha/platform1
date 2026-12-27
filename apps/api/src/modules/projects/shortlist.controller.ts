@@ -13,6 +13,7 @@ import {
   ShortlistCompareQuery,
   ShortlistPut,
   type ShortlistCompare,
+  type ShortlistFaces,
   type ShortlistList,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -44,6 +45,17 @@ export class ShortlistController {
     @Param('id', projectUuid) id: string,
   ): Promise<ShortlistList> {
     return this.shortlist.list(actor, id);
+  }
+
+  /** Section 6: the photo and rating beside each name. */
+  @Get('faces')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  faces(
+    @CurrentUser() actor: UserActor,
+    @Param('id', projectUuid) id: string,
+  ): Promise<ShortlistFaces> {
+    return this.shortlist.faces(actor, id);
   }
 
   // Declared before `:professionalId` so "compare" is never read as an id.
@@ -94,6 +106,13 @@ export class SavedProfessionalsController {
   @RateLimit(L_READ)
   list(@CurrentUser() actor: UserActor): Promise<ShortlistList> {
     return this.shortlist.saved(actor);
+  }
+
+  @Get('faces')
+  @Access(MEMBER_READ)
+  @RateLimit(L_READ)
+  faces(@CurrentUser() actor: UserActor): Promise<ShortlistFaces> {
+    return this.shortlist.savedFaces(actor);
   }
 
   @Put(':professionalId')

@@ -207,6 +207,46 @@ describe('ShortlistScreen', () => {
     });
   });
 
+  it('shows the photo and rating beside each name, and works without them (section 6)', async () => {
+    const photo = {
+      display: 'https://img.test/asha/display',
+      thumb: 'https://img.test/asha/thumb',
+      w400: 'https://img.test/asha/w400',
+      w800: 'https://img.test/asha/w800',
+      width: 800,
+      height: 600,
+      placeholder_hash: null,
+      alt: 'Work by Asha Rao',
+    };
+    const faces = {
+      faces: [
+        { professional_id: P1, photo, rating_avg: 4.25, review_count: 4 },
+        { professional_id: P2, photo: null, rating_avg: null, review_count: 2 },
+      ],
+    };
+    const entries = [entry(P1, 'Asha Rao'), entry(P2, 'Ravi Kumar')];
+    let ok = true;
+    mockRequest.mockImplementation((path: string) =>
+      path.endsWith('/faces')
+        ? ok
+          ? Promise.resolve(faces)
+          : Promise.reject(new Error('an older server'))
+        : Promise.resolve(list(path.startsWith('/me/') ? [] : entries)),
+    );
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(mockRequest.mock.calls.map(([p]) => p)).toContain('/home-projects/p-1/shortlist/faces');
+    expect(screen.getByText('Architects, Asha Rao · 4.3 (4 reviews)')).toBeTruthy();
+    // Two reviews give no number (HZ-05 AC-3).
+    expect(screen.getByText('Architects, Ravi Kumar · New on Tatva')).toBeTruthy();
+    expect(screen.UNSAFE_getByProps({ source: { uri: photo.thumb } })).toBeTruthy();
+    expect(screen.getByText('RK', { includeHiddenElements: true })).toBeTruthy();
+    screen.unmount();
+    ok = false;
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.getByText('Architects, Asha Rao')).toBeTruthy();
+    expect(screen.getByText('AR', { includeHiddenElements: true })).toBeTruthy();
+  });
+
   it('hides the edit buttons from a viewer', async () => {
     mockRequest.mockResolvedValue(list([entry(P1, 'Asha Rao')], false));
     await mount(<ShortlistScreen projectId="p-1" />);

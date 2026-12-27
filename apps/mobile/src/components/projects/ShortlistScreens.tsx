@@ -25,6 +25,7 @@ import {
 } from '@/lib/shortlist';
 import { color, radius, space } from '@/theme';
 import { SavedProfessionals } from './SavedProfessionals';
+import { ratingWords, ShortlistPhoto, useShortlistFaces } from './ShortlistFace';
 
 /**
  * HZ-08 SCR-54: a project's shortlist. Cards with the name, trade and the member's note, a
@@ -75,6 +76,8 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
       });
   }, [on, projectId]);
   useFocusEffect(load);
+
+  const faces = useShortlistFaces(projectId, data?.entries ?? null);
 
   const canEdit = !!data?.can_edit && !offline;
   const toggle = (id: string, next: boolean) =>
@@ -177,8 +180,21 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
             >
               <ListRow
                 title={e.available ? (e.business_name ?? e.display_name ?? '') : C.unavailable}
+                leading={
+                  <ShortlistPhoto
+                    name={e.business_name ?? e.display_name ?? ''}
+                    face={faces.get(e.professional_id)}
+                  />
+                }
                 supporting={
-                  e.available ? [e.trade, e.display_name].filter(Boolean).join(', ') : undefined
+                  e.available
+                    ? [
+                        [e.trade, e.display_name].filter(Boolean).join(', '),
+                        ratingWords(faces.get(e.professional_id)),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : undefined
                 }
                 onPress={
                   e.available && e.slug

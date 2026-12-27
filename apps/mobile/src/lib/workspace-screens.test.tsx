@@ -1084,6 +1084,15 @@ describe('RR-4: the result row', () => {
     expect(screen.queryByTestId('ws-refine')).toBeNull();
   });
 
+  it('More holds "Report this design", which opens the shared Report sheet (PT-10 FR-1)', async () => {
+    serve({ project: wsProject({ runs: [done()] }) });
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByRole('button', { name: 'Report this design' }));
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(2);
+    expect(screen.getByRole('button', { name: 'Send report' })).toBeTruthy();
+  });
+
   it('Change one part and All versions sit in More (nothing removed)', async () => {
     const v = wsVersion(1, { is_current: true });
     serve({

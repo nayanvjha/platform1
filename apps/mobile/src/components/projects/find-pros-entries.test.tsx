@@ -186,17 +186,23 @@ describe('Add to shortlist', () => {
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
     expect(calls('PUT')).toEqual([path]);
-    // The message names the project and carries its own Undo, because it lies over the button.
-    const [words, action] = mockToast.mock.calls.at(-1) as [
+    // FR-1: the message names the project and carries Undo and the way to the list, because it lies
+    // over the button.
+    const [words, actions] = mockToast.mock.calls.at(-1) as [
       string,
-      { label: string; onPress: () => void },
+      { label: string; onPress: () => void }[],
     ];
     expect(words).toBe(
       data.length
         ? 'Added to the shortlist for Our flat'
         : 'Saved. Start a project to build a shortlist.',
     );
-    expect(action.label).toBe('Undo');
+    expect(actions.map((a) => a.label)).toEqual(['Undo', 'View shortlist']);
+    actions[1]!.onPress();
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/home-projects/shortlist',
+      params: { project: data.length ? id(5) : '' },
+    });
     expect(screen.getByText('View shortlist')).toBeTruthy();
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
@@ -212,7 +218,9 @@ describe('Add to shortlist', () => {
     render(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
-    act(() => (mockToast.mock.calls.at(-1) as [string, { onPress: () => void }])[1].onPress());
+    act(() =>
+      (mockToast.mock.calls.at(-1) as [string, { onPress: () => void }[]])[1][0]!.onPress(),
+    );
     await flush();
     expect(calls('DELETE')).toEqual([`/home-projects/${id(5)}/shortlist/${id(9)}`]);
     expect(screen.queryByText('View shortlist')).toBeNull();

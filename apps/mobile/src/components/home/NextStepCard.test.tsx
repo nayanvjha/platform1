@@ -12,6 +12,8 @@ const mock: {
   load: unknown;
   dismiss: jest.Mock;
   offline: boolean;
+  retry: jest.Mock;
+  onboarding: boolean;
 } = {
   latest: null,
   loaded: true,
@@ -19,9 +21,20 @@ const mock: {
   load: { kind: 'loading' },
   dismiss: jest.fn(),
   offline: false,
+  retry: jest.fn(),
+  onboarding: false,
 };
 jest.mock('@/lib/latest-project', () => ({
-  useLatestProjectLoad: () => ({ latest: mock.latest, loaded: mock.loaded, failed: mock.failed }),
+  useLatestProjectLoad: () => ({
+    latest: mock.latest,
+    loaded: mock.loaded,
+    failed: mock.failed,
+    retry: mock.retry,
+  }),
+}));
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatures: () => ({ mvx_onboarding_intent: { state: mock.onboarding ? 'on' : 'off' } }),
 }));
 jest.mock('@/lib/home-next-step', () => ({
   ...jest.requireActual<object>('@/lib/home-next-step'),
@@ -47,6 +60,7 @@ beforeEach(() => {
   mock.failed = false;
   mock.load = { kind: 'ready', step, offline: false, savedAt: null };
   mock.offline = false;
+  mock.onboarding = false;
   jest.clearAllMocks();
 });
 
@@ -96,13 +110,26 @@ describe('NextStepCard (UX-04)', () => {
     render(<NextStepCard enabled />);
     expect(screen.getByText('Could not load your next step')).toBeTruthy();
     expect(screen.queryByTestId('next-step-card')).toBeNull();
+    fireEvent.press(screen.getByText('Try again'));
+    expect(mock.retry).toHaveBeenCalledTimes(1);
   });
 
-  it('with no project: Start your first project', () => {
+  it('with no project: "Start a project" starts one here, never on the projects list', () => {
     mock.latest = null;
     render(<NextStepCard enabled />);
+    expect(screen.queryByTestId('new-project-name')).toBeNull();
     fireEvent.press(screen.getByText('Start a project'));
-    expect(router.push).toHaveBeenCalledWith('/home-projects');
+    expect(screen.getByTestId('new-project-name')).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('with no project and the first-project step on: opens that step', () => {
+    mock.latest = null;
+    mock.onboarding = true;
+    render(<NextStepCard enabled />);
+    fireEvent.press(screen.getByText('Start a project'));
+    expect(router.push).toHaveBeenCalledWith('/onboarding/homeowner/intent');
+    expect(screen.queryByTestId('new-project-name')).toBeNull();
   });
 
   it('a failed read says the work is safe and offers a retry; the server 404 hides the card', () => {

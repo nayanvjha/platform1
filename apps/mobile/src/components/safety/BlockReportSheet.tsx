@@ -37,7 +37,9 @@ export type SafetyTarget =
   /** PT-10: a page a member published; `first` is empty, the page shows only a chosen name. */
   | { kind: 'publication'; first: string; title: string; thumbUri?: string | null }
   /** TC-15 (D-EV-01): a library design on ST-02; nobody authored it, so `first` is empty. */
-  | { kind: 'library_design'; first: string; title: string; thumbUri?: string | null };
+  | { kind: 'library_design'; first: string; title: string; thumbUri?: string | null }
+  /** PT-10 FR-1: the member's own Tatva AI picture; nobody authored it, so `first` is empty. */
+  | { kind: 'ai_output'; first: string; title: string; thumbUri?: string | null };
 
 /** The host maps the API answer to one of these (5.6 data layer). */
 export type ReportOutcome = 'ok' | 'already' | 'gone' | 'limit' | 'failed';
@@ -341,7 +343,8 @@ function TargetPreview({ target }: { target: SafetyTarget }) {
     target.kind === 'portfolio_image' ||
     target.kind === 'board' ||
     target.kind === 'publication' ||
-    target.kind === 'library_design'
+    target.kind === 'library_design' ||
+    target.kind === 'ai_output'
   ) {
     const label = target.kind === 'portfolio_image' ? (target.caption ?? '') : target.title;
     return (

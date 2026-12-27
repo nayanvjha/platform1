@@ -19,7 +19,7 @@ import {
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, type PanGesture } from 'react-native-gesture-handler';
-import Svg, { G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { color, FONT, radius, size, space } from '@/theme';
@@ -45,6 +45,7 @@ import {
   SIZE_LETTER_EM,
   sizeLines,
 } from '@/lib/plan-label';
+import type { PlanMarks } from '@/lib/plan-marks';
 import { planUnits, type RoomRow } from '@/lib/plan-view-model';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
@@ -183,6 +184,10 @@ const ROOM_FILL_SELECTED = color.surfaceSelected;
 const WALL = color.textPrimary;
 const WINDOW = color.infoText;
 const SELECTED = color.actionPrimary;
+/** What a check is about: not the ink of a selection, which a wall already has. */
+const MARKED = color.borderError;
+/** The ring round a small marked part, on screen at zoom 1. */
+const MARK_PT = 14;
 const PIECE_FILL = color.surfaceCard;
 const PIECE_LINE = color.textSecondary;
 const PAD_MM = 600;
@@ -213,6 +218,7 @@ export function PlanView2D({
   edit,
   furniture,
   pins,
+  marks,
   caption,
 }: {
   plan: PlanScene;
@@ -223,6 +229,8 @@ export function PlanView2D({
   edit?: PlanEditing;
   furniture?: PlanFurnitureView;
   pins?: PlanPinsView;
+  /** PS-05: the parts a check is about, drawn in the marked colour. */
+  marks?: PlanMarks | null;
   /** One quiet line under the drawing: which version it is (006). */
   caption?: string;
 }) {
@@ -493,9 +501,23 @@ export function PlanView2D({
                     <Polygon
                       key={g.room.id}
                       points={pts(g.polygon)}
-                      fill={g.room.id === selectedRoomId ? ROOM_FILL_SELECTED : ROOM_FILL}
-                      stroke={edit && g.room.id === selectedRoomId ? SELECTED : undefined}
-                      strokeWidth={edit && g.room.id === selectedRoomId ? mmPerPx * 3 : undefined}
+                      fill={
+                        g.room.id === selectedRoomId || marks?.ids.has(g.room.id)
+                          ? ROOM_FILL_SELECTED
+                          : ROOM_FILL
+                      }
+                      stroke={
+                        marks?.ids.has(g.room.id)
+                          ? MARKED
+                          : edit && g.room.id === selectedRoomId
+                            ? SELECTED
+                            : undefined
+                      }
+                      strokeWidth={
+                        marks?.ids.has(g.room.id) || (edit && g.room.id === selectedRoomId)
+                          ? mmPerPx * 3
+                          : undefined
+                      }
                       onPress={() => onSelectRoom(g.room.id === selectedRoomId ? null : g.room.id)}
                       testID={`plan-room-${g.room.id}`}
                     />
@@ -508,7 +530,13 @@ export function PlanView2D({
                     y1={g.a.y}
                     x2={g.b.x}
                     y2={g.b.y}
-                    stroke={edit?.selectedWallId === g.wall.id ? SELECTED : WALL}
+                    stroke={
+                      marks?.ids.has(g.wall.id)
+                        ? MARKED
+                        : edit?.selectedWallId === g.wall.id
+                          ? SELECTED
+                          : WALL
+                    }
                     strokeWidth={g.wall.thickness_mm}
                     strokeLinecap="square"
                   />
@@ -660,6 +688,19 @@ export function PlanView2D({
                     </G>
                   );
                 })}
+                {marks?.points.map((p, i) => (
+                  <Circle
+                    key={`mark-${i}`}
+                    cx={p.x}
+                    cy={p.y}
+                    r={MARK_PT * mmPerPx}
+                    stroke={MARKED}
+                    strokeWidth={mmPerPx * 3}
+                    fill="none"
+                    pointerEvents="none"
+                    testID="plan-mark"
+                  />
+                ))}
                 {outer && overall ? (
                   <Overall
                     outer={outer}

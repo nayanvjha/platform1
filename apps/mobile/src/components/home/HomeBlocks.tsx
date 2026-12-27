@@ -46,6 +46,9 @@ export const HOME_BLOCKS_COPY = catalogued({
   lastUpdated: (time: string) => t('home.blocks.last_updated', { time }),
   jobs: 'home.blocks.jobs',
   saved: 'home.blocks.saved',
+  // UX-04 FR-1: the ideas rail, `IdeasRail`.
+  ideas: 'home.blocks.ideas',
+  ideasSub: 'home.blocks.ideas_sub',
   jobStatus: {
     proposed: 'home.blocks.job_proposed',
     active: 'home.blocks.job_active',
