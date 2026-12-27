@@ -4,11 +4,12 @@ import { BUDGET_CHOICE_LABEL } from '@tatva/design';
 import { inr } from '@/lib/project-record';
 import { SPINE_COPY } from '@/lib/project-spine';
 import { useState } from 'react';
-import { Text as RNText } from 'react-native';
+import { Platform, Text as RNText } from 'react-native';
 import type * as ReactModule from 'react';
 import type * as Zod from 'zod';
 import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
 import { HubSummary } from '@/components/projects/HubSummary';
+import { ProjectModeBar } from '@/components/projects/ProjectModeBar';
 import type * as ApiModule from '@/lib/api';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { show } from '@/lib/testing/fixtures';
@@ -785,6 +786,25 @@ describe('HomeProjectScreen mode bar', () => {
     expect(screen.getByTestId('mode-more-brain')).toBeTruthy();
     expect(screen.queryByTestId('mode-more-estimate')).toBeNull();
     expect(screen.queryByTestId('mode-more-execution')).toBeNull();
+  });
+
+  it('on Android the Project Brain opens at the press, with no wait for the sheet', () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      const onInline = jest.fn();
+      show(
+        <ProjectModeBar
+          ctx={{ projectId: HP, planIds: [], jobs: [], boardIds: null, spine: false }}
+          active={null}
+          onInline={onInline}
+        />,
+      );
+      fireEvent.press(screen.getByRole('tab', { name: 'More' }));
+      fireEvent.press(screen.getByTestId('mode-more-brain'));
+      expect(onInline).toHaveBeenCalledWith('brain');
+    } finally {
+      os.restore();
+    }
   });
 
   it('with the project spine on, a saved board adds Board and the project files', async () => {
