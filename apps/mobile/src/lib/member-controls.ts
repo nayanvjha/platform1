@@ -32,6 +32,18 @@ export const hideApi = {
     api.request(hidePath(kind, id), { method: 'DELETE', schema: HideResult, screenId }),
 };
 
+type HiddenChange = { kind: HideKind; id: string; hidden: boolean };
+const hiddenListeners = new Set<(change: HiddenChange) => void>();
+
+/** Runs when an item is hidden or put back anywhere, so a grid already on screen can follow. */
+export function onHiddenChange(fn: (change: HiddenChange) => void): () => void {
+  hiddenListeners.add(fn);
+  return () => {
+    hiddenListeners.delete(fn);
+  };
+}
+const announce = (change: HiddenChange) => hiddenListeners.forEach((fn) => fn(change));
+
 /** "Hidden. Undo" stays this long (prompt 6.3: 6 seconds), longer than an ordinary toast. */
 export const HIDE_TOAST_MS = 6000;
 
@@ -56,6 +68,7 @@ export async function hideItem(opts: {
     opts.onFailed();
     return null;
   }
+  announce({ kind: opts.kind, id: opts.id, hidden: true });
   track(
     'studio_hidden_item',
     { item_kind: opts.kind, item_id: opts.id, from: opts.from },
@@ -64,6 +77,7 @@ export async function hideItem(opts: {
   return {
     undo: async () => {
       restore();
+      announce({ kind: opts.kind, id: opts.id, hidden: false });
       await hideApi.undo(opts.kind, opts.id, opts.screenId).catch(() => undefined);
       track('studio_hidden_undo', { item_kind: opts.kind, item_id: opts.id }, opts.screenId);
     },
