@@ -252,12 +252,13 @@ describe('useWorkspaceProject poller (04B)', () => {
   });
 
   it('never writes the offline copy back as new', async () => {
-    const kept = project({ title: 'Cached room' });
-    mockCache.set(projectCacheKey(PROJECT), kept);
+    mockCache.set(projectCacheKey(PROJECT), project({ title: 'Cached room' }));
+    const written = jest.spyOn(mockCache, 'set');
     serve(() => new NetworkError('r', false));
-    renderHook(() => useWorkspaceProject(PROJECT));
+    const { result } = renderHook(() => useWorkspaceProject(PROJECT));
     await flush();
-    expect(mockCache.get(projectCacheKey(PROJECT))).toBe(kept);
+    expect(result.current.project?.title).toBe('Cached room');
+    expect(written).not.toHaveBeenCalled();
   });
 
   it('saves the draft 800 ms after the last change, once', async () => {
