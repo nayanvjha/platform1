@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   blankDraftLine,
   CONFIRMED_STAGE_MISSING,
@@ -155,8 +155,13 @@ it('the total and the item follow a changed rate before Tatva has it (FR-3)', as
   fireEvent.changeText(screen.getByTestId('line-rate'), '1250');
   expect(calls('PUT')).toHaveLength(0);
   expect(screen.getByTestId('save-state')).toHaveTextContent(new RegExp(B.notSaved));
-  expect(screen.getAllByText('Rs 1,250.00')).toHaveLength(2);
+  // The item, the page's total, and the sheet's own: the page's is hidden while the sheet is up.
+  expect(screen.getAllByText('Rs 1,250.00')).toHaveLength(3);
+  expect(within(screen.getByTestId('sheet-total')).getByText('Rs 1,250.00')).toBeTruthy();
   await later(1_000);
+  expect(within(screen.getByTestId('sheet-total')).getByText('₹590')).toBeTruthy();
+  fireEvent.press(screen.getByText('Done'));
+  expect(screen.queryByTestId('sheet-total')).toBeNull();
   expect(screen.getByText('₹590')).toBeTruthy();
 });
 

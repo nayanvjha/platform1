@@ -148,6 +148,8 @@ export function AppBar({
       accessibilityState={{ disabled: !!action.disabled, busy: !!action.loading }}
       disabled={action.disabled || action.loading}
       onPress={action.onPress}
+      // Drawn at 44, touched over 48.
+      hitSlop={space[2]}
       style={styles.textAction}
       testID={action.testID}
     >

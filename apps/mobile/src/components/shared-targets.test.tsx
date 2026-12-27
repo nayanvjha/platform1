@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
+import { AppBar } from './AppBar';
 import {
   ScrollView,
   StyleSheet,
@@ -40,6 +41,14 @@ describe('shared controls', () => {
     );
     const f = screen.getByRole('button', { name: 'All' });
     expect(Number(flat(f.props.style).minHeight) + 2 * f.props.hitSlop).toBe(48);
+  });
+
+  it('the text action of a page bar ("Mark all read") is touched over 48', () => {
+    render(
+      <AppBar variant="back" title="Updates" action={{ label: 'Mark all read', onPress: noop }} />,
+    );
+    const b = screen.getByRole('button', { name: 'Mark all read' });
+    expect(Number(flat(b.props.style).minHeight) + 2 * b.props.hitSlop).toBe(48);
   });
 
   it('tabs in a scrolling row, a text link and an area pill reach 48', () => {
