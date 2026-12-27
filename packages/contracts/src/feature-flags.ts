@@ -325,6 +325,7 @@ export const FeatureFlagId = z.enum([
   'lab_room_looks',
   'lab_send_room',
   'lab_quote_check',
+  'lab_room_walk',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2442,6 +2443,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['lab_room_save'],
     testingDefault: false,
     note: 'The person says what each line of a quotation is for, and sees what matches the plan, differs, is missing or extra. No verdict on a price; the quotation is not kept. Off: 404. Off everywhere (seed 530).',
+  },
+  {
+    id: 'lab_room_walk',
+    title: 'Walking through the planned room',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('lab_room_walk')],
+    requires: ['lab_room_page'],
+    testingDefault: false,
+    note: '"Stand inside" in the 3D view of /studio/room opens the planned room full screen, with daylight and evening light worked out on the person\'s own device. A device that cannot show it gets the plain 3D view. No server work and no picture service. Off: the plain 3D view, and nothing more is downloaded. Off everywhere (seed 532).',
   },
 ];
 
