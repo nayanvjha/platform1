@@ -20,6 +20,32 @@ const html = (over?: Partial<Card>) =>
   renderToStaticMarkup(<DirectoryCard card={card(over)} href="/professionals/asha" />);
 
 describe('the directory card', () => {
+  it('each badge opens what it means, beside the link to the profile and not in it (HZ-11 FR-3)', () => {
+    const out = renderToStaticMarkup(
+      <DirectoryCard
+        card={card()}
+        href="/professionals/asha"
+        badges={[
+          {
+            code: 'coa_checked',
+            label: 'COA registration checked',
+            meaning: 'TEST meaning',
+            basis: [{ label: 'COA registration', value: 'Checked' }],
+            granted_at: '2026-12-12T03:30:00.000Z',
+          },
+        ]}
+      />,
+    );
+    const link = out.slice(0, out.indexOf('</a>'));
+    expect(link).not.toContain('COA registration checked');
+    const badge = out.slice(out.indexOf('</a>'));
+    expect(badge).toContain('Badges from Tatva for TEST Asha Rao');
+    expect(badge).toMatch(/<summary[^>]*>COA registration checked<\/summary>/);
+    for (const words of ['TEST meaning', 'Checked', 'Given by Tatva on 12 Dec 2026'])
+      expect(badge).toContain(words);
+    expect(html()).not.toContain('Badges from Tatva');
+  });
+
   it('says how soon they usually reply, only when it was measured (HZ-06 FR-5)', () => {
     expect(html({ first_reply_median_s: 3 * 3600 })).toContain('Usually replies in 3 hours');
     expect(html({ first_reply_median_s: null })).not.toContain('Usually replies');

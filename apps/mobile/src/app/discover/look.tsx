@@ -4,6 +4,7 @@ import {
   type LookQuery,
   type LookResult,
   type LookResults,
+  type TrustBadge,
 } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -325,7 +326,7 @@ function LookCard({
   project,
 }: {
   result: LookResult;
-  badges?: string;
+  badges?: TrustBadge[];
   look: string;
   /** AI-12 FR-9: the concept goes along with the consultation request, still for the member to send. */
   concept?: string;

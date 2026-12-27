@@ -1,4 +1,8 @@
-import type { DirectoryCard as DirectoryResult, ProfessionalCard } from '@tatva/contracts';
+import type {
+  DirectoryCard as DirectoryResult,
+  ProfessionalCard,
+  TrustBadge,
+} from '@tatva/contracts';
 import type { ReactNode } from 'react';
 import { DirectoryCard as PublicDirectoryCard } from '@/components/public/DirectoryCard';
 import { profilePath } from '@/lib/seo';
@@ -14,7 +18,7 @@ export function DirectoryCards({
   action,
 }: {
   list: CardRow[];
-  badges: ReadonlyMap<string, string>;
+  badges: ReadonlyMap<string, TrustBadge[]>;
   firstPage?: boolean;
   /** Drawn under the card, outside its link. */
   action?: (card: CardRow) => ReactNode;
@@ -26,7 +30,7 @@ export function DirectoryCards({
           <PublicDirectoryCard
             card={p}
             href={profilePath(p.slug)}
-            badgeLine={badges.get(p.id)}
+            badges={badges.get(p.id)}
             priority={i === 0 && firstPage}
           />
           {action?.(p)}

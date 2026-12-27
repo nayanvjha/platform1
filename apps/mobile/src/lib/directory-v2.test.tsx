@@ -1,4 +1,6 @@
+import type { TrustBadge } from '@tatva/contracts';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ResultsScreen from '@/app/discover/results';
 import { FilterSheet } from '@/components/discovery/FilterSheet';
@@ -91,6 +93,17 @@ const card = (over: Record<string, unknown> = {}) => ({
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+/** What a sheet needs around it. */
+const Frame = ({ children }: { children: ReactNode }) => (
+  <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>
+);
+const BADGE: TrustBadge = {
+  code: 'coa_checked',
+  label: 'COA checked',
+  meaning: 'TEST meaning',
+  basis: [{ label: 'COA registration', value: 'Checked' }],
+  granted_at: '2026-12-23T03:30:00.000Z',
 };
 
 beforeEach(() => {
@@ -329,13 +342,28 @@ describe('directory v2 screens', () => {
             price_basis: 'per_sqft',
           } as never
         }
-        badges="COA checked"
+        badges={[BADGE]}
       />,
+      { wrapper: Frame },
     );
     expect(screen.getByText('Why you see this: Serves 560034, Speaks Hindi')).toBeTruthy();
     expect(screen.getByText('From Rs 1,500 per sq ft')).toBeTruthy();
     // HZ-11's badges, shown once.
     expect(screen.getAllByText('COA checked')).toHaveLength(1);
+    // QA-04 FR-6: the mark carries its month, as on the profile.
+    expect(screen.getByText('Verified, Dec 2026')).toBeTruthy();
+  });
+
+  it('a badge on a card opens what it means; the card itself opens the profile (HZ-11 FR-3)', () => {
+    const open = jest.fn();
+    render(<ProfessionalCard card={card()} badges={[BADGE]} onPress={open} />, { wrapper: Frame });
+    fireEvent.press(screen.getByRole('button', { name: 'COA checked, badge for TEST Pro' }));
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.getByText('TEST meaning')).toBeTruthy();
+    expect(screen.getByText('COA registration: Checked')).toBeTruthy();
+    expect(screen.getByText(/^Given by Tatva on .* Badges cannot be bought\.$/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('link', { name: /^TEST Pro, / }));
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it('a card says "New on Tatva" below 3 reviews and "4.6 (12 reviews)" from 3 (HZ-05 FR-6)', () => {
