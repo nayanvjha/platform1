@@ -744,9 +744,10 @@ export function StudioSearchScreen() {
             <Text variant="body" tone="secondary">
               {STUDIO.noResultsBody}
             </Text>
+            {/* Only for the words that were searched: new ones being typed are not counted. */}
             <Relaxed
               options={
-                asked
+                asked && q.trim() === (meta?.residual ?? '')
                   ? chips.flatMap((c) => {
                       const { q: _typed, ...rest } = asked;
                       const text = usable(q);
