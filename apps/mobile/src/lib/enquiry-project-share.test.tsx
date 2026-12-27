@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { HomeRequirements, Me, Message } from '@tatva/contracts';
 import { applyRequirementPatch, emptyRequirements } from '@tatva/design';
 import type * as ReactModule from 'react';
@@ -429,11 +429,11 @@ describe('HZ-09 FR-3: a small picture beside each tick', () => {
     expect(inside(`preview-board-${BOARD}`).getByTestId('board-cover-image', HIDDEN)).toBeTruthy();
     expect(inside(`preview-plan-${PLAN}`).getByTestId(/^plan-thumb-/, HIDDEN)).toBeTruthy();
     // The concept is read through the project's own signed link.
-    expect(
-      mockRequest.mock.calls.some(([p]) =>
-        p.startsWith(`/home-projects/${PROJECT}/assets/${id(41)}/link`),
+    await waitFor(() =>
+      expect(mockRequest.mock.calls.map(([p]) => p)).toContainEqual(
+        expect.stringMatching(new RegExp(`^/home-projects/${PROJECT}/assets/${id(41)}/link`)),
       ),
-    ).toBe(true);
+    );
     expect(screen.queryByTestId(`preview-plan-${PLAN}`)).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Ground floor, version 7' })).toBeTruthy();
   });

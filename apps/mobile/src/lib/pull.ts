@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useIsOffline } from './connection';
 
 /** What a page needs to be pulled down and read again. */
@@ -17,9 +17,8 @@ export interface Pull {
 export function usePull(reading: boolean, reload: () => void): Pull {
   const offline = useIsOffline();
   const [pulled, setPulled] = useState(false);
-  useEffect(() => {
-    if (pulled && !reading) setPulled(false);
-  }, [pulled, reading]);
+  // The parts have answered: the next quiet read shows no spinner.
+  if (pulled && !reading) setPulled(false);
   return {
     refreshing: pulled && !offline,
     onRefresh: () => {
