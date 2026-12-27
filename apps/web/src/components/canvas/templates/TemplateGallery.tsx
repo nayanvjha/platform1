@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { listTemplates, readTemplate } from '../canvas-client';
+import { TEMPLATE_COPY as C } from './template-copy';
 import { TemplatePreview, TemplateThumb } from './TemplatePreview';
 import {
   cardName,
@@ -74,23 +75,23 @@ export function TemplateGallery({
   if (read.failed)
     return (
       <div role="alert" className={styles.note}>
-        <p>The templates could not load.</p>
+        <p>{C.failed}</p>
         <Button variant="secondary" onClick={() => setTries((n) => n + 1)}>
-          Try again
+          {C.retry}
         </Button>
       </div>
     );
   if (!list)
     return (
       <div className={compact ? styles.gridCompact : styles.grid}>
-        <Skeleton variant="card" label="Loading templates" />
+        <Skeleton variant="card" label={C.loading} />
         <Skeleton variant="card" label="" />
       </div>
     );
   if (!list.length)
     return (
       <p className={styles.note} data-testid="templates-empty">
-        Templates are on their way. Until then, start from a blank page.
+        {C.none}
       </p>
     );
 
@@ -112,20 +113,20 @@ export function TemplateGallery({
 
   return (
     <>
-      <div className={styles.filters} role="search" aria-label="Find a template">
+      <div className={styles.filters} role="search" aria-label={C.find}>
         <label>
-          <span>Search</span>
+          <span>{C.search}</span>
           <input
             type="search"
             value={filter.text}
             onChange={(e) => set({ text: e.target.value })}
-            placeholder="Living room, Japandi"
+            placeholder={C.searchHint}
           />
         </label>
         {options.rooms.length > 1 ? (
           <Choice
-            label="Room"
-            all="All rooms"
+            label={C.room}
+            all={C.allRooms}
             value={filter.room}
             onChange={(room) => set({ room: room as TemplateFilter['room'] })}
             options={options.rooms.map((r) => [r, ROOM_LABEL[r]])}
@@ -133,8 +134,8 @@ export function TemplateGallery({
         ) : null}
         {options.styles.length > 1 && !compact ? (
           <Choice
-            label="Style"
-            all="All styles"
+            label={C.style}
+            all={C.allStyles}
             value={filter.style}
             onChange={(style) => set({ style })}
             options={options.styles}
@@ -142,8 +143,8 @@ export function TemplateGallery({
         ) : null}
         {onBlank && options.sizes.length > 1 && !compact ? (
           <Choice
-            label="Page"
-            all="All pages"
+            label={C.page}
+            all={C.allPages}
             value={filter.size ?? null}
             onChange={(size) => set({ size: size as TemplateFilter['size'] })}
             options={options.sizes}
@@ -151,8 +152,8 @@ export function TemplateGallery({
         ) : null}
         {options.categories.length > 1 && !compact ? (
           <Choice
-            label="Kind"
-            all="All kinds"
+            label={C.kind}
+            all={C.allKinds}
             value={filter.category}
             onChange={(c) => set({ category: c as TemplateFilter['category'] })}
             options={options.categories.map((c) => [c, CATEGORY_LABEL[c]])}
@@ -160,8 +161,8 @@ export function TemplateGallery({
         ) : null}
         {boards.length && !compact ? (
           <Choice
-            label="Closest to my board"
-            all="Any order"
+            label={C.closest}
+            all={C.anyOrder}
             value={board}
             onChange={onBoard}
             options={boards.map((b) => [b.id, b.name])}
@@ -169,7 +170,7 @@ export function TemplateGallery({
         ) : null}
       </div>
       <p className="visually-hidden" role="status">
-        {shown.length === 1 ? '1 template' : `${shown.length} templates`}
+        {C.count(shown.length)}
       </p>
       {shown.length ? (
         <ul
@@ -200,14 +201,14 @@ export function TemplateGallery({
         <div className={styles.note}>
           {onBlank ? (
             <>
-              <p>No template for this mix yet. Start blank with this brief.</p>
-              <Button onClick={() => onBlank(filter)}>Start blank with this brief</Button>
+              <p>{C.noneForMix}</p>
+              <Button onClick={() => onBlank(filter)}>{C.startBlank}</Button>
             </>
           ) : (
-            <p>No templates match.</p>
+            <p>{C.noMatch}</p>
           )}
           <Button variant="secondary" onClick={() => setFilter(NO_FILTER)}>
-            Clear filters
+            {C.clear}
           </Button>
         </div>
       )}
@@ -284,8 +285,7 @@ function PreviewBody({
       live = false;
     };
   }, [template.id]);
-  if (full === 'gone')
-    return <p role="alert">This template is no longer available. Close this and pick another.</p>;
+  if (full === 'gone') return <p role="alert">{C.gone}</p>;
   const places = full ? placeWords(full.elements) : null;
   return (
     <>
@@ -301,7 +301,7 @@ function PreviewBody({
         {full ? (
           <TemplatePreview full={full} variant="display" />
         ) : (
-          <Skeleton variant="image" label="Loading the template" />
+          <Skeleton variant="image" label={C.loadingOne} />
         )}
       </div>
       <p className={styles.line}>
@@ -314,7 +314,7 @@ function PreviewBody({
           .join(' · ')}
       </p>
       {places ? <p className={styles.line}>{places}</p> : null}
-      <p className={styles.line}>You get your own copy. Changing it never changes the template.</p>
+      <p className={styles.line}>{C.ownCopy}</p>
       <div className={canvas.dialogActions}>
         <Button
           disabled={busy || !full}
@@ -326,7 +326,7 @@ function PreviewBody({
             });
           }}
         >
-          {busy ? 'Making your canvas' : 'Use this template'}
+          {busy ? C.making : C.use}
         </Button>
       </div>
       {note ? (

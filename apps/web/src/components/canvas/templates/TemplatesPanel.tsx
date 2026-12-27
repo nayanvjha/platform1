@@ -8,6 +8,7 @@ import { fillFromBoard } from '../canvas-client';
 import { TemplateGallery } from './TemplateGallery';
 import { useBoards } from './use-boards';
 import canvas from '../canvas.module.css';
+import { TEMPLATE_COPY as C } from './template-copy';
 import styles from './templates.module.css';
 
 /**
@@ -47,11 +48,11 @@ export function TemplatesPanel({
 }) {
   const boards = useBoards();
   return (
-    <aside className={styles.panel} aria-label="Templates" data-testid="templates-panel">
+    <aside className={styles.panel} aria-label={C.panel} data-testid="templates-panel">
       <div className={canvas.panelHead}>
-        <h2 className={canvas.panelTitle}>Templates</h2>
+        <h2 className={canvas.panelTitle}>{C.panel}</h2>
         <button type="button" className={canvas.textButton} onClick={onClose}>
-          Close
+          {C.close}
         </button>
       </div>
       {children}
@@ -70,14 +71,12 @@ export function TemplatesPanel({
         className={styles.browse}
         href={`/canvas/templates${projectId ? `?project=${projectId}` : ''}`}
       >
-        Browse all templates
+        {C.browse}
       </Link>
       <TemplateGallery compact boards={[]} board={null} onBoard={() => undefined} use={use} />
     </aside>
   );
 }
-
-const items = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function Fill({
   docId,
@@ -109,31 +108,25 @@ function Fill({
     setBusy(false);
     if (!r.ok) {
       setPlan(null);
-      return setNote(
-        r.code === 'CANVAS_VERSION_CONFLICT'
-          ? 'This canvas changed while you were choosing. Pick the board again.'
-          : 'That did not work. Your canvas is as it was. Try again.',
-      );
+      return setNote(r.code === 'CANVAS_VERSION_CONFLICT' ? C.fillChanged : C.fillFailed);
     }
     if (!apply) return setPlan(r.data);
     setPlan(null);
-    if (!r.data.result) return setNote('Nothing on that board fits an empty place.');
+    if (!r.data.result) return setNote(C.fillNone);
     onFilled(r.data);
     setDone(true);
   };
 
   return (
-    <section className={styles.fill} aria-label="Fill from a board">
-      <h3 className={styles.cardTitle}>Fill from a board</h3>
+    <section className={styles.fill} aria-label={C.fill}>
+      <h3 className={styles.cardTitle}>{C.fill}</h3>
       {live ? (
-        <p className={canvas.muted}>
-          Filling is not available where live editing is on. Use Add instead.
-        </p>
+        <p className={canvas.muted}>{C.fillLive}</p>
       ) : done && undoable ? (
         <div role="status">
-          <p>Filled from your board.</p>
+          <p>{C.filled}</p>
           <div className={styles.actions}>
-            <Button onClick={() => setDone(false)}>Keep</Button>
+            <Button onClick={() => setDone(false)}>{C.keep}</Button>
             <Button
               variant="secondary"
               onClick={() => {
@@ -142,16 +135,16 @@ function Fill({
                 setBoard('');
               }}
             >
-              Undo
+              {C.undo}
             </Button>
           </div>
         </div>
       ) : boards?.length === 0 ? (
-        <p className={canvas.muted}>You have no boards yet.</p>
+        <p className={canvas.muted}>{C.noBoards}</p>
       ) : (
         <>
           <label className={styles.field}>
-            <span>Board</span>
+            <span>{C.board}</span>
             <select
               value={board}
               disabled={!boards || busy || !saved}
@@ -161,7 +154,7 @@ function Fill({
                 if (e.target.value) void ask(e.target.value, false);
               }}
             >
-              <option value="">Choose a board</option>
+              <option value="">{C.chooseBoard}</option>
               {(boards ?? []).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -169,24 +162,20 @@ function Fill({
               ))}
             </select>
           </label>
-          {!saved ? <p className={canvas.muted}>Saving your changes first.</p> : null}
+          {!saved ? <p className={canvas.muted}>{C.savingFirst}</p> : null}
           <div role="status">
             {plan ? (
               <p>
                 {plan.assignments.length
-                  ? `${items(plan.assignments.length, 'place', 'places')} will be filled${
-                      plan.slots_left
-                        ? ` and ${plan.slots_left} will stay ${plan.slots_left === 1 ? 'as it is' : 'as they are'}`
-                        : ''
-                    }. Nothing has changed yet.`
-                  : 'Nothing on that board fits an empty place.'}
+                  ? C.willFill(plan.assignments.length, plan.slots_left)
+                  : C.fillNone}
               </p>
             ) : null}
             {note ? <p>{note}</p> : null}
           </div>
           {plan?.assignments.length ? (
             <Button disabled={busy || !saved} onClick={() => void ask(board, true)}>
-              Fill from board
+              {C.fillDo}
             </Button>
           ) : null}
         </>
