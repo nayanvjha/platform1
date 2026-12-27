@@ -1,6 +1,6 @@
 import type { CanvasElement } from '@tatva/contracts';
 import { scene } from '@tatva/core';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Share, StyleSheet } from 'react-native';
 import { BoardHub } from '@/components/canvas/board/BoardHub';
 import { PRESENT_WORDS, SHARE_WORDS as W } from '@/components/canvas/board/share-copy';
@@ -270,16 +270,18 @@ it('a screen reader finds what is on a presented page', async () => {
 });
 
 it('the label stays on a page with a Tatva AI picture, also with the controls hidden', async () => {
+  // The page's own label; the picture's mark says the same words, smaller.
+  const pageLabel = () => within(screen.getByTestId('present-label'));
   await openShare(true);
   fireEvent.press(screen.getByTestId('share-present'));
   await screen.findByTestId('present-board');
   expect(screen.queryByTestId('present-label')).toBeNull();
   fireEvent.press(screen.getByLabelText(PRESENT_WORDS.next));
   expect(screen.getByText(PRESENT_WORDS.page(2, 2))).toBeOnTheScreen();
-  expect(screen.getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
+  expect(pageLabel().getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
   fireEvent.press(screen.getByTestId(`present-page-${uuid(5)}`));
   expect(screen.queryByLabelText(PRESENT_WORDS.exit)).toBeNull();
-  expect(screen.getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
+  expect(pageLabel().getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
 });
 
 it('present pages hold no note and no empty place; a board without frames is one page', () => {
