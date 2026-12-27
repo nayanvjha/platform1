@@ -61,7 +61,12 @@ export function ProjectStart({
       label: START_COPY.picture,
       icon: 'ai',
       // AI-01: the guided room designer when it is on.
-      href: designerOn(features) ? '/ai/designer' : workspace ? '/ai/workspace' : '/ai/room-photo',
+      // INT-01 FR-5: it is told which project it was opened from.
+      href: designerOn(features)
+        ? { pathname: '/ai/designer', params: { home_project: projectId } }
+        : workspace
+          ? '/ai/workspace'
+          : '/ai/room-photo',
     },
     {
       key: 'plan',
@@ -84,7 +89,12 @@ export function ProjectStart({
         ? { pathname: '/boards/new', params: { project: projectId } }
         : '/boards/new',
     },
-    { key: 'ask', label: START_COPY.ask, icon: 'people', href: '/discover/results' },
+    {
+      key: 'ask',
+      label: START_COPY.ask,
+      icon: 'people',
+      href: { pathname: '/discover/results', params: { project: projectId } },
+    },
   ];
   return (
     <View style={styles.block} testID="project-start">

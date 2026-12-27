@@ -21,6 +21,7 @@ import {
 } from '@/components/discovery/ResultParts';
 import { FilterChip, RemovableChip } from '@/components/Display';
 import { Bone } from '@/components/pro/parts';
+import { ProjectChip } from '@/components/projects/ProjectChip';
 import { SearchField } from '@/components/SearchField';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -81,6 +82,8 @@ export default function ResultsScreen() {
     locality?: string;
     years?: string;
     run?: string;
+    /** INT-01: the project this was opened from; its name shows, and nothing is filtered by it. */
+    project?: string;
   }>();
   const offline = useOffline();
   const trades = useListedTrades();
@@ -397,6 +400,9 @@ export default function ResultsScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <AppBar variant="back" />
       <View style={styles.header}>
+        {signedIn && params.project && UUID.test(params.project) ? (
+          <ProjectChip projectId={params.project} />
+        ) : null}
         <SearchField
           value={text}
           onChangeText={setText}

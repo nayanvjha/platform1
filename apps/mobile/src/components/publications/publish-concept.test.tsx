@@ -1,4 +1,5 @@
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import type { Me } from '@tatva/contracts';
 import type * as ApiModule from '@/lib/api';
 import { useTatvaAiConcepts } from '../ideas/useTatvaAiConcepts';
@@ -6,7 +7,7 @@ import { flush, isDisabled, wrap } from '../project-record/testing';
 import { saveShareRows } from '../ai-workspace/SaveShareSheet';
 import { PUBLISH_CONCEPT as C } from './publish-copy';
 import { PublishConceptScreen } from './PublishConceptScreen';
-import { PublishedConceptScreen } from './PublishedConceptScreen';
+import { PAGE_CHECK_MS, PublishedConceptScreen } from './PublishedConceptScreen';
 
 /**
  * PT-08 FR-1 and FR-5 on the phone: a Tatva AI picture is published only with a title, the statement
@@ -223,6 +224,10 @@ describe('publish a Tatva AI picture', () => {
 });
 
 describe('what anyone sees', () => {
+  beforeEach(() => {
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+  });
+
   it('shows the picture with its label, what it is not, and the chosen name', async () => {
     mockRequest.mockImplementation(() =>
       Promise.resolve({
@@ -253,6 +258,53 @@ describe('what anyone sees', () => {
       target_id: PUB,
       reason: 'spam',
     });
+  });
+
+  const page = {
+    id: PUB,
+    kind: 'ai_concept',
+    title: 'Warm living room',
+    display_name: 'Asha K.',
+    published_at: T,
+    items: [{ kind: 'picture', label: 'Made with Tatva AI', ...image }],
+  };
+
+  it('offers Report on every page but your own', async () => {
+    let own: { id: string }[] = [{ id: PUB }];
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(path === '/publications?kind=ai_concept' ? { data: own } : page),
+    );
+    const mine = wrap(<PublishedConceptScreen id={PUB} />);
+    await flush();
+    expect(screen.getByTestId('published-concept')).toBeTruthy();
+    expect(screen.queryByTestId('published-concept-report')).toBeNull();
+    mine.unmount();
+    own = [{ id: V }];
+    wrap(<PublishedConceptScreen id={PUB} />);
+    await flush();
+    expect(screen.getByTestId('published-concept-report')).toBeTruthy();
+  });
+
+  it('closes an open page after its owner withdraws it, and keeps it when a check only fails', async () => {
+    jest.useFakeTimers();
+    try {
+      let answer = () => Promise.resolve<unknown>(page);
+      mockRequest.mockImplementation((path) =>
+        path.endsWith('/public') ? answer() : Promise.resolve({ data: [] }),
+      );
+      wrap(<PublishedConceptScreen id={PUB} />);
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      expect(screen.getByTestId('published-concept')).toBeTruthy();
+      answer = () => Promise.reject(new Error('no network'));
+      await act(() => jest.advanceTimersByTimeAsync(PAGE_CHECK_MS));
+      expect(screen.getByTestId('published-concept')).toBeTruthy();
+      answer = () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r', {}));
+      await act(() => jest.advanceTimersByTimeAsync(PAGE_CHECK_MS * 2));
+      expect(screen.queryByTestId('published-concept')).toBeNull();
+      expect(screen.getByText(C.page_gone)).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('says it is private or has expired once it is withdrawn', async () => {

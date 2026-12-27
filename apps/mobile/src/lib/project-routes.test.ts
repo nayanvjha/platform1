@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
+  alertPages,
   jobHref,
   portfolioWorkHref,
   projectActivityHref,
@@ -11,6 +12,22 @@ import {
 } from './project-routes';
 
 const SRC = join(__dirname, '..');
+
+describe('the pages an alert opens (UX-07)', () => {
+  const J = '00000000-0000-4000-8000-0000000000b1';
+  it('puts the Job under one of its screens, and tells the Job where it came from', () => {
+    expect(alertPages(`/record/${J}/milestones/m1`)).toEqual([
+      `/record/${J}?from=alert`,
+      `/record/${J}/milestones/m1`,
+    ]);
+    expect(alertPages(`/record/${J}`)).toEqual([`/record/${J}?from=alert`]);
+    expect(alertPages(`/record/${J}?tab=files`)).toEqual([`/record/${J}?tab=files&from=alert`]);
+  });
+  it('leaves every other page alone', () => {
+    for (const p of ['/messages/c1', '/record/new/c1', `/home-projects/${J}`, '/notifications'])
+      expect(alertPages(p)).toEqual([p]);
+  });
+});
 
 /** Server paths that look like links. Each is a request, never a screen. */
 const SERVER_PATH =
