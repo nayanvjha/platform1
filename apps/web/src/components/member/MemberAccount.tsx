@@ -357,7 +357,11 @@ export function MemberAccount({
                 <Link href="/account/decisions">{DECISIONS.row}</Link>
               </p>
             ) : null}
-            <p>Download your data or delete your account in the Tatva app.</p>
+            <p>
+              {me.phone_last2
+                ? 'Download your data or delete your account in the Tatva app.'
+                : 'To download your data or delete your account, ask Tatva support.'}
+            </p>
             {privacyHref ? (
               <p>
                 <a href={privacyHref}>Privacy notice</a>

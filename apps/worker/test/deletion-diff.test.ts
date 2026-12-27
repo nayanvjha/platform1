@@ -172,6 +172,8 @@ let proBefore: Record<string, number>;
 async function seedEverything(): Promise<void> {
   const sql = temp.sql;
   erased = await user('+919800000031', 'Asha Rao', 'deletion_pending');
+  // 0475: they also signed in with Google; the id goes, so the same Google account can start again.
+  await temp.sql`UPDATE users SET google_sub = '100000000000000000031' WHERE id = ${erased}`;
   other = await user('+919800000032', 'Neha Jain');
   const otherPro = await professional(
     await user('+919800000033', 'Ravi Kumar'),
@@ -565,7 +567,7 @@ async function seedEverything(): Promise<void> {
             VALUES (${spineProject!.id}, ${thirdPro}, ${other}, 'My brother knows them', ${erased}),
                    (${spineProject!.id}, ${myPro}, ${other}, 'Ask for two quotes', ${other})`;
   // HZ-06 (0331): the person's saved directory search goes; another member's stays.
-  // INT-03 (0462): a request to staff when nobody fitted a look.
+  // INT-03 (0476): a request to staff when nobody fitted a look.
   await sql`INSERT INTO look_requests (user_id, city, note) VALUES (${erased}, 'gurugram', 'A calm bedroom')`;
   await sql`INSERT INTO saved_directory_searches (user_id, name, query)
             VALUES (${erased}, 'My area', '{"pincode":"560034"}'::jsonb),
@@ -1255,8 +1257,15 @@ describe('the deletion diff (D-TC-111)', () => {
         FROM removal_requests rr JOIN moderation_appeals a ON a.removal_request_id = rr.id
        WHERE rr.counter_notice_by = ${erased}`;
     expect(rights).toEqual([{ sent: true, text: null, reason: null }]);
-    const [u] = await sql`SELECT status, phone, name, email FROM users WHERE id = ${erased}`;
-    expect(u).toEqual({ status: 'deleted', phone: null, name: null, email: null });
+    const [u] =
+      await sql`SELECT status, phone, google_sub, name, email FROM users WHERE id = ${erased}`;
+    expect(u).toEqual({
+      status: 'deleted',
+      phone: null,
+      google_sub: null,
+      name: null,
+      email: null,
+    });
     // W4.05: no email row of the erased person is left to send (queued ones went with the notices).
     const emails = await sql`
       SELECT 1 FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id

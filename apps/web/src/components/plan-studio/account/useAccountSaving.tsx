@@ -427,7 +427,12 @@ export function useAccountSaving(input: {
   const dialogs = (
     <>
       <Modal open={signInOpen} onClose={() => setSignInOpen(false)} title={SIGN_IN_COPY.title}>
-        {signInOpen ? <SignInForm onSignedIn={signedIn} /> : null}
+        {signInOpen ? (
+          <SignInForm
+            onSignedIn={signedIn}
+            google={{ next: `${window.location.pathname}${window.location.search}` }}
+          />
+        ) : null}
       </Modal>
       {me ? (
         <MoveToAccountDialog

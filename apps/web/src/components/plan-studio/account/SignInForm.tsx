@@ -1,13 +1,16 @@
 'use client';
 
-import type { LegalNotice, Me } from '@tatva/contracts';
+import type { GoogleSignInOutcome, LegalNotice, Me } from '@tatva/contracts';
 import { useEffect, useRef, useState } from 'react';
 import styles from '../studio.module.css';
+import { ContinueWithGoogle } from './ContinueWithGoogle';
 import {
   currentNotices,
   giveConsent,
+  googleSignInOn,
   phoneFromInput,
   readMember,
+  readMemberAfterGoogle,
   requestCode,
   signInError,
   verifyCode,
@@ -36,6 +39,9 @@ export const SIGN_IN_COPY = {
   consent_agree: 'Agree and continue',
   consent_saving: 'Saving your choice',
   retry: 'Try again',
+  google_or: 'or use your mobile number',
+  google_cancelled: 'You did not finish signing in with Google. Nothing was changed.',
+  google_failed: 'Google sign-in did not work. Try again, or use your mobile number.',
 } as const;
 
 type Step =
@@ -52,17 +58,33 @@ export function SignInForm({
   onSignedIn,
   initialPhone = '',
   consentBody = SIGN_IN_COPY.consent_body,
+  google,
 }: {
   onSignedIn: (me: Me) => void;
   initialPhone?: string;
   /** EC-017: the supplier area says what its account keeps; the Plan Studio keeps the default. */
   consentBody?: string;
+  /**
+   * Where "Continue with Google" comes back to, and what Google answered if it just did. Left out
+   * where an account is found by its phone number (the supplier area).
+   */
+  google?: { next: string; outcome?: GoogleSignInOutcome };
 }) {
   const [step, setStep] = useState<Step>({ kind: 'phone' });
   const [phone, setPhone] = useState(initialPhone);
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(
+    google?.outcome === 'done' ? SIGN_IN_COPY.signing_in : null,
+  );
+  const outcome = google?.outcome;
+  const [error, setError] = useState<string | null>(
+    outcome === 'cancelled'
+      ? SIGN_IN_COPY.google_cancelled
+      : outcome === 'failed'
+        ? SIGN_IN_COPY.google_failed
+        : null,
+  );
+  const [googleOn, setGoogleOn] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const codeRef = useRef<HTMLInputElement>(null);
 
@@ -72,6 +94,41 @@ export function SignInForm({
     const t = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(t);
   }, [step.kind]);
+
+  const offersGoogle = google !== undefined;
+  useEffect(() => {
+    if (!offersGoogle) return;
+    let live = true;
+    void googleSignInOn().then((on) => {
+      if (live) setGoogleOn(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, [offersGoogle]);
+
+  // Back from Google with a session: a new member still reads the notice and agrees first.
+  const signedInRef = useRef(onSignedIn);
+  useEffect(() => {
+    signedInRef.current = onSignedIn;
+  });
+  useEffect(() => {
+    if (outcome !== 'done') return;
+    let live = true;
+    void (async () => {
+      const m = await readMemberAfterGoogle();
+      if (!live) return;
+      if (m.kind === 'signed_in' && !m.me.consent.required) return signedInRef.current(m.me);
+      const notices = m.kind === 'signed_in' ? await currentNotices() : null;
+      if (!live) return;
+      setBusy(null);
+      if (notices?.ok) setStep({ kind: 'consent', notices: notices.data.data });
+      else setError(SIGN_IN_COPY.google_failed);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [outcome]);
 
   const send = async (e164: string) => {
     setBusy(SIGN_IN_COPY.sending);
@@ -228,6 +285,12 @@ export function SignInForm({
         void send(e164);
       }}
     >
+      {google && googleOn ? (
+        <>
+          <ContinueWithGoogle next={google.next} />
+          <p className={styles.muted}>{SIGN_IN_COPY.google_or}</p>
+        </>
+      ) : null}
       <label className={styles.label} htmlFor="tatva-sign-in-phone">
         {SIGN_IN_COPY.phone_label}
       </label>

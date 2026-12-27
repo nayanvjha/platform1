@@ -151,6 +151,8 @@ export const verificationStatus = pgEnum('verification_status', [
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   phone: text('phone'),
+  /** 0475: Google's own id for the person (`sub`); a live account has this, a phone, or both. */
+  googleSub: text('google_sub'),
   name: text('name'),
   email: citext('email'),
   emailVerifiedAt: tstz('email_verified_at'),
@@ -2588,7 +2590,7 @@ export const conversationLooks = pgTable('conversation_looks', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
-/** 0462 (INT-03 FR-8): what a homeowner asked staff to look for when nobody fitted a look. */
+/** 0476 (INT-03 FR-8): what a homeowner asked staff to look for when nobody fitted a look. */
 export const INT_03_REQUEST_TABLES = ['look_requests'] as const;
 
 export const lookRequests = pgTable('look_requests', {

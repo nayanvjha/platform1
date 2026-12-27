@@ -1,4 +1,4 @@
--- 0462 "Tell us what you need" when nobody fits a look (INT-03 FR-8, TATVA-MVP-EXPERIENCE,
+-- 0476 "Tell us what you need" when nobody fits a look (INT-03 FR-8, TATVA-MVP-EXPERIENCE,
 -- 27 Dec 2026). Additive only; older api and worker builds never read this table.
 --
 -- One row per request a homeowner sends from "Professionals for this look" with no match: the trade
