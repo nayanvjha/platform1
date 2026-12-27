@@ -481,10 +481,7 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
   });
 
   await part('Nobody fits the look: tell Tatva what you need (INT-03 FR-8)', async () => {
-    await see(
-      `/professionals/look?portfolio_image_id=${ideas[0]!.id}&trade=plumbers`,
-      '90-look-none',
-    );
+    await see(`/professionals/look?image=${ideas[0]!.id}&city=pune`, '90-look-none');
     await page.getByRole('button', { name: 'Tell us what you need' }).click();
     const sheet = page.getByRole('dialog');
     await sheet.getByLabel(/Add a note/).fill('A calm bathroom, starting in March');
@@ -496,7 +493,7 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
       `SELECT note, status, trade FROM look_requests`,
     );
     expect(kept).toEqual([
-      { note: 'A calm bathroom, starting in March', status: 'new', trade: 'plumbers' },
+      { note: 'A calm bathroom, starting in March', status: 'new', trade: 'interior-designers' },
     ]);
   });
 

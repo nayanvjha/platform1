@@ -17,7 +17,7 @@ interface Stop {
 }
 
 /** Tabs through the page until focus leaves it or comes back round; returns every stop. */
-async function tabStops(page: Page, max = 60): Promise<Stop[]> {
+async function tabStops(page: Page, max = 90): Promise<Stop[]> {
   const stops: Stop[] = [];
   const seen = new Set<string>();
   await page.locator('body').click({ position: { x: 1, y: 1 } });
