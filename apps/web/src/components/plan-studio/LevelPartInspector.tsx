@@ -9,6 +9,7 @@ import {
   STAIR_KIND_LABEL,
   stairGeometry,
   suggestRiserCount,
+  plainSource,
 } from '@tatva/design';
 import { useState } from 'react';
 import { area, len, type Units, shownUnits } from './format';
@@ -218,7 +219,7 @@ function Findings({ list }: { list: PlanFinding[] }) {
           {f.source ? (
             <>
               <br />
-              <span className={styles.caption}>{`Source: ${f.source}`}</span>
+              <span className={styles.caption}>{`Source: ${plainSource(f.source)}`}</span>
             </>
           ) : null}
         </li>

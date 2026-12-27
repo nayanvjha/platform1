@@ -31,6 +31,7 @@ import {
   type KitchenLayoutKind,
   type PlanAnalysis,
   type PlanCommand,
+  plainSource,
 } from '@tatva/design';
 import { useMemo, useState } from 'react';
 import { FindingCard } from './FindingCard';
@@ -115,7 +116,7 @@ export function card(f: PlanFinding, i: number): FindingCardData {
     title: f.message,
     where: null,
     why: f.rule_id === 'CAB-14' ? CABINET_COPY.review : 'Checked against the plan as drawn.',
-    rule_line: f.source ?? 'Measured from the drawing',
+    rule_line: f.source ? plainSource(f.source) : 'Measured from the drawing',
     verified: f.source ? false : null,
     next_step: NEXT_STEP[f.rule_id] ?? 'Change the run and the check runs again.',
     element_ids: f.element_ids,
@@ -482,7 +483,7 @@ export function KitchenConfigurator({
           <p
             className={styles.caption}
           >{`${CABINET_COPY.library} ${CABINET_COPY.noMachineCode}`}</p>
-          <p className={styles.caption}>{sourceLine(MODULE_LIBRARY.base.basis)}</p>
+          <p className={styles.caption}>{plainSource(sourceLine(MODULE_LIBRARY.base.basis))}</p>
           {!readOnly ? (
             <button type="button" className={styles.btnGhost} onClick={() => set([])}>
               {CABINET_COPY.remove}

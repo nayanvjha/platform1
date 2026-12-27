@@ -468,6 +468,9 @@ describe('cards (requirements 4, 6, 7, 8, 14)', () => {
       expect(plain.length, id).toBeGreaterThan(10);
       expect(untracedNumbers(plain, src), id).toEqual([]);
     }
+    expect(plainSource('Table 7.4(1), garage (RM-08 in TATVA-DOCS/24 research/06)')).toBe(
+      'Table 7.4(1), garage',
+    );
     expect(plainSource(planRuleEntry('PL-WIN-01')!.source!)).toBe(
       'Haryana Building Code 2017, 1/8 of floor area (verified)',
     );

@@ -43,6 +43,7 @@ import {
   parkingSizeWords,
   type GenerateHomeResult,
   vastuResultWords,
+  plainSource,
 } from '@tatva/design';
 import { useEffect, useRef, useState } from 'react';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
@@ -228,7 +229,9 @@ export function CannotFitBlock({ cf }: { cf: CannotFit }) {
           {w}
         </p>
       ))}
-      {cf.limit ? <p className={styles.openSpaceNote}>{`Source: ${cf.limit.source}`}</p> : null}
+      {cf.limit ? (
+        <p className={styles.openSpaceNote}>{`Source: ${plainSource(cf.limit.source)}`}</p>
+      ) : null}
       {cf.relax_suggestions.length ? (
         <>
           <p className={styles.openSpaceNote}>Changes that would fit:</p>
