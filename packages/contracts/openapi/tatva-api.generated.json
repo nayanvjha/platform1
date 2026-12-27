@@ -21315,6 +21315,7 @@
           "reason": {
             "type": "string",
             "enum": [
+              "project",
               "same_room",
               "last_used",
               "none"
@@ -23224,11 +23225,14 @@
                       "layout",
                       "material",
                       "furniture",
-                      "mood"
+                      "mood",
+                      "lighting",
+                      "storage",
+                      "whole_look"
                     ]
                   },
                   "minItems": 1,
-                  "maxItems": 5
+                  "maxItems": 8
                 }
               },
               "required": [
@@ -107864,6 +107868,15 @@
             "required": false,
             "name": "room_type",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "project_id",
+            "in": "query"
           }
         ],
         "responses": {
@@ -109014,10 +109027,13 @@
                         "layout",
                         "material",
                         "furniture",
-                        "mood"
+                        "mood",
+                        "lighting",
+                        "storage",
+                        "whole_look"
                       ]
                     },
-                    "maxItems": 5
+                    "maxItems": 8
                   }
                 },
                 "additionalProperties": false
@@ -113086,6 +113102,15 @@
                               "null"
                             ],
                             "minimum": 1
+                          },
+                          "section_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ideas": {
+                            "type": "boolean"
                           },
                           "created_at": {
                             "type": "string",

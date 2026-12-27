@@ -617,7 +617,7 @@ describe('B-02 Board detail', () => {
     expect(mockPush).toHaveBeenCalledWith('/');
   });
 
-  it("the owner moves an item between sections, manages them, and sees who is on the board (PT-04 FR-4, PT-05 FR-7, FR-9)", async () => {
+  it('the owner moves an item between sections, manages them, and sees who is on the board (PT-04 FR-4, PT-05 FR-7, FR-9)', async () => {
     const kitchen = uuid(0x801);
     const bath = uuid(0x802);
     const item = ideaItem(0);

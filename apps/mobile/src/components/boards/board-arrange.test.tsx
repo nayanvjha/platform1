@@ -101,7 +101,7 @@ beforeEach(() => {
     try {
       return Promise.resolve(hit(o));
     } catch (err) {
-      return Promise.reject(err as Error);
+      return Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
   });
 });
