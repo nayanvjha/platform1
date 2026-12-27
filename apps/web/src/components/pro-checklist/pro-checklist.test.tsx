@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { checklistItemFrom, checklistItemPath } from '@/lib/checklist-path';
 import { PictureForm } from './ChecklistForms';
 import { fixFor, ProChecklist } from './ProChecklist';
 
@@ -109,6 +110,18 @@ describe('ProChecklist', () => {
     expect(host.querySelector('span.t-title-3')?.textContent).toBe(profile.display_name);
     expect(host.textContent).toContain(profile.primary_category.name);
     expect(host.textContent).toContain('Your first project');
+  });
+
+  it('opens at the item a link named, with its form ready (HZ-02 FR-5)', async () => {
+    act(() => root.render(<ProChecklist startAt="headline" />));
+    await flush();
+    const row = document.activeElement!;
+    expect(row.tagName).toBe('LI');
+    expect(row.querySelector('form')).not.toBeNull();
+    expect(checklistItemPath('headline')).toBe('/professionals/checklist?item=headline');
+    expect(checklistItemFrom('headline')).toBe('headline');
+    for (const bad of [undefined, 'nope', ['headline', 'bio']])
+      expect(checklistItemFrom(bad)).toBeNull();
   });
 
   it('asks a signed-out visitor to sign in', async () => {

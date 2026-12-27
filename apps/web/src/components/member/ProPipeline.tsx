@@ -17,11 +17,16 @@ import {
   type ProfessionalVerificationStatus,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
+import { useOnline } from '@tatva/ui-web/ui/useOnline';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { CHECKLIST_PATH, checklistItemPath } from '@/lib/checklist-path';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import styles from './pro-pipeline.module.css';
+
+const OFFLINE_WORDS =
+  'You are offline. These are your leads as last loaded. You can change a stage or a note once you are connected.';
 
 const VERIFICATION_WORDS: Record<ProfessionalVerificationStatus, string> = {
   not_started: 'Not started',
@@ -74,16 +79,27 @@ async function read(): Promise<State | null> {
 /**
  * HZ-10: the professional's leads as a board of the seven stages on a wide screen and a list on a
  * narrow one, with their own response numbers. It reads the same routes as the phone; the API
- * decides whose leads these are. A private note is shown only here, to the professional.
+ * decides whose leads these are. A private note is shown only here, to the professional. Offline the
+ * last loaded leads stay on screen, read only (section 6), and are read again on reconnecting.
  */
 export function ProPipeline({ thread = false }: { thread?: boolean }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [problem, setProblem] = useState<string | null>(null);
+  const online = useOnline();
+  const wasOnline = useRef(online);
+  const offlineId = useId();
 
   const load = useCallback(async () => {
     const next = await read();
-    if (next) setState(next);
+    // A read that fails keeps the leads already on screen; Try again shows only when there are none.
+    if (next) setState((old) => (next.kind === 'failed' && old.kind === 'ready' ? old : next));
   }, []);
+
+  useEffect(() => {
+    // Back online: what is on screen may be old.
+    if (online && !wasOnline.current) void load();
+    wasOnline.current = online;
+  }, [online, load]);
 
   useEffect(() => {
     let current = true;
@@ -174,10 +190,19 @@ export function ProPipeline({ thread = false }: { thread?: boolean }) {
             <ul className={styles.plain} aria-label="Still missing">
               {profile.missing.map((m) => (
                 <li key={m.code}>
-                  {m.label}. <span className={styles.muted}>{m.reason}</span>
+                  {/* HZ-02 FR-5: each missing item goes to where it is added. */}
+                  <Link href={checklistItemPath(m.code)} className={styles.missing}>
+                    {m.label}
+                  </Link>
+                  <span className={styles.muted}>{m.reason}</span>
                 </li>
               ))}
             </ul>
+          ) : null}
+          {profile ? (
+            <Link href={CHECKLIST_PATH} className={styles.thread}>
+              Profile checklist and preview
+            </Link>
           ) : null}
         </section>
       ) : null}
@@ -193,8 +218,13 @@ export function ProPipeline({ thread = false }: { thread?: boolean }) {
         </ul>
         <p className={styles.muted}>{metrics.note}</p>
       </section>
+      {online ? null : (
+        <p role="status" id={offlineId}>
+          {OFFLINE_WORDS}
+        </p>
+      )}
       {pipeline.leads.length === 0 ? (
-        <p>No requests yet. Complete your profile in the Tatva app to be found.</p>
+        <NoLeads profile={profile} />
       ) : (
         <div className={styles.board}>
           {PIPELINE_STAGES.map((stage) => (
@@ -210,7 +240,13 @@ export function ProPipeline({ thread = false }: { thread?: boolean }) {
                 {pipeline.leads
                   .filter((l) => l.stage === stage)
                   .map((lead) => (
-                    <Lead key={lead.conversation_id} lead={lead} thread={thread} write={write} />
+                    <Lead
+                      key={lead.conversation_id}
+                      lead={lead}
+                      thread={thread}
+                      write={write}
+                      readOnlyWhy={online ? undefined : offlineId}
+                    />
                   ))}
               </ul>
             </section>
@@ -221,15 +257,31 @@ export function ProPipeline({ thread = false }: { thread?: boolean }) {
   );
 }
 
+/** The empty board: what to do next, on the web while the checklist is there (HZ-10 section 6). */
+function NoLeads({ profile }: { profile: ProfileCompleteness | null }) {
+  if (!profile) return <p>No requests yet. Complete your profile in the Tatva app to be found.</p>;
+  if (profile.missing.length === 0)
+    return <p>No requests yet. They show here when a homeowner asks for you.</p>;
+  return (
+    <p>
+      No requests yet. <Link href={CHECKLIST_PATH}>Complete your profile</Link> to be found.
+    </p>
+  );
+}
+
 function Lead({
   lead,
   thread,
   write,
+  readOnlyWhy,
 }: {
   lead: PipelineLead;
   thread: boolean;
   write: (id: string, what: 'stage' | 'note', body: object) => Promise<void>;
+  /** Offline: the id of the line that says why nothing here can be changed. */
+  readOnlyWhy?: string;
 }) {
+  const readOnly = readOnlyWhy !== undefined;
   const [note, setNote] = useState(lead.note ?? '');
   const name = lead.homeowner_first_name ?? 'A client';
   const next = proNextStep(lead);
@@ -263,6 +315,8 @@ function Lead({
         <select
           aria-label={`Stage for ${name}`}
           value={lead.stage}
+          disabled={readOnly}
+          aria-describedby={readOnlyWhy}
           onChange={(e) =>
             void write(lead.conversation_id, 'stage', { stage: e.target.value as PipelineStage })
           }
@@ -281,12 +335,16 @@ function Lead({
           value={note}
           maxLength={LEAD_NOTE_MAX}
           rows={2}
+          readOnly={readOnly}
+          aria-describedby={readOnlyWhy}
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
       <button
         type="button"
         className={buttonClass('secondary')}
+        disabled={readOnly}
+        aria-describedby={readOnlyWhy}
         onClick={() => void write(lead.conversation_id, 'note', { body: note.trim() || null })}
       >
         Save note

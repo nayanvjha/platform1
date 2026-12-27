@@ -49,6 +49,18 @@
   border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 
+.missing {
+  display: flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+}
+
+.field select:disabled,
+.field textarea:read-only {
+  background: var(--tv-bg-subtle);
+  color: var(--tv-text-secondary);
+}
+
 .thread {
   display: inline-flex;
   align-items: center;

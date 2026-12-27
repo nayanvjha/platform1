@@ -104,6 +104,79 @@ describe('the web leads board', () => {
     );
   });
 
+  describe('the profile checklist (HZ-02 FR-5)', () => {
+    const profile = (missing: object[]) => ({
+      missing,
+      visible: false,
+      reason_if_hidden: null,
+      rule: 'TEST rule',
+    });
+    const answer = (missing: object[], leads: object[] = [lead]) =>
+      memberFetch.mockImplementation((path) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          data: path.endsWith('/completeness')
+            ? profile(missing)
+            : path.endsWith('/metrics')
+              ? metrics
+              : { counts, leads, reply_due: 1 },
+        }),
+      );
+    const bio = { code: 'bio', label: 'About you', reason: 'TEST reason', jump_to: 'profile.bio' };
+
+    it('links each missing item to where it is added, and the checklist itself', async () => {
+      answer([bio]);
+      await show();
+      const item = host.querySelector('a[href="/professionals/checklist?item=bio"]');
+      expect(item?.textContent).toBe('About you');
+      expect(host.querySelector('a[href="/professionals/checklist"]')).not.toBeNull();
+    });
+
+    it('an empty board sends an incomplete profile to the checklist', async () => {
+      answer([bio], []);
+      await show();
+      const link = [...host.querySelectorAll('a')].find(
+        (a) => a.textContent === 'Complete your profile',
+      );
+      expect(link?.getAttribute('href')).toBe('/professionals/checklist');
+      expect(host.textContent).not.toContain('in the Tatva app');
+    });
+
+    it('is not linked while the checklist is off', async () => {
+      await show();
+      expect(host.querySelector('a[href^="/professionals/checklist"]')).toBeNull();
+    });
+  });
+
+  it('offline: the leads stay, read only, and are read again on reconnecting (FR-7)', async () => {
+    let online = true;
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+    const go = (to: boolean) =>
+      act(async () => {
+        online = to;
+        window.dispatchEvent(new Event(to ? 'online' : 'offline'));
+        await Promise.resolve();
+      });
+    await show();
+    await go(false);
+    expect(host.textContent).toContain('Asha');
+    expect(host.textContent).toContain('You are offline. These are your leads as last loaded.');
+    expect(host.querySelector('select')!.disabled).toBe(true);
+    expect(host.querySelector('textarea')!.readOnly).toBe(true);
+    const save = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Save note')!;
+    expect(save.disabled).toBe(true);
+    // Reconnecting reads again; a read that fails leaves the leads on screen.
+    const before = memberFetch.mock.calls.length;
+    memberFetch.mockResolvedValue({ ok: false, status: 0, code: 'NETWORK' });
+    await go(true);
+    expect(memberFetch.mock.calls.length).toBeGreaterThan(before);
+    expect(host.textContent).toContain('Asha');
+    expect(host.textContent).not.toContain('You are offline');
+    expect(host.querySelector('select')!.disabled).toBe(false);
+    vi.restoreAllMocks();
+  });
+
   it('says so when the account has no leads page', async () => {
     memberFetch.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND' });
     await show();
