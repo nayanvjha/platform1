@@ -29,10 +29,16 @@ interface Found {
   failed: boolean;
 }
 
+const withPage = (cards: CatalogueCard[], more: CatalogueCard[]) => [
+  ...cards,
+  ...more.filter((m) => !cards.some((c) => c.id === m.id)),
+];
+
 export function ReplaceProducts({
   object,
   words,
   online,
+  search: searchOn = false,
   onPick,
 }: {
   /** The object being replaced ("sofa"), so the list opens on its own kind; null when marked. */
@@ -40,6 +46,8 @@ export function ReplaceProducts({
   /** The words of the change as they are now. */
   words: string;
   online: boolean;
+  /** Product search is on; without it the server refuses a search, so no box is drawn. */
+  search?: boolean;
   onPick: (words: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -62,7 +70,8 @@ export function ReplaceProducts({
         if (!live) return;
         setFound((was) => ({
           at,
-          cards: page > 1 && was?.at === at ? [...was.cards, ...r.data] : r.data,
+          // A page read again (the list was closed, or the connection came back) adds nothing twice.
+          cards: page > 1 && was?.at === at ? withPage(was.cards, r.data) : r.data,
           total: r.total,
           failed: false,
         }));
@@ -110,27 +119,29 @@ export function ReplaceProducts({
             <WsNote title={C.productsOffline} testID="object-products-offline" />
           ) : (
             <>
-              <View style={s.search}>
-                <TextInput
-                  testID="object-products-search"
-                  accessibilityLabel={C.productSearch}
-                  value={typed}
-                  maxLength={60}
-                  placeholder={C.productSearch}
-                  placeholderTextColor={c.textTertiary}
-                  returnKeyType="search"
-                  onChangeText={setTyped}
-                  onSubmitEditing={search}
-                  style={s.input}
-                />
-                <WsButton
-                  testID="object-products-find"
-                  label={C.productFind}
-                  variant="secondary"
-                  small
-                  onPress={search}
-                />
-              </View>
+              {searchOn ? (
+                <View style={s.search}>
+                  <TextInput
+                    testID="object-products-search"
+                    accessibilityLabel={C.productSearch}
+                    value={typed}
+                    maxLength={60}
+                    placeholder={C.productSearch}
+                    placeholderTextColor={c.textTertiary}
+                    returnKeyType="search"
+                    onChangeText={setTyped}
+                    onSubmitEditing={search}
+                    style={s.input}
+                  />
+                  <WsButton
+                    testID="object-products-find"
+                    label={C.productFind}
+                    variant="secondary"
+                    small
+                    onPress={search}
+                  />
+                </View>
+              ) : null}
               {!shown ? (
                 <WsText variant="small" live testID="object-products-loading">
                   {C.productsLoading}
@@ -138,7 +149,7 @@ export function ReplaceProducts({
               ) : null}
               {shown && !shown.failed && shown.cards.length === 0 ? (
                 <WsText variant="small" live testID="object-products-none">
-                  {C.productsNone}
+                  {searchOn ? C.productsNone : C.productsNoneHere}
                 </WsText>
               ) : null}
               {shown && shown.cards.length > 0 ? (

@@ -7,8 +7,8 @@ export const workspaceSamplePath = (file: string) =>
   `${WORKSPACE_PATH}?sample=${encodeURIComponent(file)}`;
 /** AI-01 "Redesign my room": the five guided steps (`mvx_ai_designer_entry`). */
 export const DESIGNER_PATH = '/studio/ai/designer';
-export const designerSamplePath = (file: string) =>
-  `${DESIGNER_PATH}?sample=${encodeURIComponent(file)}`;
+export const designerSamplePath = (file: string, homeProjectId: string | null = null) =>
+  `${DESIGNER_PATH}?sample=${encodeURIComponent(file)}${homeProjectId ? `&project=${encodeURIComponent(homeProjectId)}` : ''}`;
 export const designerLookPath = (slug: string) =>
   `${DESIGNER_PATH}?look=${encodeURIComponent(slug)}`;
 /** AI-01 FR-1: a design filed in this home project from the start. */

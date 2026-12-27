@@ -554,7 +554,13 @@ export function SpineProject({
       ) : (
         <ProjectStages steps={stages} />
       )}
-      <ProjectNext key={id} projectId={id} tools={tools} />
+      <ProjectNext
+        key={id}
+        projectId={id}
+        // A design is filed here only by someone who may edit the project, and not once it is
+        // archived; anyone else opens Tatva AI on its own, as before.
+        tools={canEdit && !detail?.archived ? tools : { ...tools, designer: false }}
+      />
       {uploadPlan ? (
         <ProjectPlans
           projectId={id}

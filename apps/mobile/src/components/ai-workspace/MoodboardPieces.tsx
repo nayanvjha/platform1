@@ -6,6 +6,7 @@
 
 import { REFERENCE_COPY as COPY, moodboardPieces, piecesIn, withPieces } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
+import { ApiError } from '@/lib/api';
 import { productsApi } from '@/lib/canvas/moodboard-products';
 import { WsButton, WsNote } from './ws-kit';
 
@@ -29,7 +30,13 @@ export function MoodboardPieces({
     let live = true;
     productsApi.list(documentId).then(
       (r) => live && setRead({ of: `${documentId}|${attempt}`, names: moodboardPieces(r.items) }),
-      () => live && setRead({ of: `${documentId}|${attempt}`, names: null }),
+      // A moodboard deleted since has no pieces to offer, and trying again would not help.
+      (e: unknown) =>
+        live &&
+        setRead({
+          of: `${documentId}|${attempt}`,
+          names: e instanceof ApiError && e.status === 404 ? [] : null,
+        }),
     );
     return () => {
       live = false;

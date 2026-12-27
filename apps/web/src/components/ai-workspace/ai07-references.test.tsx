@@ -198,6 +198,12 @@ describe('AI-07 FR-3 the furniture on a moodboard, on the web', () => {
     expect(host.textContent).toContain('These pieces are in your sentence.');
   });
 
+  it('shows nothing for a moodboard deleted since', async () => {
+    pieces.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND', details: {} });
+    await draw('Calm');
+    expect(host.querySelector('[data-look-pieces]')).toBeNull();
+  });
+
   it('reads again after a failure, and shows nothing for a moodboard without products', async () => {
     pieces.mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK', details: {} });
     pieces.mockResolvedValue(list());

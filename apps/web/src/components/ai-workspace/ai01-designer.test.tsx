@@ -291,6 +291,26 @@ describe('AI-01 FR-1 web, opened from a home project', () => {
     expect(at()).toBe('room');
   });
 
+  it('a guest comes back from sign-in to the same project, with or without a sample', async () => {
+    ctx = guest();
+    await step(() => root.render(<DesignerPage homeProject={ID(70)} />));
+    await step(() =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent === COPY.guestSignIn)!.click(),
+    );
+    expect(decodeURIComponent(String(push.mock.calls[0]![0]))).toContain(`project=${ID(70)}`);
+    push.mockReset();
+    await step(() =>
+      root.render(
+        <DesignerPage key="sample" homeProject={ID(70)} sample="living-arch-serene.jpg" />,
+      ),
+    );
+    for (let i = 0; i < 3; i += 1) await press('[data-designer="next"]');
+    await press('[data-designer="sign-in"]');
+    const back = decodeURIComponent(String(push.mock.calls[0]![0]));
+    expect(back).toContain('sample=living-arch-serene.jpg');
+    expect(back).toContain(`project=${ID(70)}`);
+  });
+
   it('sends no project, and names none, while the server would refuse it', async () => {
     const r = await start({ mvx_project_context: 'on' });
     expect(r.chip).toBeNull();

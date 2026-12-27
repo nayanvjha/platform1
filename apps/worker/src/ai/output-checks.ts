@@ -166,7 +166,9 @@ const COPY_CROPS: readonly (readonly [number, number, number, number])[] = [
 export async function referenceHashes(bytes: Uint8Array): Promise<bigint[]> {
   const hashes = [await perceptualHash(bytes)];
   // The hash reads 32 by 32 pixels, so the variants are cut from a small grey copy.
+  // Turned upright first, as `perceptualHash` does with a phone photo's own orientation.
   const small = await sharp(Buffer.from(bytes))
+    .rotate()
     .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
     .greyscale()
     .png()

@@ -16,7 +16,8 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { listDocuments, readDocument } from '@/components/canvas/canvas-client';
 import styles from './workspace.module.css';
 
-type Load<T> = { of: string; data: T | null };
+/** `gone`: the server has no such moodboard for this member any more. */
+type Load<T> = { of: string; data: T | null; gone?: boolean };
 
 export function MoodboardColours({
   boardId,
@@ -35,7 +36,10 @@ export function MoodboardColours({
   const [attempt, setAttempt] = useState(0);
   const [boards, setBoards] = useState<Load<CanvasDocument[]> | null>(null);
   const [board, setBoard] = useState<Load<CanvasDocumentFull> | null>(null);
-  const id = picked ?? boardId;
+  // The design's own moodboard may have been deleted since: then it is not offered, and no error is
+  // shown for something that cannot come back.
+  const lost = picked === null && board?.gone === true && board.of.startsWith(`${boardId}|`);
+  const id = picked ?? (lost ? null : boardId);
 
   useEffect(() => {
     if (!choosing || !online) return;
@@ -51,7 +55,12 @@ export function MoodboardColours({
     if (!id || !online) return;
     let live = true;
     void readDocument(id).then((r) => {
-      if (live) setBoard({ of: `${id}|${attempt}`, data: r.ok ? r.data : null });
+      if (live)
+        setBoard({
+          of: `${id}|${attempt}`,
+          data: r.ok ? r.data : null,
+          gone: !r.ok && r.status === 404,
+        });
     });
     return () => {
       live = false;

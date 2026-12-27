@@ -10,6 +10,7 @@ import {
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { Pressable, View } from 'react-native';
+import { ApiError } from '@/lib/api';
 import { wsId, wsProject, wsVersion } from '@/lib/testing/workspace-fixtures';
 import { useSurfaceEdit } from './SurfaceEdit';
 
@@ -420,6 +421,22 @@ describe('AI-06 FR-2 a moodboard gives the colours', () => {
     expect(ws.startSurfaceEdits.mock.calls[0]![0].surfaces).toEqual([
       expect.objectContaining({ label: 'walls', colour_hex: RUST }),
     ]);
+  });
+
+  it('offers a choice, and no error, when the moodboard of the design was deleted since', async () => {
+    mockBoard.mockRejectedValue(new ApiError('NOT_FOUND', 404, 'r'));
+    await open(
+      {
+        ...project(),
+        references: [
+          { id: wsId(71), role: 'style', analysis: null, source: { document_id: wsId(70) } },
+        ] as unknown as WorkspaceProject['references'],
+      },
+      { moodboards: true },
+    );
+    expect(mockBoard).toHaveBeenCalledWith(wsId(70));
+    expect(screen.queryByTestId('surface-moodboard-failed')).toBeNull();
+    expect(screen.getByText(SURFACE_COPY.moodboard)).toBeTruthy();
   });
 
   it('lets the member choose a moodboard, and says when it has no colours', async () => {

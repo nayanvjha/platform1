@@ -329,6 +329,7 @@ describe('/projects/[id]', () => {
       approvals?: unknown[];
       next?: unknown;
       failing?: string[];
+      archived?: boolean;
     } = {},
   ) =>
     memberFetch.mockImplementation((path: string) => {
@@ -346,7 +347,7 @@ describe('/projects/[id]', () => {
           ok({
             id: PID,
             name: 'Our flat',
-            archived: false,
+            archived: o.archived ?? false,
             plan_count: 1,
             updated_at: T,
             cover: null,
@@ -472,6 +473,21 @@ describe('/projects/[id]', () => {
     await render(<SpineProject id={PID} />);
     expect(stage()).toHaveLength(0);
   });
+
+  it.each([
+    ['owner', false, `/studio/ai/designer?project=${PID}`],
+    ['editor', false, `/studio/ai/designer?project=${PID}`],
+    ['viewer', false, '/studio/ai'],
+    ['owner', true, '/studio/ai'],
+  ] as const)(
+    'AI-01: "Create a concept" files into the project only where that is allowed (%s, archived %s)',
+    async (role, archived, to) => {
+      routes({ role, archived, next: { ...nextStep, id: 'create_concept' } });
+      const tools = { ideas: true, canvas: false, design: true, designer: true };
+      await render(<SpineProject id={PID} tools={tools} />);
+      expect(next()!.querySelector('a')!.getAttribute('href')).toBe(to);
+    },
+  );
 
   it('shows the server’s next step with a link this site has, and "Not now" asks the server', async () => {
     routes({ next: nextStep });

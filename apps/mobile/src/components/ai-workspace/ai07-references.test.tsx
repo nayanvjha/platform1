@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ApiError } from '@/lib/api';
 import { MoodboardPieces } from './MoodboardPieces';
 import { BasedOn, LookReferences, ReferenceWords } from './ReferenceTools';
 
@@ -196,6 +197,13 @@ describe('AI-07 FR-3 the furniture on a moodboard', () => {
     await flush();
     expect(screen.queryByTestId('look-pieces-use')).toBeNull();
     expect(screen.getByText(/These pieces are in your sentence/)).toBeTruthy();
+  });
+
+  it('shows nothing for a moodboard deleted since', async () => {
+    mockPieces.mockRejectedValue(new ApiError('NOT_FOUND', 404, 'r'));
+    wrap(pieces().node);
+    await flush();
+    expect(screen.queryByTestId('look-pieces-failed')).toBeNull();
   });
 
   it('reads again after a failure, and shows nothing for a moodboard without products', async () => {

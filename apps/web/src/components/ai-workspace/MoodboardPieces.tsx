@@ -34,7 +34,8 @@ export function MoodboardPieces({
       if (live)
         setRead({
           of: `${documentId}|${attempt}`,
-          names: r.ok ? moodboardPieces(r.data.items) : null,
+          // A moodboard deleted since has no pieces to offer, and trying again would not help.
+          names: r.ok ? moodboardPieces(r.data.items) : r.status === 404 ? [] : null,
         });
     });
     return () => {

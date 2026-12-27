@@ -9,6 +9,8 @@ import styles from './wall.module.css';
 /** The frame measured in itself: a zoom's `x` and `y` are then shares of its width and height. */
 const WHOLE = { w: 1, h: 1 };
 const ZOOM_STEP = 0.5;
+/** The most one wheel event zooms by, so a mouse's notch and a trackpad's small steps both feel even. */
+const WHEEL_MAX = 50;
 /** How near the divider (in pixels) a press takes hold of it while the pictures are zoomed. */
 const DIVIDER_REACH = 24;
 
@@ -171,7 +173,8 @@ export function CompareSlider({
         box.width > 0 && box.height > 0
           ? { x: (e.clientX - box.left) / box.width, y: (e.clientY - box.top) / box.height }
           : { x: 0.5, y: 0.5 };
-      setZoom((z) => zoomAt(z, WHOLE, at, z.scale + (e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP)));
+      const by = Math.exp(-Math.max(-WHEEL_MAX, Math.min(WHEEL_MAX, e.deltaY)) / 100);
+      setZoom((z) => zoomAt(z, WHOLE, at, z.scale * by));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
