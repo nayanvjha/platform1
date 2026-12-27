@@ -383,7 +383,17 @@ function Builder({
   const stageAt = part?.startsWith('stage:') ? Number(part.slice(6)) : -1;
   const fee = fees[feeAt];
   const stage = body.milestones[stageAt];
-  const done = <Button label="Done" onPress={close} />;
+  // The page's total is behind the sheet: this one follows each edit while it is being made.
+  const done = (
+    <>
+      {total && (part === 'details' || line) ? (
+        <View testID="sheet-total">
+          <AmountRow label={Q.total} value={total.display} strong />
+        </View>
+      ) : null}
+      <Button label="Done" onPress={close} />
+    </>
+  );
   const sheetTitle =
     part === 'add'
       ? B.addLine

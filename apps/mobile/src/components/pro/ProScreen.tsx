@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState } from 'react';
+import { useScreenReader } from '@/lib/use-screen-reader';
 import { color, size, space } from '@/theme';
 import { AppBar, type AppBarAction, type AppBarTextAction } from '../AppBar';
 import { Button } from '../Button';
@@ -79,6 +80,9 @@ export function ProScreen({
     appBarTitle
   );
   const sticky = pinned !== undefined;
+  // A screen reader scrolls the next row to the top of the page, which is under the pinned part: its
+  // focus sat on a row nobody could see (TalkBack, 27 Dec). With one on, the part scrolls away.
+  const reader = useScreenReader();
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <KeyboardAvoidingView
@@ -104,7 +108,7 @@ export function ProScreen({
           keyboardShouldPersistTaps="handled"
           onScroll={onScroll}
           scrollEventThrottle={64}
-          stickyHeaderIndices={sticky ? [1] : undefined}
+          stickyHeaderIndices={sticky && !reader ? [1] : undefined}
         >
           {sticky ? (
             <View style={[styles.column, styles.pad]}>{before}</View>
