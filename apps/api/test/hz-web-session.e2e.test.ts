@@ -23,6 +23,7 @@ const API = '/api/v1';
 
 const READS = [
   '/professionals/me/preview',
+  '/professionals/me/preview/facts',
   '/professionals/me/photo-checks',
   '/professionals/me/importable-jobs',
   `/professionals/me/importable-jobs/${id}/photos`,

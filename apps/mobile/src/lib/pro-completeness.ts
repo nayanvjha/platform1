@@ -1,5 +1,6 @@
 import {
   ProfessionalPreview,
+  ProfessionalPreviewFacts,
   ProfileCompleteness,
   type ProfileMinimumCode,
   type ProfessionalCard,
@@ -22,6 +23,10 @@ export const fetchCompleteness = () =>
 
 export const fetchPreview = () =>
   api.request('/professionals/me/preview', { schema: ProfessionalPreview });
+
+/** HZ-02 FR-4: what the profile page shows beside the profile, for that preview. */
+export const fetchPreviewFacts = () =>
+  api.request('/professionals/me/preview/facts', { schema: ProfessionalPreviewFacts });
 
 /** The seven items in their published order, with the label shown once an item is done. */
 export const CHECKLIST: { code: ProfileMinimumCode; done: string }[] = [
