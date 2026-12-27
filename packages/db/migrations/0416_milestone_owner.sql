@@ -9,10 +9,12 @@
 --
 -- The owner is not part of what was agreed: it is in no estimate version and no approval hash, so a
 -- confirmed milestone may lose its owner when a membership row is deleted (the 0116 guard compares
--- the agreed columns only).
+-- the agreed columns only). A closed job is frozen (0123) except for a person link cleared to null, so
+-- the owner is named to that trigger as one: without this, a member of the home project could not
+-- delete their account once the job had closed.
 --
 -- Rollback (forward-only migrator): nothing to switch off, older builds ignore the columns; a later
--- migration drops both.
+-- migration puts the 0123 trigger back without its argument and drops both columns.
 
 ALTER TABLE project_milestones
   ADD COLUMN IF NOT EXISTS owner_side      text,
@@ -22,3 +24,7 @@ ALTER TABLE project_milestones
   ADD CONSTRAINT project_milestones_owner_one_ck  CHECK (num_nonnulls(owner_side, owner_member_id) <= 1);
 CREATE INDEX IF NOT EXISTS project_milestones_owner_idx
   ON project_milestones (owner_member_id) WHERE owner_member_id IS NOT NULL;
+
+DROP TRIGGER project_closed_freeze ON project_milestones;
+CREATE TRIGGER project_closed_freeze BEFORE INSERT OR UPDATE ON project_milestones
+  FOR EACH ROW EXECUTE FUNCTION project_closed_freeze('owner_member_id');

@@ -677,6 +677,20 @@ describe('QA-05: who looks after a milestone', () => {
     await set(pid, mid, ho.token, 'somebody').expect(400);
   });
 
+  it('a closed job keeps its owner, takes no other, and lets a member be deleted', async () => {
+    const { pid, mid, member } = await shared();
+    await set(pid, mid, ho.token, member).expect(200);
+    await h.db.sql`UPDATE projects SET status = 'closed', closed_at = now() WHERE id = ${pid}`;
+    await set(pid, mid, ho.token, null).expect(409);
+    await expect(
+      h.db.sql`UPDATE project_milestones SET owner_side = 'homeowner', owner_member_id = NULL
+                WHERE id = ${mid}`,
+    ).rejects.toThrow(/the job is closed/);
+    expect((await listed(pid, ho.token))[0]!.owner!.ref).toBe(member);
+    await h.db.sql`DELETE FROM project_members WHERE id = ${member}`;
+    expect((await listed(pid, ho.token))[0]!.owner).toBeNull();
+  });
+
   it('is chosen from the web session with the CSRF header', async () => {
     await setWebSignin(h, true);
     const { project, ms } = await agreed();
