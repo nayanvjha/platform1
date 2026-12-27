@@ -1,14 +1,20 @@
 import { REFERENCE_COPY } from '@tatva/contracts';
+import { ROOM_LABEL } from '@tatva/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { designerIdeaPath } from '@/components/ai-workspace/paths';
 import { ReportHere } from '@/components/community/ReportHere';
+import { IdeaMaker } from '@/components/ideas/IdeaMaker';
 import { SaveIdea } from '@/components/ideas/SaveIdea';
+import { ShareIdea } from '@/components/ideas/ShareIdea';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { IdeasGrid, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
 import { NotAvailable } from '@/components/states/NotAvailable';
+import { publicOrigin } from '@/lib/public-api';
+import { loadProfile, loadReviews } from '@/lib/public-pages';
+import { projectPath } from '@/lib/seo';
 import { signedIn } from '@/lib/signed-in';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
@@ -20,7 +26,10 @@ export const metadata: Metadata = {
 };
 export const dynamic = 'force-dynamic';
 
-/** EC-I-10 web idea detail (EC-007): the photo, who made it, and related ideas. No prices. */
+/**
+ * EC-I-10 web idea detail (EC-007; PT-03 FR-4): the photo, what it is, its room and styles, who made
+ * it, the three actions (Save, Find professionals, Share) and related ideas. No prices.
+ */
 export default async function IdeaPage({ params }: { params: Promise<{ id: string }> }) {
   if (!(await ideasOn())) {
     return (
@@ -42,8 +51,19 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   ]);
   if (res.kind !== 'ok') notFound();
   const idea = res.data;
-  const flags = (await readAppFeatures())?.flags;
-  const member = await signedIn(features);
+  const slug = idea.professional.slug;
+  const [app, member, profile, reviews] = await Promise.all([
+    readAppFeatures(),
+    signedIn(features),
+    loadProfile(slug),
+    loadReviews(slug),
+  ]);
+  const flags = app?.flags;
+  // PT-03: the room, then the styles its maker tagged.
+  const chips = [
+    ...(idea.room_type ? [ROOM_LABEL[idea.room_type]] : []),
+    ...idea.styles.map((s) => s.name),
+  ];
   const lookOn = flags?.mvx_look_search?.state === 'on';
   // AI-07: the look as a reference for the member's own room (the server checks the rights there).
   const useLook =
@@ -93,20 +113,32 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
             <DeclaredAiLabel value={idea.declared_ai} />
           )}
           {idea.caption ? <p>{idea.caption}</p> : null}
-          <p className={styles.maker}>
-            {C.byAt(idea.professional.display_name, idea.place)}.{' '}
-            <Link href={`/professionals/${idea.professional.slug}`} className={styles.link}>
-              {C.professional}
-            </Link>
-          </p>
+          <p className={styles.muted}>{C.byAt(idea.professional.display_name, idea.place)}.</p>
           {idea.is_sample ? <p className={`t-small ${styles.sample}`}>{C.sample}</p> : null}
-          {lookOn ? (
-            <p>
+          {chips.length > 0 ? (
+            <ul className={styles.chips} aria-label={C.chips}>
+              {chips.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className={styles.actions}>
+            {lookOn ? (
               <Link href={`/professionals/look?image=${idea.id}`} className={styles.link}>
                 Find professionals for this look
               </Link>
-            </p>
-          ) : null}
+            ) : null}
+            {/* As on the phone: the project's public page carries the photo and its maker. */}
+            <ShareIdea
+              words={`${idea.project_title}${idea.source ? ` (${idea.source.label})` : ''} on Tatva`}
+              url={`${publicOrigin()}${projectPath(slug, idea.project_id)}`}
+            />
+          </div>
+          <IdeaMaker
+            idea={idea}
+            profile={profile.kind === 'ok' ? profile.data : null}
+            reviews={reviews?.summary ?? null}
+          />
           {/* PT-10: members report the photo here, as on the phone. */}
           {member ? (
             <ReportHere
