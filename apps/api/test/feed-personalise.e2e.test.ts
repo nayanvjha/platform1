@@ -138,6 +138,33 @@ describe('PT-02 personalised feed', () => {
     expect(ours).toHaveLength(32);
   });
 
+  it("still has different tiles when all the work is in the member's own city (FR-2)", async () => {
+    const [place] = await h.db.sql<{ id: string; city: string }[]>`
+      SELECT id, city_slug AS city FROM localities WHERE city_slug IS NOT NULL ORDER BY id LIMIT 1`;
+    const images = [...Object.values(sets)].flatMap((ids) => [...ids]);
+    const was = await h.db.sql<{ id: string; locality_id: string | null }[]>`
+      SELECT id, locality_id FROM portfolio_projects
+       WHERE id IN (SELECT project_id FROM portfolio_images WHERE id = ANY(${images}))`;
+    await h.db.sql`UPDATE portfolio_projects SET locality_id = ${place!.id}
+                    WHERE id = ANY(${was.map((p) => p.id)})`;
+    await h.db.sql`INSERT INTO member_discovery_prefs (user_id, city_slug)
+                   VALUES (${member.userId}, ${place!.city})`;
+    try {
+      const ids = (await firstPage(member.token)).data.map(photoOf);
+      for (const [i, id] of ids.entries())
+        expect(matches(id), `slot ${i + 1}`).toBe((i + 1) % 5 !== 0);
+      const w = FeedWhy.parse((await why(member.token, ids[4]!).expect(200)).body);
+      expect(w.reasons.map((r) => r.code)).toEqual(['different', 'city']);
+      const all = await walk(`${FEED}?limit=7`, member.token);
+      expect(new Set(all).size).toBe(all.length);
+    } finally {
+      await h.db.sql`DELETE FROM member_discovery_prefs WHERE user_id = ${member.userId}`;
+      for (const p of was)
+        await h.db
+          .sql`UPDATE portfolio_projects SET locality_id = ${p.locality_id} WHERE id = ${p.id}`;
+    }
+  });
+
   it('takes the different tiles from the trending list first (FR-2)', async () => {
     // Two people opened the bedroom's last photo: by date it is far behind every kitchen photo.
     const hot = [...sets.bedroom].at(-1)!;

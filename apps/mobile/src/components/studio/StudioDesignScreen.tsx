@@ -31,6 +31,7 @@ import { SampleTag, Tag } from '../Display';
 import { Banner, useOffline } from '../States';
 import { IDEAS } from '../ideas/copy';
 import { MakerCard } from '../ideas/MakerCard';
+import { useMakerFacts } from '../ideas/useMakerFacts';
 import { AdaptToRoom } from '../design/AdaptToRoom';
 import { PushedScreen } from '../PushedScreen';
 import { Text } from '../Text';
@@ -161,6 +162,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
     ProfessionalProfile,
   );
   const prof = profile.data;
+  const makerFacts = useMakerFacts(pro?.slug ?? null, prof);
   // MVP-T2-4: the verified line only while the maker is verified now (C-02's rule).
   const verifiedNow = makerVerifiedNow(pro?.verified, profile.status, profile.fromCache);
   // D-TC-16: "Message {first}" opens M-03 with this design as the origin.
@@ -427,6 +429,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
             checks={prof?.verification.checks ?? null}
             verifiedAt={prof?.verification.verified_at ?? null}
             verified={verifiedNow}
+            facts={makerFacts}
             onFacts={
               prof && verifiedNow
                 ? () => {

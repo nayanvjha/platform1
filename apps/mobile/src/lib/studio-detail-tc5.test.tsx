@@ -35,6 +35,7 @@ import { resetAppFlags } from './boards';
 import { resetCommunityStatus } from './community';
 import { resetDesignStatus } from './design';
 import { resetDiscoveryCache } from './discovery';
+import { onHiddenChange } from './member-controls';
 import { resetStudioStatus } from './studio';
 
 /**
@@ -175,6 +176,7 @@ type Handler = (opts?: RequestOpts) => unknown;
 let routes: Record<string, Handler> = {};
 let flags = { canvas: true, boards: true };
 let web = false;
+let community = false;
 let projectWords = false;
 let shareSpy: jest.SpyInstance;
 beforeEach(() => {
@@ -192,6 +194,7 @@ beforeEach(() => {
   mockParams = {};
   flags = { canvas: true, boards: true };
   web = false;
+  community = false;
   projectWords = false;
   resetFeatures();
   mockAuth.state = { kind: 'signed_in', me: ME };
@@ -214,7 +217,7 @@ beforeEach(() => {
     }
     if (path === '/studio/status') return Promise.resolve({ enabled: true });
     if (path === '/community/status') {
-      return Promise.resolve({ enabled: false, foryou: false, web });
+      return Promise.resolve({ enabled: community, foryou: false, web });
     }
     const hit = Object.keys(routes).find((k) => key === k || key.startsWith(`${k}?`));
     if (!hit) return Promise.reject(new Error(`unexpected ${key}`));
@@ -386,6 +389,51 @@ describe('ST-02 idea design: kind, credit and rights line (D-TC-77, D-TC-79, D-T
     fireEvent.press(link);
     expect(mockPush).toHaveBeenCalledWith('/professionals/kavya-rao');
     expect(screen.queryByTestId('rights-line')).toBeNull();
+  });
+
+  it('"Not for me" hides the design from the feeds and goes back; Undo puts it back (PT-03 FR-7)', async () => {
+    community = true;
+    const changes: object[] = [];
+    const stop = onHiddenChange((c) => changes.push(c));
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes[`GET /studio/designs/${D.id}/attribution`] = () => attribution();
+    routes[`POST /studio/designs/${D.id}/hide`] = () => ({ hidden: true });
+    routes[`DELETE /studio/designs/${D.id}/hide`] = () => ({ hidden: false });
+    await show(<StudioDesignScreen id={D.id} />);
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText('Not for me'));
+    await flush();
+    expect(changes).toEqual([{ kind: 'design', id: D.id, hidden: true }]);
+    fireEvent.press(screen.getByText('Undo'));
+    await flush();
+    expect(changes).toHaveLength(2);
+    expect(changes[1]).toEqual({ kind: 'design', id: D.id, hidden: false });
+    stop();
+  });
+
+  it('says where the professional works and how soon they reply, as an idea does (PT-03 FR-4)', async () => {
+    const trade = { id: uuid(0x500), slug: 'interior-designer', name: 'Interior designer' };
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    routes['GET /professionals/kavya-rao'] = () => ({
+      ...PRO,
+      business_name: null,
+      primary_category: trade,
+      localities: [{ id: uuid(0x600), slug: 'sector-56', name: 'Sector 56' }],
+      verification: { verified_at: T0, checks: [] },
+      first_reply_median_s: 7200,
+      viewer: null,
+    });
+    await show(<StudioDesignScreen id={D.id} />);
+    expect(screen.getByTestId('idea-maker-facts')).toHaveTextContent(
+      'Sector 56 · Usually replies in 2 hours',
+    );
+  });
+
+  it('offers no "Not for me" while the community is off', async () => {
+    routes[`GET /studio/designs/${D.id}`] = () => D;
+    await show(<StudioDesignScreen id={D.id} />);
+    fireEvent.press(screen.getByLabelText('More options'));
+    expect(screen.queryByText('Not for me')).toBeNull();
   });
 
   it('"Sample" on a seed design', async () => {

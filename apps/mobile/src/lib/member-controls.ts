@@ -6,7 +6,14 @@ import {
   type PutInterests,
   type RoomType,
 } from '@tatva/contracts';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { track } from './analytics';
 import { api } from './api';
 import { useCommunityEnabled } from './community';
@@ -43,6 +50,46 @@ export function onHiddenChange(fn: (change: HiddenChange) => void): () => void {
   };
 }
 const announce = (change: HiddenChange) => hiddenListeners.forEach((fn) => fn(change));
+
+/**
+ * Hidden from its own page: the tile leaves this grid too, and Undo there puts it back in place.
+ * `is` says whether a tile is the item that changed.
+ */
+export function useFollowHidden<T>(
+  items: readonly T[],
+  setItems: Dispatch<SetStateAction<T[]>>,
+  is: (item: T, change: { kind: HideKind; id: string }) => boolean,
+): void {
+  const now = useRef({ items, is });
+  useEffect(() => {
+    now.current = { items, is };
+  });
+  const away = useRef(new Map<string, { item: T; index: number }>());
+  useEffect(
+    () =>
+      onHiddenChange((change) => {
+        const key = `${change.kind}:${change.id}`;
+        const same = (i: T) => now.current.is(i, change);
+        if (change.hidden) {
+          const index = now.current.items.findIndex(same);
+          if (index < 0) return;
+          away.current.set(key, { item: now.current.items[index]!, index });
+          setItems((cur) => cur.filter((i) => !same(i)));
+          return;
+        }
+        const was = away.current.get(key);
+        away.current.delete(key);
+        if (!was) return;
+        setItems((cur) => {
+          if (cur.some(same)) return cur;
+          const next = [...cur];
+          next.splice(Math.min(was.index, next.length), 0, was.item);
+          return next;
+        });
+      }),
+    [setItems],
+  );
+}
 
 /** "Hidden. Undo" stays this long (prompt 6.3: 6 seconds), longer than an ordinary toast. */
 export const HIDE_TOAST_MS = 6000;

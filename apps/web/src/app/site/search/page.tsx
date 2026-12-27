@@ -137,7 +137,7 @@ export default async function SearchPage({
                   {outcome.relaxed.map((r) => (
                     <li key={r.q}>
                       <Link
-                        href={searchHref(scope, r.q)}
+                        href={r.href ?? searchHref(scope, r.q)}
                         className={buttonClass('secondary', 'md')}
                         prefetch={false}
                       >

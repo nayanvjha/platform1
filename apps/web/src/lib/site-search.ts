@@ -11,8 +11,15 @@ import {
 } from '@tatva/contracts';
 import { cityName, directorySentence } from '@tatva/core';
 import { itemPath } from '@/components/products/paths';
-import { directoryParams, directoryQuery, directoryRequest } from './directory-filters';
-import { publicPost, publicRead } from './public-api';
+import {
+  directoryParams,
+  directoryQuery,
+  directoryRequest,
+  FILTER_WORDS,
+  withoutQuery,
+  type DirectoryParams,
+} from './directory-filters';
+import { publicPost, publicRead, type PublicRead } from './public-api';
 import { visitorPost } from './signed-in';
 import type { SiteScope } from './search-scope';
 import { profilePath } from './seo';
@@ -48,6 +55,8 @@ export interface RelaxedSearch {
   label: string;
   q: string;
   count: number;
+  /** A list of professionals opens by its filters, not by words. */
+  href?: string;
 }
 export type SearchOutcome =
   | { kind: 'empty_query' }
@@ -95,6 +104,37 @@ async function relaxedFrom(meta: StudioSearchResult['meta']): Promise<RelaxedSea
     .sort((a, b) => b.count - a.count);
 }
 
+/**
+ * The same for professionals. Words left over are the first thing to drop: the list's own counts
+ * hold them too, and a link to it cannot carry them.
+ */
+async function relaxedDirectory(
+  params: DirectoryParams,
+  rest: string,
+  res: PublicRead<DirectoryList>,
+): Promise<RelaxedSearch[]> {
+  if (rest.length > 1) {
+    const all = await visitorPost(
+      '/professionals/directory',
+      directoryRequest(params, 1),
+      DirectoryList,
+    );
+    const count = all.kind === 'ok' ? (all.data.meta?.result_count ?? 0) : 0;
+    const href = `/professionals?${directoryQuery(params, null)}`;
+    return count > 0 ? [{ label: rest, q: rest, count, href }] : [];
+  }
+  const relax = res.kind === 'ok' ? (res.data.meta?.relax ?? []) : [];
+  return [...relax]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, RELAX_MAX)
+    .map((x) => ({
+      label: FILTER_WORDS[x.filter],
+      q: x.filter,
+      count: x.count,
+      href: `/professionals?${withoutQuery(params, x.filter)}`,
+    }));
+}
+
 /** The query from the address: trimmed, one line, at most 100 characters; empty means none. */
 export function queryFrom(raw: string | string[] | undefined): string {
   const q = typeof raw === 'string' ? raw : '';
@@ -133,8 +173,10 @@ async function readForDirectory(q: string, limit: number) {
     { ...directoryRequest(params, limit), ...(s.rest.length > 1 ? { q: s.rest } : {}) },
     DirectoryList,
   );
+  const found = res.kind === 'ok' ? res.data.data.length : null;
   return {
     res,
+    relaxed: found === 0 ? await relaxedDirectory(params, s.rest, res) : [],
     href: `/professionals?${directoryQuery(params, null)}`,
     read: {
       filters: [
@@ -237,8 +279,11 @@ export async function siteSearch(
     });
   else if (pros && pros.kind === 'failed') failed = true;
   const none = groups.every((g) => g.hits.length === 0);
-  const relaxed =
-    f.searchV2 && none && designs?.kind === 'ok' ? await relaxedFrom(designs.data.meta) : [];
+  const relaxed = asked
+    ? asked.relaxed
+    : f.searchV2 && none && designs?.kind === 'ok'
+      ? await relaxedFrom(designs.data.meta)
+      : [];
   return { kind: 'results', groups, failed, relaxed, read: asked?.read ?? null };
 }
 

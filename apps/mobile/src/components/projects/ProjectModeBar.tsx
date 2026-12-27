@@ -1,7 +1,7 @@
 import type { HomeProjectJob } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { rememberPartialJobHeader } from '@/components/project-record/job-header-cache';
 import { color, size, space } from '@/theme';
 import { ListRow } from '../Display';
@@ -103,8 +103,9 @@ export function ProjectModeBar({
                 onPress={() => {
                   setMoreOpen(false);
                   // iOS will not present a second Modal while this one is still sliding away, so
-                  // an inline sheet (Project Brain) waits for the close animation; routes go now.
-                  if (r.target.kind === 'route') open(r);
+                  // an inline sheet (Project Brain) waits for the close animation; routes go now, and
+                  // on Android everything does.
+                  if (r.target.kind === 'route' || Platform.OS === 'android') open(r);
                   else setTimeout(() => open(r), SHEET_CLOSE_MS);
                 }}
                 testID={`mode-more-${r.mode.key}`}
