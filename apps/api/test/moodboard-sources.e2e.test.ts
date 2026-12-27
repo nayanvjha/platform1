@@ -259,6 +259,56 @@ describe('searching what can be added', () => {
   });
 });
 
+// MB-08 FR-1: what "Suggest with Tatva AI" starts with.
+it("a room's saves in this project come first, the newest first; without a room it is as before", async () => {
+  const board_ = async (name: string, room: string | null, inProject: boolean) => {
+    const [b] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name, room_type)
+      VALUES (${owner.userId}, ${name}, ${room}::room_type) RETURNING id`;
+    if (inProject)
+      await h.db.sql`
+        INSERT INTO project_assets (project_id, kind, board_id, source_kind, added_by)
+        VALUES (${project}, 'board', ${b!.id}, 'board', ${owner.userId})`;
+    return b!.id;
+  };
+  const add = async (at: string, age: number, words = false) => {
+    const [i] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, swatch, note_text, added_by_user_id, created_at)
+      VALUES (${at}, ${words ? 'note' : 'colour_swatch'}::board_item_kind,
+              ${words ? null : JSON.stringify({ hex: '#a3b18a', name: 'Sage' })}::jsonb,
+              ${words ? 'Ask the carpenter' : null}, ${owner.userId},
+              now() + interval '1 day' - make_interval(mins => ${age})) RETURNING id`;
+    return i!.id;
+  };
+  const here = await board_('Our bedroom', 'bedroom', true);
+  const elsewhere = await board_('Bedrooms I like', 'bedroom', false);
+  const kitchen = await board_('Our kitchen', 'kitchen', true);
+  const old = await add(here, 90);
+  const fresh = await add(here, 30);
+  const note = await add(here, 1, true);
+  const other = await add(elsewhere, 5);
+  const newest = await add(kitchen, 2);
+  const list = async (more: string) =>
+    CanvasImportList.parse(
+      (
+        await get(
+          owner.token,
+          `/canvas/documents/${doc}/import-candidates?tab=boards${more}`,
+        ).expect(200)
+      ).body,
+    ).data.map((c) => c.id);
+  const mine = [old, fresh, note, other, newest];
+  const asked = await list('&room=bedroom');
+  expect(asked.slice(0, 4)).toEqual([fresh, old, other, newest]);
+  expect(asked).toContain(note);
+  expect(asked.indexOf(note)).toBeGreaterThan(3);
+  // The same list, only in another order.
+  expect((await list('')).filter((i) => mine.includes(i)).sort()).toEqual([...mine].sort());
+  await get(owner.token, `/canvas/documents/${doc}/import-candidates?tab=boards&room=attic`).expect(
+    400,
+  );
+});
+
 describe('the small picture of a candidate', () => {
   const thumb = (t: string, d: string, id: string, source = 'board_item') =>
     get(t, `/canvas/documents/${d}/import-candidates/${source}/${id}/thumb`);

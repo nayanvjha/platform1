@@ -67,6 +67,8 @@ export function AssistDialog({
   const [busy, setBusy] = useState(false);
   const [looks, setLooks] = useState(0);
   const key = useRef<string | null>(null);
+  /** The person chose for themselves: from then on the room no longer changes what is chosen. */
+  const touched = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -76,15 +78,25 @@ export function AssistDialog({
       setRun(r.data.run);
       setBrief(r.data.run.brief);
     });
-    void importCandidates(docId, 'boards').then((r) => {
-      if (!live || !r.ok) return;
+    return () => {
+      live = false;
+    };
+  }, [docId]);
+
+  // FR-1: the newest saves of the project's room are chosen first, so another room asks again.
+  const { room } = brief;
+  useEffect(() => {
+    if (touched.current) return;
+    let live = true;
+    void importCandidates(docId, 'boards', room).then((r) => {
+      if (!live || !r.ok || touched.current) return;
       setSaves(r.data.data.slice(0, 24));
       setChosen(r.data.data.slice(0, 6).map((c) => c.id));
     });
     return () => {
       live = false;
     };
-  }, [docId]);
+  }, [docId, room]);
 
   const working = run?.status === 'working';
   const runId = run?.run_id;
@@ -341,9 +353,10 @@ export function AssistDialog({
                     type="checkbox"
                     checked={on}
                     disabled={!on && chosen.length >= 12}
-                    onChange={() =>
-                      setChosen(on ? chosen.filter((x) => x !== c.id) : [...chosen, c.id])
-                    }
+                    onChange={() => {
+                      touched.current = true;
+                      setChosen(on ? chosen.filter((x) => x !== c.id) : [...chosen, c.id]);
+                    }}
                   />
                   {c.title}
                 </label>

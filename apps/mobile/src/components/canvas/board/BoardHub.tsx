@@ -67,6 +67,8 @@ export function useBoardHub({
   sheets: ReactNode;
   /** MB-06 FR-2: opens the sheet of a product that was tapped; false when there is none to open. */
   openProduct: (id: string) => boolean;
+  /** MB-08 FR-1: opens "Suggest with Tatva AI", for an empty page; undefined while it is not offered. */
+  suggest?: () => void;
 } {
   const features = useFeatures();
   const shareOn = featureOn(features, 'mvx_moodboard_share');
@@ -96,6 +98,7 @@ export function useBoardHub({
     products({ at: 'element', id: at });
     return true;
   };
+  const suggest = assistOn && canvas.canEdit && canvas.doc ? () => open('assist') : undefined;
   const entries: Entry[] = [];
   if (shareOn)
     entries.push({
@@ -127,14 +130,8 @@ export function useBoardHub({
       icon: 'palette',
       onPress: () => open('palette'),
     });
-  if (assistOn && canvas.canEdit)
-    entries.push({
-      key: 'assist',
-      label: ASSIST.entry,
-      icon: 'ai',
-      onPress: () => open('assist'),
-    });
-  if (!entries.length || !canvas.doc) return { strip: null, sheets: null, openProduct };
+  if (suggest) entries.push({ key: 'assist', label: ASSIST.entry, icon: 'ai', onPress: suggest });
+  if (!entries.length || !canvas.doc) return { strip: null, sheets: null, openProduct, suggest };
   const strip = (
     <ScrollView
       horizontal
@@ -208,7 +205,7 @@ export function useBoardHub({
       />
     </>
   );
-  return { strip, sheets, openProduct };
+  return { strip, sheets, openProduct, suggest };
 }
 
 /** Both pieces together, for a place with nothing drawn after them. */

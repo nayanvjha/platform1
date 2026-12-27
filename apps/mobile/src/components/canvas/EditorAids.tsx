@@ -6,6 +6,7 @@ import type { View as Vp } from '@/lib/canvas/viewport';
 import { color, radius, space } from '@/theme';
 import { useToast } from '../Overlays';
 import { Text } from '../Text';
+import { SuggestHere } from './board/SuggestHere';
 import { EDITOR_WORDS as W } from './ergonomics-copy';
 
 /** One line for the member, with an Undo when it says what was just done. */
@@ -120,16 +121,24 @@ export function ChosenItem({
   );
 }
 
-/** FR: "Your page is empty. Tap Add to start." The page behind stays in use. */
-export function EmptyPage() {
+/**
+ * FR: "Your page is empty. Tap Add to start." The page behind stays in use. MB-08: while Tatva AI
+ * suggestions are on, they are offered here too.
+ */
+export function EmptyPage({ onSuggest }: { onSuggest?: () => void }) {
   return (
-    <View style={styles.empty} pointerEvents="none" testID="moodboard-empty">
+    <View
+      style={styles.empty}
+      pointerEvents={onSuggest ? 'box-none' : 'none'}
+      testID="moodboard-empty"
+    >
       <Text variant="title3" accessibilityRole="header" style={styles.emptyText}>
         {W.emptyTitle}
       </Text>
       <Text tone="secondary" style={styles.emptyText}>
         {W.emptyBody}
       </Text>
+      {onSuggest ? <SuggestHere onPress={onSuggest} /> : null}
     </View>
   );
 }
@@ -155,6 +164,7 @@ const styles = StyleSheet.create({
     top: '40%',
     gap: space[8],
     paddingHorizontal: space[24],
+    alignItems: 'center',
   },
   // Full width: hugging its text, Android measured the title a hair short and cut off "empty".
   emptyText: { alignSelf: 'stretch', textAlign: 'center' },

@@ -20,6 +20,7 @@ import {
   type CanvasOpBatch,
   type CanvasOpResult,
   type ProjectRole,
+  type RoomType,
   CLIENT_FEATURE,
 } from '@tatva/contracts';
 import { professionalPublicSql, type DbHandle } from '@tatva/db';
@@ -1469,12 +1470,32 @@ export class CanvasDocumentsService {
     });
   }
 
+  /**
+   * MB-08 FR-1: the saves of this room on the project's own boards first, then the room's saves on
+   * other boards, then the project's other saves, then the rest; newest first in each. A save's room
+   * is its section's, else its board's, else the idea's own. Words alone (a note, a label) are last:
+   * they are not a save and are never sent.
+   */
+  private roomFirst(room: RoomType, projectId: string | null) {
+    const here = sql`(coalesce(
+      (SELECT s.room_type FROM board_sections s WHERE s.id = i.section_id),
+      b.room_type, ie.room_type, lde.room_type) IS NOT DISTINCT FROM ${room}::room_type)`;
+    const ours = projectId
+      ? sql`EXISTS (SELECT 1 FROM project_assets a
+           WHERE a.project_id = ${projectId} AND a.board_id = b.id AND a.kind = 'board' AND a.deleted_at IS NULL)`
+      : sql`false`;
+    return sql`i.kind IN ('note', 'label'),
+      CASE WHEN ${here} AND ${ours} THEN 0 WHEN ${here} THEN 1 WHEN ${ours} THEN 2 ELSE 3 END,
+      i.created_at DESC, i.id`;
+  }
+
   /** G-14: one page of the import panel's tab, only what the caller may place. */
   async importCandidates(
     actor: UserActor,
     id: string,
     tab: CanvasImportTab,
     words = '',
+    room?: RoomType,
   ): Promise<CanvasImportList> {
     await this.assertOn();
     const { doc } = await this.access(this.db, actor.userId, id, 'view');
@@ -1545,7 +1566,7 @@ export class CanvasDocumentsService {
           LEFT JOIN library_designs_eligible lde ON lde.design_id = i.studio_design_id
          WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL
            ${q ? sql`AND concat_ws(' ', i.label_text, i.note_text, i.snapshot->>'title', i.snapshot->>'professional_name', i.swatch->>'name', b.name) ILIKE ${q}` : sql``}
-         ORDER BY b.last_edited_at DESC, i.sort_order LIMIT 60`)) as unknown as Row[];
+         ORDER BY ${room ? this.roomFirst(room, doc.project_id) : sql`b.last_edited_at DESC, i.sort_order`} LIMIT 60`)) as unknown as Row[];
     } else if (tab === 'catalogue') {
       const products = (await this.db.execute(sql`
         SELECT p.id, p.name AS title,

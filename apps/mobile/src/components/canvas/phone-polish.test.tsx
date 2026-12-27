@@ -46,6 +46,10 @@ jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
   featureOn: (_f: unknown, name: string) => mockOn.includes(name),
 }));
+const mockAssist = jest.fn<null, [{ visible: boolean }]>(() => null);
+jest.mock('./board/AssistBoard', () => ({
+  AssistBoard: (p: { visible: boolean }) => mockAssist(p),
+}));
 let mockOffline = false;
 jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<object>('@/lib/connection'),
@@ -201,6 +205,32 @@ describe('with the switch on', () => {
     mockOffline = true;
     await open([]);
     expect(screen.queryByTestId('canvas-first')).toBeNull();
+  });
+
+  // MB-08 FR-1: under either editor, on a page with nothing at all and on one that is only an edge.
+  it.each([
+    ['the polished editor', ALL, 'canvas-first'],
+    ['the moodboard editor', [...ALL, 'mvx_moodboard_editing'], 'moodboard-empty'],
+  ])('an empty page offers "Suggest with Tatva AI" only while it is on: %s', async (_n, on, at) => {
+    mockOn = on;
+    await open([]);
+    expect(screen.getByTestId(at)).toBeTruthy();
+    expect(screen.queryByTestId('empty-suggest')).toBeNull();
+    screen.unmount();
+    mockOn = [...on, 'mvx_moodboard_assist', 'canvas_interior_tools'];
+    for (const elements of [[], [FRAME]]) {
+      await open(elements);
+      expect(screen.getByTestId(at)).toBeTruthy();
+      expect(mockAssist.mock.lastCall![0].visible).toBe(false);
+      fireEvent.press(screen.getByLabelText('Suggest with Tatva AI'));
+      expect(mockAssist.mock.lastCall![0].visible).toBe(true);
+      screen.unmount();
+    }
+    await open([FRAME, el(11, { parent_id: FRAME.id })]);
+    expect(screen.queryByTestId('empty-suggest')).toBeNull();
+    screen.unmount();
+    await open([], 'viewer');
+    expect(screen.queryByTestId('empty-suggest')).toBeNull();
   });
 
   it('a chosen tool says what to do next, and a second press puts it back', async () => {

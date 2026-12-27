@@ -32,6 +32,7 @@ import {
   MoodboardAssistState,
   MoodboardPalettes,
   type MoodboardAssistBody,
+  type RoomType,
   CanvasExport,
   MoodboardProductList,
   MoodboardNotesSummary,
@@ -136,8 +137,11 @@ export const fillFromBoard = (id: string, boardId: string, apply: boolean) =>
 export const listBoards = () => memberFetch('/boards?limit=50', BoardList);
 
 /** G-14: one tab of the import panel. */
-export const importCandidates = (id: string, tab: CanvasImportTab) =>
-  memberFetch(`/canvas/documents/${enc(id)}/import-candidates?tab=${enc(tab)}`, CanvasImportList);
+export const importCandidates = (id: string, tab: CanvasImportTab, room?: RoomType) =>
+  memberFetch(
+    `/canvas/documents/${enc(id)}/import-candidates?tab=${enc(tab)}${room ? `&room=${enc(room)}` : ''}`,
+    CanvasImportList,
+  );
 /** G-14: a picture on a canvas, for every viewer of the document (rights re-checked on each read). */
 export const canvasFileSrc = (
   docId: string,

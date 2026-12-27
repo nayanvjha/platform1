@@ -1300,6 +1300,9 @@ export function CanvasScreen({
             ? 'saved'
             : 'saving';
   const empty = edit && tool === 'select' && scene.childrenOf(sc, null).length === 0;
+  // MB-08 FR-1: a page with an edge and nothing on it yet is an empty page too.
+  const bare = edit && tool === 'select' && ![...sc.values()].some((e) => e.type !== 'frame');
+  const suggest = bare && !selected.length ? hub.suggest : undefined;
   const canvas = (
     <GestureDetector gesture={gestures}>
       <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
@@ -1473,11 +1476,12 @@ export function CanvasScreen({
                 }}
               >
                 {canvas}
-                {empty && ergonomics ? <EmptyPage /> : null}
-                {empty && !ergonomics ? (
+                {(empty || suggest) && ergonomics ? <EmptyPage onSuggest={suggest} /> : null}
+                {(empty || suggest) && !ergonomics ? (
                   <FirstSteps
                     onPhoto={offline ? undefined : () => void addPhoto()}
                     onText={() => create(toCanvas(v, area.w / 2, area.h / 2), 'text')}
+                    onSuggest={suggest}
                   />
                 ) : null}
                 {commentsOn && !live.length ? (

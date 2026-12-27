@@ -100,6 +100,7 @@ afterEach(() => {
 
 it('asks, previews without writing, and applies only on Apply', async () => {
   await render();
+  expect(client.importCandidates).toHaveBeenCalledWith('d', 'boards', 'living');
   expect(await seriousViolations(box)).toEqual([]);
   await press(/^Suggest \(/);
   expect(client.startAssist.mock.calls[0]![1]).toEqual({
