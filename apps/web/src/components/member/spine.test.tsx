@@ -24,6 +24,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 const lib = await import('@/lib/project-spine');
 const { SpineProjects } = await import('./SpineProjects');
 const { SpineProject } = await import('./SpineProject');
+const { leaveProjectNotice } = await import('@/lib/project-notice');
 const { SpineLibrary } = await import('./SpineLibrary');
 const { AssetCard } = await import('./AssetGrid');
 const { renderToStaticMarkup } = await import('react-dom/server');
@@ -388,6 +389,18 @@ describe('/projects/[id]', () => {
     memberFetch.mockClear();
     await render(<SpineProject id={PID} uploadPlan />);
     expect(asked()).toEqual([`/home-projects/${PID}?include=plan_label`]);
+  });
+
+  it('says once what the page before it did: "Project created with 3 boards" (UX-06)', async () => {
+    routes();
+    leaveProjectNotice(PID, 'Project created with 3 boards.');
+    await render(<SpineProject id={PID} />);
+    const said = () => [...host.querySelectorAll('[role="status"]')].map((e) => e.textContent);
+    expect(said()).toContain('Project created with 3 boards.');
+    act(() => root.unmount());
+    root = createRoot(host);
+    await render(<SpineProject id={PID} />);
+    expect(said()).not.toContain('Project created with 3 boards.');
   });
 
   it('owner: assets with kind chips, people with roles and the invite form, and steps', async () => {

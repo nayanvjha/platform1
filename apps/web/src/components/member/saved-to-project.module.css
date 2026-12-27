@@ -1,0 +1,108 @@
+/* UX-06: the step from saved boards to a home project. A line between two hairlines, not a card. */
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-16) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.words {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+  min-width: 0;
+}
+
+.muted {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+}
+
+.form > p {
+  margin: 0;
+}
+
+.boards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.boards legend {
+  padding: 0 0 var(--tv-space-8);
+}
+
+.boards label {
+  overflow-wrap: anywhere;
+}
+
+.projects ul {
+  margin: var(--tv-space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-12);
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8) 0;
+  border: 0;
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  background: none;
+  color: var(--tv-text-primary);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.project:hover:not(:disabled) {
+  background: var(--tv-bg-subtle);
+}
+
+.project:disabled {
+  color: var(--tv-text-tertiary);
+  cursor: default;
+}
+
+/* A board's tile: its menu sits on the corner of the cover, beside the link and not inside it. */
+.tile {
+  position: relative;
+  min-width: 0;
+}
+
+.more {
+  position: absolute;
+  top: var(--tv-space-8);
+  right: var(--tv-space-8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tv-target-min);
+  height: var(--tv-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  cursor: pointer;
+}
