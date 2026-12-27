@@ -21,6 +21,14 @@ import {
 } from '@/components/discovery/ResultParts';
 import { FilterChip, RemovableChip } from '@/components/Display';
 import { Bone } from '@/components/pro/parts';
+import { ScopeSwitch } from '@/components/search/ScopeSwitch';
+import {
+  PopularSearches,
+  SearchSuggestions,
+  splitLastWord,
+  useSearchSuggestions,
+  type SuggestPick,
+} from '@/components/search/SearchSuggestions';
 import { SearchField } from '@/components/SearchField';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -29,8 +37,10 @@ import { useAuth } from '@/lib/auth';
 import { recheckConnection } from '@/lib/connection';
 import { ideasApi } from '@/lib/ideas';
 import { formatTime } from '@/lib/dates';
+import { takeHandedSearch } from '@/lib/search-scope';
 import {
   directoryExtras,
+  directoryOn,
   fieldState,
   FILTER_WORDS,
   filterGroups,
@@ -85,8 +95,15 @@ export default function ResultsScreen() {
   const offline = useOffline();
   const trades = useListedTrades();
   const localities = useLocalities();
-  const [text, setText] = useState('');
-  const [submitted, setSubmitted] = useState<string | null>(null);
+  // PT-06: words brought by the scope switch run at once, as they did where they were typed.
+  const [handed] = useState(() => {
+    const words = takeHandedSearch('professionals')?.text ?? '';
+    return { words, run: fieldState(words).sendable ? normaliseSearchText(words) : null };
+  });
+  const [text, setText] = useState(handed.words);
+  const [submitted, setSubmitted] = useState<string | null>(handed.run);
+  const [typing, setTyping] = useState(false);
+  const suggestions = useSearchSuggestions(text, 'professionals', offline);
   const signedIn = useAuth().state.kind === 'signed_in';
   const [filters, setFilters] = useState<Filters>(
     () => (params.run === '1' ? takeHandedFilters() : null) ?? filtersFrom(params),
@@ -110,7 +127,7 @@ export default function ResultsScreen() {
     };
   }, [styled]);
   // `run=1`: the H-30 filter sheet already chose, so the list runs at once (D-NG-01).
-  const [ran, setRan] = useState(params.run === '1');
+  const [ran, setRan] = useState(params.run === '1' || handed.run !== null);
   const [sheet, setSheet] = useState<'filters' | 'ordering' | null>(null);
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
   const [cleared, setCleared] = useState(false);
@@ -175,6 +192,7 @@ export default function ResultsScreen() {
   const locked = offline || limited;
   const run = (next: Filters, withText: string | null) => {
     setCleared(false);
+    setTyping(false);
     setFilters(next);
     setSubmitted(withText);
     setRan(true);
@@ -190,6 +208,43 @@ export default function ResultsScreen() {
     setText('');
     run({ ...filters, categoryId: t.id }, null);
   };
+  /**
+   * PT-06: a suggested trade, area or style becomes its filter, and the words before it stay typed.
+   * One this screen has no filter for (a trade nobody is listed in) is searched for as a word.
+   */
+  const pickSuggestion = async (p: SuggestPick) => {
+    const { before } = splitLastWord(text);
+    const rest = fieldState(before).sendable ? normaliseSearchText(before) : null;
+    const trade = p.kind === 'trade' ? trades.value?.find((t) => t.slug === p.slug) : undefined;
+    const area = p.kind === 'area' ? localities.value?.find((l) => l.slug === p.slug) : undefined;
+    const style =
+      p.kind === 'style' && directoryOn()
+        ? await ideasApi.styles().then(
+            (r) => r.data.find((s) => s.slug === p.slug),
+            () => undefined,
+          )
+        : undefined;
+    const next: Filters | null = trade
+      ? { ...filters, categoryId: trade.id }
+      : area
+        ? { ...filters, localityIds: [...new Set([...filters.localityIds, area.id])].slice(0, 5) }
+        : style
+          ? { ...filters, styleIds: [...new Set([...(filters.styleIds ?? []), style.id])] }
+          : null;
+    if (next) {
+      setText(rest ?? '');
+      run(next, rest);
+      return;
+    }
+    const words = normaliseSearchText([rest, p.label].filter(Boolean).join(' '));
+    setText(words);
+    run(filters, words);
+  };
+  const suggesting =
+    typing &&
+    !locked &&
+    (suggestions.state.kind === 'loading' ||
+      (suggestions.state.kind === 'rows' && suggestions.state.rows.length > 0));
   const changeFilters = (next: Filters) => (ran ? run(next, submitted) : setFilters(next));
 
   const tradeName = (id: string) => trades.value?.find((t) => t.id === id)?.name ?? null;
@@ -302,6 +357,7 @@ export default function ResultsScreen() {
               <FilterChip key={t.id} label={t.name} selected={false} onPress={() => pickTrade(t)} />
             ))}
           </View>
+          <PopularSearches chips={suggestions.popular} onPick={(p) => void pickSuggestion(p)} />
         </View>
       ) : text.length === 0 && trades.value && trades.value.length === 0 ? (
         // No trade is listed, so no professional is public yet (HZ-02 gate or a new city): say so
@@ -399,7 +455,10 @@ export default function ResultsScreen() {
       <View style={styles.header}>
         <SearchField
           value={text}
-          onChangeText={setText}
+          onChangeText={(v) => {
+            setText(v);
+            setTyping(true);
+          }}
           label={RESULTS.label}
           placeholder={RESULTS.placeholder}
           searching={r.searching && ran}
@@ -415,6 +474,7 @@ export default function ResultsScreen() {
           }}
           filterCount={filterGroups(filters)}
         />
+        <ScopeSwitch value="professionals" text={text} inset={false} />
         {r.searching && ran && items.length > 0 ? (
           <Bone width="45%" height={space[16]} />
         ) : showCount ? (
@@ -456,8 +516,14 @@ export default function ResultsScreen() {
           </ScrollView>
         ) : null}
       </View>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={styles.column}>
+      <ScrollView
+        contentContainerStyle={suggesting ? styles.suggesting : styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
+        {suggesting ? (
+          <SearchSuggestions state={suggestions.state} onPick={(p) => void pickSuggestion(p)} />
+        ) : null}
+        <View style={suggesting ? styles.hidden : styles.column}>
           {limited ? <Banner tone="warning" title={DISCOVER.waitBanner(r.waitSeconds)} /> : null}
           {cleared ? <Banner tone="info" title={DISCOVER.invalid} /> : null}
           {offline && r.loadedAt ? (
@@ -513,6 +579,8 @@ const styles = StyleSheet.create({
   },
   chipRow: { gap: space[8], alignItems: 'center' },
   scroll: { paddingHorizontal: size.gutter, paddingTop: space[16], paddingBottom: space[48] },
+  suggesting: { paddingTop: space[16], paddingBottom: space[48], gap: space[24] },
+  hidden: { display: 'none' },
   column: { width: '100%', maxWidth: size.readingMax, alignSelf: 'center', gap: space[16] },
   suggest: { gap: space[12] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },

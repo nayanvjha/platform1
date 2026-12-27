@@ -1,5 +1,6 @@
 import {
   LibraryDesignDetail,
+  SearchCounts,
   StudioCategoryList,
   StudioCategoryPage,
   StudioChipList,
@@ -18,6 +19,7 @@ import {
   TatvaAiConceptList,
   type ChipRef,
   type RoomType,
+  type SearchScope,
   type StudioFeedItem,
   type StudioFindScope,
   type StudioSearchFilters,
@@ -192,11 +194,26 @@ export const studioApi = {
       screenId: 'ST-03',
     }),
   /** Suggestions from Tatva's own word lists (D-TC-65); `q` is letters only (`SUGGEST_TEXT`). */
-  suggest: (q: string) =>
-    api.request(`/studio/search/suggest?q=${enc(q)}`, {
+  suggest: (q: string, scope?: SearchScope) =>
+    api.request(`/studio/search/suggest?q=${enc(q)}${scope ? `&scope=${scope}` : ''}`, {
       schema: StudioSuggestList,
       screenId: 'ST-03',
     }),
+  /** PT-06 FR-5: how many designs each of these searches would find, in order. */
+  findCounts: (asks: readonly StudioFindAsk[]) =>
+    api
+      .request('/studio/find/counts', {
+        method: 'POST',
+        body: {
+          searches: asks.map((a) => {
+            const { limit: _page, ...body } = studioFindBody(a);
+            return body;
+          }),
+        },
+        schema: SearchCounts,
+        screenId: 'ST-03',
+      })
+      .then((r) => r.counts),
   /** Popular search chips (D-TC-66): chip keys and labels, never counts or text. */
   popular: () =>
     api.request('/studio/search/popular', { schema: StudioChipList, screenId: 'ST-03' }),

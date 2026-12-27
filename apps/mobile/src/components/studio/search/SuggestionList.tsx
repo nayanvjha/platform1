@@ -24,48 +24,74 @@ export function SuggestionList({
   onPick: (row: StudioSuggestion, position: number) => void;
 }) {
   if (state.kind === 'idle') return null;
-  if (state.kind === 'loading') {
-    return (
-      <View
-        accessibilityLabel={STUDIO.suggestionsLoading}
-        accessibilityState={{ busy: true }}
-        style={s.list}
-      >
-        {[0, 1, 2].map((i) => (
-          <View
-            key={i}
-            style={s.skeleton}
-            testID="suggestion-skeleton"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <View style={[s.bone, i === 2 ? s.boneShort : s.boneLong]} />
-          </View>
-        ))}
-      </View>
-    );
-  }
+  if (state.kind === 'loading') return <SuggestionSkeleton />;
   const rows = state.rows.slice(0, SUGGEST_ROWS);
   if (rows.length === 0) return null;
   return (
     <View accessibilityRole="list" accessibilityLabel={STUDIO.suggestions} style={s.list}>
       {rows.map((row, i) => (
-        <Pressable
+        <SuggestionRow
           key={`${row.kind}:${row.slug}`}
-          accessibilityRole="button"
-          accessibilityLabel={`${row.label}, ${STUDIO.chipKind[row.kind]}`}
+          label={row.label}
+          kind={STUDIO.chipKind[row.kind]}
           onPress={() => onPick(row, i)}
-          style={({ pressed }) => [s.row, pressed && s.pressed]}
-        >
-          <Text variant="body" style={s.label} numberOfLines={1}>
-            {row.label}
-          </Text>
-          <Text variant="caption" tone="tertiary">
-            {STUDIO.chipKind[row.kind]}
-          </Text>
-        </Pressable>
+        />
       ))}
     </View>
+  );
+}
+
+/** Three quiet rows while the answer is on its way. */
+export function SuggestionSkeleton() {
+  return (
+    <View
+      accessibilityLabel={STUDIO.suggestionsLoading}
+      accessibilityState={{ busy: true }}
+      style={s.list}
+    >
+      {[0, 1, 2].map((i) => (
+        <View
+          key={i}
+          style={s.skeleton}
+          testID="suggestion-skeleton"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <View style={[s.bone, i === 2 ? s.boneShort : s.boneLong]} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** One suggestion: its word, and what it is unless the list's own heading already says so. */
+export function SuggestionRow({
+  label,
+  kind,
+  showKind = true,
+  onPress,
+}: {
+  label: string;
+  kind: string;
+  showKind?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${kind}`}
+      onPress={onPress}
+      style={({ pressed }) => [s.row, pressed && s.pressed]}
+    >
+      <Text variant="body" style={s.label} numberOfLines={1}>
+        {label}
+      </Text>
+      {showKind ? (
+        <Text variant="caption" tone="tertiary">
+          {kind}
+        </Text>
+      ) : null}
+    </Pressable>
   );
 }
 
