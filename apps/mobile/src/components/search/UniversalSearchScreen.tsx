@@ -254,7 +254,7 @@ export function UniversalSearchScreen() {
   const inBoards = picked && searchV2On(features);
   const [q, setQ] = useState(handed?.text ?? '');
   // PT-06 step 1: an empty box offers the popular words in "All" too, where Search opens.
-  const popular = usePopularSearches('ideas', searchV2On(features) && !offline);
+  const popular = usePopularSearches('ideas', searchV2On(features) && !offline && !inBoards);
   const sections = useUniversalSearch(q, offline, !inBoards);
   const tooShort = q.trim().length > 0 && q.trim().length < SEARCH_MIN_LENGTH;
   const started = sections.some((x) => x.status !== 'idle');
