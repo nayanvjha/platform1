@@ -365,6 +365,14 @@ describe('HZ-09 FR-3: a small picture beside each tick', () => {
     await press('Rao residence, Sector 54');
   };
 
+  it('says nothing about a missing brief: the request carries its own answers', async () => {
+    projectBrief = null;
+    await openItems(0);
+    expect(screen.getByRole('checkbox', { name: 'Living room warm neutrals' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'The brief' })).toBeNull();
+    expect(screen.queryByText('This project has no brief yet.')).toBeNull();
+  });
+
   it('draws the board cover, the saved plan and the concept, and no name is spoken twice', async () => {
     const base = mockRequest.getMockImplementation()!;
     mockRequest.mockImplementation((path, opts) => {

@@ -51,8 +51,9 @@ async function findItem(projectId: string, itemId: string): Promise<State> {
 }
 
 /**
- * 024: one thing saved in a home project (a board, plan or product without the picture): the picture, where it came from, who added it, a copy
- * for the phone, and taking it off the project (the picture itself is kept where it was made).
+ * 024: one thing saved in a home project: the picture (a board, plan or product has none), where it
+ * came from, who added it, a copy for the phone, and taking it off the project (the thing itself is
+ * kept where it was made).
  */
 export function ProjectItemScreen({ projectId, itemId }: { projectId: string; itemId: string }) {
   const gate = useOfflineGate();
