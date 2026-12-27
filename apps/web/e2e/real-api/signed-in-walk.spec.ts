@@ -277,6 +277,21 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await shot(page, '64-leads');
   });
 
+  await part('Leads stay readable offline (HZ-10 FR-7)', async () => {
+    await page.goto(`${WEB}/pro`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.context().setOffline(true);
+    try {
+      await expect(
+        page.getByText('You are offline. These are your leads as last loaded.'),
+      ).toBeVisible();
+      await shot(page, '66-leads-offline');
+    } finally {
+      await page.context().setOffline(false);
+    }
+  });
+
   await part('Back to the homeowner side', async () => {
     await page.goto(`${WEB}/account`);
     await page.getByRole('button', { name: 'Switch to homeowner' }).click();
@@ -509,6 +524,67 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
     await page.keyboard.press('Enter');
     await expect(page.getByRole('link', { name: /My first board/ }).first()).toBeVisible();
     await shot(page, '88-search-board-found');
+  });
+
+  await part('The fifth thing on a board offers a concept (PT-04 FR-9)', async () => {
+    const room = await must<{ id: string }>(page, 201, 'POST', '/boards', { name: 'Fifth board' });
+    for (const text of ['One', 'Two', 'Three', 'Four'])
+      await must(page, 201, 'POST', `/boards/${room.id}/items`, { kind: 'note', note_text: text });
+    await must(page, 201, 'POST', '/home-projects/from-boards', {
+      board_ids: [room.id],
+      project_id: home!.id,
+    });
+    // An idea already saved would only offer to move, so it is taken off the first board.
+    await query(`DELETE FROM board_items WHERE board_id = $1 AND portfolio_image_id = $2`, [
+      boardId,
+      ideas[1]!.id,
+    ]);
+    await see(`/ideas/${ideas[1]!.id}`, '94-before-fifth');
+    await page.getByRole('button', { name: 'Save to a board' }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByLabel('Save to').selectOption({ label: 'Fifth board' });
+    await shot(page, '94c-fifth-sheet');
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await shot(page, '94d-fifth-saved');
+    await expect(page.getByText('Ready to turn these into a concept?')).toBeVisible();
+  });
+
+  await part('What Tatva remembers opens from the project (INT-07 FR-4)', async () => {
+    const [design] = await query<{ id: string }>(
+      `INSERT INTO design_projects (owner_user_id, title, room_type, kind, home_project_id)
+       SELECT owner_user_id, 'Living room', 'living', 'workspace', $2 FROM boards WHERE id = $1
+       RETURNING id`,
+      [boardId, home!.id],
+    );
+    await query(
+      `INSERT INTO design_project_memory (project_id, user_id, kind, text, approved_by_member)
+       SELECT $2, owner_user_id, 'requirement', 'Keep the window seat', true
+         FROM boards WHERE id = $1`,
+      [boardId, design!.id],
+    );
+    await see(`/projects/${home!.id}`, '95-project');
+    await page.getByRole('button', { name: 'Brain', exact: true }).click();
+    const line = page.getByRole('link', { name: /Tatva remembers 1 thing you approved/ });
+    await expect(line).toBeVisible();
+    await line.scrollIntoViewIfNeeded();
+    await shot(page, '95b-brain-panel');
+    await line.click();
+    // It opens the designs, where each line is read and removed.
+    await page.waitForURL(/\/ai\/workspace/);
+    await shot(page, '95c-remembered');
+  });
+
+  await part('No connection, and a project that is not theirs (UX-03)', async () => {
+    await see(`/projects/${home!.id}`, '96-project-online');
+    await page.context().setOffline(true);
+    try {
+      await expect(page.getByText(/^You are offline/).first()).toBeVisible();
+      await shot(page, '96b-project-offline');
+    } finally {
+      await page.context().setOffline(false);
+    }
+    await see(`/projects/${randomUUID()}`, '96c-project-denied');
   });
 
   await part('A job sits inside its project', async () => {
