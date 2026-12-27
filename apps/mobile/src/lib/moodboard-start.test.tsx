@@ -117,6 +117,30 @@ describe('New moodboard', () => {
     expect(mockCreate.mock.calls[0]!.slice(0, 2)).toEqual([W.untitled, 'p1']);
   });
 
+  // MB-01 FR-1 with MB-08: the row is there only while Tatva AI suggestions are on.
+  it('"With Tatva AI" makes a page that opens on the Tatva AI brief, and is absent while it is off', async () => {
+    const row = `${W.withAi}. ${W.withAiLine}`;
+    for (const on of [[], ['mvx_moodboard_assist'], ['canvas_interior_tools']]) {
+      mockOn = ['canvas_phone', 'mvx_moodboard_entry', ...on];
+      await start();
+      await screen.findByLabelText(`${W.blank}. ${W.blankLine}`);
+      expect(screen.queryByLabelText(row)).toBeNull();
+      screen.unmount();
+    }
+    // The starting brief is not asked first: the Tatva AI brief asks for the room itself.
+    mockOn = ['mvx_moodboard_brief', 'mvx_moodboard_assist', 'canvas_interior_tools'];
+    await start();
+    fireEvent.press(await screen.findByLabelText(row));
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/canvases/[id]',
+        params: { id: D, assist: '1' },
+      }),
+    );
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(mockCreate.mock.calls[0]!.slice(0, 2)).toEqual([W.untitled, 'p1']);
+  });
+
   it('with no home yet, one is named here once and the moodboard goes there', async () => {
     mockProjects.mockResolvedValue({ data: [] });
     mockMake.mockResolvedValue({ id: 'p9', name: 'My home' });

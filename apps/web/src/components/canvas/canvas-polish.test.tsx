@@ -189,6 +189,33 @@ describe('with the switch off', () => {
   });
 });
 
+// MB-01 FR-1 with MB-08: `/canvas/{id}?do=assist`, from "With Tatva AI" in the start sheet.
+it('a moodboard started with Tatva AI opens on its brief, only while the switch is on', async () => {
+  const both = ['canvas_web', 'mvx_moodboard_assist', 'canvas_interior_tools'];
+  client.readDocument.mockReturnValue(
+    ok({
+      document: { title: 'Living room', role: 'owner', project_id: null, version: 1 },
+      elements: [],
+    }),
+  );
+  const asked = async (search: Record<string, string>, on: string[]) => {
+    flags.on = on;
+    const el = await CanvasPage({
+      params: Promise.resolve({ id: ID }),
+      searchParams: Promise.resolve(search),
+    });
+    act(() => root.render(el));
+    await tick(20);
+    await tick(20);
+    return byId('assist-dialog');
+  };
+  expect(await asked({ do: 'assist' }, ['canvas_web'])).toBeNull();
+  act(() => root.render(null));
+  expect(await asked({}, both)).toBeNull();
+  act(() => root.render(null));
+  expect(await asked({ do: 'assist' }, both)).not.toBeNull();
+});
+
 // SMC-26: `/canvas/{id}?do=plan`, from "Convert to plan" on a project or from a shared link.
 describe('a link that asks for the plan', () => {
   const page = async (search?: Record<string, string>, on = PLAN, project: string | null = ID) => {

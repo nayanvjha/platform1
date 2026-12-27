@@ -266,12 +266,15 @@ export function CanvasEditor({
   id,
   interior = false,
   openBrief = false,
+  openAssist = false,
   features = {},
 }: {
   id: string;
   interior?: boolean;
   /** SMC-26: a link asked for the board brief. Opening it this way changes nothing. */
   openBrief?: boolean;
+  /** MB-08: started "With Tatva AI", so its brief is open first. */
+  openAssist?: boolean;
   features?: CanvasFeatures;
 }) {
   const router = useRouter();
@@ -327,7 +330,7 @@ export function CanvasEditor({
   const [productAt, setProductAt] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
     'export' | 'share' | 'list' | 'notes' | 'palette' | 'assist' | null
-  >(null);
+  >(openAssist && features.assist ? 'assist' : null);
   /** MB-05: a recolour being looked at; drawn over the document, never saved until Apply. */
   const [tint, setTint] = useState<{ name: string; colours: scene.PaletteColour[] } | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
@@ -2733,7 +2736,7 @@ export function CanvasEditor({
           }}
         />
       ) : null}
-      {dialog === 'assist' && doc ? (
+      {dialog === 'assist' && doc && canEdit ? (
         <AssistDialog
           docId={id}
           version={doc.version}

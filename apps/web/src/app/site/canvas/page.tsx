@@ -19,6 +19,9 @@ export default async function CanvasListPage() {
       templates={flags?.smc_templates?.state === 'on'}
       moodboard={flags?.mvx_moodboard_entry?.state === 'on'}
       projectContext={flags?.mvx_project_context?.state === 'on'}
+      assist={
+        flags?.mvx_moodboard_assist?.state === 'on' && flags.canvas_interior_tools?.state === 'on'
+      }
     />
   );
 }

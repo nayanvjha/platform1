@@ -54,11 +54,14 @@ export function useBoardHub({
   selected,
   otherOpen = false,
   onOpen,
+  assistFirst = false,
 }: HubProps & {
   /** Another of the editor's sheets is open: one at a time, so the hub's own closes. */
   otherOpen?: boolean;
   /** One of the hub's sheets is opening. */
   onOpen?: () => void;
+  /** MB-08: start with the Tatva AI brief open, for someone who may edit. */
+  assistFirst?: boolean;
 }): {
   strip: ReactNode;
   sheets: ReactNode;
@@ -72,7 +75,7 @@ export function useBoardHub({
   // Saves and products are placed by the interior tools, so a suggestion needs both.
   const assistOn =
     featureOn(features, 'mvx_moodboard_assist') && featureOn(features, 'canvas_interior_tools');
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(assistFirst ? 'assist' : null);
   const [from, setFrom] = useState<ProductsStart>({ at: 'on' });
   const [ask, setAsk] = useState<AskFor | null>(null);
   if (otherOpen && sheet) setSheet(null);
@@ -186,7 +189,7 @@ export function useBoardHub({
       />
       {assistOn ? (
         <AssistBoard
-          visible={sheet === 'assist'}
+          visible={sheet === 'assist' && canvas.canEdit}
           onClose={() => setSheet(null)}
           docId={id}
           canvas={canvas}

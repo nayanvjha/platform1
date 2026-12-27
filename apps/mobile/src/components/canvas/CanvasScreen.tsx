@@ -161,6 +161,7 @@ export function CanvasScreen({
   id,
   openPlan = false,
   nameFirst = false,
+  assistFirst = false,
   thread,
 }: {
   id: string;
@@ -168,6 +169,8 @@ export function CanvasScreen({
   openPlan?: boolean;
   /** MB-01: a blank moodboard opens on its name. */
   nameFirst?: boolean;
+  /** MB-08: a moodboard started "With Tatva AI" opens on the Tatva AI brief. Nothing is asked yet. */
+  assistFirst?: boolean;
   /** MB-07: a notice about a comment opens the moodboard on that thread. */
   thread?: string;
 }) {
@@ -353,6 +356,7 @@ export function CanvasScreen({
     selected,
     otherOpen: sheet !== null,
     onOpen: closeSheet,
+    assistFirst,
   });
   const covered = ergonomics && !docked ? Math.max(0, sheetHeight - footHeight) : 0;
   const v: Vp = useMemo(() => {
