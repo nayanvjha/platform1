@@ -1383,6 +1383,8 @@ export const reportTarget = pgEnum('report_target', [
   'board_comment',
   // 0407 (PT-10): a page a member published.
   'publication',
+  // 0409 (MB-07): a comment on a moodboard.
+  'canvas_comment',
 ]);
 export const reportReason = pgEnum('report_reason', [
   'spam',
@@ -1421,6 +1423,8 @@ export const moderationTarget = pgEnum('moderation_target', [
   'board_comment',
   // 0407 (PT-10): a page a member published.
   'publication',
+  // 0409 (MB-07): a comment on a moodboard.
+  'canvas_comment',
 ]);
 export const moderationActionType = pgEnum('moderation_action_type', [
   'hold',
@@ -5067,6 +5071,7 @@ export const canvasComments = pgTable('canvas_comments', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   editedAt: tstz('edited_at'),
   deletedAt: tstz('deleted_at'),
+  hiddenAt: tstz('hidden_at'),
 });
 
 /** G-15 (0080): each person's read marker on a canvas's comments. */

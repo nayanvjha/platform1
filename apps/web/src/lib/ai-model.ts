@@ -84,6 +84,8 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   photo_answer: 'Photo answer',
   // PT-05: a comment on a shared board.
   board_comment: 'Board comment',
+  // MB-07: a comment on a moodboard.
+  canvas_comment: 'Moodboard comment',
   // PT-10: a page a member published.
   publication: 'Published page',
 };

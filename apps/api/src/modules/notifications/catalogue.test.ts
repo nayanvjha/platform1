@@ -372,6 +372,8 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
       core.ntf33PhotoQuestionUnderReview(half),
     ),
     ntf33BoardCommentUnderReview: [core.ntf33BoardCommentUnderReview()],
+    ntf33PublicationUnderReview: [core.ntf33PublicationUnderReview()],
+    ntf33CanvasCommentUnderReview: [core.ntf33CanvasCommentUnderReview()],
     ntf40HandoverPackReady: [core.ntf40HandoverPackReady(job, id)],
     ntf49ChangeApproved: Object.keys(core.PROPOSED_FIELD_LABEL).map((f) =>
       core.ntf49ChangeApproved(f),

@@ -37,6 +37,10 @@ describe('safety contracts (P10)', () => {
     expect(
       CreateBlock.safeParse({ professional_id: uuid(), source_screen_id: 'H-32' }).success,
     ).toBe(true);
+    expect(CreateBlock.safeParse({ canvas_comment_id: uuid() }).success).toBe(true);
+    expect(
+      CreateBlock.safeParse({ canvas_comment_id: uuid(), board_comment_id: uuid() }).success,
+    ).toBe(false);
     expect(CreateBlock.safeParse({}).success).toBe(false);
     expect(CreateBlock.safeParse({ user_id: uuid(), professional_id: uuid() }).success).toBe(false);
     expect(CreateBlock.safeParse({ user_id: uuid(), reason: 'spam' }).success).toBe(false);
@@ -123,5 +127,15 @@ describe('safety contracts (P10)', () => {
     expect(report_created.safeParse({ ...report, source_screen_id: 'free text' }).success).toBe(
       false,
     );
+  });
+
+  it('a comment link goes with a moodboard comment only (MB-07)', () => {
+    const body = { target_id: uuid(), reason: 'spam', share_token: 'a'.repeat(43) };
+    expect(CreateReport.safeParse({ ...body, target_type: 'canvas_comment' }).success).toBe(true);
+    expect(CreateReport.safeParse({ ...body, target_type: 'board_comment' }).success).toBe(false);
+    expect(
+      CreateReport.safeParse({ ...body, target_type: 'canvas_comment', share_token: 'a b' })
+        .success,
+    ).toBe(false);
   });
 });

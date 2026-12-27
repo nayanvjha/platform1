@@ -18611,6 +18611,7 @@
                     "photo_question",
                     "photo_answer",
                     "board_comment",
+                    "canvas_comment",
                     "publication",
                     "file"
                   ]
@@ -18768,6 +18769,7 @@
               "photo_question",
               "photo_answer",
               "board_comment",
+              "canvas_comment",
               "publication",
               "file"
             ]
@@ -18999,6 +19001,7 @@
                         "photo_question",
                         "photo_answer",
                         "board_comment",
+                        "canvas_comment",
                         "publication"
                       ]
                     },
@@ -31857,6 +31860,7 @@
                         "photo_question",
                         "photo_answer",
                         "board_comment",
+                        "canvas_comment",
                         "publication"
                       ]
                     },
@@ -32904,6 +32908,46 @@
                   "type",
                   "comment_id",
                   "board_id",
+                  "body",
+                  "removed",
+                  "held"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "canvas_comment"
+                    ]
+                  },
+                  "comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "document_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "body": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "removed": {
+                    "type": "boolean"
+                  },
+                  "held": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "comment_id",
+                  "document_id",
                   "body",
                   "removed",
                   "held"
@@ -105122,6 +105166,10 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "canvas_comment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
                   "source_screen_id": {
                     "type": "string",
                     "pattern": "^(A|H|P|M|N|ADM|C|B|AI|ST|DS|PR|COL|HP)-\\d{2}$"
@@ -105524,6 +105572,7 @@
                       "photo_question",
                       "photo_answer",
                       "board_comment",
+                      "canvas_comment",
                       "publication"
                     ]
                   },
@@ -105538,6 +105587,10 @@
                   "conversation_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "share_token": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{16,64}$"
                   },
                   "reason": {
                     "type": "string",
@@ -106759,6 +106812,7 @@
                 "photo_question",
                 "photo_answer",
                 "board_comment",
+                "canvas_comment",
                 "publication",
                 "file"
               ]
@@ -125513,6 +125567,7 @@
                 "photo_question",
                 "photo_answer",
                 "board_comment",
+                "canvas_comment",
                 "publication"
               ]
             },
@@ -126484,6 +126539,7 @@
                       "photo_question",
                       "photo_answer",
                       "board_comment",
+                      "canvas_comment",
                       "publication"
                     ]
                   },

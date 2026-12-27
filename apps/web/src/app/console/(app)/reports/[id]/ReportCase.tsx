@@ -678,13 +678,14 @@ function ReportedItem({
       </Region>
     );
   }
-  if (t.type === 'plan_comment' || t.type === 'board_comment') {
+  if (t.type === 'plan_comment' || t.type === 'board_comment' || t.type === 'canvas_comment') {
     // BF-140 / DS-060: a comment on a shared plan (staff decisions on it are DS-066). PT-05: on a board.
+    // MB-07: on a moodboard.
     return (
       <Region title="Reported item">
         <KeyValues
           rows={[
-            ['Type', t.type === 'plan_comment' ? 'Plan comment' : 'Board comment'],
+            ['Type', TARGET_WORD[t.type]],
             [
               'State',
               t.removed ? 'Removed by its author' : t.held ? 'Held after reports' : 'Visible',
