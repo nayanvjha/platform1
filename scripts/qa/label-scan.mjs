@@ -30,7 +30,7 @@ export const SURFACES = [
   [
     'PNG export, before and after',
     `${pdf}/redesign-png.ts`,
-    /PAIR_FOOTER_TEXT = `[^`]*\$\{AI_CONCEPT_LABEL\}/,
+    /pairFooterText = \(madeAt[^)]*\) =>\s*`[^`]*\$\{aiConceptLabelLine\(madeAt\)\}`/,
   ],
   ['PDF export, moodboard', `${pdf}/canvas-footer.ts`, /hasAi \? AI_LABEL/],
   ['PDF export, board', `${pdf}/board-pdf.ts`, /\['Made with Tatva AI', AI_CONCEPT_LABEL\]/],
