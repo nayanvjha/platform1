@@ -18,6 +18,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // SMC-16: the Discover view records H-30 itself, in its tab or inside Community.
   '(tabs)': 'self',
   '(tabs)/create': null,
+  // UX-02 FR-9: an old link, sent on to Community.
+  discover: null,
   '(tabs)/community': 'self',
   '(tabs)/projects': 'self',
   '(tabs)/home': 'self',

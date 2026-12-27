@@ -573,7 +573,7 @@ describe('Hindi (P3.1, screen 117)', () => {
     show();
     await flush();
     expect(screen.getByText('इनबॉक्स')).toBeTruthy();
-    expect(screen.getByText('अभी कोई संदेश नहीं')).toBeTruthy();
+    expect(screen.getByText('अभी यहाँ कुछ नहीं')).toBeTruthy();
     await press('प्रोफ़ेशनल खोजें');
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
