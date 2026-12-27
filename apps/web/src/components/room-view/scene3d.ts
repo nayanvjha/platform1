@@ -2,6 +2,16 @@ import type { RoomDrawing } from './types';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
+/** Light inside the drawn room. Not colours of the page, so they are not design tokens. */
+const LIGHT = {
+  sky: '#FFFFFF', // token-lint-ignore: light
+  ground: '#EADFCD', // token-lint-ignore: light
+  sun: '#FFF1DC', // token-lint-ignore: light
+  glass: '#DCE9F0', // token-lint-ignore: light
+  chosen: '#8A6A3C', // token-lint-ignore: light
+  none: '#000000', // token-lint-ignore: light
+};
+
 /**
  * The room in 3D, from its drawing (`roomDrawing`) and nothing else, so that a page can show a room
  * without holding any of what works it out. Two drawings can share one camera, split at a line.
@@ -112,7 +122,7 @@ function build(drawing: RoomDrawing): Room {
         side: part.one_sided ? THREE.FrontSide : THREE.DoubleSide,
       });
       if (p.finish === 'sky' || p.finish === 'glass') {
-        m.emissive = new THREE.Color('#DCE9F0');
+        m.emissive = new THREE.Color(LIGHT.glass);
         m.emissiveIntensity = 0.55;
       }
       if (part.kind === 'floor') pattern(m, 'tile');
@@ -131,8 +141,8 @@ function build(drawing: RoomDrawing): Room {
   const holes = drawing.parts.flatMap(({ id, hole }) =>
     hole ? [{ part: parts.get(id)!, x: hole.at.x, z: hole.at.z, out: hole.out }] : [],
   );
-  scene.add(new THREE.HemisphereLight('#FFFFFF', '#EADFCD', 2.5));
-  const sun = new THREE.DirectionalLight('#FFF1DC', 1.7);
+  scene.add(new THREE.HemisphereLight(LIGHT.sky, LIGHT.ground, 2.5));
+  const sun = new THREE.DirectionalLight(LIGHT.sun, 1.7);
   sun.position.set(w * 0.15, h * 2.4, -d * 0.35);
   sun.target.position.set(w * 0.55, 0, d * 0.6);
   sun.castShadow = true;
@@ -206,7 +216,7 @@ export class SceneView {
       g.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
         if (m && this.now!.drawing.pieces.includes(k)) {
-          m.emissive.set(k === id ? '#8A6A3C' : '#000000');
+          m.emissive.set(k === id ? LIGHT.chosen : LIGHT.none);
           m.emissiveIntensity = k === id ? 0.35 : 0;
         }
       });
