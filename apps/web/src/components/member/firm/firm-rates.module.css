@@ -1,0 +1,156 @@
+/* A firm's rate file. Semantic tokens only. */
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  align-items: flex-start;
+}
+
+.pick input {
+  max-width: 100%;
+  min-height: var(--tv-target-min);
+  font: inherit;
+}
+
+.pick input::file-selector-button {
+  min-height: var(--tv-target-min);
+  margin-inline-end: var(--tv-space-12);
+  padding: 0 var(--tv-space-24);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+  border-radius: var(--tv-radius-control);
+  background: transparent;
+  color: var(--tv-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fields {
+  display: grid;
+  gap: var(--tv-space-16);
+  align-items: start;
+}
+
+@media (min-width: 640px) {
+  .fields {
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  }
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8) var(--tv-space-32);
+  margin: 0;
+}
+
+.counts div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.counts dt {
+  color: var(--tv-text-secondary);
+}
+
+.counts dd {
+  margin: 0;
+  font-family: var(--tv-type-title-2-family);
+  font-size: var(--tv-type-title-2-size);
+  line-height: var(--tv-type-title-2-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.asks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask {
+  display: grid;
+  gap: var(--tv-space-12) var(--tv-space-24);
+  padding: var(--tv-space-16) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+
+@media (min-width: 900px) {
+  .ask {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  }
+}
+
+.ask p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.why {
+  margin: var(--tv-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  align-items: stretch;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--tv-space-8) var(--tv-space-16) var(--tv-space-8) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* On a phone each row is a short list, with the column's name beside its value. */
+@media (max-width: 639px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    padding: var(--tv-space-12) 0;
+    border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  }
+
+  .table td,
+  .table .num {
+    padding: var(--tv-space-4) 0;
+    border-top: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--tv-text-secondary);
+  }
+}

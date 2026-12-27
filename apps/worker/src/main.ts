@@ -7,7 +7,14 @@ import {
   scrubReportEvent,
   smsAppLink,
 } from '@tatva/core';
-import { createDb, runSpineIntegrityReport } from '@tatva/db';
+import {
+  createDb,
+  firmOfScope,
+  firmStamped,
+  readFirmAiState,
+  runSpineIntegrityReport,
+} from '@tatva/db';
+import { forItsFirm, jobScope } from './firm-jobs';
 import {
   CATALOGUE_INGEST_JOB,
   catalogueIngestJobId,
@@ -38,6 +45,7 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { loadWorkerEnv, type WorkerEnv } from './env';
 import { DELETION_JOB, runDeletion } from './jobs/deletion';
+import { runFirmExport, runFirmExportSweep } from './jobs/firm-export';
 import { BOARD_EXPORT_SWEEP_JOB, runBoardExport, runBoardExportSweep } from './jobs/board-export';
 import { cutoutAdapterFor, markCutoutFailed, runCanvasCutout } from './jobs/canvas-cutout';
 import {
@@ -200,6 +208,8 @@ import {
   SPATIAL_SNAPSHOT_JOB,
   type SpatialSnapshotData,
   type AiRetentionData,
+  FIRM_EXPORT_JOB,
+  type FirmExportData,
   type BoardExportData,
   type AiQualityCheckData,
   type AiRunData,
@@ -235,7 +245,12 @@ async function main(): Promise<void> {
     });
   }
 
-  const db = createDb({ url: env.DATABASE_URL, max: 4, applicationName: 'tatva-worker' });
+  const db = createDb({
+    url: env.DATABASE_URL,
+    max: 4,
+    applicationName: 'tatva-worker',
+    scope: jobScope,
+  });
   // G-26 (TD-13, TD-14): every queue's final failures go to `job_failures` and Sentry.
   const failDeps: FailureDeps = {
     sql: db.sql,
@@ -408,7 +423,7 @@ async function main(): Promise<void> {
   };
   const worker = new Worker(
     QUEUE.maintenance,
-    async (job) => {
+    forItsFirm(db.sql, async (job) => {
       if (job.name === FINISHES_SEED_CHECK_JOB) {
         const result = await runFinishesSeedCheck(db.sql);
         log.info({ job: job.name, ...result }, 'finishes seed checked');
@@ -438,7 +453,8 @@ async function main(): Promise<void> {
         return result;
       }
       if (job.name === FILE_PURGE_JOB) {
-        const result = await runFilePurge(db.sql, storage, 200, log);
+        const firmExports = await runFirmExportSweep(db.sql, storage);
+        const result = { ...(await runFilePurge(db.sql, storage, 200, log)), firmExports };
         log.info({ job: job.name, ...result }, 'file purge completed');
         return result;
       }
@@ -449,7 +465,7 @@ async function main(): Promise<void> {
         return result;
       }
       if (job.name === DELETION_JOB) {
-        const result = await runDeletion(db.sql);
+        const result = await runDeletion(db.sql, storage);
         log.info({ job: job.name, ...result }, 'deletion completed');
         await feedOrderAfterSweep();
         return result;
@@ -728,20 +744,29 @@ async function main(): Promise<void> {
         return result;
       }
       throw new Error(`unknown job ${job.name}`);
-    },
+    }),
     { connection, concurrency: 1 },
   );
   // MB-8 AI platform (prompt 09 section 7): one queue `ai` for J-30, J-31, J-32 and tag suggestions.
   // Fake adapter only until OD-02 and OD-03 are recorded (D-MB8-01). AI jobs use the `tatva_ai`
   // login when DATABASE_URL_AI is set.
   const aiDb = env.DATABASE_URL_AI
-    ? createDb({ url: env.DATABASE_URL_AI, max: 4, applicationName: 'tatva-worker-ai' })
+    ? createDb({
+        url: env.DATABASE_URL_AI,
+        max: 4,
+        applicationName: 'tatva-worker-ai',
+        scope: jobScope,
+      })
     : db;
   // D-EC-02 (EC-003): no fake adapter on staging or production; a fake route is refused there.
   // ARD 03B: env carries ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY and FAL_KEY; each adapter
   // registers only with its own key.
-  const registry = createAiRegistry(env.APP_ENV, env);
-  const aiQueue = new Queue(AI_QUEUE, { connection });
+  // For a firm, permission, provider terms and names are checked before every call.
+  const registry = createAiRegistry(env.APP_ENV, env, undefined, {
+    firm: () => firmOfScope(jobScope()),
+    state: (firmId) => readFirmAiState(aiDb.sql, firmId),
+  });
+  const aiQueue = firmStamped(new Queue(AI_QUEUE, { connection }), jobScope);
   for (const name of [AI_RETENTION_JOB, AI_USAGE_RESET_JOB]) {
     await aiQueue.upsertJobScheduler(
       `${name}-daily`,
@@ -805,7 +830,7 @@ async function main(): Promise<void> {
     | GeomEvalData
   >(
     AI_QUEUE,
-    async (job, token) => {
+    forItsFirm(db.sql, async (job, token) => {
       if (job.name === AI_RUN_JOB) {
         const { runId, requestId } = job.data as AiRunData;
         // ARD 13 (D-ARD-20): one request id from the API request through this job's log lines,
@@ -898,7 +923,7 @@ async function main(): Promise<void> {
         return runTagSuggest({ sql: aiDb.sql, storage, registry }, fileId);
       }
       throw new Error(`unknown job ${job.name}`);
-    },
+    }),
     // Total AI jobs in flight on this worker. Per-capability limits (`ai.concurrency`, seed 014 and
     // 053) are enforced inside J-30 since ARD 03A: a full capability delays its job (D-MB8-12 closed).
     { connection, concurrency: 4 },
@@ -916,7 +941,7 @@ async function main(): Promise<void> {
     | DesignAssetValidateData
   >(
     MEDIA_QUEUE,
-    async (job) => {
+    forItsFirm(db.sql, async (job) => {
       if (job.name === PROCESS_FILE_JOB) {
         const { fileId } = job.data as ProcessFileData;
         const outcome = await processFile(
@@ -951,7 +976,7 @@ async function main(): Promise<void> {
         return outcome;
       }
       throw new Error(`unknown job ${job.name}`);
-    },
+    }),
     { connection, concurrency: 2 },
   );
   media.on('failed', (job, err) => {
@@ -1037,7 +1062,7 @@ async function main(): Promise<void> {
   // routed by job name; one at a time keeps memory flat. Any other name still throws.
   const exportsWorker = new Worker(
     EXPORT_QUEUE,
-    async (job) => {
+    forItsFirm(db.sql, async (job) => {
       if (job.name === BOARD_EXPORT_JOB) {
         const { export_id } = job.data as BoardExportData;
         const outcome = await runBoardExport(
@@ -1062,6 +1087,13 @@ async function main(): Promise<void> {
           { final },
         );
         log.info({ job: job.name, exportId: export_id, outcome }, 'handover pack');
+        return { outcome };
+      }
+      if (job.name === FIRM_EXPORT_JOB) {
+        const { export_id } = job.data as FirmExportData;
+        const final = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+        const outcome = await runFirmExport({ sql: db.sql, storage, log }, export_id, { final });
+        log.info({ job: job.name, exportId: export_id, outcome }, 'firm export');
         return { outcome };
       }
       if (job.name === ESTIMATE_EXPORT_JOB) {
@@ -1124,7 +1156,7 @@ async function main(): Promise<void> {
         return { outcome };
       }
       throw new Error(`unknown job ${job.name}`);
-    },
+    }),
     { connection, concurrency: 1 },
   );
 
@@ -1137,7 +1169,7 @@ async function main(): Promise<void> {
   // MB-03: cutting a picture out waits its turn here too; it also holds a whole picture in memory.
   const canvasExports = new Worker<CanvasExportData | CanvasCutoutData>(
     CANVAS_EXPORT_QUEUE,
-    async (job) => {
+    forItsFirm(db.sql, async (job) => {
       if (job.name === CANVAS_CUTOUT_JOB && 'cutout_id' in job.data) {
         const outcome = await runCanvasCutout(
           { sql: db.sql, storage, adapter: cutoutAdapterFor(env.APP_ENV), log },
@@ -1157,7 +1189,7 @@ async function main(): Promise<void> {
       );
       log.info({ job: job.name, exportId: job.data.export_id, outcome }, 'canvas export');
       return { outcome };
-    },
+    }),
     { connection, concurrency: 1 },
   );
   // A job that throws past its last attempt (a crash, not a render failure the job caught) still

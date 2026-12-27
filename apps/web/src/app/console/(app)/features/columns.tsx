@@ -63,6 +63,7 @@ export const NEED_LABEL: Record<FeatureNeed, string> = {
   ai_key: 'Missing: AI provider key (Gemini) and its adapter',
   rate_source: 'Missing: rate source (SD-12)',
   vastu_source: 'Missing: Vastu rule source (SD-13)',
+  row_rules: 'Missing: a database login held by the row rules',
 };
 
 export function FeatureStatePill({ state }: { state: FeatureState }) {

@@ -51,6 +51,11 @@ const SAID = [
   'No payment terms were written.',
   'Payment terms changed',
   'Fix the payment terms to send',
+  // Headings of a firm's own words on its proposal, the hint beside them, and what is left of a job.
+  'Payment',
+  'How to pay',
+  'Optional. In your own words, for example what is paid before you begin.',
+  'What is left pays for everything that is on no bill here, such as your office and your profit.',
   // The warning against typing payment details into a record.
   'Remove links, phone numbers and payment IDs. Agree how to pay directly with',
 ];

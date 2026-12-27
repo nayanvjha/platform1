@@ -99,7 +99,8 @@ export async function runApprovalsBackfill(
       FROM project_estimates e
       JOIN projects p ON p.id = e.project_id
       JOIN users u ON u.id = e.decided_by_user_id
-     WHERE e.status = 'accepted' AND e.decided_by_user_id IS NOT NULL AND e.decided_at IS NOT NULL
+     -- An outside job's agreement is recorded by the firm: no homeowner ever approved it.
+     WHERE p.kind = 'marketplace' AND e.status = 'accepted' AND e.decided_by_user_id IS NOT NULL AND e.decided_at IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM approvals x WHERE x.subject_kind = 'estimate' AND x.scope = 'commercial'
                          AND x.approver_role = 'homeowner' AND x.subject_id = e.project_id)`;
   for (const e of estimates) {

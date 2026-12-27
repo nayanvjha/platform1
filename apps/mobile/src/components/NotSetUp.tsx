@@ -13,6 +13,7 @@ export const NOT_SET_UP = catalogued({
     ai_key: 'states.not_set_up.ai_key',
     rate_source: 'states.not_set_up.rate_source',
     vastu_source: 'states.not_set_up.vastu_source',
+    row_rules: 'states.not_set_up.row_rules',
   },
 });
 

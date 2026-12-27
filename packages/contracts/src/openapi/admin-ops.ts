@@ -28,6 +28,7 @@ import {
   SuspendUser,
 } from '../admin-ops';
 import { AdminGeometryHealth } from '../credits';
+import { FirmSupportAccess, FirmSupportOpen, FirmSupportView } from '../firms';
 import { MaintenanceSetting } from '../platform';
 import { z } from '../zod';
 
@@ -169,6 +170,46 @@ export function registerAdminOps(registry: OpenAPIRegistry, { error, requestIdHe
       ...write,
       409: error('INVALID_STATE: already suspended, deletion pending or deleted'),
     },
+  });
+
+  const firm = z.object({ firmId: z.uuid() });
+  const access = firm.extend({ accessId: z.uuid() });
+  const noFirm = error('No such firm, no open access of yours, or lab_firm_support is off');
+  registry.registerPath({
+    method: 'post',
+    path: '/admin/firms/{firmId}/support-access',
+    operationId: 'openFirmSupportAccess',
+    summary: 'Look into one firm for support, read only, for at most an hour. C2 reason',
+    tags,
+    security: staff,
+    request: { params: firm, headers: actionReason, body: json(FirmSupportOpen) },
+    responses: {
+      201: ok('Open until expires_at', FirmSupportAccess),
+      ...common,
+      400: error('VALIDATION_FAILED or REASON_REQUIRED'),
+      404: noFirm,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/firms/{firmId}/support-access/{accessId}',
+    operationId: 'readFirmForSupport',
+    summary:
+      'The firm, its staff by role and its jobs. No client, rate or Tatva AI project. Audited',
+    tags,
+    security: staff,
+    request: { params: access },
+    responses: { 200: ok('OK', FirmSupportView), ...common, 404: noFirm },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/admin/firms/{firmId}/support-access/{accessId}/end',
+    operationId: 'endFirmSupportAccess',
+    summary: 'End your own support access before its time',
+    tags,
+    security: staff,
+    request: { params: access },
+    responses: { 204: { description: 'Ended' }, ...common, 404: noFirm },
   });
 
   registry.registerPath({

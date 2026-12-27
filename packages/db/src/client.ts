@@ -1,5 +1,6 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
+import { scopedSql, type FirmScope } from './firm-scope';
 import * as schema from './schema';
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -22,6 +23,8 @@ export interface DbOptions {
   applicationName?: string;
   /** Statement timeout in milliseconds; protects the box from runaway queries. */
   statementTimeoutMs?: number;
+  /** Who the current request or job works for (`scopedSql`). */
+  scope?: () => FirmScope | undefined;
 }
 
 /**
@@ -35,7 +38,7 @@ export interface DbOptions {
 const NO_PIPELINE_LIMIT: object = { max_pipeline: Number.POSITIVE_INFINITY };
 
 export function createDb(options: DbOptions): DbHandle {
-  const sql = postgres(options.url, {
+  const client = postgres(options.url, {
     max: options.max ?? 10,
     idle_timeout: 30,
     connect_timeout: 10,
@@ -48,6 +51,7 @@ export function createDb(options: DbOptions): DbHandle {
     onnotice: () => undefined,
     ...NO_PIPELINE_LIMIT,
   });
+  const sql = options.scope ? scopedSql(client, options.scope) : client;
   const db = drizzle(sql, { schema });
-  return { sql, db, close: () => sql.end({ timeout: 5 }) };
+  return { sql, db, close: () => client.end({ timeout: 5 }) };
 }

@@ -10,6 +10,8 @@ export const MEMBER_SHELL_PATHS = [
   '/messages',
   // HZ-10: the professional's leads page.
   '/pro',
+  // A firm, its staff, clients and outside jobs.
+  '/firm',
   // UX-08: the professional's portfolio.
   '/portfolio',
 ];

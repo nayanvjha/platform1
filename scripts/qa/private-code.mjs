@@ -9,9 +9,10 @@ import { resolve } from 'node:path';
 const SELF = /^scripts\/qa\/private-code(\.test)?\.mjs$/;
 const PRIVATE_PATHS = /^(packages\/intelligence|apps\/(engine|intelligence))\//;
 const PRIVATE_NAMES = /@tatva\/(intelligence|engine)\b|tatva-intelligence\/(packages|apps)\//;
-/** The address and key of the service belong to the servers alone, never to a page or the phone app. */
+/** The address and key of the service belong to the servers alone, never to a page or the phone app. Tests are not shipped. */
 const SERVER_ONLY = /ROOM_ENGINE_(URL|KEY)/;
-const BROWSER = /^(apps\/(web|mobile)|packages\/(ui-web|contracts|core))\/(?!.*\.test\.)/;
+const BROWSER =
+  /^(apps\/(web|mobile)|packages\/(ui-web|contracts|core))\/(?!.*(\.test\.|\/?e2e\/))/;
 const TEXT = /\.(ts|tsx|js|mjs|cjs|json|ya?ml|sql|css|toml)$/;
 
 /** @param {{ path: string, read: () => string }[]} files */

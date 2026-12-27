@@ -9,7 +9,7 @@ export const NEEDS = [
   { id: 'king', label: 'King bed', words: 'a king bed' },
   { id: 'wardrobe', label: 'Wardrobe', words: 'a wardrobe with drawers and hinged doors' },
   { id: 'table', label: 'Study table', words: 'a study table' },
-  { id: 'books', label: 'Space for books', words: 'shelves for books' },
+  { id: 'books', label: 'Space for books', words: 'bookshelves' },
 ] as const;
 export type Need = (typeof NEEDS)[number]['id'];
 export const BUDGETS = [200_000, 300_000, 500_000] as const;

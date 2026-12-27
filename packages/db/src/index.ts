@@ -24,3 +24,5 @@ export * from './spine-integrity';
 export * from './workflow-context';
 export * from './trust-badges';
 export * from './community';
+export * from './firm-scope';
+export * from './firm-data';

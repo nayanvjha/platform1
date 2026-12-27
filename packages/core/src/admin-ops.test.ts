@@ -74,6 +74,12 @@ describe('admin permission matrix (08 §5, P14-PLAN §5)', () => {
     expect(route('POST', '/admin/users/{id}/suspend').reason).toBe('C2');
   });
 
+  it('lets only Support and Super admin look into a firm', () => {
+    const support = ADMIN_OPS_ROUTES.filter((r) => r.path.includes('/support-access'));
+    expect(support).toHaveLength(3);
+    for (const r of support) expect(rolesFor(r.method, r.path)).toEqual(['support', 'super_admin']);
+  });
+
   it('refuses an unknown route loudly', () => {
     expect(() => rolesFor('GET', '/admin/nowhere')).toThrow(/no admin route/);
   });

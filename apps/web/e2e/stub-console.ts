@@ -290,7 +290,7 @@ const features = {
       },
     }),
   ],
-  needs: { ai_key: false, rate_source: false, vastu_source: true },
+  needs: { ai_key: false, rate_source: false, vastu_source: true, row_rules: true },
   providers: [
     {
       name: 'gemini',

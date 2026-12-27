@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { QuoteDocument } from '@tatva/contracts';
+import { FirmFile, QuoteDocument, type EstimateExportKind } from '@tatva/contracts';
 import type { Storage } from '@tatva/storage';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Sql } from 'postgres';
 import sharp from 'sharp';
 import { renderEstimatePdf, type EstimateFonts } from '../exports/estimate-pdf';
+import { firmXlsx } from '../exports/firm-xlsx';
 import { loadFonts } from './board-export';
 
 /** Noto Sans Devanagari (OFL 1.1, `assets/fonts`): Plex cannot draw Hindi names or terms. */
@@ -15,6 +16,7 @@ let fonts: EstimateFonts | null = null;
 export const estimateFonts = (): EstimateFonts =>
   (fonts ??= { ...loadFonts(), devanagari: { regular: noto(400), medium: noto(500) } });
 
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const MAX_LOGO_BYTES = 15 * 1024 * 1024;
 
 /**
@@ -66,16 +68,46 @@ export interface EstimateExportDeps {
   onRendered?: (result: Awaited<ReturnType<typeof renderEstimatePdf>>) => void;
 }
 
+/** A firm's file is checked against its own kind, so an internal one is never drawn as another. */
+async function draw(
+  deps: EstimateExportDeps,
+  exportId: string,
+  kind: EstimateExportKind,
+  document: unknown,
+): Promise<{ bytes: Uint8Array; pages: number | null }> {
+  if (kind === 'pdf') {
+    const doc = QuoteDocument.parse(document);
+    const result = await renderEstimatePdf(doc, estimateFonts(), await logoOf(deps, exportId));
+    deps.onRendered?.(result);
+    return { bytes: result.bytes, pages: result.pageCount };
+  }
+  const file = FirmFile.parse(document);
+  if ((kind === 'internal_xlsx') !== (file.copy === 'internal')) throw new Error('WrongCopy');
+  if (kind !== 'client_pdf') return { bytes: firmXlsx(file), pages: null };
+  const logo = await logoOf(deps, exportId);
+  const result = await renderEstimatePdf(file.quote, estimateFonts(), logo, file);
+  deps.onRendered?.(result);
+  return { bytes: result.bytes, pages: result.pageCount };
+}
+
 export async function runEstimateExport(
   deps: EstimateExportDeps,
   exportId: string,
   opts: { final: boolean } = { final: true },
 ): Promise<'ready' | 'failed' | 'skipped'> {
   const { sql, storage } = deps;
-  const [row] = await sql<{ requested_by_user_id: string | null; document: unknown }[]>`
+  const [row] = await sql<
+    {
+      requested_by_user_id: string | null;
+      document: unknown;
+      firm_id: string | null;
+      kind: EstimateExportKind;
+    }[]
+  >`
     UPDATE project_estimate_exports SET status = 'rendering', updated_at = now()
      WHERE id = ${exportId} AND status IN ('queued', 'rendering')
-    RETURNING requested_by_user_id, document`;
+    RETURNING requested_by_user_id, document, kind,
+              (SELECT firm_id FROM projects p WHERE p.id = project_id) AS firm_id`;
   if (!row) return 'skipped';
   const fail = async (code: 'gone' | 'render') => {
     await sql`
@@ -86,25 +118,25 @@ export async function runEstimateExport(
   };
   const requester = row.requested_by_user_id;
   if (!requester || !row.document) return fail('gone');
-  const key = `exports/estimates/${exportId}.pdf`;
+  const excel = row.kind === 'client_xlsx' || row.kind === 'internal_xlsx';
+  const mime = excel ? XLSX : 'application/pdf';
+  const key = `exports/estimates/${row.firm_id ? `firms/${row.firm_id}/` : ''}${exportId}.${excel ? 'xlsx' : 'pdf'}`;
   try {
-    const doc = QuoteDocument.parse(row.document);
-    const result = await renderEstimatePdf(doc, estimateFonts(), await logoOf(deps, exportId));
-    deps.onRendered?.(result);
-    const bytes = Buffer.from(result.bytes);
+    const drawn = await draw(deps, exportId, row.kind, row.document);
+    const bytes = Buffer.from(drawn.bytes);
     const hash = createHash('sha256').update(bytes).digest('hex');
-    await storage.write(key, bytes, 'application/pdf');
+    await storage.write(key, bytes, mime);
     const kept = await sql.begin(async (tx) => {
       const [file] = await tx<{ id: string }[]>`
-        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, exif_stripped,
+        INSERT INTO files (owner_user_id, firm_id, purpose, storage_key, mime, size_bytes, scan_status, exif_stripped,
                            moderation_status)
-        VALUES (${requester}, 'project_export', ${key}, 'application/pdf', ${bytes.byteLength},
+        VALUES (${requester}, ${row.firm_id}, 'project_export', ${key}, ${mime}, ${bytes.byteLength},
                 'clean', true, 'approved')
         RETURNING id`;
       const done = await tx`
         UPDATE project_estimate_exports
            SET status = 'ready', document = NULL, file_id = ${file!.id}, content_hash = ${hash},
-               page_count = ${result.pageCount}, byte_size = ${bytes.byteLength}, updated_at = now()
+               page_count = ${drawn.pages}, byte_size = ${bytes.byteLength}, updated_at = now()
          WHERE id = ${exportId} AND status = 'rendering' RETURNING id`;
       if (done.length > 0) return true;
       await tx`UPDATE files SET deleted_at = now() WHERE id = ${file!.id}`;

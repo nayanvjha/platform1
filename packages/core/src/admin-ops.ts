@@ -306,6 +306,32 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'AR',
     audit: ['project.list'],
   },
+  // A look into one firm for support, read only, with a reason and for at most an hour. Not
+  // for Ops: only who answers a firm's call needs it. Row 118 sits outside the 08 §5 numbering.
+  {
+    row: 118,
+    method: 'POST',
+    path: '/admin/firms/{firmId}/support-access',
+    grants: { ops: 'D', support: 'A', super_admin: 'A' },
+    reason: 'C2',
+    audit: ['firm.support_open'],
+  },
+  {
+    row: 118,
+    method: 'GET',
+    path: '/admin/firms/{firmId}/support-access/{accessId}',
+    grants: { ops: 'D', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: ['firm.support_read'],
+  },
+  {
+    row: 118,
+    method: 'POST',
+    path: '/admin/firms/{firmId}/support-access/{accessId}/end',
+    grants: { ops: 'D', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: ['firm.support_end'],
+  },
   // SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only, because it
   // decides (with the founder's sign-off) when the index may be called a professional assessment.
   // A read is not audited; a change is C1 and audited `settings.update`. Row 104 sits outside the

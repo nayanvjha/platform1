@@ -16,5 +16,6 @@ import { RoomSharesService } from './room-shares.service';
   imports: [PlansModule, ConversationsModule],
   controllers: [RoomEngineController, HomeRoomsController, RoomSharesController],
   providers: [RoomEngineService, HomeRoomsService, RoomSharesService],
+  exports: [RoomEngineService],
 })
 export class RoomEngineModule {}

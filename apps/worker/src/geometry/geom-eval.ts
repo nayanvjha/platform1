@@ -92,6 +92,8 @@ interface Row {
   compiler_version: string;
   status: string;
   cancel_requested_at: Date | null;
+  /** The firm whose plan it is. */
+  firm_id: string | null;
 }
 
 class JobFailure extends Error {
@@ -117,7 +119,8 @@ export async function runGeomEval(deps: GeomEvalDeps, raw: unknown): Promise<Geo
   const data = parsed.data;
   const [row] = await sql<Row[]>`
     SELECT id, plan_id, plan_version, object_id, requested_by, run_id, spec_hash, executor_id,
-           executor_version, compiler_version, status, cancel_requested_at
+           executor_version, compiler_version, status, cancel_requested_at,
+           (SELECT firm_id FROM home_plans p WHERE p.id = plan_id) AS firm_id
       FROM geometry_jobs WHERE id = ${data.geometry_job_id}`;
   if (!row) return GEOMETRY_GONE;
   if (row.status !== 'queued') return 'skipped';
@@ -447,7 +450,13 @@ async function storeGlb(deps: GeomEvalDeps, row: Row, glb: Uint8Array): Promise<
   const { sql, storage } = deps;
   const sha = createHash('sha256').update(glb).digest('hex');
   const put = async (name: 'model.glb' | `model-${string}.glb`) => {
-    const key = geomStorageKey(row.executor_id, row.executor_version, row.spec_hash, name);
+    const key = geomStorageKey(
+      row.executor_id,
+      row.executor_version,
+      row.spec_hash,
+      name,
+      row.firm_id,
+    );
     await storage.write(key, Buffer.from(glb), 'model/gltf-binary');
     const [made] = await sql<{ id: string }[]>`
       INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, sha256,

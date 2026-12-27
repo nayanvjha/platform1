@@ -3,6 +3,7 @@
 // (stack.ts writes where it is), so the web app gains no dependency.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { test } from '@playwright/test';
 import { STACK_FILE } from './stack-config';
 
 interface Sql {
@@ -27,4 +28,22 @@ export async function query<T = Record<string, unknown>>(
     client = postgres(stack.database_url, { max: 1, onnotice: () => undefined });
   }
   return (await client.unsafe(text, params)) as T[];
+}
+
+/**
+ * Puts every feature switch back as it was when this file's tests are done, so a walk that turns
+ * one on never changes the walk that runs after it.
+ */
+export function keepSwitches() {
+  let before: { key: string; value: unknown }[] = [];
+  test.beforeAll(async () => {
+    before = await query(`SELECT key, value FROM settings WHERE key LIKE 'features.%'`);
+  });
+  test.afterAll(async () => {
+    for (const s of before)
+      await query(
+        `UPDATE settings SET value = value || jsonb_build_object('enabled', $2::boolean) WHERE key = $1`,
+        [s.key, (s.value as { enabled?: boolean }).enabled === true],
+      );
+  });
 }
