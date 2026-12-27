@@ -105,6 +105,11 @@ describe('the scopes', () => {
     expect(mockReplace).toHaveBeenCalledWith('/canvas/search');
     expect(takeHandedSearch('ideas')?.text).toBe('oak');
   });
+
+  it('a scope answers its first press while the keyboard is up', () => {
+    render(<UniversalSearchScreen />);
+    expect(screen.getByTestId('search-scope').props.keyboardShouldPersistTaps).toBe('handled');
+  });
 });
 
 describe('My boards', () => {
