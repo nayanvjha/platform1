@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
-import { query } from './db';
+import { keepSwitches, query } from './db';
 import { PHONES, WEB, must, signInBrowser } from './helpers';
 
 /**
@@ -17,6 +17,8 @@ const shot = async (page: Page, name: string) => {
       fullPage: true,
     });
 };
+
+keepSwitches();
 
 test('an owner decides what the firm allows and takes its data out', async ({ page }, info) => {
   test.skip(info.project.name !== 'real-api', 'desktop only; the phone width is set below');

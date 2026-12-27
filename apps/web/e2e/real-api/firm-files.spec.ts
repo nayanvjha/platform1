@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Download, type Page } from '@playwright/test';
-import { query } from './db';
+import { keepSwitches, query } from './db';
 import { PHONES, WEB, must, signInBrowser } from './helpers';
 
 /**
@@ -44,6 +44,8 @@ const sheet = async (d: Download) =>
     'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;sys.stdout.write(z.read("xl/worksheets/sheet1.xml").decode())',
     await d.path(),
   ]).toString();
+
+keepSwitches();
 
 test('a firm downloads what its client gets, and keeps its own copy apart', async ({
   page,

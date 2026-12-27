@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { QUOTE_BUILDER_WORDS } from '@tatva/contracts';
 import { expect, test, type Page } from '@playwright/test';
-import { query } from './db';
+import { keepSwitches, query } from './db';
 import { PHONES, WEB, must, routeToRealApi, signInBrowser } from './helpers';
 import { BEDROOM } from './made-room';
 
@@ -35,6 +35,8 @@ const DOUBTS = [
 ];
 /** An Excel file of a real spreadsheet program, when one was made for this run. */
 const EXCEL = process.env.RATES_XLSX;
+
+keepSwitches();
 
 test('a firm quotes with its own rate file', async ({ page, browser }, info) => {
   test.skip(info.project.name !== 'real-api', 'desktop only; the phone width is set below');

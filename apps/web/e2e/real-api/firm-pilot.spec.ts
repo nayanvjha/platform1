@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { query } from './db';
+import { keepSwitches, query } from './db';
 import { PHONES, WEB, must, signInBrowser } from './helpers';
 
 /**
@@ -94,6 +94,8 @@ async function aJob(page: Page, phone: string) {
   });
   return { firm: firm.id, job: job.id };
 }
+
+keepSwitches();
 
 test('a firm times tasks, with and without a connection', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'real-api', 'the phone width is set inside');

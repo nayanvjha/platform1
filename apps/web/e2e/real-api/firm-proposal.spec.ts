@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { query } from './db';
+import { keepSwitches, query } from './db';
 import { PHONES, WEB, must, routeToRealApi, signInBrowser } from './helpers';
 import { madeRooms } from './made-room';
 
@@ -20,6 +20,8 @@ const shot = async (page: Page, name: string) => {
 const wide = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const SWITCHES = `('features.lab_firms', 'features.lab_cost_sheet', 'features.lab_proposal', 'features.project_record', 'features.quotation_studio', 'features.plan_studio')`;
+
+keepSwitches();
 
 test('a client agrees to one version, and is asked again about a change only', async ({
   page,

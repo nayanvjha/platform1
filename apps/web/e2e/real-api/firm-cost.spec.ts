@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { query } from './db';
+import { keepSwitches, query } from './db';
 import { PHONES, WEB, must, signInBrowser } from './helpers';
 import { madeRooms } from './made-room';
 
@@ -19,6 +19,8 @@ const shot = async (page: Page, name: string) => {
 const wide = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+keepSwitches();
+
 test('a firm prices a design at its own rates and tries another board', async ({ page }, info) => {
   test.skip(info.project.name !== 'real-api', 'desktop only; the phone width is set below');
   test.setTimeout(150_000);
@@ -27,7 +29,7 @@ test('a firm prices a design at its own rates and tries another board', async ({
     `UPDATE settings SET value = '{"enabled":true}'::jsonb
       WHERE key IN ('features.lab_firms', 'features.lab_cost_sheet')`,
   );
-  await signInBrowser(page, PHONES.plan, 'Meera Owner');
+  await signInBrowser(page, PHONES.sharePhone, 'Meera Owner');
   const firm = await must<{ id: string }>(page, 201, 'POST', '/firms', {
     business_name: 'Neem Interiors',
   });

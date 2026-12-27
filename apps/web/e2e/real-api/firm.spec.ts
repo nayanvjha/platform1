@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { query } from './db';
+import { keepSwitches, query } from './db';
 import { PHONES, WEB, must, routeToRealApi, signInBrowser, tenDigits } from './helpers';
 import { BEDROOM } from './made-room';
 
@@ -18,6 +18,8 @@ const shot = async (page: Page, name: string) => {
     });
 };
 const CLIENT_PHONE = '9000012345';
+
+keepSwitches();
 
 test('a firm quotes an outside client and records the agreement', async ({
   page,

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { query } from './db';
+import { keepSwitches, query } from './db';
 import { PHONES, WEB, must, signInBrowser } from './helpers';
 
 /**
@@ -24,6 +24,8 @@ const PHOTO = path.join(__dirname, '../../public/brand/sample-room-before.jpg');
 const MESSAGE =
   'Hello, this is for our main bedroom. It is 12 x 14 ft. We want a queen bed, a wardrobe with sliding doors and a small study table. Budget is around 3 lakh. The door is on the south wall. My mother would like some vastu.';
 
+keepSwitches();
+
 test('a client’s message becomes a room in their job', async ({ page }, info) => {
   test.skip(info.project.name !== 'real-api', 'desktop only; the phone width is set below');
   test.setTimeout(300_000);
@@ -37,7 +39,7 @@ test('a client’s message becomes a room in their job', async ({ page }, info) 
       WHERE key IN ('features.lab_firms', 'features.lab_client_rooms', 'features.lab_cost_sheet',
                   'features.lab_proposal', 'features.lab_firm_today', 'features.lab_firm_site', 'features.project_record', 'features.quotation_studio')`,
   );
-  await signInBrowser(page, PHONES.plan, 'Meera Owner');
+  await signInBrowser(page, PHONES.export, 'Meera Owner');
   const firm = await must<{ id: string }>(page, 201, 'POST', '/firms', {
     business_name: 'Neem Interiors',
   });
