@@ -171,6 +171,8 @@ export function VerifiedLine() {
   return (
     <Pressable
       style={styles.verified}
+      // Drawn at 44, touched over 48.
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={HOME_MORE_COPY.verifiedLabel}
       onPress={() => router.push('/pro/verification')}

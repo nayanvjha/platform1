@@ -2,6 +2,7 @@ import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
 import { useFailedPhoto } from '@/lib/failed-photo';
+import { useScreenReader } from '@/lib/use-screen-reader';
 import {
   color,
   elevation,
@@ -558,6 +559,42 @@ export function Tabs<T extends string>({
     const x = at.current[value];
     if (x !== undefined) row.current?.scrollTo({ x: Math.max(0, x - space[48]), animated: true });
   }, [value]);
+  // TalkBack stops on a tab that is partly off the row without scrolling it in (27 Dec), so with a
+  // screen reader on the tabs that do not fit go to a second line instead.
+  const reader = useScreenReader();
+  const each = tabs.map((t) => {
+    const active = t.key === value;
+    return (
+      <Pressable
+        key={t.key}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        onPress={() => onChange(t.key)}
+        hitSlop={{ left: space[8], right: space[8] }}
+        testID={testID ? `${testID}-${t.key}` : undefined}
+        onLayout={(e) => {
+          at.current[t.key] = e.nativeEvent.layout.x;
+        }}
+        style={styles.tab}
+      >
+        <Text variant="label" tone={active ? 'primary' : 'secondary'}>
+          {t.label}
+        </Text>
+        <View style={[styles.tabLine, active && styles.tabLineOn]} />
+      </Pressable>
+    );
+  });
+  if (reader)
+    return (
+      <View
+        accessibilityRole="tablist"
+        accessibilityLabel={label}
+        testID={testID}
+        style={[styles.tabsRow, styles.tabs, tabs.length > 4 && styles.tabsMany, styles.tabsWrap]}
+      >
+        {each}
+      </View>
+    );
   return (
     <ScrollView
       ref={row}
@@ -571,28 +608,7 @@ export function Tabs<T extends string>({
       style={styles.tabsRow}
       contentContainerStyle={[styles.tabs, tabs.length > 4 && styles.tabsMany]}
     >
-      {tabs.map((t) => {
-        const active = t.key === value;
-        return (
-          <Pressable
-            key={t.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={() => onChange(t.key)}
-            hitSlop={{ left: space[8], right: space[8] }}
-            testID={testID ? `${testID}-${t.key}` : undefined}
-            onLayout={(e) => {
-              at.current[t.key] = e.nativeEvent.layout.x;
-            }}
-            style={styles.tab}
-          >
-            <Text variant="label" tone={active ? 'primary' : 'secondary'}>
-              {t.label}
-            </Text>
-            <View style={[styles.tabLine, active && styles.tabLineOn]} />
-          </Pressable>
-        );
-      })}
+      {each}
     </ScrollView>
   );
 }
@@ -696,6 +712,7 @@ const styles = StyleSheet.create({
     borderBottomColor: color.borderSubtle,
   },
   tabs: { flexDirection: 'row', gap: space[24] },
+  tabsWrap: { flexWrap: 'wrap', rowGap: 0 },
   // Five or six tabs sit closer, so they fit a phone before they have to scroll.
   tabsMany: { gap: space[16] },
   // With half of the smallest gap on each side, even "3D" is touched over 48.
