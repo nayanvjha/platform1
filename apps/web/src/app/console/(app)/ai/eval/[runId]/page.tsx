@@ -47,6 +47,9 @@ export default async function AiEvalReviewPage({ params }: { params: Promise<{ r
       <PageHeader eyebrow="Tatva AI eval" title={EVAL_COPY.reviewTitle} />
       <EvalReview runId={runId} />
       <div>
+        <ButtonLink href={`/ai/eval/${runId}/pictures`} size="sm" variant="secondary">
+          Rate pictures
+        </ButtonLink>
         <ButtonLink href="/ai/eval" size="sm">
           Back to Tatva AI eval
         </ButtonLink>
