@@ -262,7 +262,7 @@ test('the homeowner declines the quote on the web', async ({ page }, info) => {
   ]);
   const est = page.getByTestId('estimate');
   await expect(est).toContainText('You asked for changes');
-  await expect(est).toContainText('Ankit can send a new version.');
+  await expect(est).toContainText('Ankit Sharma Interiors can send a new version.');
 });
 
 test('a version whose plan changed cannot be accepted', async ({ page }, info) => {
@@ -273,7 +273,7 @@ test('a version whose plan changed cannot be accepted', async ({ page }, info) =
 
   await expect(page.getByRole('button', { name: 'Accept quote' })).toBeDisabled();
   await expect(page.getByTestId('decision-plan-stale')).toContainText(
-    'Ankit needs to recalculate and send it again',
+    'Ankit Sharma Interiors needs to recalculate and send it again',
   );
   const stale = page.getByTestId('plan-stale');
   await expect(stale).toContainText('Plan changed since this quote');
