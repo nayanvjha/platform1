@@ -1,10 +1,12 @@
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as WebIdeas from '@/lib/web-ideas';
 import { WEB_IDEAS_COPY as C } from './IdeasGrid';
 
 const readFeed = vi.fn();
+const readMemberFeed = vi.fn();
+let ownOrder = false;
 const readConcepts = vi.fn();
 const readConcept = vi.fn();
 const readMemberConcepts = vi.fn();
@@ -14,6 +16,8 @@ vi.mock('@/lib/web-ideas', async (original) => ({
   ideasOn: () => Promise.resolve(true),
   readCities: () => Promise.resolve([]),
   readFeed: (...args: unknown[]) => readFeed(...args) as unknown,
+  memberOrderOn: () => Promise.resolve(ownOrder),
+  readMemberFeed: (...args: unknown[]) => readMemberFeed(...args) as unknown,
   conceptsOpen: () => Promise.resolve(studioOn),
   readConcepts: (...args: unknown[]) => readConcepts(...args) as unknown,
   readConcept: (...args: unknown[]) => readConcept(...args) as unknown,
@@ -46,6 +50,66 @@ describe('web Ideas page states', () => {
     const out = await render({ budget: 'comfort' });
     expect(out).toContain(C.clear);
     expect(out).not.toContain(C.retry);
+  });
+});
+
+describe("a signed-in member's own order (PT-02 FR-1)", () => {
+  const idea = (id: string) => ({
+    id,
+    project_title: `Room ${id}`,
+    professional: { slug: 'meera', display_name: 'Meera Shah' },
+    image: { display: '/i', w400: null, alt: id, width: 4, height: 3 },
+  });
+  const page = (id: string, next: string | null) => ({
+    kind: 'ok',
+    data: { data: [idea(id)], next_cursor: next },
+  });
+  beforeEach(() => {
+    ownOrder = true;
+    readFeed.mockReset().mockResolvedValue(page('published', 'p2'));
+    readMemberFeed.mockReset().mockResolvedValue(page('mine', 'm2'));
+  });
+  afterEach(() => {
+    ownOrder = false;
+  });
+
+  it('is the feed with no filter, and the next page continues it', async () => {
+    const out = await render({});
+    expect(out).toContain('Room mine');
+    expect(readFeed).not.toHaveBeenCalled();
+    expect(out).toContain('href="/ideas?order=yours&amp;cursor=m2"');
+    await render({ order: 'yours', cursor: 'm2' });
+    expect(readMemberFeed).toHaveBeenLastCalledWith('m2');
+  });
+
+  it('a filter, a guest and a page of the published order keep that order', async () => {
+    expect(await render({ budget: 'comfort' })).toContain('Room published');
+    const later = await render({ cursor: 'p2' });
+    expect(later).toContain('Room published');
+    expect(later).toContain('href="/ideas?cursor=p2"');
+    ownOrder = false;
+    expect(await render({})).toContain('Room published');
+    expect(readMemberFeed).not.toHaveBeenCalled();
+  });
+
+  it('a first page that cannot be read falls back to the published order', async () => {
+    readMemberFeed.mockResolvedValue({ kind: 'gone' });
+    const out = await render({});
+    expect(out).toContain('Room published');
+    expect(out).toContain('href="/ideas?cursor=p2"');
+  });
+
+  it('a later page that failed keeps its place; a refused cursor starts again', async () => {
+    readMemberFeed.mockResolvedValue({ kind: 'failed', status: 503 });
+    const failed = await render({ order: 'yours', cursor: 'm2' });
+    expect(failed).toContain(C.retry);
+    expect(failed).toContain('href="/ideas?order=yours&amp;cursor=m2"');
+    readMemberFeed.mockResolvedValue({ kind: 'failed', status: 400 });
+    const refused = await render({ order: 'yours', cursor: 'm2' });
+    expect(refused).toContain(C.fromStart);
+    ownOrder = false;
+    expect(await render({ order: 'yours', cursor: 'm2' })).toContain(C.fromStart);
+    expect(readFeed).not.toHaveBeenCalled();
   });
 });
 

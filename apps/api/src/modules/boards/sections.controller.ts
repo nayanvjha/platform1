@@ -23,7 +23,7 @@ import {
   type BoardSearchResult,
   type BoardSections,
 } from '@tatva/contracts';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -48,8 +48,12 @@ const L32 = {
   limitSetting: 'boards_write_per_min',
 } as const;
 
-/** SMC-01: sections of a board and search inside it. 404 while `smc_board_sections` is off. */
+/**
+ * SMC-01: sections of a board and search inside it. 404 while `smc_board_sections` is off. The
+ * website's save sheet and board page (PT-04, PT-05) call these with the web session cookie.
+ */
 @Controller('boards/:id')
+@WebSession()
 export class BoardSectionsController {
   constructor(private readonly sections: BoardSectionsService) {}
 
