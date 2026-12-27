@@ -66,7 +66,7 @@ export function SendToCanvas({ version }: { version: RedesignVersion }) {
         disabled={busy || !chosen}
         onClick={() => void send('new')}
       >
-        New canvas
+        New moodboard
       </button>
       {docs.slice(0, 8).map((d) => (
         <button

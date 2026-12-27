@@ -212,11 +212,27 @@ export async function addProfessionalRole(fetcher?: typeof fetch): Promise<RoleA
     { method: 'PATCH', body: { add: 'professional' } },
     fetcher,
   );
-  if (r.ok || r.code === 'ROLE_ALREADY_HELD') return 'added';
+  // Adding a second role leaves the first one active, and registration is for the active professional.
+  if (r.ok || r.code === 'ROLE_ALREADY_HELD')
+    return (await switchRole('professional', fetcher)) ? 'added' : 'failed';
   const fields = (r.details as { fields?: { rule?: unknown }[] }).fields ?? [];
   return r.status === 400 && fields.some((f) => f.rule === 'name_required')
     ? 'name_required'
     : 'failed';
+}
+
+/** Moves the account to a side it already has (`PATCH /me/active-role`). */
+export async function switchRole(
+  role: 'homeowner' | 'professional',
+  fetcher?: typeof fetch,
+): Promise<boolean> {
+  const r = await memberFetch(
+    '/me/active-role',
+    z.unknown(),
+    { method: 'PATCH', body: { role } },
+    fetcher,
+  );
+  return r.ok;
 }
 
 /** Saves the account's name (`PATCH /me`), which adding a role needs. Only success matters here. */

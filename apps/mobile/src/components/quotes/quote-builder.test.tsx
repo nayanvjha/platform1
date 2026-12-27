@@ -147,6 +147,19 @@ it('keeps what was typed on the phone until Tatva has it, and says which is true
   expect(await quoteDraftStore.read(JOB)).toBeNull();
 });
 
+it('the total and the item follow a changed rate before Tatva has it (FR-3)', async () => {
+  served = draft({ gst_registered: false });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(/^Loft/));
+  fireEvent.changeText(screen.getByTestId('line-rate'), '1250');
+  expect(calls('PUT')).toHaveLength(0);
+  expect(screen.getByTestId('save-state')).toHaveTextContent(new RegExp(B.notSaved));
+  expect(screen.getAllByText('Rs 1,250.00')).toHaveLength(2);
+  await later(1_000);
+  expect(screen.getByText('₹590')).toBeTruthy();
+});
+
 it('a refused save says why once, in the line that stays in view', async () => {
   const why = /come to more than the total/;
   saving = () =>

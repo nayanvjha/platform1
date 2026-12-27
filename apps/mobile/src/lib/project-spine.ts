@@ -234,9 +234,13 @@ export const SPINE_COPY = {
   projectHeading: 'Your home project',
   /** 024: one saved picture. */
   item: 'Saved picture',
-  itemGone: 'This picture is not in the project',
+  /** The same page for a board, a moodboard, a plan or a product. */
+  itemOther: 'Saved item',
+  itemOpen: 'Open',
+  itemOptions: (title: string) => `Options for ${title}`,
+  itemGone: 'This is not in the project',
   itemGoneBody: 'It may have been taken off, or you may no longer have access.',
-  itemFailed: 'Could not load this picture',
+  itemFailed: 'Could not load this',
   addedBy: (name: string | null, day: string) =>
     name ? `Added by ${name}, ${day}` : `Added ${day}`,
   conceptNote: 'Tatva AI concept. Not a measured plan.',

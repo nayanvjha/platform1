@@ -57,6 +57,15 @@ section + .page {
   color: var(--tv-text-link);
 }
 
+/* The same words as a button: none of the browser's own button look. */
+button.more {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 @media (min-width: 768px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

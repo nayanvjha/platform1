@@ -297,7 +297,7 @@ export function SpineProject({
           <KindChips counts={counts ?? {}} current={kind} onPick={setKind} />
           {canEdit ? (
             <Link href={`/canvas?project=${encodeURIComponent(id)}`} className={styles.lone}>
-              New canvas in this project
+              New moodboard in this project
             </Link>
           ) : null}
           {assetsFailed ? (

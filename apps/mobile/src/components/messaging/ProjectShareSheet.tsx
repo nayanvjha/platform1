@@ -200,7 +200,7 @@ export function ProjectShareSheet({
             checked={choice.needs}
             onChange={(on) => set(() => ({ needs: on }))}
           />
-        ) : (
+        ) : !tickedFirst && !ready.brief ? null : ( // The request carries its own answers, so "no brief yet" would contradict the project page.
           <Checkbox
             label={PROJECT_SHARE.brief}
             checked={choice.brief}

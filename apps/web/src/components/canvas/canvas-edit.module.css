@@ -39,8 +39,8 @@
 }
 
 .apply {
-  background: var(--tv-color-brand);
-  color: var(--tv-text-on-action);
+  background: var(--tv-action-primary-bg);
+  color: var(--tv-action-primary-text);
 }
 
 .button:focus-visible,

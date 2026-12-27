@@ -25,6 +25,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { MemberResult } from '@/lib/member-api';
 import { quoteClient } from './quote-client';
 import styles from './quote.module.css';
+import { FinishRegistration } from './FinishRegistration';
 import spine from './spine.module.css';
 
 const FAILED = 'That could not be saved. Try again.';
@@ -77,12 +78,14 @@ export function QuoteDetails() {
     );
   if (p === 'failed')
     return (
-      <ErrorPanel
-        onRetry={() => {
-          setP(null);
-          setTick((n) => n + 1);
-        }}
-      />
+      <FinishRegistration>
+        <ErrorPanel
+          onRetry={() => {
+            setP(null);
+            setTick((n) => n + 1);
+          }}
+        />
+      </FinishRegistration>
     );
   const set = (k: keyof QuoteProfilePut, v: string, orNull = false) => {
     setP({ ...p, [k]: orNull && !v.trim() ? null : v });
@@ -292,12 +295,14 @@ export function RateLibraryPage() {
     );
   if (lib === 'failed')
     return (
-      <ErrorPanel
-        onRetry={() => {
-          setLib(null);
-          setTick((n) => n + 1);
-        }}
-      />
+      <FinishRegistration>
+        <ErrorPanel
+          onRetry={() => {
+            setLib(null);
+            setTick((n) => n + 1);
+          }}
+        />
+      </FinishRegistration>
     );
   const types = lib.project_types.filter((t) => !t.archived);
   const type = types.find((t) => t.id === typeId) ?? types[0] ?? null;

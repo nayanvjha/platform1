@@ -8,6 +8,7 @@ import {
   GST_STATE_CHOICES,
   lineTaxFrom,
   lineTaxValue,
+  liveFigures,
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
   saveRefusal,
@@ -71,7 +72,7 @@ type Open =
 /**
  * INT-05 FR-3 to FR-5, FR-9 and FR-10 (switch `quotation_studio`): the professional builds, checks
  * and sends one job's quote. What is typed is kept on the phone until Tatva has it, and the page says
- * which of the two is true. Every figure shown is the server's.
+ * which of the two is true. Until then the figures come from the engine the server uses, on the phone.
  */
 export function QuoteBuilderScreen({ id }: { id: string }) {
   const [open, setOpen] = useState<Open | 'failed' | null>(null);
@@ -304,9 +305,20 @@ function Builder({
   // What keeps the draft from being stored. The connection has no part in it.
   const missing = unsaved ? storeProblems(body, fees)[0] : undefined;
   const rooms = [...new Set(body.lines.map((l) => l.room))];
-  const amounts = new Map(
-    (doc?.rooms ?? []).flatMap((r) => r.lines.map((l) => [l.line_id, l.amount.display] as const)),
+  // Worked out here while a change is on its way, by the engine Tatva stores it with; then Tatva's.
+  const live = useMemo(
+    () => (unsaved ? liveFigures(registered, body, fees, doc) : null),
+    [unsaved, registered, body, fees, doc],
   );
+  const amounts = unsaved
+    ? live?.amounts
+    : new Map(
+        (doc?.rooms ?? []).flatMap((r) =>
+          r.lines.map((l) => [l.line_id, l.amount.display] as const),
+        ),
+      );
+  const taxRows = unsaved ? live?.tax_rows : doc?.tax_rows;
+  const total = unsaved ? live?.total : doc?.totals.total;
   const close = () => setPart(null);
   // With no GSTIN a rate changes nothing. One already chosen stays in reach, to be taken off.
   const asksGst = (rate: number | null) => registered || !ready || (rate ?? 0) > 0;
@@ -493,7 +505,7 @@ function Builder({
                 <Row
                   key={l.line_key}
                   title={l.label.trim() || 'Item with no name'}
-                  value={unsaved ? '' : (amounts.get(l.line_key!) ?? '')}
+                  value={amounts?.get(l.line_key!) ?? ''}
                   onPress={() => setPart(`line:${l.line_key}`)}
                 />
               ))}
@@ -510,7 +522,7 @@ function Builder({
           <Row
             key={i}
             title={f.title.trim() || `Option ${i + 1}`}
-            value={unsaved ? '' : (doc?.fee_options[i]?.total.display ?? '')}
+            value={(unsaved ? live?.fees[i] : doc?.fee_options[i]?.total)?.display ?? ''}
             onPress={() => setPart(`fee:${i}`)}
           />
         ))}
@@ -583,16 +595,16 @@ function Builder({
           value={body.valid_until ? Q.validUntil(dateInWords(body.valid_until)) : ''}
           onPress={() => setPart('details')}
         />
-        {doc && !unsaved ? (
+        {total ? (
           <>
-            {doc.tax_rows.map((r) => (
+            {taxRows?.map((r) => (
               <AmountRow
                 key={r.rate_percent}
                 label={Q.taxRow(r.rate_percent, r.taxable.display)}
                 value={r.tax.display}
               />
             ))}
-            <AmountRow label={Q.total} value={doc.totals.total.display} strong />
+            <AmountRow label={Q.total} value={total.display} strong />
             {fees.length > 0 ? (
               <Text variant="small" tone="secondary">
                 {Q.plusFee}

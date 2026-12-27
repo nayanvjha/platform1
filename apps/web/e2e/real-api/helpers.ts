@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { REAL_API, TEST_CODE, TEST_PHONES } from './stack-config';
 
 /**
@@ -121,6 +121,19 @@ async function consent(page: Page) {
   });
 }
 
+/** Asks for a code. A number that asked a moment ago waits out the server's own pause, once. */
+async function askForCode(page: Page, phone: string) {
+  const asked = await browserApi<{
+    error?: { code: string; details: { retry_after_s?: number } };
+  }>(page, 'POST', '/auth/otp/request', { phone });
+  if (asked.status === 202) return;
+  expect(asked.body.error?.code, JSON.stringify(asked.body)).toBe('OTP_COOLDOWN');
+  const pause = ((asked.body.error?.details.retry_after_s ?? 30) + 1) * 1000;
+  test.setTimeout(test.info().timeout + pause);
+  await page.waitForTimeout(pause);
+  await must(page, 202, 'POST', '/auth/otp/request', { phone });
+}
+
 /**
  * Signs the browser in through the web sign-in routes (the calls the sign-in page makes), agrees
  * to the notices and takes the homeowner role. For flows whose subject is not sign-in itself.
@@ -128,10 +141,13 @@ async function consent(page: Page) {
 export async function signInBrowser(page: Page, phone: string, name: string) {
   await routeToRealApi(page);
   await page.goto(`${WEB}/healthz`);
-  await must(page, 202, 'POST', '/auth/otp/request', { phone });
+  await askForCode(page, phone);
   await must(page, 200, 'POST', '/auth/web/verify', { phone, code: TEST_CODE });
   await consent(page);
   await must(page, 200, 'PATCH', '/me', { name });
+  const me = await must<{ id: string; roles: string[] }>(page, 200, 'GET', '/me');
+  // A member who has been here before (a retry, a second browser) already has the role.
+  if (me.roles.includes('homeowner')) return me;
   await must(page, 200, 'PATCH', '/me/roles', { add: 'homeowner' });
   return must<{ id: string }>(page, 200, 'GET', '/me');
 }
