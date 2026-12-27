@@ -93,6 +93,11 @@ export const CLIENT_FEATURE = {
    * and `open_wall`, and `measurement_basis_supported`. Older builds parse those objects strictly.
    */
   siteBasis: 'site_basis',
+  /**
+   * PS-03: a wall of a site visit may carry `line`, where it stands on its floor, so the visitor sees
+   * which wall to measure. Builds that already list `site_basis` parse a wall strictly without it.
+   */
+  siteSketch: 'site_sketch',
   /** INT-06: the answer to an acceptance may carry `job_started`. Older builds parse a job strictly. */
   jobStarted: 'job_started',
   /** INT-06: activity may carry the Monday line in `summary`. Older builds parse a row strictly. */
@@ -116,6 +121,22 @@ export const CLIENT_FEATURE = {
    * Installed builds parse a reference strictly, and do not know the one-per-part rule.
    */
   aiReferences: 'ai_references',
+  /** AI-12: a chosen Tatva AI picture may carry `facts`. Installed builds parse one strictly. */
+  selectionFacts: 'selection_facts',
+  /**
+   * INT-02: a chosen Tatva AI picture may carry `source`, the design it came from. Installed builds
+   * parse one strictly.
+   */
+  selectionSource: 'selection_source',
+  /** AI-12: a shared or received room design may carry `style`. Pages from before it parse strictly. */
+  conceptStyle: 'concept_style',
+  /**
+   * PT-04 FR-2: a board item's likes may say `lighting`, `storage` and `whole_look`. Older builds
+   * parse the reasons as a closed list, so they are sent only the first five.
+   */
+  likeAspects: 'like_aspects',
+  /** PT-05 FR-8: a board's activity line may carry `section_name` and `ideas`. Same reason. */
+  boardActivity: 'board_activity',
 } as const;
 
 export const API_PREFIX = '/api/v1';

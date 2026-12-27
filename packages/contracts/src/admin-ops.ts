@@ -609,6 +609,17 @@ export const AdminReportTarget = z.discriminatedUnion('type', [
       held: z.boolean(),
     })
     .strict(),
+  /** MB-07: a comment on a moodboard. Staff see the words and their state, never the moodboard. */
+  z
+    .object({
+      type: z.literal('canvas_comment'),
+      comment_id: id,
+      document_id: id,
+      body: z.string().nullable(),
+      removed: z.boolean(),
+      held: z.boolean(),
+    })
+    .strict(),
 ]);
 export type AdminReportTarget = z.infer<typeof AdminReportTarget>;
 
@@ -763,6 +774,8 @@ export const AdminRestore = z
       'photo_answer',
       // PT-05: a held or hidden comment on a shared board.
       'board_comment',
+      // MB-07: a held or hidden comment on a moodboard.
+      'canvas_comment',
       // PT-10: a held or hidden published page.
       'publication',
     ]),

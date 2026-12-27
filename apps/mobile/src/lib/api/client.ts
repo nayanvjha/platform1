@@ -39,6 +39,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.aiResults,
   CLIENT_FEATURE.planLabel,
   CLIENT_FEATURE.siteBasis,
+  CLIENT_FEATURE.siteSketch,
   CLIENT_FEATURE.jobStarted,
   CLIENT_FEATURE.jobWeekly,
   CLIENT_FEATURE.cardOption,
@@ -46,6 +47,11 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.confirmedStages,
   CLIENT_FEATURE.compareAccepted,
   CLIENT_FEATURE.aiReferences,
+  CLIENT_FEATURE.selectionFacts,
+  CLIENT_FEATURE.selectionSource,
+  CLIENT_FEATURE.conceptStyle,
+  CLIENT_FEATURE.likeAspects,
+  CLIENT_FEATURE.boardActivity,
 ].join(',');
 
 /**

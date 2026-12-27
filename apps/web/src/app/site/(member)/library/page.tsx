@@ -17,6 +17,7 @@ export default async function MemberSaved() {
       boards={f.boardCollab === true}
       files={f.projectSpine}
       professionals={professionals}
+      toProject={f.journey && f.projectSpine}
     />
   );
 }

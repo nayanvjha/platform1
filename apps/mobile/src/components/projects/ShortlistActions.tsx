@@ -67,7 +67,12 @@ export function useMyShortlist(wanted: boolean): MyShortlist | null {
 }
 
 /** The button on one professional's own page. */
-export function ProfileShortlist(p: { professionalId: string; own: boolean; returnTo: string }) {
+export function ProfileShortlist(p: {
+  professionalId: string;
+  own: boolean;
+  returnTo: string;
+  compact?: boolean;
+}) {
   return <AddToShortlist {...p} mine={useMyShortlist(!p.own)} />;
 }
 
@@ -83,6 +88,7 @@ export function AddToShortlist({
   own,
   returnTo,
   mine,
+  compact = false,
 }: {
   professionalId: string;
   own: boolean;
@@ -90,6 +96,8 @@ export function AddToShortlist({
   mine: MyShortlist | null;
   /** This profile's own address, for a guest who signs in here. */
   returnTo: string;
+  /** One button only, for the profile's sticky bar: the toast then carries the way to the list. */
+  compact?: boolean;
 }) {
   const on = shortlistOn(useFeatures());
   const toast = useToast();
@@ -144,10 +152,11 @@ export function AddToShortlist({
       const target = project?.id ?? '';
       setDone(target);
       // The toast lies over this button, so it carries the Undo; the way to the list stays below.
-      toast(project ? C.addedTo(project.name) : C.noProject, {
-        label: C.undo,
-        onPress: () => void undo(target),
-      });
+      const takeBack = { label: C.undo, onPress: () => void undo(target) };
+      toast(
+        project ? C.addedTo(project.name) : C.noProject,
+        compact ? [takeBack, { label: C.viewList, onPress: () => openList(target) }] : takeBack,
+      );
     } catch (e) {
       toast(
         e instanceof ApiError && e.status === 409
@@ -159,21 +168,22 @@ export function AddToShortlist({
     }
   }
 
-  if (mine?.ids.has(professionalId) && done === null)
+  const listed = mine?.ids.has(professionalId) && done === null ? mine.project : null;
+  if (listed !== null || (compact && done !== null))
     return (
-      <View style={styles.root}>
+      <View style={!compact && styles.root}>
         <Button
           label={C.added}
           variant="secondary"
           icon="check"
           accessibilityHint={C.viewList}
-          onPress={() => openList(mine.project)}
+          onPress={() => openList(listed ?? done ?? '')}
           testID="on-shortlist"
         />
       </View>
     );
   return (
-    <View style={[styles.root, done !== null && styles.after]}>
+    <View style={!compact && [styles.root, done !== null && styles.after]}>
       <Button
         label={done !== null ? C.undoAdd : C.add}
         variant="secondary"
@@ -198,9 +208,12 @@ export function AddToShortlist({
  */
 export function HubShortlist({
   projectId,
+  pulls = 0,
   onSettled,
 }: {
   projectId: string;
+  /** Goes up each time the page is pulled down, so the count is read again. */
+  pulls?: number;
   /** Called once it is known whether there is something to show. */
   onSettled?: (shows: boolean) => void;
 }) {
@@ -217,7 +230,7 @@ export function HubShortlist({
     return () => {
       live = false;
     };
-  }, [on, projectId]);
+  }, [on, projectId, pulls]);
   const settled = !on || count === null ? 'none' : count === undefined ? null : 'some';
   useEffect(() => {
     if (settled) onSettled?.(settled === 'some');

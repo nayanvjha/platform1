@@ -20,10 +20,12 @@ import {
   conceptsOpen,
   ideasOn,
   looksOpen,
+  memberOrderOn,
   readCities,
   readConcepts,
   readFeed,
   readMemberConcepts,
+  readMemberFeed,
 } from '@/lib/web-ideas';
 
 /** Not indexed until the founder signs off production (spec EC-I-10). */
@@ -35,7 +37,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * EC-I-10 web Ideas feed (EC-007): the same published Ideas as the app, server-rendered, with the
- * home type, budget and room size filters as links. No prices or product names on any card.
+ * home type, budget and room size filters as links. No prices or product names on any card. PT-02
+ * FR-1: with no filter picked, a signed-in member reads the feed in their own order, as on the phone.
  */
 export default async function IdeasPage({
   searchParams,
@@ -61,8 +64,17 @@ export default async function IdeasPage({
   }
   const [cities, looks] = await Promise.all([readCities(), looksOpen()]);
   const bands = bandsFrom(sp, cities);
-  const res = await readFeed(bands, cursor);
   const filtered = Object.keys(bands).length > 0;
+  // A cursor belongs to the feed that made it, so a later page says which one that was.
+  const inOwnOrder = !filtered && cursor !== undefined && sp.order === 'yours';
+  const own =
+    !filtered && (inOwnOrder || !cursor) && (await memberOrderOn())
+      ? await readMemberFeed(cursor)
+      : null;
+  if (inOwnOrder && (own === null || own.kind === 'gone' || isRefused(own))) return orderChanged();
+  // The first page falls back to the published order; a later one keeps its place and says it failed.
+  const res = own && (own.kind === 'ok' || inOwnOrder) ? own : await readFeed(bands, cursor);
+  const yours = res === own;
   return (
     <article className={styles.page}>
       <header className={styles.head}>
@@ -82,7 +94,7 @@ export default async function IdeasPage({
         <p role="status" className={styles.status}>
           {C.failed}
           {/* The same address again: a plain link, so it works without script. */}
-          <a href={ideasHref(bands, cursor)} className={styles.link}>
+          <a href={ideasHref(bands, cursor, yours)} className={styles.link}>
             {C.retry}
           </a>
         </p>
@@ -99,12 +111,31 @@ export default async function IdeasPage({
         <>
           <IdeasGrid ideas={res.data.data} />
           {res.data.next_cursor ? (
-            <Link href={ideasHref(bands, res.data.next_cursor)} className={styles.link}>
+            <Link href={ideasHref(bands, res.data.next_cursor, yours)} className={styles.link}>
               {C.more}
             </Link>
           ) : null}
         </>
       )}
+    </article>
+  );
+}
+
+/** The API refuses a cursor it can no longer continue; trying the same address again cannot help. */
+const isRefused = (r: { kind: string; status?: number }) => r.kind === 'failed' && r.status === 400;
+
+function orderChanged() {
+  return (
+    <article className={styles.page}>
+      <header className={styles.head}>
+        <h1 className="t-title-1">{C.title}</h1>
+      </header>
+      <p role="status" className={styles.status}>
+        {C.orderChanged}{' '}
+        <Link href="/ideas" className={styles.link}>
+          {C.fromStart}
+        </Link>
+      </p>
     </article>
   );
 }

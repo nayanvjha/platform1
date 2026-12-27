@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from '@/lib/api';
-import { HubSelections, UNDO_MS } from './HubSelections';
+import { router } from 'expo-router';
+import { HubSelections, sourceHref, UNDO_MS } from './HubSelections';
 import { UseInProject } from './UseInProject';
 
 /** INT-02 on the phone: one press puts a Tatva AI picture in the project, and the hub shows it. */
@@ -260,6 +261,62 @@ describe('From Tatva AI on the project page', () => {
       ),
     ).toBeTruthy();
     expect(screen.getAllByText(AI_CONCEPT_LABEL)).toHaveLength(1);
+  });
+
+  it('AI-12 FR-3: shows how the picture was made, with its style, settings, changes and label', async () => {
+    const facts = {
+      style: 'Japandi',
+      settings: ['What stays: Strict', 'Colour mood: Warm neutrals'],
+      changed: ['Walls in paint, your choice'],
+      source_file_id: id(41),
+      made_at: '2026-12-19T10:00:00.000Z',
+    };
+    // A viewer in the household reads it too.
+    answer({
+      'GET ai-selections': () => listOf([sel({ facts }), sel({ id: id(21) })], false),
+    });
+    wrap(<HubSelections projectId={P.id} />);
+    await flush();
+    // An older picture without facts offers nothing.
+    expect(screen.queryByTestId(`selection-facts-${id(21)}`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`selection-facts-${id(20)}`));
+    await flush();
+    expect(screen.getByTestId('selection-facts-style')).toHaveTextContent('Style: Japandi');
+    for (const line of [...facts.settings, ...facts.changed, C.before])
+      expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.getByTestId('selection-facts-label')).toHaveTextContent(
+      `${AI_CONCEPT_LABEL}. Not to scale. 19 Dec 2026`,
+    );
+  });
+
+  it('INT-02 FR-4: opens the design a picture came from, for the person who made it', async () => {
+    answer({
+      'GET ai-selections': () =>
+        listOf([sel({ source: { kind: 'design', id: id(50) } }), sel({ id: id(21) })]),
+    });
+    wrap(<HubSelections projectId={P.id} />);
+    await flush();
+    expect(screen.queryByTestId(`selection-source-${id(21)}`)).toBeNull();
+    fireEvent.press(screen.getByTestId(`selection-source-${id(20)}`));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/ai/workspace/[projectId]',
+      params: { projectId: id(50) },
+    });
+    expect(sourceHref({ kind: 'idea', id: id(51) })).toMatchObject({ params: { runId: id(51) } });
+    expect(sourceHref({ kind: 'room', id: id(52) })).toMatchObject({
+      pathname: '/ai/redesign/[id]',
+    });
+  });
+
+  it('INT-02 FR-2: names a product chosen from Shop the look', async () => {
+    answer({
+      'GET ai-selections': () =>
+        listOf([sel({ role: 'product', title: 'Cane chair', label_key: null, file_id: null })]),
+    });
+    wrap(<HubSelections projectId={P.id} />);
+    await flush();
+    expect(screen.getByText('Cane chair', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText(AI_CONCEPT_LABEL)).toBeNull();
   });
 
   it('removes with eight seconds to undo', async () => {

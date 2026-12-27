@@ -52,6 +52,7 @@ export default async function CanvasPage({
         palette: on('mvx_moodboard_palette'),
         assist: on('mvx_moodboard_assist') && on('canvas_interior_tools'),
         notes: on('mvx_moodboard_notes'),
+        enquiry: on('mvx_consultation') && on('mvx_shortlist'),
         scaleGate: on('mvx_plan_scale_gate'),
       }}
     />

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Pull } from '@/lib/pull';
 import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { color, size, space } from '@/theme';
@@ -20,7 +22,8 @@ import { AppBar, type AppBarAction } from './AppBar';
  * centres the content vertically. `actions` passes trailing icon actions to the bar, for a screen
  * whose primary action lives in the header (020: "+" to start a new project). `banner` sits under
  * the bar and does not scroll (the screen's own offline line, 086). `sheet` takes the footer's
- * place, edge to edge, for a sheet that stays on the page (008, `DetentSheet`).
+ * place, edge to edge, for a sheet that stays on the page (008, `DetentSheet`). `pull` reads the
+ * page again when it is pulled down (`usePull`).
  */
 export function PushedScreen({
   title,
@@ -36,6 +39,7 @@ export function PushedScreen({
   center = false,
   actions,
   topOn = 0,
+  pull,
 }: {
   title?: string;
   subtitle?: string;
@@ -51,6 +55,7 @@ export function PushedScreen({
   actions?: AppBarAction[];
   /** Raise it to bring the top of the page back into sight, where the answer to a press shows. */
   topOn?: number;
+  pull?: Pull;
 }) {
   const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -92,6 +97,17 @@ export function PushedScreen({
           ref={body}
           contentContainerStyle={[styles.scroll, center && styles.center]}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            pull ? (
+              <RefreshControl
+                // As in `Screen`: `enabled` stops the pull on Android; iOS ignores it.
+                enabled={!pull.disabled}
+                refreshing={pull.refreshing}
+                onRefresh={pull.disabled ? undefined : pull.onRefresh}
+                tintColor={color.textSecondary}
+              />
+            ) : undefined
+          }
         >
           <View ref={inner} collapsable={false} style={styles.column}>
             <SheetReveal.Provider value={reveal}>{children}</SheetReveal.Provider>

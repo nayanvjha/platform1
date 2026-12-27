@@ -1,4 +1,5 @@
 import type { Sql } from 'postgres';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { pgArray } from '../ai/sql-values';
 
 /**
@@ -117,11 +118,12 @@ export async function runOutputs(sql: Sql, runIds: string[]): Promise<OutputRow[
   return sql<OutputRow[]>`
     SELECT o.id, o.run_id, o.file_id, o.concept_label, o.kept, o.seed_used, o.variant_index, o.checks,
            (SELECT v.id FROM redesign_versions v
-             WHERE v.run_id = o.run_id AND v.file_id = o.file_id LIMIT 1) AS version_id,
+             WHERE v.run_id = o.run_id AND v.file_id = o.file_id AND v.deleted_at IS NULL
+             ORDER BY (v.kind = 'copy'), v.number LIMIT 1) AS version_id,
            f.purpose::text AS file_purpose, f.moderation_status::text AS file_moderation
       FROM ai_run_outputs o
       LEFT JOIN files f ON f.id = o.file_id
-     WHERE o.run_id = ANY (${pgArray(runIds)}::uuid[])
+     WHERE o.run_id = ANY (${pgArray(runIds)}::uuid[]) AND ${sql.unsafe(OUTPUT_NOT_DELETED)}
      ORDER BY o.run_id, o.variant_index`;
 }
 
@@ -137,7 +139,8 @@ export async function projectOutput(
       FROM ai_run_outputs o
       JOIN room_redesigns r ON r.run_id = o.run_id
       JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
-     WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}`;
+     WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}
+       AND ${sql.unsafe(OUTPUT_NOT_DELETED)}`;
   return row;
 }
 

@@ -1,5 +1,6 @@
 import type { CanvasElement, CanvasOp } from '@tatva/contracts';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Animated } from 'react-native';
 import { BoardHub } from '@/components/canvas/board/BoardHub';
 import { PALETTE as W } from '@/components/canvas/board/palette-copy';
 import { wrap } from '@/components/canvas/test-utils';
@@ -23,6 +24,13 @@ jest.mock('@/lib/api', () => {
     api: { request: (p: string, o: { method?: string; body?: object }) => mockRequest(p, o) },
   };
 });
+let mockReduced = false;
+jest.mock('@/lib/use-reduced-motion', () => ({
+  useReducedMotion: () => mockReduced,
+  usePhoneReducedMotion: () => mockReduced,
+}));
+/** The preview is a picture for the eye only, so it is out of the accessibility tree. */
+const hidden = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true });
 let mockN = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `new-${mockN++}` }));
 const mockCopy = jest.fn((_s: string) => Promise.resolve(true));
@@ -185,4 +193,38 @@ it('closing the preview, as Android back does, returns to the colours and change
   expect(screen.queryByTestId('recolour-preview')).toBeNull();
   expect(screen.getByTestId('palette-recolour')).toBeOnTheScreen();
   expect(mockApply).not.toHaveBeenCalled();
+});
+
+describe('MB-05 section 6: the recolour preview fades in over the page as it is', () => {
+  const preview = async () => {
+    hub();
+    open();
+    fireEvent.press(await screen.findByTestId('palette-japandi'));
+    const timing = jest.spyOn(Animated, 'timing');
+    fireEvent.press(screen.getByTestId('palette-recolour'));
+    const sheet = screen.getByTestId('recolour-preview');
+    const box = sheet.findAll((n) => typeof n.props.onLayout === 'function')[0]!;
+    act(() => {
+      (box.props.onLayout as (e: object) => void)({ nativeEvent: { layout: { width: 300 } } });
+    });
+    const runs = timing.mock.calls.length;
+    const duration = timing.mock.calls[0]?.[1].duration;
+    timing.mockRestore();
+    return { runs, duration };
+  };
+
+  it('in 150 ms', async () => {
+    mockReduced = false;
+    expect(await preview()).toEqual({ runs: 1, duration: 150 });
+    expect(hidden('recolour-before')).toBeTruthy();
+    expect(hidden('recolour-after')).toBeTruthy();
+  });
+
+  it('at once with reduced motion', async () => {
+    mockReduced = true;
+    expect(await preview()).toEqual({ runs: 0, duration: undefined });
+    expect(hidden('recolour-before')).toBeNull();
+    expect(hidden('recolour-after')).toHaveStyle({ opacity: 1 });
+    mockReduced = false;
+  });
 });

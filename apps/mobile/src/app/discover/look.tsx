@@ -21,6 +21,9 @@ import { EmptyState } from '@/components/EmptyState';
 import { ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
+import { consultationOn } from '@/lib/consultation';
+import { enquiryConceptsOn } from '@/lib/enquiry-share';
+import { useFeatures } from '@/lib/features';
 import { forLook } from '@/lib/for-look';
 import { useListedTrades, useProjectFit } from '@/lib/project-city';
 import { useCardBadges } from '@/lib/trust-badges';
@@ -285,7 +288,14 @@ export default function LookScreen() {
                     : COPY.count(data.total)}
                 </Text>
                 {results.map((r) => (
-                  <LookCard key={r.card.id} result={r} badges={badges[r.card.id]} look={look} />
+                  <LookCard
+                    key={r.card.id}
+                    result={r}
+                    badges={badges[r.card.id]}
+                    look={look}
+                    concept={concept}
+                    project={uuid(params.project)}
+                  />
                 ))}
                 {next !== null ? (
                   <Button
@@ -307,7 +317,23 @@ export default function LookScreen() {
   );
 }
 
-function LookCard({ result, badges, look }: { result: LookResult; badges?: string; look: string }) {
+function LookCard({
+  result,
+  badges,
+  look,
+  concept,
+  project,
+}: {
+  result: LookResult;
+  badges?: string;
+  look: string;
+  /** AI-12 FR-9: the concept goes along with the consultation request, still for the member to send. */
+  concept?: string;
+  project?: string;
+}) {
+  const features = useFeatures();
+  const withConcept =
+    concept !== undefined && consultationOn(features) && enquiryConceptsOn(features);
   const { card, reasons, photos } = result;
   const first = firstName(card.display_name);
   const contact = useMessageAction(first, `/professionals/${card.slug}`, {
@@ -331,7 +357,19 @@ function LookCard({ result, badges, look }: { result: LookResult; badges?: strin
         </View>
       ) : null}
       <View style={styles.actions}>
-        <Button label={`Message ${first}`} fullWidth={false} onPress={contact.onMessage} />
+        <Button
+          label={`Message ${first}`}
+          fullWidth={false}
+          onPress={
+            withConcept
+              ? () =>
+                  router.push({
+                    pathname: '/messages/consultation/[slug]',
+                    params: { slug: card.slug, concept, ...(project ? { project } : {}) },
+                  })
+              : contact.onMessage
+          }
+        />
         <Button
           label={COPY.view}
           variant="secondary"

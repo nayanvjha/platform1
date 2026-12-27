@@ -146,7 +146,7 @@ export class WorkspaceEditsService {
       SELECT v.id, v.file_id, f.width, f.height, f.variants_meta, f.purpose::text AS purpose,
              f.moderation_status::text AS moderation
         FROM redesign_versions v JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.id = ${versionId} AND v.project_id = ${projectId}`;
+       WHERE v.id = ${versionId} AND v.project_id = ${projectId} AND v.deleted_at IS NULL`;
     if (!v) throw new ApiError('NOT_FOUND');
     // Every edit, surface change and segmentation starts here, before anything is spent.
     assertAiOutputNotHeld(v.purpose, v.moderation);
@@ -754,7 +754,7 @@ export class WorkspaceEditsService {
     const [r] = await this.db.sql<{ version_id: string }[]>`
       SELECT v.id AS version_id
         FROM redesign_versions c
-        JOIN redesign_versions v ON v.project_id = c.project_id
+        JOIN redesign_versions v ON v.project_id = c.project_id AND v.deleted_at IS NULL
         JOIN ai_runs r ON r.params->>'version_id' = v.id::text
        WHERE c.id = ${currentVersionId} AND r.user_id = ${userId}
          AND r.capability = 'room_segment' AND r.deleted_at IS NULL

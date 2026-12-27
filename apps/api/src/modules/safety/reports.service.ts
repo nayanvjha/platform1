@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { CreateReport, ReportCreated } from '@tatva/contracts';
 import {
@@ -9,6 +10,7 @@ import {
   ntf15DedupeKey,
   ntf15PortfolioProjectAutoHidden,
   ntf33BoardCommentUnderReview,
+  ntf33CanvasCommentUnderReview,
   ntf33PublicationUnderReview,
   ntf33DedupeKey,
   ntf33MessageUnderReview,
@@ -40,7 +42,7 @@ import { SETTING } from '../settings/keys';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SettingsService } from '../settings/settings.service';
 import { holdPublication, publicationHeld } from '../publications/held';
-import { commentAuthor, otherParticipant, visibleTo } from './visibility';
+import { canvasCommentAuthor, commentAuthor, otherParticipant, visibleTo } from './visibility';
 
 const DAY_MS = 86_400_000;
 const UNIQUE_VIOLATION = '23505';
@@ -68,6 +70,7 @@ const MODERATION_TARGET: Record<
   photo_question: 'photo_question',
   photo_answer: 'photo_answer',
   board_comment: 'board_comment',
+  canvas_comment: 'canvas_comment',
   publication: 'publication',
 };
 
@@ -436,6 +439,22 @@ export class ReportsService {
         if (c.user_id === me) throw new ApiError('SELF_TARGET');
         return { targetType: 'board_comment', targetId: body.target_id!, subjectUserId: c.user_id };
       }
+      case 'canvas_comment': {
+        // MB-07: another person's comment on a moodboard the caller can read, or read on a comment link.
+        if (!(await this.flags.isOn('canvas_comments'))) throw new ApiError('NOT_FOUND');
+        const link =
+          body.share_token && (await this.flags.isOn('canvas_sharing'))
+            ? createHash('sha256').update(body.share_token).digest('hex')
+            : null;
+        const c = await one<{ user_id: string }>(canvasCommentAuthor(me, body.target_id!, link));
+        if (!c) throw new ApiError('NOT_FOUND');
+        if (c.user_id === me) throw new ApiError('SELF_TARGET');
+        return {
+          targetType: 'canvas_comment',
+          targetId: body.target_id!,
+          subjectUserId: c.user_id,
+        };
+      }
       case 'publication': {
         // PT-10 FR-1: a page anyone with its link can read. Private, held, withdrawn or unknown pages,
         // and everything while publishing is off, are 404; the owner gets SELF_TARGET.
@@ -490,9 +509,11 @@ export class ReportsService {
                   ? sql`SELECT answer_hidden_at IS NOT NULL AS held FROM photo_questions WHERE id = ${t.targetId}`
                   : t.targetType === 'board_comment'
                     ? sql`SELECT hidden_at IS NOT NULL AS held FROM board_comments WHERE id = ${t.targetId}`
-                    : t.targetType === 'publication'
-                      ? sql`SELECT ${publicationHeld(sql`${t.targetId}::uuid`)} AS held`
-                      : null;
+                    : t.targetType === 'canvas_comment'
+                      ? sql`SELECT hidden_at IS NOT NULL AS held FROM canvas_comments WHERE id = ${t.targetId}`
+                      : t.targetType === 'publication'
+                        ? sql`SELECT ${publicationHeld(sql`${t.targetId}::uuid`)} AS held`
+                        : null;
     if (!query) return false;
     const [row] = (await tx.execute(query)) as unknown as { held: boolean }[];
     return row?.held === true;
@@ -520,6 +541,8 @@ export class ReportsService {
       await tx.execute(sql`SELECT id FROM plan_comments WHERE id = ${t.targetId} FOR UPDATE`);
     } else if (t.targetType === 'board_comment') {
       await tx.execute(sql`SELECT id FROM board_comments WHERE id = ${t.targetId} FOR UPDATE`);
+    } else if (t.targetType === 'canvas_comment') {
+      await tx.execute(sql`SELECT id FROM canvas_comments WHERE id = ${t.targetId} FOR UPDATE`);
     } else if (t.targetType === 'publication') {
       await tx.execute(sql`SELECT id FROM publications WHERE id = ${t.targetId} FOR UPDATE`);
     } else if (t.targetType === 'photo_question' || t.targetType === 'photo_answer') {
@@ -601,6 +624,14 @@ export class ReportsService {
         userId: subjectUserId,
         copy: ntf33BoardCommentUnderReview(),
         entity: { type: 'board_comment', id: t.targetId },
+        dedupeKey: ntf33DedupeKey(actionId),
+      });
+    } else if (t.targetType === 'canvas_comment') {
+      await tx.execute(sql`UPDATE canvas_comments SET hidden_at = now() WHERE id = ${t.targetId}`);
+      await this.notifications.emit(tx, {
+        userId: subjectUserId,
+        copy: ntf33CanvasCommentUnderReview(),
+        entity: { type: 'canvas_comment', id: t.targetId },
         dedupeKey: ntf33DedupeKey(actionId),
       });
     } else if (t.targetType === 'publication') {

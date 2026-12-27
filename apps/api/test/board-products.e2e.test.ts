@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { AddBoardItemResult, BoardDetail, BoardProducts, SavedIn } from '@tatva/contracts';
+import {
+  AddBoardItemResult,
+  BoardDetail,
+  BoardProducts,
+  SavedIn,
+  SavedItems,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit, errorOf } from './conversations';
@@ -209,6 +215,26 @@ describe('EC-019 products on boards (D-EC-1902)', () => {
     expect(products.product_items[0]!.state).toBe('unavailable');
     expect(products.product_items[0]!.product).toBeNull();
     expect(products.product_items[0]!.snapshot.title).toBe('TEST Bed retired later');
+
+    // UX-06 FR-1: the Products part of Saved keeps it too, and lists no product twice.
+    const saved = SavedItems.parse(
+      (await get(ho.token, `${BOARDS}/saved?kind=product`).expect(200)).body,
+    );
+    expect(saved.data[0]).toMatchObject({
+      kind: 'product',
+      state: 'unavailable',
+      product: null,
+      board: { id: b.id, name: 'Later retired' },
+    });
+    expect(saved.data[0]!.snapshot.title).toBe('TEST Bed retired later');
+    const still = saved.data.filter((x) => x.product?.id === listed);
+    expect(still).toHaveLength(1);
+    expect(still[0]!.board_count).toBeGreaterThan(1);
+    expect(JSON.stringify(saved)).not.toMatch(/price|paise|rupee|₹|currency/i);
+    const theirs = SavedItems.parse(
+      (await get(other.token, `${BOARDS}/saved?kind=product`).expect(200)).body,
+    );
+    expect(theirs.data).toEqual([]);
   });
 
   it("another member's board is a 404 for reads and saves", async () => {

@@ -212,7 +212,7 @@ function ProRow({
         </Link>
         {detail ? <span className={styles.muted}>{detail}</span> : null}
       </span>
-      <FollowButton professional={pro} following={following} onChange={onChange} />
+      <FollowButton target={pro} following={following} onChange={onChange} />
     </li>
   );
 }

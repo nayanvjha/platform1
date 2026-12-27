@@ -10,7 +10,7 @@ import {
   SetWaitingPhoto,
   WaitingPhotoKind,
 } from '../professional-extras';
-import { ProfessionalPage } from '../profile-page';
+import { ProfessionalPage, ProfessionalPreviewFacts } from '../profile-page';
 import { RegistrationState, SetAreas, SetPreferences } from '../professionals';
 import { z } from '../zod';
 
@@ -158,6 +158,23 @@ export function registerProfessionalExtras(
       },
       404: error('Not available, or the switch is off'),
       429: error('Rate limited (L-14)'),
+    },
+  });
+
+  // HZ-02 FR-4: the same facts for the owner's own preview, listed or not.
+  const previewFacts = registry.register('ProfessionalPreviewFacts', ProfessionalPreviewFacts);
+  registry.registerPath({
+    method: 'get',
+    path: '/professionals/me/preview/facts',
+    operationId: 'getMyPreviewFacts',
+    summary: "What the caller's own profile page shows beside the profile, for Preview as client",
+    tags: ['Discovery'],
+    security: [{ session: [] }],
+    responses: {
+      200: ok('The page facts, prices, credentials and claims', previewFacts),
+      401: error('Unauthenticated'),
+      404: error('No profile yet, or the switch is off'),
+      429: error('Rate limited'),
     },
   });
 

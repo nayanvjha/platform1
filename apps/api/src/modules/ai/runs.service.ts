@@ -23,6 +23,7 @@ import type { Queue } from 'bullmq';
 import { randomBytes } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { OUTPUT_NOT_DELETED } from './deleted-output';
 import { assertAiOutputReleasable } from './output-review';
 import { rememberWrongStyle } from '../workspace/preferences';
 import { decodeCursor, encodeCursor } from '../../common/pagination/cursor';
@@ -109,8 +110,10 @@ export class AiRunsService {
   private async outputs(runIds: string[]): Promise<OutputRow[]> {
     if (runIds.length === 0) return [];
     return this.db.sql<OutputRow[]>`
-      SELECT id, run_id, variant_index, file_id, kept, feedback, feedback_text
-        FROM ai_run_outputs WHERE run_id = ANY (${pgArray(runIds)}::uuid[]) ORDER BY run_id, variant_index`;
+      SELECT o.id, o.run_id, o.variant_index, o.file_id, o.kept, o.feedback, o.feedback_text
+        FROM ai_run_outputs o
+       WHERE o.run_id = ANY (${pgArray(runIds)}::uuid[]) AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}
+       ORDER BY o.run_id, o.variant_index`;
   }
 
   /**

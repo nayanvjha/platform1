@@ -19,6 +19,7 @@ import {
 } from '@tatva/contracts';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
+import { SendToPeople } from './SendToPeople';
 import { createShare, readSharing, revokeAllShares, revokeShare } from './workspace-client';
 import { t } from './workspace-copy';
 import { errorLine, shortDate, versionName } from './workspace-model';
@@ -44,6 +45,9 @@ export function ShareDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  /** AI-12 FR-5: live sends to people on the home project, and when to read them again. */
+  const [peopleOpen, setPeopleOpen] = useState(0);
+  const [peopleTick, setPeopleTick] = useState(0);
 
   const load = useCallback(async () => {
     const r = await readSharing(projectId);
@@ -89,6 +93,7 @@ export function ShareDialog({
     setBusy(false);
     if (!r.ok) return setError(errorLine(r));
     setMade(null);
+    setPeopleTick((n) => n + 1);
     setSaid(
       r.data.revoked > 0
         ? `${SAVE_SHARE_COPY.stoppedAll} ${SAVE_SHARE_COPY.copiesStay}`
@@ -183,9 +188,15 @@ export function ShareDialog({
             ))}
           </ul>
         ) : null}
+        {shortLinks && version ? (
+          <SendToPeople versionId={version.id} tick={peopleTick} onOpen={setPeopleOpen} />
+        ) : null}
         {shortLinks &&
         version &&
-        [...links, ...(sharing?.conversations ?? [])].some((l) => l.version_id === version.id) ? (
+        (peopleOpen > 0 ||
+          [...links, ...(sharing?.conversations ?? [])].some(
+            (l) => l.version_id === version.id,
+          )) ? (
           <div>
             <button
               type="button"

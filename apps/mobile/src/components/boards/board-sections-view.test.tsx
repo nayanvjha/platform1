@@ -1,7 +1,7 @@
 import type { BoardItem, BoardSections } from '@tatva/contracts';
 import { screen } from '@testing-library/react-native';
 import { wrap } from '../canvas/test-utils';
-import { groupBySection } from './BoardDetailScreen';
+import { groupBySection } from './board-groups';
 import { BoardItemTile } from './BoardItemTile';
 
 /** PT-04 (SCR-15): board detail shows room sections with counts, and liked aspects on items. */
@@ -107,8 +107,8 @@ describe('BoardItemTile liked aspects', () => {
   it('shows what was liked on save as tags under the caption', () => {
     wrap(<BoardItemTile item={items[0]!} width={160} liked={['colour', 'layout']} />);
     expect(screen.getByTestId('item-liked')).toBeTruthy();
-    expect(screen.getByLabelText('You liked: Colour, Layout')).toBeTruthy();
-    expect(screen.getByText('Colour')).toBeTruthy();
+    expect(screen.getByLabelText('You liked: Colours, Layout')).toBeTruthy();
+    expect(screen.getByText('Colours')).toBeTruthy();
     expect(screen.getByText('Layout')).toBeTruthy();
   });
 

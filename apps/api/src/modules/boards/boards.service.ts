@@ -15,16 +15,19 @@ import type {
   BoardLimits,
   BoardList,
   BoardProducts,
+  BoardSnapshot,
   BoardsQuery,
   CreateBoard,
   RoomType,
   SaveSuggestion,
   SavedIdeas,
   SavedIn,
+  SavedItems,
+  SavedItemsQuery,
   UpdateBoard,
   UpdateBoardItem,
 } from '@tatva/contracts';
-import { BOARD_LIKED_ASPECTS, SAVED_IDEAS_MAX } from '@tatva/contracts';
+import { BOARD_LIKED_ASPECTS, CLIENT_FEATURE, SAVED_IDEAS_MAX } from '@tatva/contracts';
 import { screenText, validateBoardName, type NoteSection } from '@tatva/core';
 import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -35,6 +38,7 @@ import type { Tx } from '../../common/database/transaction';
 import { escapeLike } from '../../common/database/like';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
+import { clientHasFeature } from '../../common/request-context';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ENV, type Env } from '../../config/env';
 import { STORAGE } from '../../infra/infra.module';
@@ -47,10 +51,13 @@ import {
   BOARD_COLUMNS,
   colourFamilies,
   displaySize,
+  isFirstAspect,
   loadItem,
   loadItems,
+  loadItemsById,
   paletteOf,
   toCard,
+  snapshotOf,
   toItem,
   type BoardRow,
   type ItemRow,
@@ -63,6 +70,18 @@ import {
 
 const PAGE = 20;
 const WRITABLE = new Set(['idea', 'note', 'colour_swatch', 'library_design', 'product']);
+
+interface SavedRow {
+  id: string;
+  kind: 'idea' | 'library_design' | 'product';
+  studio_design_id: string | null;
+  product_id: string | null;
+  snapshot: Partial<BoardSnapshot>;
+  board_id: string;
+  board_name: string;
+  board_count: number;
+  sort_at: string;
+}
 
 interface ImageSource {
   portfolio_image_id: string;
@@ -200,10 +219,28 @@ export class BoardsService {
     return this.detail(this.db, actor.userId, board);
   }
 
-  /** C-04 one tap (D-MB3-04): same-room board, else the last edited, else none. */
-  async suggestion(actor: UserActor, roomType: RoomType | undefined): Promise<SaveSuggestion> {
+  /**
+   * C-04 one tap (D-MB3-04): same-room board, else the last edited, else none. PT-04 FR-1: with the
+   * project the member is working on, one of their own boards in it comes before both, the same
+   * room's first. Only the caller's boards are read, so an unknown project changes nothing.
+   */
+  async suggestion(
+    actor: UserActor,
+    roomType: RoomType | undefined,
+    projectId?: string,
+  ): Promise<SaveSuggestion> {
     await this.access.assertOn();
     const me = actor.userId;
+    if (projectId) {
+      const [inProject] = (await this.db.execute(sql`
+        SELECT b.id FROM boards b
+          JOIN project_assets pa ON pa.board_id = b.id AND pa.kind = 'board' AND pa.deleted_at IS NULL
+          JOIN home_projects hp ON hp.id = pa.project_id AND hp.deleted_at IS NULL
+         WHERE pa.project_id = ${projectId} AND b.owner_user_id = ${me} AND b.deleted_at IS NULL
+         ORDER BY (b.room_type IS NOT DISTINCT FROM ${roomType ?? null}::room_type) DESC,
+                  b.last_edited_at DESC, b.id DESC LIMIT 1`)) as unknown as { id: string }[];
+      if (inProject) return { board_id: inProject.id, reason: 'project' };
+    }
     if (roomType) {
       const [same] = (await this.db.execute(sql`
         SELECT id FROM boards
@@ -247,6 +284,81 @@ export class BoardsService {
        ORDER BY max(i.created_at) DESC, i.portfolio_image_id
        LIMIT ${SAVED_IDEAS_MAX}`)) as unknown as { id: string }[];
     return { portfolio_image_ids: rows.map((r) => r.id) };
+  }
+
+  /**
+   * UX-06 FR-1 (Saved: Ideas, Products): what is on the caller's own live boards, one line per
+   * thing with the board it was last saved to. An idea resolves under the photo rule of the boards
+   * themselves, a library design and a product under their own rules; what no longer resolves
+   * stays as unavailable. Boards shared with the caller are not theirs, so they are not read.
+   */
+  async saved(actor: UserActor, query: SavedItemsQuery): Promise<SavedItems> {
+    await this.access.assertOn();
+    const me = actor.userId;
+    const limit = query.limit ?? PAGE;
+    const hash = inputHash({ saved: me, kind: query.kind });
+    const after = query.cursor ? decodeCursor(this.cursorKey, query.cursor, hash) : null;
+    const before = after
+      ? sql`WHERE (s.sort_at, s.id) < (${after.k[0] as string}, ${after.id}::uuid)`
+      : sql``;
+    const [source, kinds] =
+      query.kind === 'product'
+        ? [sql`i.product_id`, sql`i.kind::text = 'product'`]
+        : [
+            sql`coalesce(i.portfolio_image_id, i.studio_design_id)`,
+            sql`i.kind::text IN ('idea', 'library_design')`,
+          ];
+    const rows = (await this.db.execute(sql`
+      SELECT s.* FROM (
+        SELECT DISTINCT ON (${source}) i.id, i.kind::text AS kind, i.studio_design_id, i.product_id,
+               i.snapshot, b.id AS board_id, b.name AS board_name,
+               count(*) OVER (PARTITION BY ${source})::int AS board_count,
+               to_char(i.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS sort_at
+          FROM boards b JOIN board_items i ON i.board_id = b.id
+         WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL AND ${kinds}
+           AND ${source} IS NOT NULL
+         ORDER BY ${source}, i.created_at DESC, i.id DESC) s
+      ${before}
+       ORDER BY s.sort_at DESC, s.id DESC
+       LIMIT ${limit + 1}`)) as unknown as SavedRow[];
+    const page = rows.slice(0, limit);
+    const of = (kind: SavedRow['kind']) => page.filter((r) => r.kind === kind);
+    const [items, designs, products] = await Promise.all([
+      loadItemsById(
+        this.db,
+        me,
+        of('idea').map((r) => r.id),
+      ),
+      this.library.designs(of('library_design').map((r) => r.studio_design_id!)),
+      this.catalogue.listedCards(of('product').map((r) => r.product_id!)),
+    ]);
+    const data: SavedItems['data'] = [];
+    for (const r of page) {
+      const row = items.find((i) => i.id === r.id);
+      const idea = row ? (await toItem(row, this.storage)).idea : null;
+      const design = r.studio_design_id ? (designs.get(r.studio_design_id) ?? null) : null;
+      const product = r.product_id ? (products.find((p) => p.id === r.product_id) ?? null) : null;
+      data.push({
+        id: r.id,
+        kind: r.kind,
+        state: idea || design || product ? 'ok' : 'unavailable',
+        idea,
+        design,
+        product,
+        snapshot: snapshotOf(r.snapshot ?? {}),
+        board: { id: r.board_id, name: r.board_name },
+        board_count: r.board_count,
+        saved_at: new Date(r.sort_at).toISOString(),
+      });
+    }
+    const last = page.at(-1);
+    return {
+      data,
+      next_cursor:
+        rows.length > limit && last
+          ? encodeCursor(this.cursorKey, { k: [last.sort_at], id: last.id }, hash)
+          : null,
+    };
   }
 
   /**
@@ -789,7 +901,8 @@ export class BoardsService {
     return this.db.transaction(async (tx) => {
       await this.access.owned(tx, me, boardId, true);
       const [item] = (await tx.execute(sql`
-        SELECT id, kind, portfolio_image_id, studio_design_id, product_id, ai_run_output_id FROM board_items
+        SELECT id, kind, portfolio_image_id, studio_design_id, product_id, ai_run_output_id,
+               liked_aspects FROM board_items
          WHERE id = ${itemId} AND board_id = ${boardId} FOR UPDATE`)) as unknown as {
         id: string;
         kind: string;
@@ -797,6 +910,7 @@ export class BoardsService {
         studio_design_id: string | null;
         product_id: string | null;
         ai_run_output_id: string | null;
+        liked_aspects: BoardLikedAspect[];
       }[];
       if (!item) throw new ApiError('NOT_FOUND');
       if (itemNote !== undefined) {
@@ -810,7 +924,11 @@ export class BoardsService {
       }
       if (body.liked_aspects !== undefined) {
         // The whole set replaces the last one, without duplicates, in the contract's order.
-        const set = new Set<BoardLikedAspect>(body.liked_aspects);
+        // A build that was not told of the later reasons cannot mean to clear them: they are kept.
+        const unseen = clientHasFeature(CLIENT_FEATURE.likeAspects)
+          ? []
+          : item.liked_aspects.filter((a) => !isFirstAspect(a));
+        const set = new Set<BoardLikedAspect>([...body.liked_aspects, ...unseen]);
         const aspects = BOARD_LIKED_ASPECTS.filter((a) => set.has(a));
         await tx.execute(sql`
           UPDATE board_items

@@ -406,6 +406,7 @@ function PlanViewer({
       {detail.my_role === 'owner' && featureOn(features, 'mvx_plan_site_inside_face') ? (
         <SiteCorrectionsBanner
           planId={detail.id}
+          scene={detail.scene}
           paused={paused}
           onApplied={() => void plansApi.get(detail.id).then(onSaved, () => undefined)}
         />

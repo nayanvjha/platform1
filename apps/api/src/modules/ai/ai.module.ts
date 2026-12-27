@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { createAiRegistry } from '@tatva/ai';
 import { ENV, type Env } from '../../config/env';
 import { MeModule } from '../me/me.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
 import { AdminAiEvalController } from './admin-ai-eval.controller';
@@ -43,7 +44,14 @@ import { RoomPhotosService } from './rooms.service';
  * runs through the gateway. Fake only (D-MB8-01), and only in local and test (D-EC-02).
  */
 @Module({
-  imports: [MeModule, SafetyModule, BoardsModule, ConversationsModule, CatalogueModule],
+  imports: [
+    MeModule,
+    SafetyModule,
+    BoardsModule,
+    ConversationsModule,
+    CatalogueModule,
+    NotificationsModule,
+  ],
   controllers: [
     AiController,
     AdminAiController,

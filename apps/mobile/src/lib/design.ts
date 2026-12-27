@@ -201,6 +201,7 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  const [answered, setAnswered] = useState(-1);
   const loader = useRef(load);
   useEffect(() => {
     loader.current = load;
@@ -212,9 +213,12 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
         if (!live) return;
         setError(null);
         setData(d);
+        setAnswered(attempt);
       },
       (e: unknown) => {
-        if (live) setError(e);
+        if (!live) return;
+        setError(e);
+        setAnswered(attempt);
       },
     );
     return () => {
@@ -229,7 +233,9 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
     if (wasOffline.current && !offline) reload();
     wasOffline.current = offline;
   }, [offline, reload]);
-  return { data, error, reload, setData };
+  /** An answer to the latest `reload` is still on its way. */
+  const reading = answered !== attempt;
+  return { data, error, reload, setData, reading };
 }
 
 /**

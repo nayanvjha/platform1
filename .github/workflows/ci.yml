@@ -79,11 +79,13 @@ jobs:
           [ "$EVENT" = pull_request ] || full "event $EVENT"
           changed=$(git diff --name-only HEAD^1 HEAD) || full "no diff"
           [ -n "$changed" ] || full "empty diff"
-          mobile=false worker=false api=false web=false realtime=false
+          mobile=false worker=false design=false api=false web=false realtime=false
           while IFS= read -r f; do
             case "$f" in
               docs/*|*.md) ;;
               apps/mobile/*) mobile=true ;;
+              # PS-01 FR-6: the plan exports also run the design group, with the Plan Studio baseline.
+              apps/worker/src/exports/*) worker=true design=true ;;
               apps/worker/*) worker=true ;;
               apps/api/*) api=true ;;
               apps/web/*) web=true ;;
@@ -92,8 +94,8 @@ jobs:
             esac
           done <<< "$changed"
           out full false
-          groups=$(echo "$all" | jq -c --argjson m "$mobile" --argjson w "$worker" --argjson r "$([ "$web" = true ] || [ "$realtime" = true ] && echo true || echo false)" \
-            '[.[] | select((.group == "mobile" and $m) or ((.group | startswith("worker")) and $w) or (.group == "rest" and $r))]')
+          groups=$(echo "$all" | jq -c --argjson m "$mobile" --argjson w "$worker" --argjson d "$design" --argjson r "$([ "$web" = true ] || [ "$realtime" = true ] && echo true || echo false)" \
+            '[.[] | select((.group == "mobile" and $m) or ((.group | startswith("worker")) and $w) or (.group == "design" and $d) or (.group == "rest" and $r))]')
           out groups "$groups"
           out api "$api"
           if [ "$DRAFT" = true ]; then web=false realtime=false; fi

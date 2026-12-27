@@ -17,6 +17,7 @@ import {
 import { ACCOUNT_COPY } from '@/components/plan-studio/account/AccountPages';
 import { clearAllOutboxes, outboxKeys } from '@/components/plan-studio/account/outbox';
 import { signInFor } from '@/lib/member-shell';
+import { PRO_REGISTER_PATH } from '@/lib/pro-registration';
 import { clearDrafts } from '@/lib/reply-draft';
 import { NotificationChoices, TatvaAiUsage } from './AccountSettings';
 import { RowSkeleton } from './NotificationsList';
@@ -117,6 +118,7 @@ export function MemberAccount({
   portfolioImport = false,
   portfolioRequests = false,
   decisions = false,
+  proRegistration = false,
 }: {
   accessibility?: boolean;
   privacyHref?: string | null;
@@ -126,6 +128,8 @@ export function MemberAccount({
   portfolioRequests?: boolean;
   /** PT-10 part 3: "Decisions about your content", while `mvx_moderation_appeals` or `mvx_rights_notice` is on. */
   decisions?: boolean;
+  /** HZ-01 FR-6: professional registration on the website, while `mvx_pro_registration_web` is on. */
+  proRegistration?: boolean;
 }) {
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
@@ -194,6 +198,11 @@ export function MemberAccount({
             <p>
               <Link href="/projects">{ACCOUNT_COPY.projects}</Link>
             </p>
+            {proRegistration && !me.roles.includes('professional') ? (
+              <p>
+                <Link href={PRO_REGISTER_PATH}>Work with Tatva as a professional</Link>
+              </p>
+            ) : null}
             {portfolioImport ? (
               <p>
                 <Link href="/account/portfolio-import">Import a finished job</Link>

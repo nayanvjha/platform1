@@ -6,7 +6,7 @@ import { HomeProjectScreen } from '@/components/plans/HomeProjectScreen';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import { resetLocale, setLocaleOverride } from '@/lib/i18n';
-import { show } from '@/lib/testing/fixtures';
+import { show, testIdOrder } from '@/lib/testing/fixtures';
 import { size } from '@/theme';
 import { HomeActivityScreen } from './HomeActivityScreen';
 import { activityLine } from './home-activity-copy';
@@ -221,8 +221,8 @@ const press = async (el: Parameters<typeof fireEvent.press>[0]) => {
   });
 };
 const order = (...ids: string[]) => {
-  const tree = JSON.stringify(screen.toJSON());
-  return ids.map((id) => tree.indexOf(`"testID":"${id}"`));
+  const drawn = testIdOrder(screen.toJSON());
+  return ids.map((id) => drawn.indexOf(id));
 };
 
 describe('project page (023, 115, 014)', () => {

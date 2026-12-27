@@ -12,9 +12,12 @@ import {
 } from '@nestjs/common';
 import {
   CreateRedesignShare,
+  SendRedesignToPerson,
   SendRedesignVersion,
   type Message,
   type ReceivedRedesign,
+  type RedesignFromPerson,
+  type RedesignPeople,
   type RedesignShareCreated,
   type RedesignSharing,
   type SharedRedesign,
@@ -133,6 +136,37 @@ export class RedesignSharesController {
     res.status(result.status);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result.body;
+  }
+
+  /** AI-12 FR-5: the people on the home project this version can be sent to. */
+  @Get('versions/:versionId/people')
+  @Access(HOMEOWNER_READ)
+  people(
+    @CurrentUser() actor: UserActor,
+    @Param('versionId', uuid) versionId: string,
+  ): Promise<RedesignPeople> {
+    return this.shares.people(actor, versionId);
+  }
+
+  @Post('versions/:versionId/people')
+  @Access(HOMEOWNER)
+  @RateLimit(AI_WRITE)
+  @HttpCode(200)
+  sendToPerson(
+    @CurrentUser() actor: UserActor,
+    @Param('versionId', uuid) versionId: string,
+    @Body(new ZodPipe(SendRedesignToPerson)) body: SendRedesignToPerson,
+  ): Promise<RedesignPeople> {
+    return this.shares.sendToPerson(actor, versionId, body);
+  }
+
+  @Get('sent-to-me/:shareId')
+  @Access(PARTICIPANT_READ)
+  sentToMe(
+    @CurrentUser() actor: UserActor,
+    @Param('shareId', uuid) shareId: string,
+  ): Promise<RedesignFromPerson> {
+    return this.shares.sentToMe(actor, shareId);
   }
 
   /** No sign-in. A malformed token gets the same 404 as every other failure. */

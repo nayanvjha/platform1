@@ -6,8 +6,10 @@ import {
   type TravelLimitKm,
   type WorkLanguage,
 } from '@tatva/contracts';
+import type { Href } from 'expo-router';
 import { api } from '@/lib/api';
 import { featureOn, type Features } from '@/lib/features';
+import { routeForStep } from '@/lib/professional';
 
 /**
  * HZ-01 registration v2 on the phone: service reach (pincodes, travel limit, remote) and work
@@ -18,6 +20,43 @@ export const registrationV2On = (f: Features) => featureOn(f, 'mvx_pro_registrat
 
 export const fetchRegistration = () =>
   api.request('/professionals/me/registration', { schema: RegistrationState });
+
+/** The name of the screen "Continue" opens, for "You stopped at". */
+export const RESUME_NAME: Record<string, string> = {
+  '/onboarding/pro/category': 'Category',
+  '/onboarding/pro/area': 'Service area',
+  '/onboarding/pro/reach': 'How far you go',
+  '/onboarding/pro/preferences': 'Your projects',
+  '/onboarding/pro/services': 'Services',
+  '/onboarding/pro/portfolio': 'Your work',
+  '/onboarding/pro/verification': 'Verification',
+  '/onboarding/pro/preview': 'Preview',
+};
+
+/**
+ * HZ-01 FR-5: where "Continue" goes. Until the services step the saved step name cannot say which
+ * of the newer screens is next, and a draft begun on the website never moves it, so the answers
+ * decide. Reach is optional: with nothing chosen there it is shown, never skipped unseen.
+ */
+export async function resumeRoute(step: string | null, features: Features): Promise<Href> {
+  const settled = step === 'P-04' || step === 'P-05' || step === 'P-06' || step === 'P-07';
+  if (settled || !registrationV2On(features)) return routeForStep(step);
+  const r = await fetchRegistration();
+  switch (r.next_step) {
+    case 'trade':
+      return '/onboarding/pro/category';
+    case 'areas':
+      return '/onboarding/pro/area';
+    case 'budget':
+      return r.travel_limit_km === null && !r.remote_ok && r.pincodes.length === 0
+        ? '/onboarding/pro/reach'
+        : '/onboarding/pro/preferences';
+    case 'languages':
+      return '/onboarding/pro/preferences';
+    default:
+      return '/onboarding/pro/services';
+  }
+}
 
 export const BUDGET_BANDS: { id: ProBudgetBand; label: string; spoken: string }[] = [
   { id: 'under_5l', label: 'Up to 5 lakh rupees', spoken: 'up to 5 lakh rupees' },

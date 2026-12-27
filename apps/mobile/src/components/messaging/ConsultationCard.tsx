@@ -6,7 +6,6 @@ import {
   CONSULT_ANSWER as C,
   consultationApi,
   consultationOn,
-  dayOptions,
   PART_OPTIONS,
   statusLine,
   windowLabel,
@@ -19,6 +18,7 @@ import { BottomSheet, useToast } from '../Overlays';
 import { Select } from '../Select';
 import { Banner } from '../States';
 import { Text } from '../Text';
+import { DayChoice } from './DayChoice';
 
 /**
  * HZ-09 FR-7 (SCR-56): the consultation request on its conversation, above the messages. Both sides
@@ -143,7 +143,7 @@ export function ConsultationCard({
           <Text variant="label" accessibilityRole="header">
             {request.windows.length > 0 ? C.another : C.suggest}
           </Text>
-          <Select label={C.day} value={day} options={dayOptions()} onChange={setDay} />
+          <DayChoice value={day} onChange={setDay} />
           <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
           <Button
             label={C.propose}

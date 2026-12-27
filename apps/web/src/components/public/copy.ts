@@ -6,6 +6,9 @@
 
 export const PROFILE = {
   askPhoto: 'Ask about this photo',
+  /** The profile's own skip link and the name of what it reaches (HZ-07 section 6). */
+  skipActions: 'Skip to contact options',
+  actions: 'Contact options',
   verified: 'Verified',
   /** First-open (D-FO-01): staging sample professionals are always labelled. */
   sample: 'Sample',

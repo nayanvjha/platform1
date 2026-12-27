@@ -40,6 +40,7 @@ import { FEED_WHY } from '@/components/community/taste-copy';
 import { TasteCard } from '@/components/community/TasteCard';
 import { TileMenu } from '@/components/community/TileMenu';
 import { useToast } from '@/components/Overlays';
+import { useBlockReport } from '@/components/safety/useBlockReport';
 import { useSearchHint } from './search-hint';
 import { BandFilters, bandCount, type Bands } from './BandFilters';
 import { InspirationRails } from './InspirationRails';
@@ -64,6 +65,7 @@ import {
   HIDE_TOAST_MS,
   hideItem,
   interestLabels,
+  onHiddenChange,
   useCanHide,
   useInterests,
   type HideKind,
@@ -295,6 +297,9 @@ export function IdeasFeed({
   // Why and See fewer belong to the feed, not to search results, so in a search the menu opens only
   // for Not for me (never empty).
   const canHide = hideOn || (feedPersonal && !search);
+  // PT-03 FR-7: any photo but one's own can be reported from its menu.
+  const myProId = auth.kind === 'signed_in' ? (auth.me.professional?.id ?? null) : null;
+  const safety = useBlockReport('C-01');
   useEffect(
     () =>
       ideasSearchSession.subscribe((next) => {
@@ -366,6 +371,36 @@ export function IdeasFeed({
   }, []);
   // PT-10 FR-3: a report or block anywhere reads the list again.
   useEffect(() => onSafetyChange(() => restart()), [restart]);
+  // Hidden from its own page: the tile leaves this grid too, and Undo there puts it back in place.
+  const shown = useRef(items);
+  useEffect(() => {
+    shown.current = items;
+  }, [items]);
+  const hiddenAway = useRef(new Map<string, { idea: Idea; index: number }>());
+  useEffect(
+    () =>
+      onHiddenChange(({ kind, id, hidden }) => {
+        if (kind !== 'idea') return;
+        if (hidden) {
+          const index = shown.current.findIndex((i) => i.id === id);
+          const idea = shown.current[index];
+          if (!idea) return;
+          hiddenAway.current.set(id, { idea, index });
+          setItems((cur) => cur.filter((i) => i.id !== id));
+          return;
+        }
+        const was = hiddenAway.current.get(id);
+        hiddenAway.current.delete(id);
+        if (!was) return;
+        setItems((cur) => {
+          if (cur.some((i) => i.id === id)) return cur;
+          const next = [...cur];
+          next.splice(Math.min(was.index, next.length), 0, was.idea);
+          return next;
+        });
+      }),
+    [],
+  );
   // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
   useOnReconnect(offline, () => setReloadKey((k) => k + 1));
 
@@ -783,6 +818,36 @@ export function IdeasFeed({
       }
     });
   };
+  const reportTile = (target: { kind: HideKind; id: string; photoId: string }) => {
+    const idea = items.find((i) => i.id === target.photoId);
+    if (!idea) return;
+    const design = target.kind === 'design' ? designs.get(idea.id) : undefined;
+    if (design) {
+      safety.open({
+        target: {
+          kind: 'library_design',
+          first: '',
+          title: design.title,
+          thumbUri: tileUri(idea.image),
+        },
+        report: { target_type: 'library_design', target_id: design.id },
+        promise: null,
+        thanks: STUDIO.reportThanks,
+      });
+      return;
+    }
+    safety.open({
+      target: {
+        kind: 'portfolio_image',
+        first: idea.professional.display_name.split(' ')[0] ?? '',
+        caption: idea.caption,
+        thumbUri: tileUri(idea.image),
+      },
+      report: { target_type: 'portfolio_image', target_id: idea.id },
+      block: { professional_id: idea.professional.id },
+    });
+  };
+  const menuIdea = menuFor ? items.find((i) => i.id === menuFor.photoId) : undefined;
   /**
    * PT-02 FR-4 and FR-5: "See fewer like this". The tile leaves the grid at once, with every loaded
    * tile of the style or room the answer names; "Undo" for 5 seconds puts them all back and tells
@@ -1149,7 +1214,14 @@ export function IdeasFeed({
         onSeeFewer={
           feedPersonal && !search ? () => setFewerFor(menuFor?.photoId ?? null) : undefined
         }
+        onReport={
+          menuFor &&
+          (menuFor.kind === 'design' || (menuIdea && menuIdea.professional.id !== myProId))
+            ? () => reportTile(menuFor)
+            : undefined
+        }
       />
+      {safety.sheet}
       <WhySheet ideaId={whyFor} onClose={() => setWhyFor(null)} />
       <SeeFewerSheet
         visible={fewerFor !== null}

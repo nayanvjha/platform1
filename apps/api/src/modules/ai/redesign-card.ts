@@ -39,7 +39,7 @@ export async function ownedVersion(
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
         JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.id = ${versionId} AND p.owner_user_id = ${userId}
+       WHERE v.id = ${versionId} AND v.deleted_at IS NULL AND p.owner_user_id = ${userId}
        ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as OwnedVersion[];
   const row = rows[0];
   if (!row) throw new ApiError('NOT_FOUND');

@@ -126,6 +126,14 @@ describe('EC-011a redesign exports', () => {
     expect(pair.body.file_name).toBe(
       'Our living room, version 1 before and after, Made with Tatva AI.png',
     );
+    // AI-12 FR-11: who took which picture away, once per export; the sweep never removes this.
+    const rows = await h.db.sql<{ actor_id: string; after: unknown }[]>`
+      SELECT actor_id, after FROM audit_log
+       WHERE action = 'redesign_export.create' AND entity_id = ${projectId} ORDER BY id`;
+    expect(rows.map((r) => [r.actor_id, r.after])).toEqual([
+      [ho.userId, { export_id: exp.id, version_id: aiVersion, kind: 'image' }],
+      [ho.userId, { export_id: pair.body.id, version_id: aiVersion, kind: 'before_after' }],
+    ]);
   });
 
   it('hands out a signed PNG link once ready, never a storage key', async () => {

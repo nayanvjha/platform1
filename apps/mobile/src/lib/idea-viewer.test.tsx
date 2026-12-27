@@ -309,9 +309,11 @@ describe('C-02 header and photo', () => {
 describe('C-02 content blocks', () => {
   it('fact tags, caption, description and the find link with the trade and area', async () => {
     await show();
-    for (const t of ['Bedroom', 'Warm modern', 'Interior Designer', 'Golf Course Road', '2026']) {
+    for (const t of ['Bedroom', 'Warm modern', 'Interior Designer', '2026']) {
       expect(screen.getByText(t)).toBeTruthy();
     }
+    // The place of the home, and the area on its maker's card (PT-03 FR-4).
+    expect(screen.getAllByText('Golf Course Road')).toHaveLength(2);
     expect(screen.getByText(IDEA.caption!)).toBeTruthy();
     expect(screen.getByText('A full interior for a family of four.')).toBeTruthy();
     fireEvent.press(screen.getByText('Find Interior Designer professionals in Golf Course Road'));
@@ -328,7 +330,9 @@ describe('C-02 content blocks', () => {
       screen.getByText('Verified by Tatva: identity and business checked, Aug 2026'),
     ).toBeTruthy();
     expect(
-      screen.getByLabelText('Kavya Rao, Rao Design Studio, Interior Designer, verified'),
+      screen.getByLabelText(
+        'Kavya Rao, Rao Design Studio, Interior Designer, verified, Golf Course Road',
+      ),
     ).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Verified by Tatva. See what was checked'));
     expect(screen.getByText('What Tatva checked')).toBeTruthy();

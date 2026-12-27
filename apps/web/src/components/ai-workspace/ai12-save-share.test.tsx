@@ -115,6 +115,17 @@ describe('AI-12 Save and share on the web', () => {
     expect(button(t('ws.saveshare.keep')).disabled).toBe(false);
   });
 
+  it('FR-10: offers to delete the picture only where that is possible, and never offline', async () => {
+    const onRemove = vi.fn();
+    await show(sheet());
+    expect(host.querySelector('[data-save-share="remove"]')).toBeNull();
+    await show(sheet({ onRemove }));
+    await step(() => button(SAVE_SHARE_COPY.remove).click());
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    await show(sheet({ onRemove, online: false }));
+    expect(button(SAVE_SHARE_COPY.remove).disabled).toBe(true);
+  });
+
   it('a lost moodboard answer is asked again with the same key', async () => {
     await show(sheet());
     await step(() => button(SAVE_SHARE_COPY.moodboard).click());
@@ -162,6 +173,47 @@ describe('AI-12 the link dialog on the web', () => {
     expect(calls.some((c) => c.path.endsWith('/revoke-all') && c.method === 'POST')).toBe(true);
     expect(host.textContent).toContain(SAVE_SHARE_COPY.stoppedAll);
     expect(host.querySelector('[data-share-link]')).toBeNull();
+  });
+  it('FR-5: sends to a person on the home project with a note, and "stop all" covers it', async () => {
+    const people = (share: unknown) =>
+      ok({
+        project: { id: ID(2), name: 'TEST flat' },
+        data: [{ user_id: ID(3), first_name: 'Ravi', role: 'viewer', share }],
+      });
+    answers = {
+      'GET sharing': ok({
+        project_id: ID(1),
+        approval: null,
+        links: [],
+        conversations: [],
+        limits: { links_per_project: 10 },
+      }),
+      'GET people': people(null),
+      'POST people': people({ id: ID(4), sent_at: '2026-12-27T10:00:00.000Z' }),
+      'POST revoke-all': ok({ revoked: 1 }),
+    };
+    await show(<ShareDialog projectId={ID(1)} version={version} onClose={vi.fn()} shortLinks />);
+    const area = () => host.querySelector('[data-send-to-people]')!;
+    expect(area().textContent).toContain('Family and professionals on TEST flat');
+    expect(button(SAVE_SHARE_COPY.stopAll)).toBeUndefined();
+    await step(() => area().querySelector<HTMLInputElement>('input[type="radio"]')!.click());
+    const note = area().querySelector('textarea')!;
+    await step(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        note,
+        'Do you like it?',
+      );
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await step(() => button('Send').click());
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/people'))!.body).toEqual({
+      user_id: ID(3),
+      note: 'Do you like it?',
+    });
+    expect(area().textContent).toContain('Sent to Ravi.');
+    answers['GET people'] = people(null);
+    await step(() => button(SAVE_SHARE_COPY.stopAll).click());
+    expect(area().querySelector('input[type="radio"]')).not.toBeNull();
   });
   it('with the switch off: a 30-day link and no "stop all"', async () => {
     answers = {

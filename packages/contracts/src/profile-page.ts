@@ -1,4 +1,5 @@
-import { ProBudgetBand, TravelLimitKm, WorkLanguage } from './professionals';
+import { ProfessionalExtras } from './professional-extras';
+import { ProBudgetBand, PublicClaims, TravelLimitKm, WorkLanguage } from './professionals';
 import { z } from './zod';
 
 /**
@@ -31,6 +32,20 @@ export const ProfessionalPage = z
   })
   .strict();
 export type ProfessionalPage = z.infer<typeof ProfessionalPage>;
+
+/**
+ * `GET /professionals/me/preview/facts` (HZ-02 FR-4): what the page shows beside the profile, for
+ * the owner's own "Preview as client", listed or not. The public routes answer 404 for an unlisted
+ * profile, so the preview reads its own. `page` and `claims` are null while their switch is off.
+ */
+export const ProfessionalPreviewFacts = z
+  .object({
+    page: ProfessionalPage.nullable(),
+    claims: PublicClaims.nullable(),
+    extras: ProfessionalExtras,
+  })
+  .strict();
+export type ProfessionalPreviewFacts = z.infer<typeof ProfessionalPreviewFacts>;
 
 /**
  * FR-1: the one section order of the page, top to bottom, shared by the phone and the web. A

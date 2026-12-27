@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import LookScreen from '@/app/discover/look';
 import * as Chip from '@/components/projects/ProjectChip';
 import type * as ReactModule from 'react';
@@ -45,8 +46,9 @@ jest.mock('@/lib/project-city', () => ({
   useListedTrades: () => [],
 }));
 jest.mock('@/lib/trust-badges', () => ({ useCardBadges: () => ({}) }));
+const mockOnMessage = jest.fn();
 jest.mock('@/components/discovery/MessageAction', () => ({
-  useMessageAction: () => ({ onMessage: jest.fn(), dialogs: null }),
+  useMessageAction: () => ({ onMessage: () => mockOnMessage() as void, dialogs: null }),
 }));
 let mockContext: 'on' | 'off' = 'off';
 jest.mock('@/lib/features', () => ({
@@ -119,6 +121,37 @@ it('shows the reasons, refetches without a removed style, and says when nobody f
   await settle();
   expect(mockRequest.mock.calls[1]![1]!.body).toEqual({ board_id: mockBoard, style_ids: [] });
   expect(screen.getByText('No one fits this look yet')).toBeTruthy();
+});
+
+it('AI-12 FR-9: a concept goes along with the request, where sharing with an enquiry is on', async () => {
+  const push = jest.mocked(router.push);
+  const open = async (press: boolean) => {
+    mockRequest.mockReset();
+    mockRequest.mockResolvedValue(look([], [result]));
+    const view = render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <LookScreen />
+      </SafeAreaProvider>,
+    );
+    await settle();
+    if (press) fireEvent.press(screen.getByText('Message TEST'));
+    view.unmount();
+  };
+  mockParams = { concept: id(8), project: id(9) };
+  mockContext = 'on';
+  await open(true);
+  expect(push).toHaveBeenCalledWith({
+    pathname: '/messages/consultation/[slug]',
+    params: { slug: 'test-pro', concept: id(8), project: id(9) },
+  });
+  expect(mockOnMessage).not.toHaveBeenCalled();
+  // Without the gate it is the message it was.
+  mockContext = 'off';
+  push.mockClear();
+  await open(true);
+  expect(mockOnMessage).toHaveBeenCalledTimes(1);
+  expect(push).not.toHaveBeenCalled();
+  mockParams = { board: mockBoard };
 });
 
 it('shows no answer until the project has said its city and budget', async () => {

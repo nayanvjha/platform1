@@ -248,7 +248,14 @@ export type SpineProjectList = z.infer<typeof SpineProjectList>;
  * sizes a card or a cover draws.
  */
 export const ProjectImageQuery = z
-  .object({ variant: z.enum(['display', 'thumb']).default('display') })
+  .object({
+    variant: z.enum(['display', 'thumb']).default('display'),
+    /**
+     * AI-12 FR-3: `source` is the room photo a design was made from, for the household only (404 for
+     * the professional role and for anything that is not a room design).
+     */
+    of: z.enum(['picture', 'source']).optional(),
+  })
   .strict();
 export type ProjectImageQuery = z.infer<typeof ProjectImageQuery>;
 

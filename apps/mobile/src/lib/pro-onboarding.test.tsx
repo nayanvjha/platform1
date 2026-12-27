@@ -372,6 +372,30 @@ describe('P-02 category and experience', () => {
     ).toBeNull();
   });
 
+  it('a firm needs its name; somebody on their own does not (HZ-01 FR-7)', async () => {
+    fresh();
+    show(<CategoryStep />);
+    fireEvent.press(await screen.findByRole('radio', { name: 'Interior Designer' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Increase years of experience' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'A firm or studio' }));
+    reason('Add the name of your firm or studio.');
+    expect(screen.queryByText('Business or studio name (optional)')).toBeNull();
+    fireEvent.press(screen.getByRole('radio', { name: 'On my own' }));
+    expect(screen.queryByText('Add the name of your firm or studio.')).toBeNull();
+  });
+
+  it('typing narrows the categories, in Hindi too, and a chosen one stays (HZ-01)', async () => {
+    fresh();
+    show(<CategoryStep />);
+    fireEvent.press(await screen.findByRole('radio', { name: 'Interior Designer' }));
+    fireEvent.changeText(screen.getByLabelText('Search categories'), 'वास्तुकार');
+    expect(screen.getByRole('radio', { name: 'Architect' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Interior Designer' })).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Search categories'), 'nothing like this');
+    expect(screen.queryByRole('radio', { name: 'Architect' })).toBeNull();
+    expect(screen.getByText('No category matches that. Clear it to see them all.')).toBeTruthy();
+  });
+
   it('other categories: behind a link, 3 at most with the limit warning, removable chips', async () => {
     fresh();
     show(<CategoryStep />);

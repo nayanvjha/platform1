@@ -469,6 +469,11 @@ function Loaded({
         pathname: '/messages/shared/[shareId]',
         params: { shareId, conversationId: d.id },
       }),
+    onOpenRedesign: (shareId) =>
+      router.push({
+        pathname: '/messages/design/[shareId]',
+        params: { shareId, conversationId: d.id },
+      }),
   };
 
   // 079 D1: the subtitle names the job these two have open together, which the server supplies with

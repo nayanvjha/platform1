@@ -4,6 +4,7 @@ import {
   type PublicItem,
   type PublicPublication,
 } from '@tatva/contracts';
+import { FollowBoard } from '../community/Follow';
 import { ReportHere } from '../community/ReportHere';
 import { PUBLICATION_COPY as C } from './publication-copy';
 import styles from './publication.module.css';
@@ -73,7 +74,14 @@ function Concept({ item, title }: { item: Picture; title: string }) {
  * PT-08: the public page of a published board or Tatva AI concept. Only what the member ticked, their chosen display
  * name and the date; never a phone number, email, address or account id (the API never sends one).
  */
-export function PublicationView({ data }: { data: PublicPublication }) {
+export function PublicationView({
+  data,
+  canFollow = false,
+}: {
+  data: PublicPublication;
+  /** PT-09 FR-4: following is switched on. */
+  canFollow?: boolean;
+}) {
   const pictures = data.items.filter((i): i is Picture => i.kind === 'picture');
   const items = data.items.filter((i): i is Exclude<PublicItem, Picture> => i.kind !== 'picture');
   return (
@@ -88,6 +96,9 @@ export function PublicationView({ data }: { data: PublicPublication }) {
         <p className={styles.note} role="note">
           {C.not_indexed}
         </p>
+        {canFollow && data.kind === 'board' ? (
+          <FollowBoard id={data.id} title={data.title} />
+        ) : null}
       </header>
       {pictures.map((item) => (
         <Concept key={item.url} item={item} title={data.title} />

@@ -58,9 +58,10 @@ const DESIGN_PICTURE = sql`
   SELECT jsonb_build_object('id', f.id, 'variants', f.variants, 'variants_meta', f.variants_meta) AS picture
     FROM files f
     JOIN (SELECT v.file_id, 0 AS pick, v.created_at FROM redesign_versions v
-           WHERE v.id = d.current_redesign_version_id
+           WHERE v.id = d.current_redesign_version_id AND v.deleted_at IS NULL
           UNION ALL
-          SELECT v.file_id, 1, v.created_at FROM redesign_versions v WHERE v.project_id = d.id
+          SELECT v.file_id, 1, v.created_at FROM redesign_versions v
+           WHERE v.project_id = d.id AND v.deleted_at IS NULL
           UNION ALL
           SELECT d.source_file_id, 2, d.created_at) c ON c.file_id = f.id
    WHERE f.owner_user_id = d.owner_user_id AND ${SERVABLE}

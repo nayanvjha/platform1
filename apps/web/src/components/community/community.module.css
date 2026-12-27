@@ -295,3 +295,18 @@ a.ask {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* On a published board's page: the button, then who can see it. */
+.followBoard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-12);
+  /* Held while the member's own follow is read, so the page does not move. */
+  min-height: var(--tv-size-target);
+}
+
+.followNote {
+  margin: 0;
+  color: var(--tv-text-secondary);
+}

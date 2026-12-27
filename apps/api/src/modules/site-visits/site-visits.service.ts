@@ -548,6 +548,19 @@ export class SiteVisitsService {
     // and the support word, only for a client that reads them.
     const keys = await this.basisKeys();
     const inside = keys ? insideFaceWallLengths(scene) : new Map<string, Map<string, number>>();
+    // PS-03 section 6: where each wall stands, for the sketch.
+    const nodes = clientHasFeature(CLIENT_FEATURE.siteSketch)
+      ? new Map(scene.nodes.map((n) => [n.id, n]))
+      : null;
+    const lineOf = (w: PlanScene['walls'][number]) => {
+      const a = nodes?.get(w.a);
+      const b = nodes?.get(w.b);
+      if (!a || !b) return {};
+      const at = Math.round;
+      return {
+        line: { ax_mm: at(a.x_mm), ay_mm: at(a.y_mm), bx_mm: at(b.x_mm), by_mm: at(b.y_mm) },
+      };
+    };
     return {
       visit: await this.toSummary(this.db, v),
       plan_title: v.plan_title,
@@ -568,6 +581,7 @@ export class SiteVisitsService {
           rooms: [...(roomsOfWall.get(w.id) ?? [])].map((id) => roomName.get(id) ?? id).sort(),
           drawn_mm: drawn.get(w.id) ?? 0,
           ...(keys ? { room_options: sides, open_wall: sides.length === 0 } : {}),
+          ...lineOf(w),
         };
       }),
       measurements: await this.measurementsFor(this.db, v.id),

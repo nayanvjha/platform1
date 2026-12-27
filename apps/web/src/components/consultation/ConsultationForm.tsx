@@ -5,6 +5,7 @@ import {
   CONSULTATION_MODE_LABELS,
   CONSULTATION_TIMELINE_LABELS,
   CONSULTATION_WINDOWS_MAX,
+  consultationDayOk,
   ConsultationMode,
   ConsultationTimeline,
   type ConsultationWindow,
@@ -13,10 +14,13 @@ import {
   type ProBudgetBand,
   ProjectContext,
   RoomType,
+  withConceptNote,
 } from '@tatva/contracts';
+import { notesAsMessage } from '@tatva/core';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
+import { readNotesSummary } from '../canvas/canvas-client';
 import { signInHref } from '../sharing/return-path';
 import { enquireHref } from '@/lib/enquiry-look';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
@@ -31,6 +35,7 @@ import {
   projectRefusal,
   type ProjectBody,
 } from './consultation-project';
+import { DayChoice } from './DayChoice';
 import { ProjectPart } from './ProjectPart';
 import {
   CONSULT_COPY,
@@ -66,6 +71,8 @@ export function ConsultationForm({
   concepts = false,
   look = null,
   projectId: startWith = null,
+  conceptId = null,
+  notesFrom = null,
   prefill = false,
 }: {
   professionalId: string;
@@ -81,6 +88,10 @@ export function ConsultationForm({
   look?: { send: EnquiryLookInput; shown: ShownLook } | null;
   /** The home project the member came from (a shortlist entry). */
   projectId?: string | null;
+  /** AI-12 FR-9: the Tatva AI picture "Ask a professional" was pressed on. */
+  conceptId?: string | null;
+  /** The moodboard whose notes start the message (MB-07 FR-6). Only the words go with it. */
+  notesFrom?: string | null;
   /** `mvx_project_context` is on: the project's own answers are filled in. */
   prefill?: boolean;
 }) {
@@ -124,10 +135,42 @@ export function ConsultationForm({
     }
     setRestored(true);
   }, [draftKey]);
+  // AI-12 FR-9: the picture that came along carries its own line in the message, and takes it away again.
+  const attached = conceptId !== null && !!project.concept_version_ids?.includes(conceptId);
+  const [noted, setNoted] = useState(false);
+  if (attached !== noted) {
+    setNoted(attached);
+    setMessage(withConceptNote(message, attached));
+  }
   useEffect(() => {
     if (!restored) return;
-    writeDraft(draftKey, { ...typed, mode, windows, message });
-  }, [restored, draftKey, typed, mode, windows, message]);
+    // The line belongs to the picture that came along, which is not kept with the answers.
+    const own = noted ? withConceptNote(message, false) : message;
+    writeDraft(draftKey, { ...typed, mode, windows, message: own });
+  }, [restored, draftKey, typed, mode, windows, message, noted]);
+
+  // MB-07 FR-6: the notes fill an empty message. One that is already there is the member's own, so
+  // the notes only offer to take its place.
+  const [notes, setNotes] = useState<ReturnType<typeof notesAsMessage> | 'failed' | null>(null);
+  const [notesTry, setNotesTry] = useState(0);
+  useEffect(() => {
+    if (!notesFrom || !restored) return;
+    let live = true;
+    void readNotesSummary(notesFrom).then((r) => {
+      if (!live) return;
+      if (!r.ok) return setNotes('failed');
+      const got = notesAsMessage(
+        r.data.lines.map((l) => l.line),
+        CONSULTATION_MESSAGE_MAX,
+      );
+      setNotes(got);
+      setMessage((was) => (was.trim() ? was : got.text));
+    });
+    return () => {
+      live = false;
+    };
+  }, [notesFrom, restored, notesTry]);
+  const fromNotes = notes && notes !== 'failed' && notes.text ? notes : null;
 
   // FR-2: the project behind the request, read once it is chosen. No answer, or a refusal, fills nothing.
   const projectId = project.home_project_id ?? null;
@@ -184,7 +227,8 @@ export function ConsultationForm({
     if (pincode.trim() !== '' && !/^[1-9][0-9]{5}$/.test(pincode.trim()))
       next.pincode = CONSULT_COPY.badPincode;
     const asked = windows.filter((w) => w.date);
-    if (asked.some((w) => w.date < todayInIndia())) next.windows = CONSULT_COPY.pastDay;
+    if (asked.some((w) => !consultationDayOk(w.date, todayInIndia())))
+      next.windows = CONSULT_COPY.pastDay;
     else if (new Set(asked.map((w) => `${w.date}:${w.part}`)).size !== asked.length)
       next.windows = CONSULT_COPY.sameTime;
     setErrors(next);
@@ -239,7 +283,7 @@ export function ConsultationForm({
         <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
         <p>
           {CONSULT_COPY.signIn}{' '}
-          <a href={signInHref(enquireHref(slug, sentLook?.send, startWith))}>
+          <a href={signInHref(enquireHref(slug, sentLook?.send, startWith, conceptId, notesFrom))}>
             {CONSULT_COPY.signInLink}
           </a>
         </p>
@@ -332,20 +376,12 @@ export function ConsultationForm({
           <legend>{CONSULT_COPY.times}</legend>
           {windows.map((w, i) => (
             <div key={i} className={styles.row}>
-              <label className={styles.field}>
-                <span>{CONSULT_COPY.day}</span>
-                <input
-                  type="date"
-                  min={todayInIndia()}
-                  className={styles.input}
-                  value={w.date}
-                  onChange={(e) =>
-                    setWindows(
-                      windows.map((x, j) => (j === i ? { ...x, date: e.target.value } : x)),
-                    )
-                  }
-                />
-              </label>
+              <DayChoice
+                value={w.date}
+                onChange={(date) =>
+                  setWindows(windows.map((x, j) => (j === i ? { ...x, date } : x)))
+                }
+              />
               <label className={styles.field}>
                 <span>{CONSULT_COPY.part}</span>
                 <select
@@ -394,12 +430,43 @@ export function ConsultationForm({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />
-          <span className={styles.caption}>{CONSULT_COPY.messageHint}</span>
+          <span className={styles.caption}>
+            {fromNotes && message === fromNotes.text
+              ? `${CONSULT_COPY.fromNotes(fromNotes.used, fromNotes.total)} `
+              : ''}
+            {CONSULT_COPY.messageHint}
+          </span>
         </label>
+        {notes === 'failed' ? (
+          <p className={styles.caption} role="status">
+            {CONSULT_COPY.notesFailed}{' '}
+            <button
+              type="button"
+              className={styles.btnGhost}
+              onClick={() => {
+                setNotes(null);
+                setNotesTry((n) => n + 1);
+              }}
+            >
+              {CONSULT_COPY.notesRetry}
+            </button>
+          </p>
+        ) : fromNotes && message !== fromNotes.text ? (
+          <div>
+            <button
+              type="button"
+              className={styles.btnGhost}
+              onClick={() => setMessage(fromNotes.text)}
+            >
+              {CONSULT_COPY.notesUse}
+            </button>
+          </div>
+        ) : null}
         <ProjectPart
           share={share}
           concepts={concepts}
           startWith={startWith}
+          conceptId={conceptId}
           onChange={setProject}
         />
         <p className={styles.muted} data-testid="consult-shared">

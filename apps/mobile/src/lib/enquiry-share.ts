@@ -2,13 +2,17 @@ import {
   ConversationPlan,
   EnquiryProjectShare,
   HomeProjectDetail,
+  PlanVersionDetailWithLocks,
+  type BoardCard,
   type EnquiryProjectShareInput,
   type HomeRequirements,
   type PlanBrief,
+  type PlanScene,
   type SpineProject,
 } from '@tatva/contracts';
 import { evaluateRequirements } from '@tatva/design';
 import { api, ApiError } from './api';
+import { boardsApi } from './boards';
 import { featureState, type Features } from './features';
 import { spineApi, spineOn } from './project-spine';
 
@@ -23,6 +27,15 @@ const enc = encodeURIComponent;
 
 export function enquiryShareOn(f: Features): boolean {
   return featureState(f, 'enquiry_project_share') === 'on' && spineOn(f);
+}
+
+/** A concept goes with an enquiry only where room designs and sharing them are on too. */
+export function enquiryConceptsOn(f: Features): boolean {
+  return (
+    enquiryShareOn(f) &&
+    featureState(f, 'ai_redesign') === 'on' &&
+    featureState(f, 'sharing') === 'on'
+  );
 }
 
 /** Projects the person owns and has not archived away; only the owner can share. */
@@ -46,7 +59,12 @@ export interface ShareOptions {
    * HZ-09 FR-3: the owner's Tatva AI concepts on the project (each one room design version). Offered
    * only with a consultation request; empty for a plain enquiry.
    */
-  concepts: { id: string; title: string }[];
+  concepts: {
+    id: string;
+    title: string;
+    /** The picture, read through the project's own signed link. */
+    picture?: { assetId: string; fileId: string };
+  }[];
 }
 
 /**
@@ -84,9 +102,29 @@ export async function loadShareOptions(
       .map((p) => ({ id: p.id, title: p.title, version: p.current_version })),
     concepts: (concepts?.data ?? [])
       .filter((a) => a.kind === 'redesign_version' && a.made_with_ai && a.available && a.ref_id)
-      .map((a) => ({ id: a.ref_id!, title: a.title })),
+      .map((a) => ({
+        id: a.ref_id!,
+        title: a.title,
+        ...(a.file_id ? { picture: { assetId: a.id, fileId: a.file_id } } : {}),
+      })),
   };
 }
+
+/**
+ * HZ-09 FR-3: what the small picture beside a tick draws. Read after the list is on screen, and a
+ * picture that cannot be read leaves an icon: the ticks never wait for it.
+ */
+export const sharePreviews = {
+  boards: async (): Promise<Map<string, BoardCard>> =>
+    new Map((await boardsApi.list()).data.map((b) => [b.id, b])),
+  plan: async (id: string, version: number): Promise<PlanScene> =>
+    (
+      await api.request(`/plans/${enc(id)}/versions/${version}`, {
+        schema: PlanVersionDetailWithLocks,
+        screenId: 'M-03',
+      })
+    ).scene,
+};
 
 /** The owner's own answers, never what Tatva assumed. */
 function needsOf(req: HomeRequirements | null): string[] {

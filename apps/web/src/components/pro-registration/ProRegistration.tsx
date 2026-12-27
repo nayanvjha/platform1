@@ -13,6 +13,7 @@ import {
   type TravelLimitKm,
   type WorkLanguage,
 } from '@tatva/contracts';
+import { tradeMatches } from '@tatva/core';
 import { Button } from '@tatva/ui-web/ui/Button';
 import { Field } from '@tatva/ui-web/ui/Field';
 import { Banner } from '@tatva/ui-web/ui/Status';
@@ -27,15 +28,21 @@ import {
   MAX_SERVICE_AREAS,
   MAX_STYLE_TAGS,
   PRO_REGISTER_PATH,
+  TRADE_COPY,
   TRAVEL_LIMITS,
   WEB_STEPS,
+  changedDetails,
+  detailErrors,
   pincodeProblem,
+  readProDetails,
   readRegistration,
+  resumeStep,
   addProfessionalRole,
   saveAccountName,
   saveProblemText,
   stepToShow,
   toggled,
+  type ProDetails,
 } from '@/lib/pro-registration';
 import { signInHref } from '@/components/sharing/return-path';
 import styles from './pro-registration.module.css';
@@ -55,6 +62,7 @@ type Lists = { categories: Category[]; localities: Locality[]; styles: Style[] }
 export function ProRegistration({ initialStep }: { initialStep?: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [lists, setLists] = useState<Lists | null>(null);
+  const [details, setDetails] = useState<ProDetails | null>(null);
   const [step, setStep] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -64,7 +72,8 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
     void (async () => {
       const [reg, cats, locs, sty] = await Promise.all([
         readRegistration(),
-        memberFetch('/taxonomy/categories?listed=true', CategoryList),
+        // Every trade on offer, not only those a homeowner can find somebody in today (D-P8-62).
+        memberFetch('/taxonomy/categories', CategoryList),
         memberFetch('/locations', LocalityList),
         memberFetch('/taxonomy/styles', StyleList),
       ]);
@@ -79,7 +88,12 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
       if (!cats.ok || !locs.ok || !sty.ok) return setLoad({ kind: 'failed' });
       setLists({ categories: cats.data.data, localities: locs.data.data, styles: sty.data.data });
       const state = reg.kind === 'ready' ? reg.state : null;
-      setStep(state ? stepToShow(initialStep, state.next_step) : 1);
+      const saved = state ? await readProDetails() : null;
+      if (!live) return;
+      setDetails(saved);
+      setStep(
+        !state ? 1 : initialStep ? stepToShow(initialStep, state.next_step) : resumeStep(state),
+      );
       setLoad({ kind: 'ready', state });
     })();
     return () => {
@@ -168,7 +182,9 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
         {HEADINGS[meta.id]}
       </h1>
       <p className={styles.help}>Everything here is self-declared. Only you can see this draft.</p>
-      {meta.id === 'trade' && <TradeStep key="t" {...common} />}
+      {meta.id === 'trade' && (
+        <TradeStep key="t" {...common} details={details} onDetails={setDetails} />
+      )}
       {meta.id === 'areas' && <AreasStep key="a" {...common} />}
       {meta.id === 'reach' && <ReachStep key="r" {...common} />}
       {meta.id === 'work' && <WorkStep key="w" {...common} />}
@@ -310,55 +326,172 @@ function useSaver<T>(apply: (s: RegistrationState) => void, go: (n: number) => v
   return { saving, error, run };
 }
 
-function TradeStep({ state, lists, apply, go, step }: StepProps) {
+function TradeStep({
+  state,
+  lists,
+  apply,
+  go,
+  step,
+  details,
+  onDetails,
+}: StepProps & { details: ProDetails | null; onDetails: (d: ProDetails) => void }) {
   const [primary, setPrimary] = useState(state?.primary_category_id ?? '');
   const [extra, setExtra] = useState<string[]>(state?.additional_category_ids ?? []);
+  const [query, setQuery] = useState('');
+  const [firm, setFirm] = useState(!!details?.business_name);
+  const [business, setBusiness] = useState(details?.business_name ?? '');
+  const [gstin, setGstin] = useState(details?.gstin ?? '');
+  const [coa, setCoa] = useState(details?.coa_registration_no ?? '');
+  const [asked, setAsked] = useState(false);
+  const fields = useRef<HTMLDivElement>(null);
   const { saving, error, run } = useSaver<unknown>(apply, go, step);
   const options = lists.categories.map((c) => ({ id: c.id, label: c.name }));
+  // A chosen trade stays on the list whatever is typed, so nothing chosen is ever out of sight.
+  const found = new Set(lists.categories.filter((c) => tradeMatches(c, query)).map((c) => c.id));
+  const main = options.filter((o) => found.has(o.id) || o.id === primary);
+  const others = options.filter(
+    (o) => o.id !== primary && (found.has(o.id) || extra.includes(o.id)),
+  );
+  const needsCoa = lists.categories.some(
+    (c) => c.requires_registration === 'coa' && (c.id === primary || extra.includes(c.id)),
+  );
+  const errors = asked ? detailErrors({ firm, business, gstin, coa, needsCoa }) : {};
+
+  async function save(): Promise<MemberResult<unknown>> {
+    const next: ProDetails = {
+      business_name: business.trim() || null,
+      gstin: gstin.trim().toUpperCase() || null,
+      coa_registration_no: needsCoa
+        ? coa.trim().toUpperCase()
+        : (details?.coa_registration_no ?? null),
+    };
+    const changed = changedDetails(next, details);
+    const trades = { primary_category_id: primary, additional_category_ids: extra };
+    let r: MemberResult<unknown>;
+    if (!state) {
+      // The first save creates the professional record, with only what was filled in.
+      const filled = Object.fromEntries(Object.entries(changed).filter(([, v]) => v !== null));
+      r = await memberFetch('/professionals/me', null, {
+        method: 'POST',
+        body: { ...trades, ...filled },
+      });
+    } else {
+      // The number goes first: the server checks an architect's trade against it.
+      if (Object.keys(changed).length > 0) {
+        r = await memberFetch('/professionals/me', null, { method: 'PATCH', body: changed });
+        if (!r.ok) return r;
+        onDetails(next);
+      }
+      r = await memberFetch('/professionals/me/categories', null, { method: 'POST', body: trades });
+    }
+    if (r.ok) onDetails(next);
+    return r;
+  }
+
   return (
     <>
+      <Field
+        label="Search trades"
+        type="search"
+        value={query}
+        helper="In English or Hindi, for example tiles or बढ़ई."
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {found.size === 0 ? (
+        <p className={styles.help} role="status">
+          No trade matches that search. Clear it to see them all.
+        </p>
+      ) : null}
+      {main.length > 0 ? (
+        <CheckList
+          legend="Your main trade"
+          type="radio"
+          name="primary"
+          options={main}
+          isOn={(id) => primary === id}
+          onPick={(id) => {
+            setPrimary(id);
+            setExtra(extra.filter((x) => x !== id));
+          }}
+        />
+      ) : null}
+      {others.length > 0 ? (
+        <CheckList
+          legend="Other trades you also do"
+          hint={`Optional. Up to 3; ${extra.length} chosen.`}
+          type="checkbox"
+          name="extra"
+          options={others}
+          isOn={(id) => extra.includes(id)}
+          isDisabled={(id) => !extra.includes(id) && extra.length >= 3}
+          onPick={(id) => setExtra(toggled(extra, id, 3))}
+        />
+      ) : null}
       <CheckList
-        legend="Your main trade"
+        legend="How you work"
         type="radio"
-        name="primary"
-        options={options}
-        isOn={(id) => primary === id}
-        onPick={(id) => {
-          setPrimary(id);
-          setExtra(extra.filter((x) => x !== id));
-        }}
+        name="firm"
+        options={[
+          { id: 'own', label: 'On my own' },
+          { id: 'firm', label: 'A firm or studio' },
+        ]}
+        isOn={(id) => (id === 'firm') === firm}
+        onPick={(id) => setFirm(id === 'firm')}
       />
-      <CheckList
-        legend="Other trades you also do"
-        hint={`Optional. Up to 3; ${extra.length} chosen.`}
-        type="checkbox"
-        name="extra"
-        options={options.filter((o) => o.id !== primary)}
-        isOn={(id) => extra.includes(id)}
-        isDisabled={(id) => !extra.includes(id) && extra.length >= 3}
-        onPick={(id) => setExtra(toggled(extra, id, 3))}
-      />
+      <div className={styles.group} ref={fields}>
+        {needsCoa ? (
+          <Field
+            label={TRADE_COPY.coa}
+            required
+            autoComplete="off"
+            maxLength={40}
+            value={coa}
+            helper={TRADE_COPY.coa_help}
+            error={errors.coa_registration_no}
+            onChange={(e) => setCoa(e.target.value)}
+          />
+        ) : null}
+        <Field
+          label={firm ? TRADE_COPY.business : TRADE_COPY.business_optional}
+          required={firm}
+          autoComplete="organization"
+          maxLength={120}
+          value={business}
+          error={errors.business_name}
+          onChange={(e) => setBusiness(e.target.value)}
+        />
+        <Field
+          label={TRADE_COPY.gstin}
+          autoComplete="off"
+          autoCapitalize="characters"
+          maxLength={15}
+          value={gstin}
+          helper={TRADE_COPY.gstin_help}
+          error={errors.gstin}
+          onChange={(e) => setGstin(e.target.value.toUpperCase())}
+        />
+      </div>
       <Footer
         step={step}
         go={go}
         saving={saving}
         error={error}
         reason={primary ? null : 'Choose your main trade.'}
-        onSave={() =>
-          void run(
-            () =>
-              // The first save creates the professional record; later saves replace the trades.
-              memberFetch(state ? '/professionals/me/categories' : '/professionals/me', null, {
-                method: 'POST',
-                body: { primary_category_id: primary, additional_category_ids: extra },
-              }),
-            async () => {
-              // Read the draft again so the later steps see what the server now holds.
-              const r = await readRegistration();
-              return r.kind === 'ready' ? r.state : null;
-            },
-          )
-        }
+        onSave={() => {
+          setAsked(true);
+          if (Object.keys(detailErrors({ firm, business, gstin, coa, needsCoa })).length > 0) {
+            // To the first field that needs something, once its error is on the page.
+            requestAnimationFrame(() =>
+              fields.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus(),
+            );
+            return;
+          }
+          void run(save, async () => {
+            // Read the draft again so the later steps see what the server now holds.
+            const r = await readRegistration();
+            return r.kind === 'ready' ? r.state : null;
+          });
+        }}
       />
     </>
   );

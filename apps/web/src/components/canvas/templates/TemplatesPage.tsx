@@ -13,6 +13,7 @@ import { TemplateGallery } from './TemplateGallery';
 import { blankPage } from './template-model';
 import { useBoards } from './use-boards';
 import canvas from '../canvas.module.css';
+import { TEMPLATE_COPY as C } from './template-copy';
 import styles from './templates.module.css';
 
 /** SMC-02 (S-11): `/canvas/templates`, a new canvas from a template or from a blank page of a size. */
@@ -37,54 +38,51 @@ export function TemplatesPage({
   const [note, setNote] = useState('');
 
   const use = async (t: CanvasTemplate) => {
-    if (!chosen) return 'Pick a project first. A canvas is filed under a project.';
+    if (!chosen) return C.pickProject;
     const r = await applyTemplate(t.id, { home_project_id: chosen }, crypto.randomUUID());
-    if (!r.ok)
-      return r.status === 404
-        ? 'This template is no longer available. Pick another.'
-        : 'The canvas could not be made. Try again.';
+    if (!r.ok) return r.status === 404 ? C.goneOne : C.notMade;
     router.push(`/canvas/${r.data.id}`);
     return null;
   };
   const blank = async (page: scene.Artboard) => {
-    if (!chosen) return setNote('Pick a project first. A canvas is filed under a project.');
+    if (!chosen) return setNote(C.pickProject);
     setBusy(true);
     setNote('');
-    const r = await createDocument('Untitled canvas', chosen);
+    const r = await createDocument(C.untitled, chosen);
     // If only the page fails the member still gets the canvas, and can set the size there.
     if (r.ok) await sendOps(r.data.id, r.data.version, [blankPage(crypto.randomUUID(), page)]);
     setBusy(false);
-    if (!r.ok) return setNote('The canvas could not be made. Try again.');
+    if (!r.ok) return setNote(C.notMade);
     router.push(`/canvas/${r.data.id}`);
   };
 
   const fromBrief = async (f: scene.TemplateFilter) => {
-    if (!chosen) return setNote('Pick a project first. A canvas is filed under a project.');
+    if (!chosen) return setNote(C.pickProject);
     if (busy) return;
     setBusy(true);
     setNote('');
     const style = StyleSlug.safeParse(f.style).data;
-    const r = await createDocument('Untitled moodboard', chosen, {
+    const r = await createDocument(C.untitledMoodboard, chosen, {
       ...(f.room ? { room: f.room } : {}),
       ...(style ? { style } : {}),
       ...(f.size ? { page_size: f.size } : {}),
     });
     setBusy(false);
-    if (!r.ok) return setNote('The canvas could not be made. Try again.');
+    if (!r.ok) return setNote(C.notMade);
     router.push(`/canvas/${r.data.id}`);
   };
 
   return (
     <div className={`${canvas.state} ${styles.page}`}>
       <Link href="/canvas" className={canvas.back}>
-        Canvas
+        {C.back}
       </Link>
-      <h1 className="t-title-1">Start a canvas</h1>
+      <h1 className="t-title-1">{C.start}</h1>
       <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
       {projectContext ? <ProjectContextChip projectId={chosen} /> : null}
       <section aria-labelledby="from-template">
         <h2 id="from-template" className="t-title-2">
-          Start from a template
+          {C.fromTemplate}
         </h2>
         <TemplateGallery
           boards={boards ?? []}
@@ -96,9 +94,9 @@ export function TemplatesPage({
       </section>
       <section aria-labelledby="blank">
         <h2 id="blank" className="t-title-2">
-          Start blank
+          {C.blank}
         </h2>
-        <p className={canvas.muted}>Pick a page size. You can change it later.</p>
+        <p className={canvas.muted}>{C.pickSize}</p>
         <PageSizeTiles current={null} disabled={busy} onPick={(p) => void blank(p)} />
         <p role="alert">{note}</p>
       </section>

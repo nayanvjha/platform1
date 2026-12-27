@@ -10,15 +10,18 @@ export function LookConsult({
   slug,
   name,
   look,
+  concept,
 }: {
   slug: string;
   name: string;
   look: EnquiryLookInput | null;
+  /** AI-12 FR-9: the member's own Tatva AI picture, to go with the request. */
+  concept?: string;
 }) {
   return (
     <Link
       className={styles.more}
-      href={enquireHref(slug, look)}
+      href={enquireHref(slug, look, null, concept)}
       aria-label={`Request a consultation with ${name}`}
     >
       Request a consultation

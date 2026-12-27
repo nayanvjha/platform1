@@ -30,7 +30,8 @@ describe('the pages an alert opens (UX-07)', () => {
 });
 
 /** Server paths that look like links. Each is a request, never a screen. */
-const SERVER_PATH = /request|\bbase = |\bpath\(|\bpath = |\/assets\/.*\/(link|image)`/;
+const SERVER_PATH =
+  /request|\bbase = |\bpath\(|\bpath = |\/assets\/.*\/(link|image)(\?of=source)?`/;
 
 function handBuilt(source: string): string[] {
   const lines = source.split('\n');

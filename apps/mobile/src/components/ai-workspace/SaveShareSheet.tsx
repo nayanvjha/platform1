@@ -8,7 +8,7 @@
  * TODO(UX-03): the shared sheet kit replaces the row layout.
  */
 
-import { SAVE_SHARE_COPY, aiConceptLabelLine } from '@tatva/contracts';
+import { AI_SELECTION_COPY, SAVE_SHARE_COPY, aiConceptLabelLine } from '@tatva/contracts';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/Overlays';
@@ -18,7 +18,7 @@ import { t } from './workspace-copy';
 import { WsButton, WsText } from './ws-kit';
 
 export interface SaveShareRow {
-  id: 'keep' | 'project' | 'share' | 'download' | 'moodboard' | 'ask' | 'publish';
+  id: 'keep' | 'project' | 'share' | 'download' | 'moodboard' | 'ask' | 'publish' | 'remove';
   title: string;
   says: string;
   /** Absent: the row is not offered. */
@@ -40,6 +40,8 @@ export function saveShareRows(i: {
   onAsk?: (() => void) | null;
   /** PT-08 FR-1: absent while publishing is off. */
   onPublish?: (() => void) | null;
+  /** FR-10: deletes this one picture. Absent for the member's own photo. */
+  onRemove?: (() => void) | null;
   /** Checking: sharing and download wait for the check. */
   checking: boolean;
   /** Offline or a saved copy: nothing that writes. */
@@ -111,6 +113,15 @@ export function saveShareRows(i: {
           disabled: i.checking || off,
         }
       : null,
+    i.onRemove
+      ? {
+          id: 'remove',
+          title: SAVE_SHARE_COPY.remove,
+          says: SAVE_SHARE_COPY.removeSays,
+          onPress: i.onRemove,
+          ...(off ? { disabled: true } : {}),
+        }
+      : null,
   ];
   return rows.filter((r): r is SaveShareRow => r !== null);
 }
@@ -118,12 +129,15 @@ export function saveShareRows(i: {
 export function SaveShareSheet({
   rows,
   checking,
+  offline = false,
   pictureDate,
   project,
   onClose,
 }: {
   rows: readonly SaveShareRow[];
   checking: boolean;
+  /** Says why nothing can be pressed (MVP-D-053: nothing is queued offline). */
+  offline?: boolean;
   /** The picture's own date (ISO), for the label line. */
   pictureDate: string | null;
   /** INT-02: the save button that files the picture for a room, in place of the "project" row's. */
@@ -140,6 +154,10 @@ export function SaveShareSheet({
           <WsText variant="small" live testID="ws-saveshare-checking">
             {t('ws.saveshare.checking')}
           </WsText>
+        ) : offline ? (
+          <WsText variant="small" live testID="ws-saveshare-offline">
+            {AI_SELECTION_COPY.offline}
+          </WsText>
         ) : null}
         {rows.map((r) => (
           <View key={r.id} style={s.row} testID={`ws-saveshare-${r.id}`}>
@@ -150,7 +168,7 @@ export function SaveShareSheet({
             ) : (
               <WsButton
                 label={r.title}
-                variant="secondary"
+                variant={r.id === 'remove' ? 'tertiary' : 'secondary'}
                 disabled={r.disabled === true || r.onPress === null}
                 onPress={() => r.onPress?.()}
                 testID={`ws-saveshare-${r.id}-button`}

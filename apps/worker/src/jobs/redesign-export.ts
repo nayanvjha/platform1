@@ -91,7 +91,7 @@ export async function runRedesignExport(
         LEFT JOIN files fa ON fa.id = v.file_id AND fa.deleted_at IS NULL
         LEFT JOIN files fb ON fb.id = v.original_file_id AND fb.deleted_at IS NULL
         LEFT JOIN ai_runs r ON r.id = v.run_id
-       WHERE v.id = ${row.version_id}`;
+       WHERE v.id = ${row.version_id} AND v.deleted_at IS NULL`;
     if (!src || !src.after_key || !src.made_with_ai) throw new DesignGone();
     if (row.kind === 'before_after' && !src.before_key) throw new DesignGone();
     const after = await storage.read(src.after_key, MAX_SOURCE_BYTES);
@@ -106,9 +106,11 @@ export async function runRedesignExport(
       model: src.model_id ?? 'unknown',
       provider: src.provider ?? 'unknown',
     });
+    // AI-12: both files say when the picture was made.
+    const madeAt = new Date(src.created_at).toISOString();
     const png: PngResult = before
-      ? await renderBeforeAfterPng(before, after, xmp)
-      : await renderRedesignPng(after, xmp, new Date(src.created_at).toISOString());
+      ? await renderBeforeAfterPng(before, after, xmp, madeAt)
+      : await renderRedesignPng(after, xmp, madeAt);
     await deps.afterRender?.();
     if (!(await stillPreparing())) return 'skipped';
 

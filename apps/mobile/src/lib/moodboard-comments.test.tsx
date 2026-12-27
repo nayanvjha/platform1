@@ -1,6 +1,7 @@
 import type { CanvasAccessList, CanvasElement, CanvasThread } from '@tatva/contracts';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
 import { AppState, Share } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -11,6 +12,8 @@ import { ToastProvider } from '@/components/Overlays';
 import { ApiError, NetworkError } from './api';
 import { commentsApi } from './canvas/comments';
 import { peopleApi, UNDO_MS } from './canvas/people';
+import { safetyApi } from './safety';
+import { shortlistApi } from './shortlist';
 
 /**
  * MB-07 in the phone editor: a note with a line to an item, comment pins and their panel, who can open
@@ -236,6 +239,29 @@ describe('comments', () => {
     expect(spies.reply).toHaveBeenCalledWith(id(301), 'सहमत');
   });
 
+  it("someone else's comment has Report; it goes with its reason and the list is read again", async () => {
+    const mine = { ...said(2, 'My own'), mine: true };
+    threads(thread(1, { comments: [said(1, 'Rude words'), mine] }));
+    const sent = jest.spyOn(safetyApi, 'report').mockResolvedValue({} as never);
+    await open('owner', [item(1)], id(301));
+    expect(await screen.findByText('My own')).toBeTruthy();
+    const report = screen.getAllByText(W.report);
+    expect(report).toHaveLength(1);
+    fireEvent.press(report[0]!);
+    fireEvent.press(await screen.findByText('Spam'));
+    threads();
+    const before = spies.list.mock.calls.length;
+    fireEvent.press(screen.getByText('Send report'));
+    await waitFor(() => expect(sent).toHaveBeenCalled());
+    expect(sent.mock.calls[0]![0]).toMatchObject({
+      target_type: 'canvas_comment',
+      target_id: thread(1, { comments: [said(1, 'Rude words')] }).comments[0]!.id,
+      reason: 'spam',
+    });
+    await waitFor(() => expect(spies.list.mock.calls.length).toBeGreaterThan(before));
+    sent.mockRestore();
+  });
+
   it('a notice about a comment opens the moodboard on that thread', async () => {
     threads(thread(1), thread(2));
     await open('owner', [item(1)], id(302));
@@ -450,6 +476,71 @@ it('the notes for the professional are copied as lines', async () => {
   fireEvent.press(await screen.findByText(W.copy));
   expect(Clipboard.setStringAsync).toHaveBeenCalledWith('Sofa: Darker\nWall: Damp');
   expect(await screen.findByText(W.copied)).toBeTruthy();
+});
+
+describe('the notes start an enquiry (MB-07 FR-6)', () => {
+  const line = {
+    kind: 'note' as const,
+    element_id: id(1),
+    thread_id: null,
+    name: 'Sofa',
+    text: 'Darker',
+    line: 'Sofa: Darker',
+  };
+  const saved = (o: object = {}) => ({
+    professional_id: id(70),
+    available: true,
+    slug: 'asha-rao',
+    display_name: 'Asha Rao',
+    business_name: null,
+    trade: null,
+    note: null,
+    added_at: '2026-12-20T10:00:00Z',
+    ...o,
+  });
+  const list = jest.spyOn(shortlistApi, 'list');
+  const entries = (...e: object[]) => ({ entries: e, limit: 20, can_edit: true }) as never;
+  beforeEach(() => {
+    list.mockReset();
+    spies.notes.mockResolvedValue({ lines: [line] });
+    mockOn = [...mockOn, 'mvx_consultation', 'mvx_shortlist'];
+  });
+
+  it('lists the professionals saved for this home, and opens the request with the notes', async () => {
+    list.mockResolvedValue(
+      entries(saved(), saved({ available: false, slug: null, display_name: 'TEST gone' })),
+    );
+    await open();
+    await more('canvas-notes-summary');
+    fireEvent.press(await screen.findByText('Asha Rao'));
+    expect(list).toHaveBeenCalledWith(id(50));
+    expect(screen.queryByText('TEST gone')).toBeNull();
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/messages/consultation/[slug]',
+      params: { slug: 'asha-rao', project: id(50), notes: id(99) },
+    });
+    expect(screen.queryByTestId('notes-ask')).toBeNull();
+  });
+
+  it('says what to do with nobody saved, and tries again when the list failed', async () => {
+    list.mockRejectedValueOnce(new NetworkError('r', false));
+    list.mockResolvedValueOnce(entries());
+    await open();
+    await more('canvas-notes-summary');
+    expect(await screen.findByText(W.askFailed)).toBeTruthy();
+    fireEvent.press(screen.getByText(W.askRetry));
+    expect(await screen.findByText(W.askNone)).toBeTruthy();
+    expect(screen.getByText(W.askFind)).toBeTruthy();
+  });
+
+  it('is not there while requests or the shortlist are off', async () => {
+    mockOn = mockOn.filter((f) => f !== 'mvx_consultation');
+    await open();
+    await more('canvas-notes-summary');
+    await screen.findByText(W.copy);
+    expect(screen.queryByTestId('notes-ask')).toBeNull();
+    expect(list).not.toHaveBeenCalled();
+  });
 });
 
 it('with the switch off the editor asks for no comments and shows none of this', async () => {

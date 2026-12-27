@@ -123,8 +123,10 @@ export function canBeCover(a: ProjectAsset): boolean {
 export function memberImageSrc(
   a: Pick<ProjectAsset, 'project_id' | 'id'>,
   variant: 'thumb' | 'display',
+  /** `source`: the room photo a Tatva AI picture was made from (AI-12), for the household. */
+  of?: 'source',
 ): string {
-  return `/api/v1/home-projects/${a.project_id}/assets/${a.id}/image?variant=${variant}`;
+  return `/api/v1/home-projects/${a.project_id}/assets/${a.id}/image?variant=${variant}${of ? `&of=${of}` : ''}`;
 }
 
 /** The project cover, read the same way (`GET /home-projects/{id}/cover/image`). */

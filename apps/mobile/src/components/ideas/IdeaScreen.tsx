@@ -2,6 +2,7 @@ import {
   IdeaDetail,
   PortfolioProjectPublic,
   ProfessionalProfile,
+  ProfessionalReviewPage,
   type PublicProjectImage,
 } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
@@ -42,7 +43,7 @@ import { clampAspect } from '../canvas/masonry-layout';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
 import { JOURNEY_BOARD } from '../boards/journey-copy';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
-import { CONTACT } from '../discovery/copy';
+import { CONTACT, repliesIn } from '../discovery/copy';
 import { FactsSheet } from '../discovery/FactsSheet';
 import { useMessageAction } from '../discovery/MessageAction';
 import { OrderingSheet } from '../discovery/OrderingSheet';
@@ -54,7 +55,7 @@ import { ImageViewer, type ViewerImage } from '../ImageViewer';
 import { CONTACT_P9 } from '../messaging/copy';
 import { AFTER, MENU } from '../safety/copy';
 import { useBlockReport, type BlockReportRequest } from '../safety/useBlockReport';
-import { BottomSheet } from '../Overlays';
+import { BottomSheet, useToast } from '../Overlays';
 import { useOnReconnect } from '@/lib/connection';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
@@ -70,6 +71,9 @@ import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
 import { useFailedPhoto } from '@/lib/failed-photo';
 import { publicUrl, shareLink } from '@/lib/share';
+import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
+import { REVIEW_COPY, reviewsApi, reviewsOn } from '@/lib/reviews';
+import { MEMBER } from '../community/copy';
 
 const SCREEN = 'C-02';
 /** Photos on the "More from this project" strip before "See the whole project". */
@@ -119,6 +123,8 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   const { width } = useWindowDimensions();
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
+  const toast = useToast();
+  const canHide = useCanHide(!!me);
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [viewerAt, setViewerAt] = useState<number | null>(null);
   const [solid, setSolid] = useState(false);
@@ -143,6 +149,12 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
     ProfessionalProfile,
   );
   const proj = project.data;
+  // PT-03 FR-4: the rating with its count, from the reviews' own read (HZ-05); nothing while off.
+  const reviews = usePublicRead(
+    pro && reviewsOn(features) ? `reviews:${pro.slug}` : null,
+    () => reviewsApi.page(pro!.slug),
+    ProfessionalReviewPage,
+  );
 
   // Save reads "Saved" from the start for a photo already on a board: one saved-in read for this
   // idea. Once the sheet has been opened the saver knows (it reads saved-in itself), so it wins.
@@ -319,6 +331,21 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/canvas'));
   const toCanvas = () => router.navigate('/canvas');
+  /** PT-03 FR-7: hides this idea from the feeds and goes back; Undo puts it back. */
+  const hide = () => {
+    void hideItem({
+      kind: 'idea',
+      id,
+      from: 'detail',
+      screenId: SCREEN,
+      remove: () => () => undefined,
+      onFailed: () => toast(MEMBER.couldNotHide),
+    }).then((done) => {
+      if (!done) return;
+      back();
+      toast(MEMBER.hidden, { label: MEMBER.undo, onPress: () => void done.undo() }, HIDE_TOAST_MS);
+    });
+  };
 
   if (load.kind === 'gone') {
     // C-02 Not available: the reason is never shown, and no cached title, maker or photo.
@@ -447,6 +474,17 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         onPress: () => setViewerAt(i),
       };
     });
+  const areas = DETAIL.areas((prof?.localities ?? []).map((l) => l.name));
+  const summary = reviews.data?.summary;
+  const makerFacts = [
+    areas,
+    summary
+      ? summary.rating_avg !== null
+        ? REVIEW_COPY.ratingLine(summary.rating_avg, summary.review_count)
+        : REVIEW_COPY.newOnTatva
+      : null,
+    prof ? repliesIn(prof.first_reply_median_s) : null,
+  ].filter((v): v is string => !!v);
   const makerStrip: StripItem[] = (prof?.projects ?? [])
     .filter((p) => p.id !== idea.project_id)
     .map((p) => ({
@@ -562,6 +600,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
               checks={prof?.verification.checks ?? null}
               verifiedAt={prof?.verification.verified_at ?? null}
               verified={verifiedNow}
+              facts={makerFacts}
               onFacts={
                 prof && verifiedNow
                   ? () => {
@@ -708,6 +747,18 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
                 toProject.open();
               }}
               testID="idea-to-project"
+            />
+          ) : null}
+          {canHide ? (
+            <ListRow
+              title={MEMBER.notForMe}
+              icon="hide"
+              disabled={offline}
+              onPress={() => {
+                setMenu(false);
+                hide();
+              }}
+              testID="idea-hide"
             />
           ) : null}
           <ListRow

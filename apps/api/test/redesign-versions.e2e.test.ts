@@ -391,3 +391,140 @@ describe('redesign versions (EC-011)', () => {
       .expect(200);
   });
 });
+
+describe('deleting one version (AI-12 FR-10, FR-11)', () => {
+  const on = () => setting('features.flags', { overrides: { mvx_ai_save_share: true } });
+  const audit = (projectId: string) => h.db.sql<
+    { action: string; actor_id: string; after: Record<string, unknown> }[]
+  >`
+    SELECT action, actor_id, after FROM audit_log
+     WHERE entity_type = 'design_project' AND entity_id = ${projectId} ORDER BY id`;
+  const remove = (token: string, id: string) => api('delete', `/rooms/versions/${id}`, token);
+
+  it('keeping a picture writes one audit row, however often Keep is pressed', async () => {
+    const d = await made(ho.token);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    const kept = (await audit(d.projectId)).filter((a) => a.action === 'redesign_version.keep');
+    const [, v2] = (await versions(ho.token, d.projectId)).items;
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({
+      actor_id: ho.userId,
+      after: { version_id: v2!.id, run_id: d.runId, kind: 'ai_redesign' },
+    });
+  });
+
+  it('takes the picture off the design, its results, its links and the project record, and says who', async () => {
+    await on();
+    const d = await made(ho.token);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    await keep(ho.token, d.runId, d.outputs[1]!);
+    const [photoV, first, second] = (await versions(ho.token, d.projectId)).items;
+    await h.db.sql`UPDATE files SET moderation_status = 'approved', exif_stripped = true
+                    WHERE id = ANY(${[...d.outputs, d.photo]}::uuid[])`;
+    const link = (
+      await api('post', `/rooms/versions/${second!.id}/shares`, ho.token)
+        .send({ expires_in_days: 7 })
+        .expect(201)
+    ).body as { token: string };
+    const opened = () => request(server()).get(`/api/v1/rooms/shared/${link.token}`);
+    await opened().expect(200);
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name, cover_file_id)
+      VALUES (${ho.userId}, 'TEST Flat', ${d.outputs[1]!}) RETURNING id`;
+    await h.db.sql`
+      INSERT INTO project_assets (project_id, kind, redesign_version_id, source_kind, made_with_ai, added_by)
+      VALUES (${home!.id}, 'redesign_version', ${second!.id}, 'studio', true, ${ho.userId})`;
+
+    const left = RedesignVersionList.parse((await remove(ho.token, second!.id).expect(200)).body);
+    expect(left.items.map((v) => v.id)).toEqual([photoV!.id, first!.id]);
+    // It was the one in use, so the newest one left is.
+    expect(left.current_version_id).toBe(first!.id);
+    await opened().expect(410);
+    const run = RoomRedesign.parse(
+      (await api('get', `/rooms/redesigns/${d.runId}`, ho.token).expect(200)).body,
+    );
+    expect(run.run.outputs.map((o) => o.file_id)).toEqual([d.outputs[0]]);
+    const [record] = await h.db.sql<{ gone: boolean; cover: string | null }[]>`
+      SELECT a.deleted_at IS NOT NULL AS gone, p.cover_file_id AS cover
+        FROM project_assets a JOIN home_projects p ON p.id = a.project_id
+       WHERE a.redesign_version_id = ${second!.id}`;
+    expect(record).toEqual({ gone: true, cover: null });
+    // It cannot be used again in any way, and a second press is quiet.
+    await api('patch', `/rooms/versions/${second!.id}`, ho.token).send({ note: 'x' }).expect(404);
+    await api('post', `/rooms/versions/${second!.id}/exports`, ho.token)
+      .send({ kind: 'image' })
+      .expect(404);
+    await remove(ho.token, second!.id).expect(200);
+    const rows = (await audit(d.projectId)).filter((a) => a.action === 'redesign_version.delete');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actor_id: ho.userId,
+      after: { version_id: second!.id, revoked: 1, records: 1 },
+    });
+    // The picture's file is free for the retention sweep; the photo is not.
+    const owned = async (f: string) =>
+      (await h.db.sql<{ v: boolean }[]>`SELECT ai_file_is_owned_by_project(${f}) AS v`)[0]!.v;
+    expect(await owned(d.outputs[1]!)).toBe(false);
+    expect(await owned(d.outputs[0]!)).toBe(true);
+    expect(await owned(d.photo)).toBe(true);
+  });
+
+  it('a branch of the picture keeps it, and the next version gets a number of its own', async () => {
+    await on();
+    const d = await made(ho.token);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    const v2 = (await versions(ho.token, d.projectId)).items[1]!;
+    const { version_id: copy } = (
+      await api('post', `/rooms/versions/${v2.id}/branch`, ho.token).expect(201)
+    ).body as { version_id: string };
+    await remove(ho.token, v2.id).expect(200);
+    const run = RoomRedesign.parse(
+      (await api('get', `/rooms/redesigns/${d.runId}`, ho.token).expect(200)).body,
+    );
+    expect(run.run.outputs.map((o) => o.file_id)).toContain(d.outputs[0]);
+    expect(run.run.outputs.find((o) => o.file_id === d.outputs[0])!.kept).toBe(true);
+    await keep(ho.token, d.runId, d.outputs[1]!);
+    const t = await versions(ho.token, d.projectId);
+    expect(t.items.map((v) => v.number)).toEqual([1, 3, 4]);
+    expect(t.items.map((v) => v.id)).toContain(copy);
+  });
+
+  it('refuses the photo, an approved picture and a published one, with the reason', async () => {
+    await on();
+    const d = await made(ho.token);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    const [photoV, v2] = (await versions(ho.token, d.projectId)).items;
+    const refused = async (id: string, reason: string) => {
+      const e = code((await remove(ho.token, id).expect(409)).body);
+      expect([e.code, (e.details as { reason: string }).reason]).toEqual(['INVALID_STATE', reason]);
+    };
+    await refused(photoV!.id, 'original');
+    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = ${v2!.id},
+                          approved_by_user_id = ${ho.userId}, approved_at = now()
+                    WHERE id = ${d.projectId}`;
+    await refused(v2!.id, 'approved');
+    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = NULL,
+                          approved_by_user_id = NULL, approved_at = NULL WHERE id = ${d.projectId}`;
+    await h.db.sql`
+      INSERT INTO publications (owner_user_id, item_kind, item_id, title, display_name,
+                                statement_version, content_sha256, status)
+      VALUES (${ho.userId}, 'ai_concept', ${v2!.id}, 'TEST page', 'TEST', 'member-concept-1',
+              ${'a'.repeat(64)}, 'published')`;
+    await refused(v2!.id, 'published');
+    expect((await versions(ho.token, d.projectId)).items).toHaveLength(2);
+  });
+
+  it('is the owner only, and only while Save and share is on', async () => {
+    const d = await made(ho.token);
+    await keep(ho.token, d.runId, d.outputs[0]!);
+    const v2 = (await versions(ho.token, d.projectId)).items[1]!;
+    await setting('features.flags', { overrides: { mvx_ai_save_share: false } });
+    await remove(ho.token, v2.id).expect(404);
+    await on();
+    await remove(other.token, v2.id).expect(404);
+    await remove(pro.token, v2.id).expect(403);
+    await remove(ho.token, randomUUID()).expect(404);
+    expect((await versions(ho.token, d.projectId)).items).toHaveLength(2);
+  });
+});

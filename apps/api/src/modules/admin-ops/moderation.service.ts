@@ -42,6 +42,7 @@ export type HideTarget =
   | 'photo_question'
   | 'photo_answer'
   | 'board_comment'
+  | 'canvas_comment'
   | 'publication';
 export type RestoreTarget =
   | 'message'
@@ -50,7 +51,14 @@ export type RestoreTarget =
   | 'photo_question'
   | 'photo_answer'
   | 'board_comment'
+  | 'canvas_comment'
   | 'publication';
+
+/** Where a comment and its hold are kept. */
+const COMMENT_TABLE = {
+  board_comment: sql.raw('board_comments'),
+  canvas_comment: sql.raw('canvas_comments'),
+} as const;
 
 /** The hold column of each half of a photo question. */
 const PHOTO_QUESTION_HOLD = {
@@ -377,11 +385,12 @@ export class ModerationService {
           },
         };
       }
-      case 'board_comment': {
-        // PT-05: held by a report already: the decision makes it final. The words are never quoted.
-        const c = await this.lockBoardComment(tx, id);
+      case 'board_comment':
+      case 'canvas_comment': {
+        // PT-05 and MB-07: held by a report already: the decision makes it final. The words are never quoted.
+        const c = await this.lockComment(tx, type, id);
         await tx.execute(
-          sql`UPDATE board_comments SET hidden_at = coalesce(hidden_at, now()) WHERE id = ${id}`,
+          sql`UPDATE ${COMMENT_TABLE[type]} SET hidden_at = coalesce(hidden_at, now()) WHERE id = ${id}`,
         );
         return {
           subjectUserId: c.subject,
@@ -389,7 +398,7 @@ export class ModerationService {
           after: { hidden_at: 'set' },
           notice: {
             copy: NTF.contentHidden('comment', reasonCode, null),
-            entity: { type: 'board_comment', id },
+            entity: { type, id },
           },
         };
       }
@@ -556,10 +565,11 @@ export class ModerationService {
         };
         break;
       }
-      case 'board_comment': {
-        const c = await this.lockBoardComment(tx, id);
+      case 'board_comment':
+      case 'canvas_comment': {
+        const c = await this.lockComment(tx, type, id);
         if (!c.hidden_at) throw new ApiError('INVALID_STATE', { hidden: false });
-        await tx.execute(sql`UPDATE board_comments SET hidden_at = NULL WHERE id = ${id}`);
+        await tx.execute(sql`UPDATE ${COMMENT_TABLE[type]} SET hidden_at = NULL WHERE id = ${id}`);
         await this.clearAutoHide(tx, type, id);
         change = {
           subjectUserId: c.subject,
@@ -636,11 +646,11 @@ export class ModerationService {
     return { subject: locked.subject, held: state?.held === true };
   }
 
-  /** A comment on a shared board (PT-05), locked, with its author (null once their account is erased). */
-  private async lockBoardComment(tx: Tx, id: string) {
+  /** A comment on a shared board (PT-05) or a moodboard (MB-07), locked, with its author (null once their account is erased). */
+  private async lockComment(tx: Tx, type: keyof typeof COMMENT_TABLE, id: string) {
     const c = await one<{ subject: string | null; hidden_at: Date | null }>(
       tx,
-      sql`SELECT author_user_id AS subject, hidden_at FROM board_comments WHERE id = ${id} FOR UPDATE`,
+      sql`SELECT author_user_id AS subject, hidden_at FROM ${COMMENT_TABLE[type]} WHERE id = ${id} FOR UPDATE`,
     );
     if (!c) throw new ApiError('NOT_FOUND');
     return c;

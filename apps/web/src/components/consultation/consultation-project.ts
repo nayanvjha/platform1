@@ -12,9 +12,10 @@ import { CONSULT_COPY } from './consultation-copy';
 export interface ShareOptions {
   brief: boolean;
   boards: { id: string; title: string }[];
-  plans: { id: string; title: string }[];
+  plans: { id: string; title: string; version: number }[];
   /** The owner's Tatva AI versions of a room design on this project. */
-  concepts: { id: string; title: string }[];
+  /** `picture`: the project's own signed read of it. */
+  concepts: { id: string; title: string; picture?: string }[];
 }
 export interface Ticks {
   brief: boolean;

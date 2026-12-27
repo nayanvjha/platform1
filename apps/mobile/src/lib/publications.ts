@@ -4,6 +4,7 @@ import {
   PublicPublication,
   PublishedConceptList,
   type BoardItem,
+  type EditPublishedBoard,
   type IneligibleReason,
   type PublishRequest,
   type RoomType,
@@ -35,6 +36,14 @@ export const publicationsApi = {
   publish: (body: PublishRequest, idempotencyKey: string) =>
     api.request('/publications', {
       method: 'POST',
+      body,
+      schema: Publication,
+      idempotencyKey,
+    }),
+  /** FR-8: what a published board shows from now on. The link stays the same. */
+  edit: (id: string, body: EditPublishedBoard, idempotencyKey: string) =>
+    api.request(`/publications/${enc(id)}/items`, {
+      method: 'PUT',
       body,
       schema: Publication,
       idempotencyKey,
@@ -71,6 +80,8 @@ export type PublishProblem =
   | { kind: 'checking' }
   /** Reports or staff hold the page this was published on. */
   | { kind: 'under_review' }
+  /** The page was withdrawn meanwhile, so there is nothing to change. */
+  | { kind: 'not_live' }
   | { kind: 'name' }
   | { kind: 'title' }
   | { kind: 'statement' }
@@ -89,6 +100,7 @@ export function publishProblemOf(err: unknown): PublishProblem {
     if (reason === 'too_few_items') return { kind: 'too_few' };
     if (reason === 'already_published') return { kind: 'already' };
     if (reason === 'under_review') return { kind: 'under_review' };
+    if (reason === 'not_live') return { kind: 'not_live' };
     const items = Array.isArray(err.details.items)
       ? (err.details.items as { item_id: string; reason: IneligibleReason }[])
       : [];

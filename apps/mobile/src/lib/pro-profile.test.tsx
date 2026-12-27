@@ -196,7 +196,7 @@ describe('P-07 profile preview', () => {
     expect(screen.getByText('Only you can see this')).toBeTruthy();
     expect(
       screen.getByText(
-        'Homeowners see only verified professionals. Submit your documents to start the check.',
+        'Tatva lists only verified professionals with a complete profile. No one pays to appear higher. Submit your documents to start the check.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Still to add')).toBeTruthy();
@@ -778,7 +778,7 @@ describe('P-12 edit profile', () => {
       'GET /professionals/me': ok({ ...PRO, bio: null, profile_missing_items: ['bio'] }),
       'PATCH /professionals/me': () =>
         new Promise((_, reject) => {
-          refuse = () => apiError('INTERNAL', 500).catch(reject);
+          refuse = () => void apiError('INTERNAL', 500).catch(reject);
         }),
     });
     show(<EditProfile />);

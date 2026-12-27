@@ -139,7 +139,8 @@ export class WorkspaceSceneService {
     const body = new ZodPipe(ApproximateSceneRequest).transform(rawBody ?? {});
     if (body.source_version_id !== null) {
       const [version] = await this.db.sql<{ id: string }[]>`
-        SELECT id FROM redesign_versions WHERE id = ${body.source_version_id} AND project_id = ${projectId}`;
+        SELECT id FROM redesign_versions WHERE id = ${body.source_version_id} AND project_id = ${projectId}
+           AND deleted_at IS NULL`;
       if (!version) throw new ApiError('NOT_FOUND');
     }
     // T2-7b: the chosen concept (404 unless it is a live output of this member's project).

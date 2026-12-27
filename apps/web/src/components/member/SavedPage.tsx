@@ -20,17 +20,19 @@ const LABELS: Record<Segment, string> = {
 /**
  * UX-08 FR-3: `/library`, called "Saved". Segments show only what has a store behind it: Boards
  * (saved ideas live on them), Project files, and the professionals kept without a home project
- * (HZ-08). Saved products have none yet, so they are absent. UX-06 adds the project chip and "make
- * a project from this" header here, above the segments.
+ * (HZ-08). Saved products have none yet, so they are absent. With `toProject` (UX-06) the boards say
+ * which project they are in and can be turned into one.
  */
 export function SavedPage({
   boards,
   files,
   professionals = false,
+  toProject = false,
 }: {
   boards: boolean;
   files: boolean;
   professionals?: boolean;
+  toProject?: boolean;
 }) {
   const params = useSearchParams();
   const q = new URLSearchParams(params.toString());
@@ -44,7 +46,7 @@ export function SavedPage({
   const segment = shown.find((s) => s === asked) ?? shown[0];
   const body =
     segment === 'boards' ? (
-      <BoardsHome embedded />
+      <BoardsHome embedded toProject={toProject} />
     ) : segment === 'files' ? (
       <SpineLibrary initial={filtersFrom(q)} embedded />
     ) : segment === 'professionals' ? (

@@ -1,5 +1,6 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import {
+  EditPublishedBoard,
   Publication,
   PublicationList,
   PublicationsQuery,
@@ -97,6 +98,31 @@ export function registerPublications(
     security: session,
     request: { params },
     responses: { 200: ok('The publication', publication), ...common },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/publications/{id}/items',
+    operationId: 'editPublishedBoard',
+    summary:
+      'PT-08 FR-8: change what a published board shows; the link stays the same, every item is ticked again and the edit is a new proof',
+    tags,
+    security: session,
+    request: {
+      params,
+      headers: z.object({ 'idempotency-key': z.uuid() }),
+      body: json(EditPublishedBoard),
+    },
+    responses: {
+      200: ok(
+        'The page as it now stands; a replay of the same Idempotency-Key answers with Idempotent-Replayed: true',
+        publication,
+      ),
+      400: error('VALIDATION_FAILED'),
+      422: error(
+        'CANNOT_PUBLISH (details.items lists each refused item; details.reason not_live, not_a_board or under_review)',
+      ),
+      ...common,
+    },
   });
   registry.registerPath({
     method: 'post',

@@ -10,10 +10,17 @@ import {
   loadReviews,
 } from './public-pages';
 import { visitorPost } from './signed-in';
-import { readConcepts, readFeed, readIdea, readRelated } from './web-ideas';
+import {
+  memberOrderOn,
+  readConcepts,
+  readFeed,
+  readIdea,
+  readMemberFeed,
+  readRelated,
+} from './web-ideas';
 
-const read = vi.fn((_path: string, _extra?: Record<string, string>) =>
-  Promise.resolve({ kind: 'gone' as const }),
+const read = vi.fn((_path: string, _extra?: Record<string, string>): Promise<object> =>
+  Promise.resolve({ kind: 'gone' }),
 );
 const post = vi.fn(
   (_path: string, _body: unknown, _extra?: Record<string, string>): Promise<object> =>
@@ -75,6 +82,47 @@ describe('sections behind a switch', () => {
       '/professionals/a-b/reviews',
       `/professionals/badges/cards?ids=${ID}`,
     ]);
+  });
+});
+
+describe("the member's own order in Ideas (PT-02 FR-1)", () => {
+  beforeEach(() => read.mockClear());
+  const personalise = (state: string) =>
+    read.mockResolvedValueOnce({
+      kind: 'ok',
+      data: { flags: { mvx_feed_personalise: { state } } },
+    });
+
+  it('needs the switch and a member session', async () => {
+    session = { value: 'abc' };
+    personalise('on');
+    expect(await memberOrderOn()).toBe(true);
+    personalise('off');
+    expect(await memberOrderOn()).toBe(false);
+    session = undefined;
+    personalise('on');
+    expect(await memberOrderOn()).toBe(false);
+  });
+
+  it("reads the phone's feed as the member, and a design is the idea it stands on", async () => {
+    session = { value: 'abc' };
+    read.mockResolvedValueOnce({
+      kind: 'ok',
+      data: {
+        data: [
+          { kind: 'idea', idea: { id: 'a' } },
+          { kind: 'design', design: { idea: { id: 'b' } } },
+        ],
+        next_cursor: 'n2',
+      },
+    });
+    expect(await readMemberFeed('n1')).toEqual({
+      kind: 'ok',
+      data: { data: [{ id: 'a' }, { id: 'b' }], next_cursor: 'n2' },
+    });
+    expect(read).toHaveBeenCalledWith('/canvas/feed?limit=24&cursor=n1', {
+      cookie: '__Host-tatva_member=abc',
+    });
   });
 });
 

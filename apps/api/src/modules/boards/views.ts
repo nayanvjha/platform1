@@ -1,21 +1,24 @@
-import type {
-  BoardAiPictures,
-  BoardCard,
-  BoardExtras,
-  BoardLikedAspect,
-  BoardLikes,
-  BoardItem,
-  BoardProducts,
-  CatalogueCard,
-  LibraryDesign,
-  BoardSnapshot,
-  PublicImage,
-  RoomType,
-  Swatch,
+import {
+  BOARD_LIKED_ASPECTS_FIRST,
+  CLIENT_FEATURE,
+  type BoardAiPictures,
+  type BoardCard,
+  type BoardExtras,
+  type BoardLikedAspect,
+  type BoardLikes,
+  type BoardItem,
+  type BoardProducts,
+  type CatalogueCard,
+  type LibraryDesign,
+  type BoardSnapshot,
+  type PublicImage,
+  type RoomType,
+  type Swatch,
 } from '@tatva/contracts';
 import { blockedBetweenSql, imagePublicSql, type schema } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
 import { sql, type SQL } from 'drizzle-orm';
+import { clientHasFeature } from '../../common/request-context';
 import { isoSql } from '../discovery/cards';
 import { publicImage, type PublicFile } from '../discovery/images';
 import type { Runner } from '../conversations/conversation-views';
@@ -139,6 +142,21 @@ export async function loadItems(
      ORDER BY i.board_id, i.sort_order, i.created_at, i.id`)) as unknown as ItemRow[];
 }
 
+/** The named items, in no order; the caller has already chosen them from its own boards. */
+export async function loadItemsById(
+  runner: Runner,
+  viewer: string,
+  itemIds: readonly string[],
+): Promise<ItemRow[]> {
+  if (itemIds.length === 0) return [];
+  const ids = sql.join(
+    itemIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  return (await runner.execute(sql`
+    SELECT ${itemColumns()} ${itemJoins(viewer)} WHERE i.id IN (${ids})`)) as unknown as ItemRow[];
+}
+
 export async function loadItem(
   runner: Runner,
   viewer: string,
@@ -149,7 +167,7 @@ export async function loadItem(
   return rows[0] ?? null;
 }
 
-const snapshotOf = (s: Partial<BoardSnapshot>): BoardSnapshot => ({
+export const snapshotOf = (s: Partial<BoardSnapshot>): BoardSnapshot => ({
   title: s.title ?? null,
   professional_name: s.professional_name ?? null,
   placeholder_hash: s.placeholder_hash ?? null,
@@ -304,7 +322,13 @@ export async function readDetails(
  * library reader (the `library_designs_eligible` rule, D-TC-47), and every item note. A design that
  * is not eligible any more is `unavailable` with its snapshot; nothing says why.
  */
-/** `GET /boards/{id}/likes` (design parity P1.3): items with at least one liked aspect. */
+/**
+ * `GET /boards/{id}/likes` (design parity P1.3): items with at least one liked aspect. A build from
+ * before PT-04 FR-2 reads a closed list of five, so it is sent only those.
+ */
+export const isFirstAspect = (a: BoardLikedAspect): boolean =>
+  (BOARD_LIKED_ASPECTS_FIRST as readonly string[]).includes(a);
+
 export async function readLikes(runner: Runner, boardId: string): Promise<BoardLikes> {
   const rows = (await runner.execute(sql`
     SELECT id AS item_id, liked_aspects AS aspects FROM board_items
@@ -313,9 +337,13 @@ export async function readLikes(runner: Runner, boardId: string): Promise<BoardL
     item_id: string;
     aspects: BoardLikedAspect[];
   }[];
+  const all = clientHasFeature(CLIENT_FEATURE.likeAspects);
   return {
     board_id: boardId,
-    likes: rows.map((r) => ({ item_id: r.item_id, aspects: r.aspects })),
+    likes: rows.flatMap((r) => {
+      const aspects = all ? r.aspects : r.aspects.filter(isFirstAspect);
+      return aspects.length > 0 ? [{ item_id: r.item_id, aspects }] : [];
+    }),
   };
 }
 

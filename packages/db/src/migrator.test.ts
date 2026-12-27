@@ -37,7 +37,7 @@ import { imagePublicSql, professionalPublicSql } from './visibility';
 import { MIGRATIONS_DIR, migrate, seed, status } from './migrator';
 import { SAMPLE_PHONE_PATTERN } from './sample-content';
 import * as schema from './schema';
-import { createTempDatabase } from './testing/temp-database';
+import { connectAs, createTempDatabase } from './testing/temp-database';
 
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: Temp;
@@ -336,6 +336,14 @@ describe('migrations', () => {
       '0406',
       // PT-08: a Tatva AI concept can be published.
       '0407',
+      // PT-04: a like may be lighting, storage or the whole look.
+      '0408',
+      // MB-07: a comment on a moodboard can be reported and held.
+      '0409',
+      // PT-08 FR-8: a published board can be edited, each edit with its own proof.
+      '0410',
+      '0411',
+      '0412',
       // HZ-06: a saved search can belong to a home project.
       '0413',
     ]);
@@ -392,6 +400,22 @@ describe('seeds', () => {
     await temp.sql`UPDATE categories SET status = 'active' WHERE slug = 'furniture'`;
   });
 
+  it('494 opens the four trades of seed 227 once, and never undoes a staff decision (HZ-01)', async () => {
+    const four = ['full-home-interiors', 'landscape', 'vastu-consultants', 'waterproofing'];
+    const status = async () =>
+      (
+        await temp.sql<{ slug: string; status: string }[]>`
+          SELECT slug::text AS slug, status::text AS status FROM categories
+           WHERE slug::text = ANY(${four}) AND published_at IS NOT NULL ORDER BY slug`
+      ).map((c) => `${c.slug} ${c.status}`);
+    await seed(temp.sql);
+    expect(await status()).toEqual(four.map((t) => `${t} active`));
+    await temp.sql`UPDATE categories SET status = 'draft' WHERE slug = 'landscape'`;
+    await seed(temp.sql);
+    expect(await status()).toContain('landscape draft');
+    await temp.sql`UPDATE categories SET status = 'active' WHERE slug = 'landscape'`;
+  });
+
   it('are idempotent', async () => {
     const settingsCount = async () =>
       (await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM settings`)[0]?.n ?? 0;
@@ -413,8 +437,8 @@ describe('seeds', () => {
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
-    // Seed 200 opens Furniture (D-PM-11). Seed 227 (HZ-01) adds four draft trades, none active.
-    expect(categories).toEqual({ active: 16, total: 20 });
+    // Seed 200 opens Furniture (D-PM-11). Seeds 227 and 494 (HZ-01) add four more and open them.
+    expect(categories).toEqual({ active: 20, total: 20 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
   });
@@ -3927,8 +3951,9 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
 
   it('appends library_design to the report, moderation and board item enums', async () => {
     // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`,
-    // PT-09 (0399) `photo_question` and `photo_answer`, PT-05 (0406) `board_comment`, PT-10 (0407) `publication`.
-    expect((await values('report_target')).slice(-8)).toEqual([
+    // PT-09 (0399) `photo_question` and `photo_answer`, PT-05 (0406) `board_comment`, PT-10 (0407) `publication`,
+    // MB-07 (0409) `canvas_comment`.
+    expect((await values('report_target')).slice(-9)).toEqual([
       'library_design',
       'plan_comment',
       'project',
@@ -3937,8 +3962,9 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       'photo_answer',
       'board_comment',
       'publication',
+      'canvas_comment',
     ]);
-    expect((await values('moderation_target')).slice(-8)).toEqual([
+    expect((await values('moderation_target')).slice(-9)).toEqual([
       'library_design',
       'plan_comment',
       'project',
@@ -3947,6 +3973,7 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       'photo_answer',
       'board_comment',
       'publication',
+      'canvas_comment',
     ]);
     expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
   });
@@ -4016,6 +4043,43 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
     await expect(
       temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,
     ).rejects.toThrow(/board_items_liked_aspects_ck/);
+  });
+
+  it('0408: a like may also be lighting, storage or the whole look, and nothing else', async () => {
+    const u = await member();
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${u}, 'Living') RETURNING id`;
+    const [item] = await temp.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
+      VALUES (${b!.id}, 'note', 'Lamp', ${u}) RETURNING id`;
+    const all = 'colour,layout,material,furniture,mood,lighting,storage,whole_look';
+    await temp.sql`UPDATE board_items SET liked_aspects = string_to_array(${all}, ',')
+                    WHERE id = ${item!.id}`;
+    await expect(
+      temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,
+    ).rejects.toThrow(/board_items_liked_aspects_ck/);
+  });
+
+  it('0409: staff hold and release a moodboard comment, and never edit its words', async () => {
+    const u = await member();
+    const [d] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_documents (owner_user_id, title) VALUES (${u}, 'TEST home') RETURNING id`;
+    const [t] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_threads (document_id, made_on_version, anchor_kind, x, y, created_by)
+      VALUES (${d!.id}, 1, 'point', 0, 0, ${u}) RETURNING id`;
+    const [c] = await temp.sql<{ id: string; hidden_at: Date | null }[]>`
+      INSERT INTO canvas_comments (thread_id, author_user_id, body)
+      VALUES (${t!.id}, ${u}, 'TEST words') RETURNING id, hidden_at`;
+    expect(c!.hidden_at).toBeNull();
+    const admin = connectAs(temp.url, 'tatva_admin');
+    try {
+      await admin`UPDATE canvas_comments SET hidden_at = now() WHERE id = ${c!.id}`;
+      await expect(
+        admin`UPDATE canvas_comments SET body = 'Changed' WHERE id = ${c!.id}`,
+      ).rejects.toThrow(/permission denied/);
+    } finally {
+      await admin.end();
+    }
   });
 
   it('adds studio_preferences: off by default, one row per member, cascades with the user', async () => {
@@ -5483,6 +5547,15 @@ describe('0065 sharing and projects (EC-018, D-EC-1802 to D-EC-1808)', () => {
       temp.sql`INSERT INTO redesign_shares (project_id, version_id, kind, created_by)
                VALUES (${v.project}, ${v.version}, 'conversation', ${v.user})`,
     ).rejects.toThrow(/redesign_shares_kind_ck/);
+    // 0412: a send to a person names somebody else, and only it may carry a note.
+    const member = (to: string | null) => temp.sql`
+      INSERT INTO redesign_shares (project_id, version_id, kind, recipient_user_id, note, created_by)
+      VALUES (${v.project}, ${v.version}, 'member', ${to}, 'TEST note', ${v.user})`;
+    await expect(member(null)).rejects.toThrow(/redesign_shares_kind_ck/);
+    await expect(member(v.user)).rejects.toThrow(/redesign_shares_self_ck/);
+    await expect(
+      temp.sql`UPDATE redesign_shares SET note = 'TEST note' WHERE token_hash = ${token}`,
+    ).rejects.toThrow(/redesign_shares_note_ck/);
   });
 
   it('records an approval only with the person and the time', async () => {

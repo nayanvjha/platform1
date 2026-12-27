@@ -129,7 +129,7 @@ export class ImageEngineService {
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
         JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.id = ${body.base_version_id} AND v.project_id = ${projectId}`;
+       WHERE v.id = ${body.base_version_id} AND v.project_id = ${projectId} AND v.deleted_at IS NULL`;
     if (!version) throw new ApiError('NOT_FOUND');
     assertAiOutputNotHeld(version.purpose, version.moderation);
     if (body.mask_file_id) {
@@ -214,7 +214,7 @@ export class ImageEngineService {
       SELECT v.file_id FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
         JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.id = ${outputId}
+       WHERE v.id = ${outputId} AND v.deleted_at IS NULL
       LIMIT 1`;
     if (!o) throw new ApiError('NOT_FOUND');
     return o;
@@ -412,7 +412,7 @@ export class ImageEngineService {
         JOIN design_projects p ON p.id = v.project_id AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
         LEFT JOIN ai_runs r ON r.id = v.run_id
         LEFT JOIN files f ON f.id = v.file_id
-       WHERE v.id = ${body.version_id} AND v.project_id = ${projectId}`;
+       WHERE v.id = ${body.version_id} AND v.project_id = ${projectId} AND v.deleted_at IS NULL`;
     if (!v) throw new ApiError('NOT_FOUND');
     assertAiOutputNotHeld(v.purpose, v.moderation);
     const started = await this.start(actor, 'room_redesign', {

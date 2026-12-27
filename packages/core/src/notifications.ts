@@ -156,6 +156,18 @@ export function ntf33BoardCommentUnderReview(): SharedInAppCopy {
   };
 }
 
+/** NTF-33 review variant for a comment on a moodboard (MB-07, PROPOSED). Never quotes it. */
+export function ntf33CanvasCommentUnderReview(): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'high',
+    title: 'Some of your content is being reviewed',
+    body: "We've hidden a comment you wrote on a moodboard while our team reviews a report about it. You'll hear from us when the review is done.",
+    deepLink: '/notifications',
+  };
+}
+
 /** One NTF-33 per automated hold (11 dedupe `ntf33:{moderation_action_id}`). */
 export const ntf33DedupeKey = (moderationActionId: string) => `ntf33:${moderationActionId}`;
 

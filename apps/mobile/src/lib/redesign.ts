@@ -1,5 +1,8 @@
 import {
   Message,
+  ReceivedRedesign,
+  RedesignFromPerson,
+  RedesignPeople,
   RedesignShareCreated,
   RedesignSharesRevoked,
   RedesignSharing,
@@ -202,6 +205,30 @@ export const redesignShareApi = {
       method: 'POST',
       schema: RedesignSharing,
       screenId: 'EC-J-07',
+    }),
+  /** AI-12 FR-5: the people on the home project this version can be sent to. */
+  people: (versionId: string) =>
+    api.request(`/rooms/versions/${enc(versionId)}/people`, {
+      schema: RedesignPeople,
+      screenId: 'EC-J-04',
+    }),
+  sendToPerson: (versionId: string, userId: string, note: string | undefined) =>
+    api.request(`/rooms/versions/${enc(versionId)}/people`, {
+      method: 'POST',
+      body: note ? { user_id: userId, note } : { user_id: userId },
+      schema: RedesignPeople,
+      screenId: 'EC-J-04',
+    }),
+  /** A design somebody sent: in a conversation, or to this person on the home project. */
+  received: (conversationId: string, shareId: string) =>
+    api.request(`/rooms/received/${enc(conversationId)}/${enc(shareId)}`, {
+      schema: ReceivedRedesign,
+      screenId: 'EC-M-03',
+    }),
+  sentToMe: (shareId: string) =>
+    api.request(`/rooms/sent-to-me/${enc(shareId)}`, {
+      schema: RedesignFromPerson,
+      screenId: 'EC-M-03',
     }),
   send: async (versionId: string, conversationId: string, note: string | undefined) => {
     const action = `send:${versionId}:${conversationId}:${note ?? ''}`;

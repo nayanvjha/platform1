@@ -56,6 +56,8 @@ export class ProfessionalsController {
   ) {}
 
   @Get()
+  // HZ-01 (FR-9): the web registration shows the saved business name and numbers.
+  @WebSession()
   @Access(READ)
   get(@CurrentUser() actor: UserActor): Promise<ProfessionalSelf> {
     return this.professionals.get(actor.userId);

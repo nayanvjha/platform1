@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultRoom, roomOf, selectionRooms } from './ai-selections.service';
+import { defaultRoom, productRoom, roomOf, selectionRooms } from './ai-selections.service';
 
 const plan = [
   { id: 'r1', name: 'Living and dining', type: 'living' },
@@ -19,6 +19,13 @@ describe('INT-02: which room a choice is for', () => {
     expect(defaultRoom('living', [])).toEqual({ key: 't:living', name: 'Living room' });
     expect(defaultRoom('other', plan)).toEqual({ key: null, name: 'Whole home' });
     expect(defaultRoom(null, plan).key).toBeNull();
+  });
+  it("puts a product in the plan's one room of its kind, else keeps the kind", () => {
+    expect(productRoom('t:living', plan)?.key).toBe('r:r1');
+    expect(productRoom('t:bedroom_master', plan)?.key).toBe('t:bedroom_master');
+    expect(productRoom('r:r2', plan)?.key).toBe('r:r2');
+    expect(productRoom(null, plan)?.key).toBeNull();
+    expect(productRoom('t:nowhere', plan)).toBeNull();
   });
   it('knows only rooms that exist', () => {
     expect(roomOf('r:r9', plan)).toBeNull();

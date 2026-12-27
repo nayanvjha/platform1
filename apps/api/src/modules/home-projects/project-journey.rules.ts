@@ -31,7 +31,7 @@ export interface JourneyFacts {
   /** Which of the three brief essentials are answered. */
   brief: { rooms: boolean; budget: boolean; place: boolean };
   concepts: number;
-  /** Designs a person has chosen. See `conceptDone`. */
+  /** Rooms with a chosen concept, or designs approved. See `conceptDone`. */
   chosenConcepts: number;
   plans: number;
   planId: string | null;
@@ -47,8 +47,8 @@ export interface JourneyFacts {
 }
 
 /**
- * A concept is done when a person has chosen one. INT-02 owns the `selected` record; until it lands,
- * an approved design is the choice this code can read. Change this one function to move over.
+ * A concept is done when a person has chosen one: a picture chosen for a room (INT-02), or a design
+ * they approved.
  */
 export const conceptDone = (f: Pick<JourneyFacts, 'chosenConcepts'>): boolean =>
   f.chosenConcepts > 0;
