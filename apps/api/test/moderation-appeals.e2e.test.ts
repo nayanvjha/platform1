@@ -870,6 +870,39 @@ describe('a removed board', () => {
     expect(shares.find((s) => s.id === ended!.id)!.live).toBe(false);
   });
 
+  it('stays down when overturned while a rights case holds it (PT-10 FR-6)', async () => {
+    await flags(true, { mvx_rights_notice: true });
+    const conv = await k.enquire(asha.token, pro.proId);
+    const [b] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${asha.userId}, 'Asha held') RETURNING id`;
+    await h.db.sql`
+      INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
+      VALUES (${b!.id}, 'conversation', ${conv.conversation.id}, ${asha.userId})`;
+    const target = { target_kind: 'board', target_id: b!.id };
+    const removed = await removal('ops', { ...target, kind: 'other' });
+    const open = RemovalRequest.parse(
+      (
+        await adminPost('ops', '/removal-requests', { ...target, kind: 'rights_holder' }).expect(
+          statusWithBody(201),
+        )
+      ).body,
+    );
+    await adminPost('ops', `/removal-requests/${open.id}/hold`).expect(statusWithBody(200));
+    await appeal(asha, removed).expect(statusWithBody(200));
+    const res = await decideAppeal('ops2', (await appealOf('ops2', removed)).id, 'overturned');
+    expect(res.status).toBe(409);
+    expect(res.body.error.details).toMatchObject({ reason: 'other_decision_stands' });
+    // The removal still stands, so ending the rights case does not bring it back either. (It also
+    // leaves no open case behind for the queue tests below.)
+    await adminPost('ops', `/removal-requests/${open.id}/resolve`, {
+      resolution: 'withdrawn',
+      note: STAFF_NOTE,
+    }).expect(statusWithBody(200));
+    const live = await h.db.sql`
+      SELECT 1 FROM board_shares WHERE board_id = ${b!.id} AND revoked_at IS NULL`;
+    expect(live).toHaveLength(0);
+  });
+
   it('never revives a share its owner ended too, or one under a second removal', async () => {
     const conv = await k.enquire(asha.token, pro.proId);
     const [b] = await h.db.sql<{ id: string }[]>`

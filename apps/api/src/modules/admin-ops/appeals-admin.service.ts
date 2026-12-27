@@ -235,7 +235,8 @@ export class AppealsAdminService {
   /**
    * True when another removal still keeps the photo, its project or the board down. An overturned one
    * counts until the worker has put its content back: approving a photo before its public copies
-   * exist again would show nothing, and the worker would then skip it.
+   * exist again would show nothing, and the worker would then skip it. So does an open rights case
+   * that holds the content (PT-10 FR-6).
    */
   private async otherRemovalStands(
     tx: Tx,
@@ -256,6 +257,7 @@ export class AppealsAdminService {
       tx,
       sql`SELECT 1 FROM removal_requests o
            WHERE (${removalStandsSql('o')}
+                  OR (o.rights_held_at IS NOT NULL AND o.status <> 'resolved')
                   OR (o.appeal_state = 'overturned' AND o.restored_at IS NULL
                       AND o.restore_snapshot IS NOT NULL)) AND o.id IS DISTINCT FROM ${exceptId}::uuid
              AND o.target_kind::text || ':' || o.target_id::text IN (${list}) LIMIT 1`,

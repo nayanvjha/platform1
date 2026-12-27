@@ -141,7 +141,8 @@ export async function refreshPortfolioCompleteness(
  * confirmed, `published_at` set). With `force` (staff restore the project itself) it otherwise
  * becomes `hidden`, so the owner decides when to publish again; without `force` (a photo was
  * approved or restored) only a `held_for_review` project moves. Clears `moderation_hidden_at`
- * when it moves. A project held by an open rights case goes back only to `held_for_review`. The caller has locked the project row. Returns the status after the rule.
+ * when it moves. A project held by an open rights case goes back only to `held_for_review`. The
+ * caller has locked the project row. Returns the status after the rule.
  */
 export async function reopenPortfolioProject(
   run: SqlRunner,

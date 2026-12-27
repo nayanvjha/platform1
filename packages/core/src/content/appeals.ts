@@ -148,17 +148,21 @@ export const RIGHTS_CASES = {
 
 export type RightsContent = 'photo' | 'project' | 'board';
 interface RightsCopy {
-  code: 'NTF-33';
-  group: 'verification';
+  code: 'NTF-33' | 'NTF-66';
+  group: 'verification' | 'safety';
   priority: 'high';
   title: string;
   body: string;
   deepLink: string;
 }
-const rightsCopy = (title: string, body: string): RightsCopy => ({
-  // The code every "your content is hidden" notice uses, so installed apps and the push words know it.
-  code: 'NTF-33',
-  group: 'verification',
+// Two codes installed apps know. NTF-33 also sends a push, "Some of your content was hidden", so it is
+// only for the hold itself; NTF-66, the outcome of a second look, stays in the app.
+const RIGHTS_CODE = {
+  held: { code: 'NTF-33', group: 'verification' },
+  ended: { code: 'NTF-66', group: 'safety' },
+} as const;
+const rightsCopy = (step: keyof typeof RIGHTS_CODE, title: string, body: string): RightsCopy => ({
+  ...RIGHTS_CODE[step],
   priority: 'high',
   title,
   body,
@@ -180,6 +184,7 @@ export function ntf33RightsHeld(
   answered: boolean,
 ): RightsCopy {
   return rightsCopy(
+    'held',
     'Something of yours is hidden after a complaint about who owns it',
     `We've hidden ${named(content, title)} while we look at the complaint. It is not deleted. ${
       answered
@@ -190,12 +195,13 @@ export function ntf33RightsHeld(
 }
 
 /** PROPOSED, as above: the case ended without a removal. True for what really happened to it. */
-export function ntf33RightsHoldEnded(
+export function ntf66RightsHoldEnded(
   content: RightsContent,
   title: string | null,
   back: boolean,
 ): RightsCopy {
   return rightsCopy(
+    'ended',
     'We have looked at the complaint about who owns something of yours',
     back
       ? `${sentence(named(content, title))} is no longer hidden.`
@@ -203,8 +209,8 @@ export function ntf33RightsHoldEnded(
   );
 }
 
-export const ntf33RightsDedupeKey = (removalId: string, step: 'held' | 'ended') =>
-  `ntf33:rights:${removalId}:${step}`;
+export const rightsHoldDedupeKey = (removalId: string, step: 'held' | 'ended') =>
+  `rights-hold:${removalId}:${step}`;
 
 /** What to say when an answer to a rights case is refused, by the API's error code. */
 export function counterNoticeProblemText(code: string | null): string {

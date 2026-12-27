@@ -326,7 +326,7 @@ describe('a valid notice holds the content through its case (PT-10 FR-6)', () =>
   const notices = (caseId: string) => h.db.sql<
     { user_id: string; event_code: string; title: string; body: string; deep_link: string }[]
   >`SELECT user_id, event_code, title, body, deep_link FROM notifications
-     WHERE dedupe_key LIKE ${`ntf33:rights:${caseId}:%`} ORDER BY created_at, id`;
+     WHERE dedupe_key LIKE ${`rights-hold:${caseId}:%`} ORDER BY created_at, id`;
   const openCase = async (target: string) => {
     await h.valkey.flushdb();
     await send(notice(target, { name: 'Canary Claimant' })).expect(202);
@@ -385,7 +385,10 @@ describe('a valid notice holds the content through its case (PT-10 FR-6)', () =>
 
     await resolve(id, 'rejected_with_reason').expect(statusWithBody(200));
     expect(await status(project.id)).toBe('published');
-    expect((await notices(id)).map((n) => n.body)[1]).toContain('no longer hidden');
+    // Not NTF-33 again: its push says that something was hidden.
+    const [, ended] = await notices(id);
+    expect(ended).toMatchObject({ event_code: 'NTF-66', deep_link: '/account/decisions' });
+    expect(ended!.body).toContain('no longer hidden');
     expect(RemovalHoldList.parse((await admin('get', '/holds')).body).data).not.toContainEqual(
       first,
     );
@@ -412,6 +415,46 @@ describe('a valid notice holds the content through its case (PT-10 FR-6)', () =>
     expect(await fileStatus(photo!.file_id)).toBe('flagged');
     await resolve(id, 'withdrawn').expect(statusWithBody(200));
     expect(await fileStatus(photo!.file_id)).toBe('approved');
+  });
+
+  const restore = (target_type: string, target_id: string) =>
+    request(k.server())
+      .post('/api/v1/admin/moderation/restore')
+      .set('Cookie', ops)
+      .set('Origin', ADMIN_ORIGIN)
+      .set('X-Action-Reason', encodeURIComponent('The report was wrong'))
+      .send({ target_type, target_id, reason_code: 'no_violation', note: 'Checked' });
+
+  it('a photo a report had held comes back with the case when staff restored it meanwhile', async () => {
+    await overrides({ mvx_rights_notice: true });
+    for (const restored of [false, true]) {
+      await h.valkey.flushdb();
+      const project = await k.kit.published(pro.token, 2, 'Loft in sal');
+      const [photo] = await h.db.sql<{ id: string; file_id: string }[]>`
+        SELECT id, file_id FROM portfolio_images WHERE project_id = ${project.id} ORDER BY sort_order LIMIT 1`;
+      await h.db.sql`UPDATE files SET moderation_status = 'flagged' WHERE id = ${photo!.file_id}`;
+      const id = await openCase(photo!.file_id);
+      await hold(id).expect(statusWithBody(200));
+      if (restored) await restore('portfolio_image', photo!.id).expect(statusWithBody(200));
+      // The rights case holds it either way.
+      expect(await fileStatus(photo!.file_id)).toBe('flagged');
+      await resolve(id, 'rejected_with_reason').expect(statusWithBody(200));
+      expect(await fileStatus(photo!.file_id)).toBe(restored ? 'approved' : 'flagged');
+    }
+  });
+
+  it('never says a private file is hidden: a hold would not change it', async () => {
+    await overrides({ mvx_rights_notice: true });
+    const [file] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO files (owner_user_id, purpose, visibility, storage_key, mime, size_bytes, moderation_status)
+      VALUES (${pro.userId}, 'message', 'private', ${`test/${randomUUID()}`}, 'image/jpeg', 2048, 'not_applicable')
+      RETURNING id`;
+    const id = await openCase(file!.id);
+    await hold(id).expect(409);
+    expect(await notices(id)).toHaveLength(0);
+    expect(RemovalHoldList.parse((await admin('get', '/holds')).body).data).toEqual(
+      expect.not.arrayContaining([expect.objectContaining({ removal_id: id })]),
+    );
   });
 
   it('refuses to publish a hidden project while it is held', async () => {
@@ -466,8 +509,34 @@ describe('a valid notice holds the content through its case (PT-10 FR-6)', () =>
     const id = await openCase(board!.id);
     await hold(id).expect(statusWithBody(200));
     expect(await now()).toEqual({ live: 0, page: 'held' });
+    // Restoring the page from its own queue does not get round the case.
+    const back = await restore('publication', page!.id).expect(statusWithBody(200));
+    expect(back.body.status).toBe('held_for_review');
+    expect(await now()).toEqual({ live: 0, page: 'held' });
     await resolve(id, 'rejected_with_reason').expect(statusWithBody(200));
     expect(await now()).toEqual({ live: 1, page: 'published' });
+  });
+
+  it('a page a report had held before its board comes back only if staff restored it meanwhile', async () => {
+    await overrides({ mvx_rights_notice: true });
+    for (const restored of [false, true]) {
+      const [board] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO boards (owner_user_id, name) VALUES (${asha.userId}, 'Jaali ideas') RETURNING id`;
+      const [page] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO publications (item_kind, item_id, owner_user_id, title, display_name, status,
+                                  statement_version, content_sha256)
+        VALUES ('board', ${board!.id}, ${asha.userId}, 'Jaali ideas', 'Asha V.', 'held', '1', ${'b'.repeat(64)})
+        RETURNING id`;
+      await h.db
+        .sql`INSERT INTO publication_events (publication_id, kind) VALUES (${page!.id}, 'held')`;
+      const id = await openCase(board!.id);
+      await hold(id).expect(statusWithBody(200));
+      if (restored) await restore('publication', page!.id).expect(statusWithBody(200));
+      await resolve(id, 'rejected_with_reason').expect(statusWithBody(200));
+      const [row] = await h.db.sql<{ status: string }[]>`
+        SELECT status::text AS status FROM publications WHERE id = ${page!.id}`;
+      expect(row!.status).toBe(restored ? 'published' : 'held');
+    }
   });
 
   it('refuses a request that is not a rights notice, or is already resolved', async () => {

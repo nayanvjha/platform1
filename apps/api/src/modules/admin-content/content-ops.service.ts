@@ -425,6 +425,11 @@ export class ContentOpsService {
       const current = await this.lockRemoval(tx, id);
       if (current.status === 'resolved') throw new ApiError('INVALID_STATE');
       let effects: Record<string, unknown> = {};
+      // PT-10 FR-6: a hold on a valid notice ends with its case, whatever the switch says by now. A
+      // held photo first: the library publishes its asset again only when the file is approved.
+      const ends = body.resolution !== 'removed';
+      const photo = current.target_kind === 'file';
+      const photoBack = ends && photo ? await this.holds.release(tx, current) : null;
       // D-TC-53: the library asset over a file moves first (asset lock before file lock): to
       // removed, or back to published when the request is rejected or withdrawn.
       const library =
@@ -441,14 +446,14 @@ export class ContentOpsService {
         effects = await this.applyRemoval(tx, current, purges);
       }
       if (library) effects = { ...effects, ...library };
+      if (photoBack) effects = { ...effects, ...photoBack };
       const [row] = (await tx.execute(sql`
         UPDATE removal_requests
            SET status = 'resolved', resolved_at = now(), resolution = ${body.resolution}::removal_resolution,
                resolution_note = ${body.note ?? null},
                acknowledged_at = coalesce(acknowledged_at, now())
          WHERE id = ${id} RETURNING *`)) as unknown as RemovalRow[];
-      // PT-10 FR-6: a hold on a valid notice ends with its case, whatever the switch says by now.
-      if (body.resolution !== 'removed') {
+      if (ends && !photo) {
         effects = { ...effects, ...(await this.holds.release(tx, current)) };
       }
       await this.audit.write(tx, {

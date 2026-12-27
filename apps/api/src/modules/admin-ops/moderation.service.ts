@@ -588,12 +588,20 @@ export class ModerationService {
       case 'publication': {
         const p = await this.lockPublication(tx, id);
         if (!p.held) throw new ApiError('INVALID_STATE', { hidden: false });
-        await tx.execute(releasePublication(id));
+        // PT-10 FR-6: an open rights case still holds its board; resolving the case lets the page go.
+        const rights = await one<{ held: boolean }>(
+          tx,
+          sql`SELECT p.item_kind::text = 'board'
+                     AND ${rightsHoldStandsSql('board', sql`p.item_id`)} AS held
+                FROM publications p WHERE p.id = ${id}`,
+        );
+        const rightsHeld = rights?.held === true;
+        if (!rightsHeld) await tx.execute(releasePublication(id));
         await this.clearAutoHide(tx, type, id);
         change = {
           subjectUserId: p.subject,
           before: { held: true },
-          after: { held: false },
+          after: { held: rightsHeld, ...(rightsHeld ? { status: 'held_for_review' } : {}) },
           notice: null,
         };
         break;

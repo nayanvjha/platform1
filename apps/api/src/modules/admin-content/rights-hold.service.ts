@@ -1,14 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { RemovalHold, RemovalHoldList } from '@tatva/contracts';
 import {
-  ntf33RightsDedupeKey,
   ntf33RightsHeld,
-  ntf33RightsHoldEnded,
+  ntf66RightsHoldEnded,
+  rightsHoldDedupeKey,
   type RightsContent,
 } from '@tatva/core';
 import { type DbHandle, reopenPortfolioProject, withholdPortfolioImage } from '@tatva/db';
 import type { RemovalSnapshot } from '@tatva/storage';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { StaffActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
 import { runnerOf, type Tx } from '../../common/database/transaction';
@@ -156,6 +156,9 @@ export class RightsHoldService {
       status: string;
     }[];
     if (!file) throw new ApiError('NOT_FOUND');
+    // A private file (a message, papers for a check) is shown to nobody else, and a hold would not
+    // change it: never tell its owner that it is hidden.
+    if (file.status === 'not_applicable') throw new ApiError('INVALID_STATE');
     if (file.status === 'approved' || file.status === 'pending') {
       await tx.execute(
         sql`UPDATE files SET moderation_status = 'flagged' WHERE id = ${req.target_id}`,
@@ -173,8 +176,10 @@ export class RightsHoldService {
 
   /**
    * The case was resolved without a removal: the content returns to what it was, unless a report, a
-   * staff hide or another removal keeps it down. Call it once the case is `resolved`, so this hold no
-   * longer counts. Does nothing for a case that held nothing.
+   * staff hide or another removal keeps it down. A project or a board: call it once the case is
+   * `resolved`, so this hold no longer counts. A file: call it before the library's own step, which
+   * publishes a library photo again only when its file is approved. Does nothing for a case that held
+   * nothing.
    */
   async release(tx: Tx, req: HeldCase): Promise<Record<string, unknown> | null> {
     if (!req.rights_held_at) return null;
@@ -209,7 +214,18 @@ export class RightsHoldService {
            AND NOT EXISTS (SELECT 1 FROM board_shares n
                             WHERE n.board_id = s.board_id AND n.revoked_at IS NULL
                               AND n.conversation_id = s.conversation_id)`);
-      await releasePublications(tx, req.rights_hold_snapshot?.publications ?? []);
+      // The pages the hold took down, and one a report had held that staff restored meanwhile.
+      const pages = (await tx.execute(sql`
+        SELECT p.id FROM publications p
+         WHERE p.item_kind::text = 'board' AND p.item_id = ${req.target_id}
+           AND (p.id::text IN (SELECT jsonb_array_elements_text(rights_hold_snapshot->'publications')
+                                 FROM removal_requests WHERE id = ${req.id})
+             OR ${this.restoredSinceHold(req.id, 'publication', sql`p.id`)})
+         ORDER BY p.id`)) as unknown as { id: string }[];
+      await releasePublications(
+        tx,
+        pages.map((p) => p.id),
+      );
       return true;
     }
     if (req.target_kind === 'portfolio_project') {
@@ -219,8 +235,18 @@ export class RightsHoldService {
       await this.reopen(tx, req.target_id);
       return this.projectIsPublic(tx, req.target_id);
     }
+    // Lock order (D-TC-53): the library asset, then the projects, then the file.
+    await tx.execute(sql`SELECT 1 FROM library_assets WHERE file_id = ${req.target_id} FOR UPDATE`);
     await this.lockProjectsOf(tx, req.target_id);
-    const was = req.rights_hold_snapshot?.files?.[req.target_id];
+    let was = req.rights_hold_snapshot?.files?.[req.target_id];
+    if (was === 'flagged' || was === 'removed') {
+      // Already down when the hold began. If staff restored it meanwhile, only the hold kept it.
+      const [restored] = (await tx.execute(sql`
+        SELECT 1 FROM portfolio_images pi
+         WHERE pi.file_id = ${req.target_id}
+           AND ${this.restoredSinceHold(req.id, 'portfolio_image', sql`pi.id`)}`)) as unknown as unknown[];
+      if (restored) was = 'approved';
+    }
     const images = await this.imagesOf(tx, req.target_id);
     if (was === 'approved' || was === 'pending') {
       // Still held when a report holds one of its photos; staff decide that on the report.
@@ -244,6 +270,14 @@ export class RightsHoldService {
       if (await this.projectIsPublic(tx, image.project_id)) return true;
     }
     return images.length === 0;
+  }
+
+  /** Staff restored this target after the hold of this case began. */
+  private restoredSinceHold(caseId: string, type: 'portfolio_image' | 'publication', id: SQL): SQL {
+    return sql`EXISTS (
+      SELECT 1 FROM moderation_actions back
+       WHERE back.target_type::text = ${type} AND back.target_id = ${id} AND back.action = 'restore'
+         AND back.created_at >= (SELECT rights_held_at FROM removal_requests WHERE id = ${caseId}))`;
   }
 
   /** The shared release rule, unless staff hid the project or removed it for another reason. */
@@ -311,9 +345,9 @@ export class RightsHoldService {
       copy:
         step === 'held'
           ? ntf33RightsHeld(content, row.title, row.answered)
-          : ntf33RightsHoldEnded(content, row.title, step === 'back'),
+          : ntf66RightsHoldEnded(content, row.title, step === 'back'),
       entity: { type: 'removal_request', id: req.id },
-      dedupeKey: ntf33RightsDedupeKey(req.id, step === 'held' ? 'held' : 'ended'),
+      dedupeKey: rightsHoldDedupeKey(req.id, step === 'held' ? 'held' : 'ended'),
     });
   }
 }
