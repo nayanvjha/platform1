@@ -10,6 +10,7 @@ import { carryWords, scopeFrom, scopeOfPath, searchHref } from '@/lib/search-sco
 import { siteFeaturesFrom } from '@/lib/site-features';
 import { BoardsSearch } from './BoardsSearch';
 import { ScopeLinks } from './ScopeLinks';
+import { SearchCards } from './SearchCards';
 import { SearchLink } from './SearchLink';
 import { groupedSuggestions, SiteSearchBox } from './SiteSearchBox';
 
@@ -147,6 +148,49 @@ describe('the search page', () => {
     h.post.mockClear();
     await page({ q: 'teak', scope: 'professionals' });
     expect(h.post.mock.calls.map((c) => c[0])).toEqual(['/professionals/search']);
+  });
+
+  it('a design shows its picture, and says when it is a sample', async () => {
+    const design = (n: number, seed: boolean) => ({
+      id: id(n),
+      title: `Teak kitchen ${n}`,
+      category: { slug: 'modular-kitchens', name: 'Modular kitchens' },
+      is_seed: seed,
+      idea: {
+        id: id(n + 100),
+        is_sample: false,
+        image: {
+          display: `/big-${n}.jpg`,
+          w400: n === 1 ? '/small-1.jpg' : null,
+          alt: `Room ${n}`,
+        },
+      },
+    });
+    h.post.mockResolvedValue({
+      ...nothing(),
+      data: { ...nothing().data, data: [design(1, true), design(2, false)] },
+    });
+    const html = await page({ q: 'teak', scope: 'ideas' });
+    expect(html).toContain('src="/small-1.jpg" alt="Room 1"');
+    expect(html).toContain('src="/big-2.jpg" alt="Room 2"');
+    expect(html).toContain(`href="/ideas/${id(101)}"`);
+    expect(html.split(C.sample)).toHaveLength(2);
+  });
+
+  it('a product keeps its photo credit, and one without a photo says so', () => {
+    const hit = { id: id(1), title: 'Oak chair', meta: 'Maker', href: '/products/1' };
+    draw(
+      <SearchCards
+        hits={[
+          { ...hit, picture: { src: '/chair.jpg', alt: 'Chair', credit: 'Photo: Maker' } },
+          { ...hit, id: id(2), picture: null },
+        ]}
+      />,
+    );
+    const [first, second] = [...host.querySelectorAll('li')];
+    expect(first!.textContent).toContain('Photo: Maker');
+    expect(second!.querySelector('img')).toBeNull();
+    expect(second!.textContent).toContain(C.noPicture);
   });
 
   it('offers popular rooms and styles where they find something, not among professionals', async () => {

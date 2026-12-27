@@ -26,6 +26,10 @@ export interface SearchHit {
   title: string;
   meta: string;
   href: string;
+  /** Null when it has no picture yet; `credit` is the line its permission asks for. */
+  picture?: { src: string; alt: string; credit: string | null } | null;
+  /** A labelled staging sample, said on the card as it is in Ideas. */
+  sample?: boolean;
 }
 export interface SearchGroup {
   kind: 'designs' | 'products' | 'professionals';
@@ -105,6 +109,12 @@ export async function siteSearch(
         title: d.title,
         meta: d.category.name,
         href: `/ideas/${d.idea.id}`,
+        picture: {
+          src: d.idea.image.w400 ?? d.idea.image.display,
+          alt: d.idea.image.alt,
+          credit: null,
+        },
+        sample: d.is_seed || d.idea.is_sample,
       })),
       seeAll: null,
     });
@@ -117,6 +127,9 @@ export async function siteSearch(
         title: p.name,
         meta: p.brand,
         href: itemPath(p.id),
+        picture: p.cover
+          ? { src: p.cover.image.url, alt: p.cover.image.alt, credit: p.cover.credit }
+          : null,
       })),
       seeAll: `/products/search?q=${encodeURIComponent(q)}`,
     });

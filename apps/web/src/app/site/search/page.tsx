@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { BOARDS_FIELD, BoardsSearch } from '@/components/site/BoardsSearch';
 import { DescribeSearch } from '@/components/site/DescribeSearch';
 import { ScopeLinks } from '@/components/site/ScopeLinks';
+import { SearchCards } from '@/components/site/SearchCards';
 import scopeStyles from '@/components/site/search-scope.module.css';
 import { SiteSearchBox } from '@/components/site/SiteSearchBox';
 import { SiteSection } from '@/components/site/SiteSection';
@@ -149,16 +150,20 @@ export default async function SearchPage({
                 <h3 id={`g-${g.kind}`} className="t-title-2">
                   {C.groups[g.kind]}
                 </h3>
-                <ul className={styles.results}>
-                  {g.hits.map((h) => (
-                    <li key={h.id}>
-                      <Link href={h.href} className={styles.textLink} prefetch={false}>
-                        {h.title}
-                      </Link>{' '}
-                      <span className={styles.muted}>{h.meta}</span>
-                    </li>
-                  ))}
-                </ul>
+                {g.kind === 'professionals' ? (
+                  <ul className={styles.results}>
+                    {g.hits.map((h) => (
+                      <li key={h.id}>
+                        <Link href={h.href} className={styles.textLink} prefetch={false}>
+                          {h.title}
+                        </Link>{' '}
+                        <span className={styles.muted}>{h.meta}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <SearchCards hits={g.hits} />
+                )}
                 {g.seeAll ? (
                   <Link href={g.seeAll} className={styles.textLink} prefetch={false}>
                     {C.seeAll}
