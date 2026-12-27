@@ -309,6 +309,15 @@ function communityListFor(code: string | null): string | null {
   return code === 'NTF-44' ? '/community?segment=following' : null;
 }
 
+/**
+ * INT-08 (PT-F41): a notice about a quote opens the quote. The stored link stays on the Job, which
+ * every installed app can open. NTF-73 (accepted) and NTF-75 (cancelled) are about the Job itself.
+ */
+function quoteFor(code: string | null, link: string | null): string | null {
+  if (!code || !['NTF-26', 'NTF-71', 'NTF-72', 'NTF-74', 'NTF-76'].includes(code)) return null;
+  return link && /^\/record\/[0-9a-f-]{36}$/i.test(link) ? `${link}/estimate/latest` : null;
+}
+
 export function planTap(
   data: unknown,
   ctx: {
@@ -319,7 +328,11 @@ export function planTap(
   },
 ): TapPlan {
   const p = readPushData(data);
-  const path = communityListFor(p.code) ?? phonePathForLink(p.link) ?? '/notifications';
+  const path =
+    communityListFor(p.code) ??
+    quoteFor(p.code, p.link) ??
+    phonePathForLink(p.link) ??
+    '/notifications';
   if (p.code === 'NTF-70') return { kind: 'update', notificationId: p.notificationId };
   if (!ctx.signedIn) return { kind: 'sign_in', returnTo: path };
   // Pending consent and deletion pending: the app's own gates decide (DL-8).
