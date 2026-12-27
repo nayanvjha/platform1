@@ -82,7 +82,11 @@ export function MoodboardListScreen({
   );
 
   if (!featureOn(features, 'mvx_moodboard_entry') || !featureOn(features, 'canvas_phone'))
-    return <ErrorState title={MOODBOARD.off} message={MOODBOARD.offBody} />;
+    return (
+      <PushedScreen title={MOODBOARD.title}>
+        <ErrorState title={MOODBOARD.off} message={MOODBOARD.offBody} />
+      </PushedScreen>
+    );
 
   const filters: { id: MoodboardFilter; label: string }[] = [
     { id: 'all', label: MOODBOARD.filterAll },

@@ -576,13 +576,20 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
   });
 
   await part('No connection, and a project that is not theirs (UX-03)', async () => {
-    await see(`/projects/${home!.id}`, '96-project-online');
-    await page.context().setOffline(true);
-    try {
-      await expect(page.getByText(/^You are offline/).first()).toBeVisible();
-      await shot(page, '96b-project-offline');
-    } finally {
-      await page.context().setOffline(false);
+    for (const [path, name] of [
+      [`/projects/${home!.id}`, 'project'],
+      ['/ideas', 'ideas'],
+      ['/professionals', 'directory'],
+      ['/studio/plan', 'plan-studio'],
+    ] as const) {
+      await see(path, `96-${name}-online`);
+      await page.context().setOffline(true);
+      try {
+        await expect.soft(page.getByText(/^You are offline/).first()).toBeVisible();
+        await shot(page, `96b-${name}-offline`);
+      } finally {
+        await page.context().setOffline(false);
+      }
     }
     await see(`/projects/${randomUUID()}`, '96c-project-denied');
   });

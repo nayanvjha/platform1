@@ -38,7 +38,12 @@ export function ProjectOverview({ id }: { id: string }) {
     );
   if (state.kind === 'gone')
     return (
-      <EmptyState icon="project" title="This project is not available" headingLevel={1}>
+      <EmptyState
+        icon="project"
+        title="This project is not available"
+        headingLevel={1}
+        action={<Link href="/projects">All projects</Link>}
+      >
         It may have been deleted, or you may no longer have access.
       </EmptyState>
     );
