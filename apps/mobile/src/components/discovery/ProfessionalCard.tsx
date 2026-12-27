@@ -1,8 +1,13 @@
-import type { DirectoryCard, ProfessionalCard as Card } from '@tatva/contracts';
+import {
+  REVIEW_RATING_MIN_COUNT,
+  type DirectoryCard,
+  type ProfessionalCard as Card,
+} from '@tatva/contracts';
 import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useFailedPhoto } from '@/lib/failed-photo';
 import { inr } from '@/lib/project-record';
+import { REVIEW_COPY } from '@/lib/reviews';
 import { color, radius, size, space } from '@/theme';
 import { Avatar, SampleTag, VerifiedBadge } from '../Display';
 import { Bone } from '../pro/parts';
@@ -59,9 +64,12 @@ export function ProfessionalCard({
       >
     >;
   const rating =
-    extra.rating_avg != null && extra.review_count
-      ? `Rated ${extra.rating_avg.toFixed(1)} from ${extra.review_count} ${extra.review_count === 1 ? 'review' : 'reviews'}`
-      : null;
+    // HZ-05 FR-6: a null count means reviews are off, so the card says nothing about them.
+    extra.review_count == null
+      ? null
+      : extra.rating_avg != null && extra.review_count >= REVIEW_RATING_MIN_COUNT
+        ? REVIEW_COPY.ratingLine(extra.rating_avg, extra.review_count)
+        : REVIEW_COPY.newOnTatva;
   const why = extra.why?.length ? extra.why.join(', ') : null;
   const price =
     extra.price_from_paise != null

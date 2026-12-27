@@ -3,6 +3,7 @@ import {
   DIRECTORY_LANGUAGE_LABEL,
   DirectoryPincode,
   ProBudgetBand,
+  REVIEW_RATING_MIN_COUNT,
   WorkLanguage,
   type DirectoryCard,
   type DirectoryFilterKey,
@@ -145,12 +146,16 @@ export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
   pincode: 'pincode',
 };
 
-/** "Rated 4.3 from 4 reviews"; nothing while reviews are off or there are none. */
+/**
+ * HZ-05 FR-6: "4.6 (12 reviews)" from 3 reviews, "New on Tatva" below that; nothing while reviews
+ * are off (the count is then null) or on an answer that carries no count.
+ */
 export function ratingLine(
   c: Partial<Pick<DirectoryCard, 'rating_avg' | 'review_count'>>,
 ): string | null {
-  if (c.rating_avg == null || !c.review_count) return null;
-  return `Rated ${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`;
+  if (c.review_count == null) return null;
+  if (c.rating_avg == null || c.review_count < REVIEW_RATING_MIN_COUNT) return 'New on Tatva';
+  return `${c.rating_avg.toFixed(1)} (${c.review_count} reviews)`;
 }
 
 export const BUDGET_OPTIONS = Object.entries(DIRECTORY_BUDGET_LABEL) as [ProBudgetBand, string][];

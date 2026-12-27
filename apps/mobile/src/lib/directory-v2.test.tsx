@@ -234,6 +234,21 @@ describe('directory v2 screens', () => {
     expect(screen.getAllByText('COA checked')).toHaveLength(1);
   });
 
+  it('a card says "New on Tatva" below 3 reviews and "4.6 (12 reviews)" from 3 (HZ-05 FR-6)', () => {
+    const shown = (rating_avg: number | null, review_count: number | null) =>
+      render(<ProfessionalCard card={{ ...card(), rating_avg, review_count } as never} />);
+    const few = shown(null, 2);
+    expect(screen.getByText('New on Tatva')).toBeTruthy();
+    few.unmount();
+    const many = shown(4.6, 12);
+    expect(screen.getByText('4.6 (12 reviews)')).toBeTruthy();
+    expect(screen.queryByText('New on Tatva')).toBeNull();
+    many.unmount();
+    // Reviews are off: no count, so nothing about them.
+    shown(null, null);
+    expect(screen.queryByText(/New on Tatva|reviews/)).toBeNull();
+  });
+
   it('the filter sheet offers budget, language, replies and pincode while the switch is on', async () => {
     const onChange = jest.fn<void, [Filters]>();
     render(
