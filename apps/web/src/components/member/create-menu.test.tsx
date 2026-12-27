@@ -97,7 +97,7 @@ it('offers to start one when there is none', async () => {
   projects = [];
   await open();
   pick('Start a project');
-  expect(io.push).toHaveBeenCalledWith('/projects');
+  expect(io.push).toHaveBeenCalledWith('/projects?new=1');
 });
 
 it('does not say there is none when the projects could not be read', async () => {

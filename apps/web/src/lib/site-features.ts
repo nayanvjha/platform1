@@ -62,6 +62,10 @@ export interface SiteFeatures {
   projectContext?: true;
   /** MB-01: "Moodboards" with its start sheet (`mvx_moodboard_entry` and `canvas_web`, in the member shell). Present only while on. */
   moodboards?: true;
+  /** UX-04: one next step on the member's Home (`mvx_home_next_step`, with the project spine, in the member shell). Present only while on. */
+  homeNext?: true;
+  /** UX-04 FR-4: "Describe the room you want" on Home (the guided designer must open too). Present only while on. */
+  describeRoom?: true;
   /** PT-04 FR-8: "Save to a board" on the web idea page (`mvx_save_v2`, with web sign-in). Present only while on. */
   saveV2?: true;
   /** PT-04: the web save files into the room's section (`smc_board_sections` too). */
@@ -174,6 +178,15 @@ export function siteFeaturesFrom(
     flags?.flags.mvx_moodboard_entry?.state === 'on' &&
     flags.flags.canvas_web?.state === 'on'
       ? { moodboards: true as const }
+      : {}),
+    ...(memberShell && flags?.flags.mvx_home_next_step?.state === 'on'
+      ? {
+          ...(flags.flags.project_spine?.state === 'on' ? { homeNext: true as const } : {}),
+          ...(flags.flags.ai_workspace?.state === 'on' &&
+          flags.flags.mvx_ai_designer_entry?.state === 'on'
+            ? { describeRoom: true as const }
+            : {}),
+        }
       : {}),
     ...(memberShell && flags?.flags.mvx_project_context?.state === 'on'
       ? { projectContext: true as const }

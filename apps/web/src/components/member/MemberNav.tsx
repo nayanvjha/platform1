@@ -68,7 +68,13 @@ function CreateMenu({
           webEvent('site_nav_clicked', { item: 'create', placement });
           // The next time the menu opens, another project may be the latest.
           asked.current = false;
-          router.push(i.key === 'continue' && mine ? mine.href : i.href);
+          router.push(
+            i.key !== 'continue' || mine === undefined
+              ? i.href
+              : mine
+                ? mine.href
+                : '/projects?new=1',
+          );
         },
       }))}
     />

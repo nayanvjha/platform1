@@ -11,6 +11,7 @@ import { signInFor } from '@/lib/member-shell';
 import { activityLabel, ROLE_LABEL } from '@/lib/project-spine';
 import { ProjectCover } from './ProjectCover';
 import { ProjectSkeleton } from './ProjectSkeleton';
+import { StartProject } from './StartProject';
 import styles from './projects.module.css';
 
 type State = { kind: 'loading' } | { kind: 'ready'; data: SpineProject[] } | { kind: 'failed' };
@@ -74,6 +75,9 @@ export function SpineProjects({
       <h1 id="projects-title" ref={title} tabIndex={-1} className="t-title-1">
         Projects
       </h1>
+      <p className={styles.nextActions}>
+        <StartProject fromAddress />
+      </p>
       {state.kind === 'loading' ? <ProjectSkeleton label="Loading your projects" /> : null}
       {state.kind === 'failed' ? <ErrorPanel onRetry={again} /> : null}
       {notice ? <p role="alert">{notice}</p> : null}

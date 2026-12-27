@@ -177,11 +177,12 @@ function ChooseSheet({
   );
 }
 
-function NewProject({
+/** The one form that makes a project; `onBack` only where there is a list to go back to. */
+export function NewProject({
   onBack,
   onMade,
 }: {
-  onBack: () => void;
+  onBack?: () => void;
   onMade: (project: { id: string; name: string }) => void;
 }) {
   const [name, setName] = useState('');
@@ -222,9 +223,11 @@ function NewProject({
       <button type="submit" className={buttonClass('primary')} disabled={busy}>
         {busy ? C.creating : C.create}
       </button>
-      <button type="button" className={buttonClass('tertiary')} disabled={busy} onClick={onBack}>
-        {C.back}
-      </button>
+      {onBack ? (
+        <button type="button" className={buttonClass('tertiary')} disabled={busy} onClick={onBack}>
+          {C.back}
+        </button>
+      ) : null}
     </form>
   );
 }

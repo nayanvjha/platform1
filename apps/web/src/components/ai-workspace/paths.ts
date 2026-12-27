@@ -21,6 +21,8 @@ export const LOOKS_PATH = '/studio/ai/looks';
 /** AI-10: the allowance and recent runs (`mvx_ai_allowance`). */
 export const USAGE_PATH = '/studio/ai/usage';
 export const DESIGNER_RESUME_PATH = `${DESIGNER_PATH}?resume=1`;
+/** With the sentence typed on Home, which waits in the tab (`brief-handover.ts`). */
+export const DESIGNER_BRIEF_PATH = `${DESIGNER_PATH}?brief=1`;
 /** Where the browser remembers the design and step to resume (24 hours, ids only, no words). */
 export const DESIGNER_DRAFT_KEY = 'tatva:designer-draft';
 /** Where a guest's settings and chosen sample wait while they sign in (session storage only). */
