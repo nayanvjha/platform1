@@ -61,6 +61,7 @@ test.afterAll(async () => {
 
 test('a homeowner walks the website signed in', async ({ page }) => {
   test.setTimeout(240_000);
+  page.setDefaultTimeout(10_000);
   await signInBrowser(page, PHONES.accessibilityOther, 'Bina Walk');
   const project = await must<{ id: string }>(page, 201, 'POST', '/home-projects', {
     name: 'Walk flat',
@@ -93,11 +94,22 @@ test('a homeowner walks the website signed in', async ({ page }) => {
   });
   const see = async (path: string, name: string) => {
     await page.goto(`${WEB}${path}`);
-    await page.waitForLoadState('networkidle');
+    // Only so the picture is of a settled page; what must be there is checked by name.
+    await page.waitForLoadState('networkidle').catch(() => undefined);
     await shot(page, name);
   };
+  /** A failed part fails the test, and the parts after it still run. */
+  const part = (name: string, body: () => Promise<void>) =>
+    test.step(name, async () => {
+      const failed = await body().then(
+        () => null,
+        (e: unknown) => String(e),
+      );
+      if (failed) await shot(page, `failed-${name.replace(/\W+/g, '-')}`);
+      expect.soft(failed, name).toBeNull();
+    });
 
-  await test.step('Home and Create', async () => {
+  await part('Home and Create', async () => {
     await see('/home', '01-home');
     await expect.soft(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Create' }).first().click();
@@ -106,7 +118,7 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await page.keyboard.press('Escape');
   });
 
-  await test.step('Account', async () => {
+  await part('Account', async () => {
     await see('/account', '03-account');
     for (const name of [
       'Change my interests and goals',
@@ -124,7 +136,7 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await see('/studio/ai/usage', '07-usage');
   });
 
-  await test.step('Projects', async () => {
+  await part('Projects', async () => {
     await see('/projects', '08-projects');
     await see(`/projects/${project.id}`, '09-project');
     await expect.soft(page.getByText('Walk flat').first()).toBeVisible();
@@ -132,7 +144,7 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await expect.soft(page.getByText('Try a sample plan').first()).toBeVisible();
   });
 
-  await test.step('Moodboards', async () => {
+  await part('Moodboards', async () => {
     await see('/canvas', '11-moodboards');
     await expect.soft(page.getByText('Walk moodboard').first()).toBeVisible();
     await see('/canvas/templates', '12-templates');
@@ -150,7 +162,7 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await shot(page, '15-notes');
   });
 
-  await test.step('Ideas, Library, Inbox', async () => {
+  await part('Ideas, Library, Inbox', async () => {
     for (const [path, name] of [
       ['/ideas', '16-ideas'],
       ['/library', '17-library'],

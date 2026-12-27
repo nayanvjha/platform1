@@ -163,7 +163,7 @@ test.describe.serial('share link', () => {
     await expect(visitor.getByText('On Picture')).toBeVisible();
     await visitor.close();
 
-    // The owner's own read has the comment, on that picture and from that person.
+    // The owner's own read has the comment, on that picture and from that person (first name only).
     const read = await must<{
       data: {
         element_id: string | null;
@@ -173,7 +173,7 @@ test.describe.serial('share link', () => {
     expect(read.data).toHaveLength(1);
     expect(read.data[0]).toMatchObject({
       element_id: own.item,
-      comments: [{ author_name: 'Meera Visitor', body: 'A warmer lamp here' }],
+      comments: [{ author_name: 'Meera', body: 'A warmer lamp here' }],
     });
   });
 
