@@ -198,6 +198,67 @@ test('a homeowner walks the website signed in', async ({ page }) => {
       // Registration was not started: no page may be a dead end.
       await expect.soft(page.getByText(/could not load|couldn.t load/i), path).toHaveCount(0);
     }
+  });
+
+  await part('An architect registers', async () => {
+    const save = () => page.getByRole('button', { name: 'Save and continue' }).click();
+    const step = (n: number) =>
+      expect(page.getByText(new RegExp(`^Step ${n} of 6`)).first()).toBeVisible();
+    await see('/professionals/register', '50-step-1');
+    await page.getByRole('radio', { name: 'Architect' }).check();
+    await save();
+    await expect
+      .soft(page.getByText('Enter your Council of Architecture registration number to continue.'))
+      .toBeVisible();
+    await page.getByLabel('Council of Architecture').fill('CA/2019/12345');
+    await shot(page, '51-step-1-number');
+    await save();
+    await step(2);
+    await page.getByRole('checkbox').first().check();
+    await shot(page, '52-step-2');
+    await save();
+    await step(3);
+    await shot(page, '53-step-3');
+    await save();
+    await step(4);
+    await page.getByRole('checkbox', { name: /lakh/ }).first().check();
+    await page.getByRole('checkbox', { name: 'English' }).check();
+    await shot(page, '54-step-4');
+    await save();
+    // Styles are optional, and the test database has none.
+    await step(5);
+    await shot(page, '55-step-5');
+    await save();
+    await step(6);
+    await shot(page, '56-step-6');
+    for (const [path, name] of [
+      ['/home', '57-registered-home'],
+      ['/pro', '58-registered-leads'],
+      ['/professionals/checklist', '59-registered-checklist'],
+      ['/pro/quotes/details', '60-registered-business'],
+      ['/pro/quotes/rates', '61-registered-rates'],
+      ['/portfolio', '62-registered-portfolio'],
+      ['/account/portfolio-import', '63-registered-import'],
+    ] as const) {
+      await see(path, name);
+      await expect.soft(page.getByRole('heading').first(), path).toBeVisible();
+      await expect.soft(page.getByText('Register your work first'), path).toHaveCount(0);
+      await expect.soft(page.getByText(/could not load|couldn.t load/i), path).toHaveCount(0);
+    }
+  });
+
+  await part('Leads', async () => {
+    await page.goto(`${WEB}/home`);
+    const leads = page.getByRole('link', { name: 'Leads', exact: true });
+    await expect(leads).toHaveCount(1);
+    await leads.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible();
+    await expect(leads).toHaveAttribute('aria-current', 'page');
+    await shot(page, '64-leads');
+  });
+
+  await part('Back to the homeowner side', async () => {
+    await page.goto(`${WEB}/account`);
     await page.getByRole('button', { name: 'Switch to homeowner' }).click();
     await page.waitForURL('**/home');
     await expect(page.getByRole('heading', { name: 'Your day' })).toHaveCount(0);

@@ -246,6 +246,11 @@ describe('member shell navigation (UX-08)', () => {
     ]);
   });
 
+  it('professional: Leads opens the leads page once it is on (HZ-10)', () => {
+    const items = shellItems({ ...V3, proPipeline: true }, 'professional');
+    expect(items.find((i) => i.key === 'leads')?.href).toBe('/pro');
+  });
+
   it('leaves out a place that is switched off, never greyed', () => {
     expect(shellItems({ ...ALL_ON, ideas: false }, 'homeowner').map((i) => i.label)).toEqual([
       'Home',
