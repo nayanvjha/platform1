@@ -667,8 +667,9 @@ describe('RR-7 similar products', () => {
     await setting('features.flags', { overrides: {} });
     // Only this concept's suggestions, so the counts below are this test's own.
     await h.db.sql`DELETE FROM concept_shop_views WHERE output_id <> ${c.outputId}`;
-    const [{ n: shown }] = (await h.db.sql<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM concept_shop_views`) as [{ n: number }];
+    const [count] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM concept_shop_views`;
+    const shown = count!.n;
     expect(shown).toBeGreaterThan(1);
 
     const url = '/api/v1/admin/ai/match-reviews';

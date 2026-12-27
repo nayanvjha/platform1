@@ -38,13 +38,16 @@ export const COMPARE_COPY = {
   details: (name: string) => `Figures for ${name}`,
 } as const;
 
+/** The judged acceptance figures by name: quality, openings, style, reliability, time and cost. */
+const [QUALITY, OPENINGS, STYLE, RELIABLE, TIME, COST] = AI_JUDGED;
+
 const LABEL: Record<AiJudged, string> = {
-  'AI-Q1': 'Picture quality',
-  'AI-Q2': 'Windows and doors kept',
-  'AI-Q3': 'Style recognised',
-  'AI-Q6': 'Picture or a clear failure',
-  'AI-Q7': 'Time to the picture',
-  'AI-Q8': 'Cost of a picture',
+  [QUALITY]: 'Picture quality',
+  [OPENINGS]: 'Windows and doors kept',
+  [STYLE]: 'Style recognised',
+  [RELIABLE]: 'Picture or a clear failure',
+  [TIME]: 'Time to the picture',
+  [COST]: 'Cost of a picture',
 };
 
 /** PASS, FAIL or no verdict yet, always with an icon and words, never colour alone. */
@@ -80,37 +83,37 @@ interface Figure {
 export function figureOf(q: AiJudged, s: AdminEvalComparisonRow['stats']): Figure {
   const Q = AI_ACCEPTANCE;
   switch (q) {
-    case 'AI-Q1':
+    case QUALITY:
       return {
         value: `${s.median_rating === null ? 'No rating' : `Median ${s.median_rating} of 5`}, ${s.rated_one_by_two} rated 1 by two people`,
         target: `At least ${Q[q].median_rating_min}, none rated 1 by two people`,
         bar: s.median_rating === null ? null : s.median_rating / 5,
       };
-    case 'AI-Q2':
+    case OPENINGS:
       return {
         value: `${s.openings_moved} of ${s.outputs} flagged by a rater. Compared by code: ${s.openings_checked ?? 0} of ${s.outputs}`,
         target: 'None moved or removed',
         bar: s.outputs ? 1 - Math.min(1, s.openings_moved / s.outputs) : null,
       };
-    case 'AI-Q3':
+    case STYLE:
       return {
         value: percentText(s.style_identified_rate),
         target: `At least ${percentText(Q[q].style_identified_min)}`,
         bar: s.style_identified_rate,
       };
-    case 'AI-Q6':
+    case RELIABLE:
       return {
         value: `${percentText(s.reliability_rate)}, ${s.failed ?? 0} failed, ${s.silent_failures} without a reason`,
         target: `At least ${percentText(Q[q].reliability_min)}, none without a reason`,
         bar: s.reliability_rate,
       };
-    case 'AI-Q7':
+    case TIME:
       return {
         value: `Median ${msText(s.p50_ms)}, slowest 5% from ${msText(s.p95_ms)}`,
         target: `At most ${msText(Q[q].p50_ms_max)} and ${msText(Q[q].p95_ms_max)}`,
         bar: s.p95_ms === null ? null : Math.min(1, s.p95_ms / Q[q].p95_ms_max),
       };
-    case 'AI-Q8':
+    case COST:
       return {
         value: `${paiseText(s.mean_cost_paise)} on average`,
         target: `At most ${paiseText(Q[q].mean_cost_paise_max)}, an estimate until it is decided`,
@@ -188,7 +191,7 @@ function Round({ round }: { round: AdminEvalRound }) {
                     </td>
                     <td>{c.stats.median_rating ?? COMPARE_COPY.noData}</td>
                     <td>
-                      {c.stats.min_raters ?? 0} of {AI_ACCEPTANCE['AI-Q1'].raters_per_image}
+                      {c.stats.min_raters ?? 0} of {AI_ACCEPTANCE[QUALITY].raters_per_image}
                     </td>
                     <td>{msText(c.stats.p50_ms)}</td>
                     <td>{paiseText(c.stats.mean_cost_paise)}</td>

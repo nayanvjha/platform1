@@ -17,7 +17,6 @@ import {
   type AdminEvalNextImage,
   type AdminEvalRound,
   type EvalStyleChoice,
-  type StyleSlug,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import type { Storage } from '@tatva/storage';
@@ -63,7 +62,7 @@ export function styleChoices(
   ).slice(0, AI_ACCEPTANCE['AI-Q3'].choices - 1);
   const asked = STYLE_SPECS.find((s) => s.slug === style)!;
   return byHash([asked, ...others], (s) => order(staffId, picture.ref, s.slug)).map((s) => ({
-    slug: s.slug as StyleSlug,
+    slug: s.slug,
     name: s.display_name,
   }));
 }

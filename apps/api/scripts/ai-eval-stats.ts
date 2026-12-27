@@ -34,15 +34,14 @@ function arg(argv: readonly string[], name: string): string | undefined {
   return i >= 0 ? argv[i + 1] : argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
 }
 
-const isMain = process.argv[1]?.endsWith('ai-eval-stats.ts');
-if (isMain) {
-  const group = arg(process.argv, 'group');
+async function cli(argv: readonly string[]): Promise<number> {
+  const group = arg(argv, 'group');
   const url = process.env.DATABASE_URL;
   if (!group || !url) {
     process.stderr.write(
       'usage: DATABASE_URL=... ai-eval-stats.ts --group <round> [--out stats.json]\n',
     );
-    process.exit(2);
+    return 2;
   }
   const { createDb } = await import('@tatva/db');
   const db = createDb({ url, max: 1, applicationName: 'tatva-ai-eval-stats' });
@@ -50,13 +49,26 @@ if (isMain) {
     const stats = await roundStats(db.sql as unknown as Sql, group);
     if (!stats) {
       process.stderr.write(`No stored runs in the round ${group}\n`);
-      process.exitCode = 1;
-    } else {
-      const out = resolve(arg(process.argv, 'out') ?? 'stats.json');
-      writeFileSync(out, `${JSON.stringify(stats, null, 2)}\n`);
-      process.stdout.write(`Wrote ${out} (${stats.candidates.length} candidates)\n`);
+      return 1;
     }
+    const out = resolve(arg(argv, 'out') ?? 'stats.json');
+    writeFileSync(out, `${JSON.stringify(stats, null, 2)}\n`);
+    process.stdout.write(`Wrote ${out} (${stats.candidates.length} candidates)\n`);
+    return 0;
   } finally {
     await db.close();
   }
+}
+
+const isMain = process.argv[1]?.endsWith('ai-eval-stats.ts');
+if (isMain) {
+  cli(process.argv).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (e: unknown) => {
+      process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+      process.exitCode = 1;
+    },
+  );
 }

@@ -2619,7 +2619,7 @@ export const conceptShopReviews = pgTable(
     outputId: uuid('output_id').notNull(),
     productId: uuid('product_id').notNull(),
     raterStaffId: uuid('rater_staff_id').notNull(),
-    similar: boolean('similar').notNull(),
+    isSimilar: boolean('is_similar').notNull(),
     createdAt: tstz('created_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.outputId, t.productId, t.raterStaffId] })],

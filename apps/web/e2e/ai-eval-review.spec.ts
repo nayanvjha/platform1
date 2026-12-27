@@ -112,4 +112,57 @@ test.describe('AI eval blind review (ARD 12)', () => {
     await page.goto(`${ADMIN}/ai/eval`);
     await expect(page.getByText("You don't have access to Tatva AI eval")).toBeVisible();
   });
+
+  test('AI-11: the comparison has no verdict below three raters, and a picture is rated by keyboard', async ({
+    page,
+    context,
+  }) => {
+    await signInStaff(context, 'ops');
+    await page.goto(`${ADMIN}/ai/eval`);
+    await page.getByRole('link', { name: 'Model comparison' }).click();
+    const table = page.getByRole('table', { name: 'Candidates of this round' });
+    await expect(table.getByText('Not enough ratings')).toBeVisible();
+    await expect(table.getByText(/PASS|FAIL/)).toHaveCount(0);
+
+    const bodies: unknown[] = [];
+    await page.route(`${BASE}/images/next`, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(
+          bodies.length
+            ? { state: 'done', rated: 1 }
+            : {
+                state: 'image',
+                image: {
+                  case_id: 'c-1',
+                  ref: 'opaque',
+                  url: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
+                  input_url: null,
+                  kind: 'redesign',
+                  styles: [
+                    { slug: 'rustic', name: 'Rustic' },
+                    { slug: 'japandi', name: 'Japandi' },
+                    { slug: 'industrial', name: 'Industrial' },
+                    { slug: 'art-deco', name: 'Art Deco' },
+                  ],
+                  left: 1,
+                  total: 1,
+                  expires_in_s: 300,
+                },
+              },
+        ),
+      }),
+    );
+    await page.route(`${BASE}/images/ratings`, (route) => {
+      bodies.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    });
+    await page.getByRole('link', { name: 'Rate pictures' }).click();
+    await expect(page.getByText('1 picture left for you')).toBeVisible();
+    await page.keyboard.press('4');
+    await page.getByRole('button', { name: 'Japandi' }).click();
+    await page.getByRole('button', { name: 'Save and next' }).click();
+    await expect(page.getByText('You have rated every picture of this round.')).toBeVisible();
+    expect(bodies).toEqual([{ ref: 'opaque', quality: 4, style: 'japandi', flags: [] }]);
+  });
 });

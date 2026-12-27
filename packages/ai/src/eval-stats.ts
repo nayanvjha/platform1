@@ -84,7 +84,10 @@ export function roundPictures(runs: readonly EvalRunRecord[]): EvalPicture[] {
           run_id: run.id,
           candidate,
           result,
-          style: result.style === undefined ? requestedStyle(result) : result.style,
+          style:
+            result.style === undefined
+              ? requestedStyle({ kind: result.kind, brief: result.brief })
+              : result.style,
         })),
       );
   });

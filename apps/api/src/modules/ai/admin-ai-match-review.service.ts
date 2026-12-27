@@ -95,12 +95,12 @@ export class AdminAiMatchReviewService {
                FILTER (WHERE x.output_id IS NOT NULL)::int AS reviewed,
              count(DISTINCT x.rater_staff_id)::int AS raters,
              count(x.rater_staff_id)::int AS n,
-             (count(*) FILTER (WHERE x.similar))::int AS yes
+             (count(*) FILTER (WHERE x.is_similar))::int AS yes
         FROM concept_shop_views v
         JOIN design_projects d ON d.id = v.project_id AND d.deleted_at IS NULL
         LEFT JOIN concept_shop_reviews x ON x.output_id = v.output_id AND x.product_id = v.product_id`;
     const byReason = await this.db.sql<{ reason: ConceptSimilarReason; n: number; yes: number }[]>`
-      SELECT reason, count(*)::int AS n, (count(*) FILTER (WHERE x.similar))::int AS yes
+      SELECT reason, count(*)::int AS n, (count(*) FILTER (WHERE x.is_similar))::int AS yes
         FROM concept_shop_reviews x
         JOIN concept_shop_views v ON v.output_id = x.output_id AND v.product_id = x.product_id
         JOIN design_projects d ON d.id = v.project_id AND d.deleted_at IS NULL
@@ -147,7 +147,7 @@ export class AdminAiMatchReviewService {
          WHERE v.output_id = ${body.output_id}::uuid AND v.product_id = ${body.product_id}::uuid`);
       if (!shown[0]) throw new ApiError('NOT_FOUND');
       const rows = await tx.execute(sql`
-        INSERT INTO concept_shop_reviews (output_id, product_id, rater_staff_id, similar)
+        INSERT INTO concept_shop_reviews (output_id, product_id, rater_staff_id, is_similar)
         VALUES (${body.output_id}::uuid, ${body.product_id}::uuid, ${staff.staffId}::uuid, ${body.similar})
         ON CONFLICT (output_id, product_id, rater_staff_id) DO NOTHING
         RETURNING output_id`);

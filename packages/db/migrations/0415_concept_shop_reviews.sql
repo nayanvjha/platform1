@@ -11,7 +11,7 @@ CREATE TABLE concept_shop_reviews (
   output_id      uuid        NOT NULL,
   product_id     uuid        NOT NULL,
   rater_staff_id uuid        NOT NULL REFERENCES staff(id),
-  similar        boolean     NOT NULL,
+  is_similar     boolean     NOT NULL,
   created_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (output_id, product_id, rater_staff_id),
   FOREIGN KEY (output_id, product_id)
