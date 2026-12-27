@@ -337,7 +337,7 @@ describe('shortlist', () => {
     // HZ-05 AC-3: no number from 2 reviews.
     expect(of(all, b.proId)).toMatchObject({ rating_avg: null, review_count: 2 });
     // The same photo as their card in the directory: here the cover of their public project.
-    expect(all.every((f) => f.photo === null || f.photo.display.length > 0)).toBe(true);
+    expect(all.every((f) => f.photo === null || f.photo.url.length > 0)).toBe(true);
     // A viewer reads it too; a stranger learns nothing.
     expect(await faces(viewer.token)).toHaveLength(all.length);
     expect(codeOf((await as(stranger.token).get(path).expect(404)).body)).toBe('PROJECT_NOT_FOUND');

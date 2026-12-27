@@ -16,7 +16,7 @@ import { groupedSuggestions } from './SiteSearchBox';
 /** PT-06 (`mvx_search_v2`): the website's one search page, with a scope. */
 
 const h = vi.hoisted(() => ({
-  features: {} as Record<string, boolean>,
+  features: Object.create(null) as Record<string, boolean>,
   member: false,
   path: '/',
   push: vi.fn<(href: string) => void>(),

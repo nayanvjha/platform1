@@ -210,13 +210,10 @@ describe('ShortlistScreen', () => {
 
   it('shows the photo and rating beside each name, and works without them (section 6)', async () => {
     const photo = {
-      display: 'https://img.test/asha/display',
-      thumb: 'https://img.test/asha/thumb',
-      w400: 'https://img.test/asha/w400',
-      w800: 'https://img.test/asha/w800',
+      file_id: P1,
+      url: 'https://img.test/asha/thumb',
       width: 800,
       height: 600,
-      placeholder_hash: null,
       alt: 'Work by Asha Rao',
     };
     const faces = {
@@ -241,7 +238,7 @@ describe('ShortlistScreen', () => {
     expect(screen.getByText('Architects, Ravi Kumar · New on Tatva')).toBeTruthy();
     expect(
       screen.UNSAFE_getAllByType(Image).map((i) => (i.props.source as { uri?: string }).uri),
-    ).toContain(photo.thumb);
+    ).toContain(photo.url);
     expect(screen.getByText('RK', { includeHiddenElements: true })).toBeTruthy();
     screen.unmount();
     ok = false;
