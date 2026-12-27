@@ -1701,6 +1701,9 @@ describe('PS-02: the scale of a traced plan', () => {
     await openEditor();
     await flush();
   };
+  beforeEach(() => {
+    mockCalls.length = 0;
+  });
   afterEach(() => resetFeatures());
 
   it('switch off: no scale panel, sizes as before', async () => {
@@ -1741,9 +1744,13 @@ describe('PS-02: the scale of a traced plan', () => {
     await press(screen.getByTestId('plan-scale-set'));
     expect(screen.queryByTestId('plan-scale')).toBeNull();
     expect(screen.getByText(PLAN_SCALE.done)).toBeTruthy();
+    // FR-3: the row stays, in the website's words.
+    expect(screen.getByText('Scale set from a length you typed')).toBeTruthy();
+    expect(screen.getByLabelText(PLAN_SCALE.a11ySet)).toBeTruthy();
 
     await press(screen.getByTestId('plan-edit-undo'));
     expect(screen.getByTestId('plan-scale')).toBeTruthy();
+    expect(screen.queryByTestId('plan-scale-set-row')).toBeNull();
     await press(screen.getByTestId('plan-edit-redo'));
     await press(screen.getByTestId('plan-edit-save'));
     await flush();
@@ -1752,6 +1759,54 @@ describe('PS-02: the scale of a traced plan', () => {
     // Measured inside the room: the drawn wall is longer by its two half joins.
     expect(Math.round(wallLengths(sent, TOP)!.inside_face)).toBe(3_000);
     expect(sent.walls.every((w) => w.length.source === 'calibrated')).toBe(true);
+  });
+
+  it('sets the scale between two corners, from the plan or the list, with no drag', async () => {
+    await open('on');
+    await press(screen.getByTestId('plan-scale-open'));
+    await press(screen.getByTestId('plan-scale-way-corners'));
+    expect(screen.getByText(PLAN_SCALE.pickRoom)).toBeTruthy();
+    await press(screen.getByTestId(/^plan-edit-pick-/));
+    expect(screen.getByText(PLAN_SCALE.pickCorners)).toBeTruthy();
+    // Each corner is on the plan, numbered, and in the list by its number and place.
+    const at = (down: 'top' | 'bottom', across: 'left' | 'right') => {
+      const name = new RegExp(`^Corner \\d, ${down} ${across}$`);
+      const row = screen.getAllByLabelText(name).map((e) => String(e.props.testID));
+      return row.find((id) => id.startsWith('plan-scale-corner-'))!;
+    };
+    const [from, to] = [at('top', 'left'), at('bottom', 'right')];
+    const n = (id: string) => Number(id.split('-').at(-1));
+    await press(screen.getByTestId(`plan-pin-${n(from) - 1}`));
+    expect(screen.getByTestId(from).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByText(PLAN_SCALE.pickSecond)).toBeTruthy();
+    // A tap that lands on a wall or the floor beside a corner loses nothing.
+    await press(screen.getByTestId(`plan-wall-${TOP}`));
+    await press(screen.getByTestId(to));
+    expect(screen.getByText(PLAN_SCALE.pickedCorners(n(from), n(to), '500'))).toBeTruthy();
+    expect(screen.queryByTestId('plan-handle-room')).toBeNull();
+
+    await press(screen.getByTestId('plan-scale-centre_line'));
+    await press(screen.getByTestId('plan-scale-unit-m'));
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('plan-scale-length'), '4');
+      await Promise.resolve();
+    });
+    expect(screen.getByText('You picked 500 px, you typed 4,000 mm.')).toBeTruthy();
+    await press(screen.getByTestId('plan-scale-set'));
+    expect(screen.getByTestId('plan-scale-set-row')).toBeTruthy();
+    expect(screen.queryByTestId(/^plan-pin-/)).toBeNull();
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    // 5,000 across the drawing is 4,000 in the room: every side is four fifths as long.
+    const sent = saved().scene as PlanScene;
+    expect(Math.round(wallLengths(sent, TOP)!.centre_line)).toBe(3_200);
+    expect(sent.levels[0]!.underlay!.calibrated).toBe(true);
+  });
+
+  it('a plan with no picture has no scale row', async () => {
+    await open('on', homePlan());
+    expect(screen.queryByTestId('plan-scale')).toBeNull();
+    expect(screen.queryByTestId('plan-scale-set-row')).toBeNull();
   });
 
   it('says what to do when the picture or the walls are missing', async () => {

@@ -115,6 +115,8 @@ export interface PlanPin {
 export interface PlanPinsView {
   pins: readonly PlanPin[];
   selectedId: string | null;
+  /** PS-02: more than one at once (the two ends of a measured length). */
+  selectedIds?: readonly string[];
   onSelect: (id: string) => void;
   onPlace?: (at: Point) => void;
 }
@@ -750,7 +752,8 @@ export function PlanView2D({
           {geo && pins
             ? pins.pins.map((pin) => {
                 const p = toScreen(pin.at);
-                const on = pin.id === pins.selectedId;
+                const on =
+                  pin.id === pins.selectedId || (pins.selectedIds?.includes(pin.id) ?? false);
                 return (
                   <Pressable
                     key={`pin-${pin.id}`}
