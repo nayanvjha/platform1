@@ -1,4 +1,5 @@
 import {
+  CONSULTATION_DAYS_AHEAD,
   CONSULTATION_MODE_LABELS,
   CONSULTATION_TIMELINE_LABELS,
   type ConsultationCreate,
@@ -27,7 +28,7 @@ export function windowsIssue(windows: ConsultationWindow[], today: string): stri
     const d = Date.parse(`${w.date}T00:00:00Z`);
     if (Number.isNaN(d)) return 'window_invalid';
     if (d < t) return 'window_in_the_past';
-    if (d - t > 90 * 86_400_000) return 'window_too_far';
+    if (d - t > CONSULTATION_DAYS_AHEAD * 86_400_000) return 'window_too_far';
     const key = `${w.date}:${w.part}`;
     if (seen.has(key)) return 'window_repeated';
     seen.add(key);

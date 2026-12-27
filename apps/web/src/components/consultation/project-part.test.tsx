@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { applyPlanCommands, createBlankPlan } from '@tatva/design';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,10 @@ import { ProjectPart } from './ProjectPart';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock('@/lib/member-api', () => ({ memberFetch: vi.fn() }));
 const fetcher = vi.mocked(memberFetch);
+
+const SCENE = applyPlanCommands(createBlankPlan('Our home'), [
+  { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4_000, h_mm: 3_600, name: 'Kitchen' },
+]);
 
 let host: HTMLDivElement;
 let root: Root;
@@ -66,6 +71,49 @@ afterEach(() => {
 });
 
 describe('the project part of the request', () => {
+  it('HZ-09 FR-3: shows a small picture beside each thing that can be shared', async () => {
+    answer('owner');
+    const base = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation((path, schema, init) => {
+      const ok = (data: unknown) => Promise.resolve({ ok: true, status: 200, data } as never);
+      if (path === '/boards?limit=50')
+        return ok({
+          data: [{ id: 'b1', cover: { url: '/board.webp' }, thumbs: [], cover_swatches: [] }],
+        });
+      if (path === '/plans/pl1/versions/2') return ok({ scene: SCENE });
+      if (path.includes('kind=redesign_version'))
+        return ok({
+          data: [
+            {
+              id: 'a1',
+              project_id: 'p1',
+              kind: 'redesign_version',
+              ref_id: 'v1',
+              file_id: 'f1',
+              title: 'Warm study',
+              available: true,
+            },
+          ],
+        });
+      return base(path, schema, init);
+    });
+    await show(true, true);
+    const picture = (kind: string) => host.querySelector(`[data-preview=${kind}]`)!;
+    expect(picture('board').querySelector('img')!.getAttribute('src')).toBe('/board.webp');
+    expect(picture('plan').querySelectorAll('polygon').length).toBeGreaterThan(0);
+    expect(picture('concept').querySelector('img')!.getAttribute('src')).toBe(
+      '/api/v1/home-projects/p1/assets/a1/image?variant=thumb',
+    );
+    for (const kind of ['board', 'plan', 'concept'])
+      expect(picture(kind).getAttribute('aria-hidden')).toBe('true');
+    // A picture that does not load goes; the tick stays.
+    act(() => {
+      picture('concept').querySelector('img')!.dispatchEvent(new Event('error'));
+    });
+    expect(picture('concept').querySelector('img')).toBeNull();
+    expect(box('Tatva AI concept: Warm study')).toBeTruthy();
+  });
+
   it('starts with nothing ticked and sends only what is ticked', async () => {
     answer('owner');
     await show(true, true);

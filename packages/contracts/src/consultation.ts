@@ -80,6 +80,39 @@ export type ConsultationPart = z.infer<typeof ConsultationPart>;
 export const ConsultationWindow = z.object({ date: z.iso.date(), part: ConsultationPart }).strict();
 export type ConsultationWindow = z.infer<typeof ConsultationWindow>;
 
+/** A time can be asked for from today up to this many days ahead. */
+export const CONSULTATION_DAYS_AHEAD = 90;
+const DAY_MS = 86_400_000;
+const dayAt = (date: string, add = 0) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + add * DAY_MS).toISOString().slice(0, 10);
+
+/** Whether a day (`YYYY-MM-DD`) can still be asked for, and is not too far ahead. */
+export const consultationDayOk = (date: string, today: string): boolean =>
+  date >= today && date <= dayAt(today, CONSULTATION_DAYS_AHEAD);
+
+export interface ConsultationDay {
+  key: 'today' | 'tomorrow' | 'weekend';
+  date: string;
+  label: string;
+}
+
+/**
+ * HZ-09 section 6: the quick days for a time window. "Weekend" is the first Saturday or Sunday after
+ * tomorrow, and names its day, so nobody has to guess which one was asked for. Any other day is typed.
+ */
+export function consultationDays(today: string): ConsultationDay[] {
+  let ahead = 2;
+  while (![0, 6].includes(new Date(`${dayAt(today, ahead)}T00:00:00Z`).getUTCDay())) ahead += 1;
+  const weekend = dayAt(today, ahead);
+  const words = new Date(`${weekend}T00:00:00Z`);
+  const name = words.getUTCDay() === 6 ? 'Saturday' : 'Sunday';
+  return [
+    { key: 'today', date: today, label: 'Today' },
+    { key: 'tomorrow', date: dayAt(today, 1), label: 'Tomorrow' },
+    { key: 'weekend', date: weekend, label: `Weekend, ${name} ${words.getUTCDate()}` },
+  ];
+}
+
 export const ConsultationCreate = z
   .object({
     professional_id: id,

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { consultationDays } from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memberFetch } from '@/lib/member-api';
 import { consultationApi } from './consultation-client';
-import { CONSULT_COPY } from './consultation-copy';
+import { CONSULT_COPY, todayInIndia } from './consultation-copy';
 import { ConsultationForm } from './ConsultationForm';
 
 /** HZ-09 FR-2 and FR-8 on the web: filled from the project, and nothing lost when signed out. */
@@ -202,5 +203,37 @@ describe('the consultation form', () => {
     await show(true);
     await submit();
     expect(host.querySelector('[role=alert]')?.textContent).toBe(CONSULT_COPY.offline);
+  });
+
+  it('offers Today, Tomorrow, Weekend and another date for a time (HZ-09 section 6)', async () => {
+    await show(true);
+    const press = (text: string) =>
+      act(async () => {
+        [...host.querySelectorAll('button')].find((b) => b.textContent === text)!.click();
+        await settle();
+      });
+    await press(CONSULT_COPY.addTime);
+    const days = consultationDays(todayInIndia());
+    expect(host.querySelector('input[type=date]')).toBeNull();
+    await press(days[2]!.label);
+    await press(CONSULT_COPY.addTime);
+    await press(days[1]!.label);
+    // The second time is changed to a date of the member's own.
+    const others = [...host.querySelectorAll('button')].filter(
+      (b) => b.textContent === CONSULT_COPY.anotherDay,
+    );
+    await act(async () => {
+      others[1]!.click();
+      await settle();
+    });
+    const later = new Date(Date.parse(`${todayInIndia()}T00:00:00Z`) + 30 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    await change(host.querySelector<HTMLInputElement>('input[type=date]')!, later);
+    await submit();
+    expect(create.mock.calls[0]![0].windows).toEqual([
+      { date: days[2]!.date, part: 'morning' },
+      { date: later, part: 'morning' },
+    ]);
   });
 });

@@ -23,7 +23,6 @@ import {
   consultationIssues,
   consultationOn,
   consultationProblem,
-  dayOptions,
   EMPTY_DRAFT,
   formPrefill,
   MODE_OPTIONS,
@@ -67,6 +66,7 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { PROFILE, repliesIn, firstName as firstOf } from '../discovery/copy';
 import { ENQUIRY } from './copy';
+import { DayChoice } from './DayChoice';
 import { ProjectShareBlock } from './EnquiryScreen';
 import { PhoneNumberNotice } from './PhoneNumberNotice';
 import { ProjectShareSheet, WillSeeBox } from './ProjectShareSheet';
@@ -206,7 +206,6 @@ export function ConsultationScreen({
 
   const name = p?.display_name ?? '';
   const replies = p ? repliesIn(p.first_reply_median_s) : null;
-  const days = dayOptions();
 
   const addWindow = () => {
     if (!day || !part || windows.length >= 3) return;
@@ -496,7 +495,7 @@ export function ConsultationScreen({
                 ))}
                 {windows.length < 3 ? (
                   <>
-                    <Select label={C.day} value={day} options={days} onChange={setDay} />
+                    <DayChoice key={windows.length} value={day} onChange={setDay} />
                     <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
                     <Button
                       label={C.addTime}
