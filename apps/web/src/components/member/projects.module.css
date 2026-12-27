@@ -159,6 +159,46 @@
   margin: 0;
 }
 
+/* Home's one sentence for Tatva AI: a readable line, not the page's width. */
+.describe {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--tv-layout-reading-max);
+}
+
+.railHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--tv-space-4) var(--tv-space-16);
+}
+
+/* One row of pictures that scrolls sideways; the focus ring keeps its room at the edges. */
+.rail {
+  display: flex;
+  gap: var(--tv-space-16);
+  margin: 0;
+  padding: var(--tv-space-4);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+}
+
+.rail li {
+  flex: 0 0 calc(var(--tv-space-48) * 4);
+  scroll-snap-align: start;
+}
+
+.railImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--tv-ratio-landscape);
+  object-fit: cover;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-bg-subtle);
+}
+
 .stages {
   display: grid;
   margin: 0;
