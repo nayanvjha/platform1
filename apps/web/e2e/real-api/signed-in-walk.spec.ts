@@ -585,7 +585,14 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
       await see(path, `96-${name}-online`);
       await page.context().setOffline(true);
       try {
-        await expect.soft(page.getByText(/^You are offline/).first()).toBeVisible();
+        // Plan Studio fills the screen over the site's strip, so its own bar says it. A trial press
+        // fails where something else lies on top; "visible" alone does not.
+        const said =
+          name === 'plan-studio'
+            ? page.getByTestId('studio-offline')
+            : page.getByText(/^You are offline/).first();
+        await expect.soft(said).toBeVisible();
+        await said.click({ trial: true });
         await shot(page, `96b-${name}-offline`);
       } finally {
         await page.context().setOffline(false);

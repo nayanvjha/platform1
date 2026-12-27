@@ -99,6 +99,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { OfflineChip } from './OfflineChip';
 import { createKeptView } from './canvas/kept-view';
 import { Canvas2D, type ChainInfo, type Tool } from './Canvas2D';
 import {
@@ -2928,6 +2929,7 @@ export function Editor({
             run({ type: 'set_name', name: e.target.value })
           }
         />
+        <OfflineChip />
         <span
           className={`${styles.badge} ${status === 'ai_generated' ? '' : styles.badgeOk}`}
           title="Status ladder: see the Status tab"

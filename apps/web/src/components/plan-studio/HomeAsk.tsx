@@ -3,6 +3,7 @@
 import type { PlanScene } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { OfflineChip } from './OfflineChip';
 import { PlanThumb } from './BriefWizard';
 import { download, safeFileName } from './format';
 import { loadRawPlan, type StoredPlanMeta } from './store';
@@ -139,6 +140,7 @@ export function HomeAsk({
     <>
       <header className={styles.topbar}>
         <span className={styles.brand}>{C['brand.name']}</span>
+        <OfflineChip />
       </header>
       <div className={styles.home}>
         <div className={styles.askInner}>
