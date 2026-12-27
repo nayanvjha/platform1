@@ -54,14 +54,16 @@ export class SearchParseService {
         SETTING.searchBudgetAmountBands.key,
         SETTING.searchBudgetAmountBands.schema,
       ),
-      this.taxonomy.ideaCities(),
+      body.scope === 'professionals'
+        ? this.taxonomy.workCities()
+        : this.taxonomy.ideaCities().then((c) => c.data),
     ]);
     const reading = readSentence(body.q, {
       dictionary,
       surface: body.surface,
       budgetWords: budgetWords ?? {},
-      // Empty while the city filter is off, so no chip is offered that the search would refuse.
-      cities: cities.data,
+      // Ideas: empty while the city filter is off, so no chip is offered that the search would refuse.
+      cities,
     });
     // Studio has no budget filter. Code turns an amount into a band, after Tatva AI has answered.
     const bands = body.surface === 'ideas' ? amountBands : undefined;

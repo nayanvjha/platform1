@@ -143,6 +143,16 @@ export class TaxonomyService {
     return { data: rows.map((r) => ({ ...r, name: cityName(r.slug) })) };
   }
 
+  /** PT-06: the cities a professional can work in, whether or not anyone there shows an Idea yet. */
+  async workCities(): Promise<{ slug: string; name: string }[]> {
+    const rows = await this.db.db
+      .selectDistinct({ slug: schema.localities.citySlug })
+      .from(schema.localities)
+      .where(eq(schema.localities.active, true))
+      .orderBy(asc(schema.localities.citySlug));
+    return rows.map((r) => ({ ...r, name: cityName(r.slug) }));
+  }
+
   /** Gurugram's areas; another city's only while the city filter is on (SMC-07), else none. */
   async activeLocalities(city = 'gurugram'): Promise<Locality[]> {
     // Refused, as before SMC-07, until the city filter is switched on.
