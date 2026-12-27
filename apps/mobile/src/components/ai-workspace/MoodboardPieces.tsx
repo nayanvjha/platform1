@@ -4,12 +4,7 @@
  * a maker is sent and nothing runs. A moodboard without products shows nothing here.
  */
 
-import {
-  REFERENCE_COPY as COPY,
-  moodboardPieces,
-  piecesIn,
-  withPieces,
-} from '@tatva/contracts';
+import { REFERENCE_COPY as COPY, moodboardPieces, piecesIn, withPieces } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { productsApi } from '@/lib/canvas/moodboard-products';
 import { WsButton, WsNote } from './ws-kit';

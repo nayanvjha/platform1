@@ -176,9 +176,7 @@ describe('AI-07 FR-3 the furniture on a moodboard, on the web', () => {
     data: { items: names.map((name) => ({ name, status: 'active' })) },
   });
   const draw = async (sentence: string, onUse = vi.fn()) => {
-    await show(
-      <MoodboardPieces documentId={ID(70)} sentence={sentence} online onUse={onUse} />,
-    );
+    await show(<MoodboardPieces documentId={ID(70)} sentence={sentence} online onUse={onUse} />);
     return onUse;
   };
   const press = (sel: string) =>

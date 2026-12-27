@@ -249,7 +249,10 @@ export function BeforeAfter({
           }
           testID="before-after-frame"
         >
-          <Zoomed style={zoomStyle && [StyleSheet.absoluteFill, zoomStyle]} testID="before-after-under">
+          <Zoomed
+            style={zoomStyle && [StyleSheet.absoluteFill, zoomStyle]}
+            testID="before-after-under"
+          >
             <Picture
               id={under.id}
               source={under.source}
@@ -265,7 +268,10 @@ export function BeforeAfter({
             importantForAccessibility={pos === 0 ? 'no-hide-descendants' : 'auto'}
           >
             <Animated.View style={[s.full, { width }, move.picture]}>
-              <Zoomed style={zoomStyle && [s.full, { width }, zoomStyle]} testID="before-after-over">
+              <Zoomed
+                style={zoomStyle && [s.full, { width }, zoomStyle]}
+                testID="before-after-over"
+              >
                 <Picture
                   id={over.id}
                   source={over.source}

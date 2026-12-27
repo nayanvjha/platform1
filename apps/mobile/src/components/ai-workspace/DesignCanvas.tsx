@@ -159,9 +159,7 @@ export function DesignCanvas({
     .runOnJS(true)
     .onStart((e) => held.start(zoom, { x: e.focalX, y: e.focalY }))
     .onUpdate((e) =>
-      setZoom(
-        pinchZoom(held.from, frame, held.at, { x: e.focalX, y: e.focalY }, e.scale),
-      ),
+      setZoom(pinchZoom(held.from, frame, held.at, { x: e.focalX, y: e.focalY }, e.scale)),
     );
   const compareZoomBy = (step: number) =>
     setZoom((z) => zoomAt(z, frame, { x: frame.w / 2, y: frame.h / 2 }, z.scale + step));
@@ -193,7 +191,11 @@ export function DesignCanvas({
               onSize: (w, h) => setFrame({ w, h }),
               actions: [
                 { name: 'zoom_in', label: t('ws.canvas.zoom_in'), run: () => compareZoomBy(0.5) },
-                { name: 'zoom_out', label: t('ws.canvas.zoom_out'), run: () => compareZoomBy(-0.5) },
+                {
+                  name: 'zoom_out',
+                  label: t('ws.canvas.zoom_out'),
+                  run: () => compareZoomBy(-0.5),
+                },
                 {
                   name: 'zoom_reset',
                   label: t('ws.canvas.zoom_reset'),

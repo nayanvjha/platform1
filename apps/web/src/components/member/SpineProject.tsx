@@ -343,11 +343,7 @@ export function SpineProject({
         </section>
 
         {aiRecords ? (
-          <FromTatvaAi
-            projectId={id}
-            toDesigner={tools.design}
-            guided={tools.designer === true}
-          />
+          <FromTatvaAi projectId={id} toDesigner={tools.design} guided={tools.designer === true} />
         ) : null}
         <BriefSection detail={detail} owner={owner} />
         {/* W1.10: each requirement with Met, Open or Conflict. */}

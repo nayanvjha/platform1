@@ -67,12 +67,12 @@ const PIECES_START = 'With ';
 /** The names of the listed products still on the moodboard, each once, in the board's order. */
 export const moodboardPieces = (
   items: readonly Pick<MoodboardProductItem, 'name' | 'status'>[],
-): string[] => [
-  ...new Set(items.filter((i) => i.status === 'active').map((i) => i.name.trim())),
-].filter((name) => name !== '');
+): string[] =>
+  [...new Set(items.filter((i) => i.status === 'active').map((i) => i.name.trim()))].filter(
+    (name) => name !== '',
+  );
 
-const has = (sentence: string, name: string) =>
-  sentence.toLowerCase().includes(name.toLowerCase());
+const has = (sentence: string, name: string) => sentence.toLowerCase().includes(name.toLowerCase());
 
 /** How many of these pieces the sentence already asks for. */
 export const piecesIn = (sentence: string, names: readonly string[]): number =>

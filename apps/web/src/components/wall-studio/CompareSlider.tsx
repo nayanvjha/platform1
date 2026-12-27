@@ -2,14 +2,7 @@
 
 import { PICTURE_FIT, PICTURE_ZOOM_MAX, boundZoom, pinchZoom, zoomAt } from '@tatva/core';
 import { Icon } from '@tatva/icons/web';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent,
-} from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { RESULT } from './copy';
 import styles from './wall.module.css';
 
@@ -71,9 +64,11 @@ export function CompareSlider({
   /** Fingers on the frame, by pointer, as shares of it. */
   const fingers = useRef(new Map<number, { x: number; y: number }>());
   /** What this press moves besides the divider: two fingers zoom, one moves the zoomed pictures. */
-  const moving = useRef<{ from: typeof PICTURE_FIT; at: { x: number; y: number }; gap: number } | null>(
-    null,
-  );
+  const moving = useRef<{
+    from: typeof PICTURE_FIT;
+    at: { x: number; y: number };
+    gap: number;
+  } | null>(null);
   const pos = value ?? own;
   const setPos = (next: number) => {
     const clamped = Math.round(Math.min(100, Math.max(0, next)));

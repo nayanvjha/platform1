@@ -613,9 +613,7 @@ describe('result page', () => {
     window.localStorage.clear();
     vi.stubGlobal(
       'fetch',
-      vi.fn((url: string) =>
-        json(200, url.endsWith('/products') ? PRODUCTS : redesign(aiRun())),
-      ),
+      vi.fn((url: string) => json(200, url.endsWith('/products') ? PRODUCTS : redesign(aiRun()))),
     );
     createProject.mockResolvedValue({ ok: true, data: { id: PROJECT, settings: { prompt } } });
     const f = features({

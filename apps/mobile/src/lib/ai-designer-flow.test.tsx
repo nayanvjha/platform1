@@ -365,7 +365,8 @@ describe('AI-04 an empty room starts on Furnish', () => {
     mvx_ai_modes: 'on',
     ahs_photo_tools: 'on',
   };
-  const empty = () => wsProject({ reading: wsReading({ room_state_suggestion: 'finished_empty' }) });
+  const empty = () =>
+    wsProject({ reading: wsReading({ room_state_suggestion: 'finished_empty' }) });
   const start = async (project: WorkspaceProject) => {
     mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'room', job: 'redesign' });
     serve(

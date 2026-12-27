@@ -76,13 +76,7 @@ import {
 } from './paths';
 import { flowRequest, generateStep } from './PhotoFlows';
 import { IntakeStatus, PhotoInput, SampleRooms, useIntake } from './PhotoIntake';
-import {
-  PresetNote,
-  looksOn,
-  useLooks,
-  useRoomOptions,
-  type RoomOptionsControl,
-} from './Looks';
+import { PresetNote, looksOn, useLooks, useRoomOptions, type RoomOptionsControl } from './Looks';
 import { RadioGroup } from './RadioGroup';
 import { RoomTypePicker } from './RoomTypePicker';
 import { StylePicker } from './StylePicker';
@@ -845,19 +839,7 @@ function MemberProject({
         next = applyJob(next, 'furnish', photoTools, modes);
     }
     if (next !== draft) ws.saveDraft(next);
-  }, [
-    p,
-    seed,
-    lookId,
-    guess,
-    draft,
-    ws,
-    bandWhenRead,
-    step,
-    emptyRoom,
-    photoTools,
-    modes,
-  ]);
+  }, [p, seed, lookId, guess, draft, ws, bandWhenRead, step, emptyRoom, photoTools, modes]);
 
   // A design deleted elsewhere: start again from the photo.
   const gone = ws.status === 'not_found';

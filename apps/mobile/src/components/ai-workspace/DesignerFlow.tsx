@@ -380,9 +380,7 @@ function ProjectSteps({
   const [step, setStep] = useState<DesignerStep>(initial.step);
   const [chosenJob, setChosenJob] = useState<DesignerJob>(initial.job);
   // AI-04 FR-1: a draft kept from the job step on already says which job, so it stays.
-  const [jobPicked, setJobPicked] = useState(
-    initial.step !== 'room' || initial.job !== 'redesign',
-  );
+  const [jobPicked, setJobPicked] = useState(initial.step !== 'room' || initial.job !== 'redesign');
   // AI-04: an extra job kept from a draft counts as Redesign while the job cards are off.
   const [presetRoom, setPresetRoom] = useState<WorkspaceRoomType | null>(null);
   const [sending, setSending] = useState(false);

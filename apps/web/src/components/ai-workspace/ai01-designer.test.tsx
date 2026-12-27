@@ -409,11 +409,7 @@ describe('AI-03 web, colour mood, budget feel and Vastu in the guided flow', () 
     await open('go', { room_type: 'living', colour_mood: 'warm_neutrals', vastu: 'on' });
     const said = [...host.querySelectorAll('dl > div')].map((d) => d.textContent);
     expect(said).toEqual(
-      expect.arrayContaining([
-        'Colour moodWarm neutrals',
-        'Budget feelMid',
-        'Vastu guidanceOn',
-      ]),
+      expect.arrayContaining(['Colour moodWarm neutrals', 'Budget feelMid', 'Vastu guidanceOn']),
     );
   });
 

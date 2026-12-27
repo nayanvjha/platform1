@@ -30,12 +30,13 @@ async function room(blobs: readonly Blob[], light: [number, number], seed = 7): 
       const base = 170 - (light[0] * x) / W - (light[1] * y) / H + (random() - 0.5) * 30;
       for (let k = 0; k < 3; k += 1) {
         let v = base - k * 12;
-        for (const b of blobs)
-          v += b.c[k]! * Math.max(0, 1 - Math.hypot(x - b.x, y - b.y) / b.r);
+        for (const b of blobs) v += b.c[k]! * Math.max(0, 1 - Math.hypot(x - b.x, y - b.y) / b.r);
         raw[(y * W + x) * 3 + k] = Math.max(0, Math.min(255, v));
       }
     }
-  return sharp(raw, { raw: { width: W, height: H, channels: 3 } }).jpeg({ quality: 90 }).toBuffer();
+  return sharp(raw, { raw: { width: W, height: H, channels: 3 } })
+    .jpeg({ quality: 90 })
+    .toBuffer();
 }
 
 const reference = () =>
