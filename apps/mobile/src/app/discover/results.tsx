@@ -29,6 +29,7 @@ import {
   useSearchSuggestions,
   type SuggestPick,
 } from '@/components/search/SearchSuggestions';
+import { STYLE_LIMIT } from '@/components/discovery/DirectoryFilters';
 import { SearchField } from '@/components/SearchField';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -210,6 +211,7 @@ export default function ResultsScreen() {
   };
   /**
    * PT-06: a suggested trade, area or style becomes its filter, and the words before it stay typed.
+   * Past the most areas or styles a search takes, the oldest one makes room for it.
    * One this screen has no filter for (a trade nobody is listed in) is searched for as a word.
    */
   const pickSuggestion = async (p: SuggestPick) => {
@@ -227,9 +229,12 @@ export default function ResultsScreen() {
     const next: Filters | null = trade
       ? { ...filters, categoryId: trade.id }
       : area
-        ? { ...filters, localityIds: [...new Set([...filters.localityIds, area.id])].slice(0, 5) }
+        ? { ...filters, localityIds: [...new Set([...filters.localityIds, area.id])].slice(-5) }
         : style
-          ? { ...filters, styleIds: [...new Set([...(filters.styleIds ?? []), style.id])] }
+          ? {
+              ...filters,
+              styleIds: [...new Set([...(filters.styleIds ?? []), style.id])].slice(-STYLE_LIMIT),
+            }
           : null;
     if (next) {
       setText(rest ?? '');
@@ -448,6 +453,11 @@ export default function ResultsScreen() {
     );
   }
 
+  // The words as typed can always be searched for, suggestions or not.
+  const runTyped =
+    toRun !== null && !locked ? (
+      <Button label={RESULTS.searchFor(text.trim())} variant="secondary" onPress={submit} />
+    ) : null;
   const showCount = ran && r.status === 'ready' && items.length > 0;
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -521,7 +531,10 @@ export default function ResultsScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {suggesting ? (
-          <SearchSuggestions state={suggestions.state} onPick={(p) => void pickSuggestion(p)} />
+          <>
+            {runTyped ? <View style={styles.typed}>{runTyped}</View> : null}
+            <SearchSuggestions state={suggestions.state} onPick={(p) => void pickSuggestion(p)} />
+          </>
         ) : null}
         <View style={suggesting ? styles.hidden : styles.column}>
           {limited ? <Banner tone="warning" title={DISCOVER.waitBanner(r.waitSeconds)} /> : null}
@@ -531,9 +544,7 @@ export default function ResultsScreen() {
               {DISCOVER.lastUpdated(formatTime(r.loadedAt))}
             </Text>
           ) : null}
-          {toRun !== null && !locked ? (
-            <Button label={RESULTS.searchFor(text.trim())} variant="secondary" onPress={submit} />
-          ) : null}
+          {suggesting ? null : runTyped}
           {offline && r.status === 'idle' ? (
             <Button label={DISCOVER.retry} variant="secondary" onPress={recheckConnection} />
           ) : null}
@@ -580,6 +591,7 @@ const styles = StyleSheet.create({
   chipRow: { gap: space[8], alignItems: 'center' },
   scroll: { paddingHorizontal: size.gutter, paddingTop: space[16], paddingBottom: space[48] },
   suggesting: { paddingTop: space[16], paddingBottom: space[48], gap: space[24] },
+  typed: { paddingHorizontal: size.gutter },
   hidden: { display: 'none' },
   column: { width: '100%', maxWidth: size.readingMax, alignSelf: 'center', gap: space[16] },
   suggest: { gap: space[12] },

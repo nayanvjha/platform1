@@ -23,7 +23,7 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 
 /** At most three styles in one search (the server's limit). */
-const STYLE_LIMIT = 3;
+export const STYLE_LIMIT = 3;
 const RATINGS: (DirectoryMinRating | null)[] = [null, 3, 4, 4.5];
 
 /**
