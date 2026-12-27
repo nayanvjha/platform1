@@ -16,7 +16,13 @@ import {
   quietUntil,
 } from '@tatva/core';
 import { SERVER_EVENT_PROPS } from '@tatva/contracts';
-import { conversationRead, pushFacts, leadsToNudge, pipelineSwitchOn } from '@tatva/db';
+import {
+  conversationRead,
+  leadsToNudge,
+  pipelineSwitchOn,
+  pushFacts,
+  unreadNoticeCount,
+} from '@tatva/db';
 import { UnrecoverableError, type Queue } from 'bullmq';
 import type { Sql, TransactionSql } from 'postgres';
 import { runnerOf } from '../media/portfolio-hook';
@@ -253,6 +259,8 @@ export async function runPushDelivery(
       body: summary?.body ?? body,
       link: summary ? HELD_SUMMARY_LINK : d.deep_link,
       priority: d.priority,
+      // Counted when it goes, so an alert held to the morning carries that morning's number.
+      unread: await unreadNoticeCount(run, d.user_id),
     });
     let ticket: PushTicket;
     try {

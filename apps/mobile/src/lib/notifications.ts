@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { clearAlerts } from './alerts';
 import { api } from './api';
 import { localised } from './i18n';
+import { setIconBadge } from './icon-badge';
 
 /**
  * Notifications data (P11, 08 §2.14): the centre (A-13), preferences (A-19), devices and the
@@ -69,6 +70,8 @@ export const notificationsApi = {
 // tab keeps its own count from the inbox (already right, lib/inbox.ts).
 
 let bell = 0;
+/** Raised when the session ends, so a count still on its way for that account is dropped. */
+let session = 0;
 const listeners = new Set<() => void>();
 function setBell(n: number) {
   if (n === bell) return;
@@ -99,10 +102,19 @@ export function bellLabel(count: number): string {
   return text ? BELL.unread(text) : BELL.none;
 }
 
+/** The bell and the app icon together, so the two numbers are always the same (INT-08 FR-9). */
+function setUnread(n: number) {
+  setBell(n);
+  // Even when the bell has not moved: a push may have changed the icon while the app was closed.
+  void setIconBadge(n);
+}
+
 /** Reads the counts; a failure keeps the last one. Also called when a push arrives. */
 export async function refreshBell(): Promise<void> {
+  const asked = session;
   try {
-    setBell((await notificationsApi.badges()).notifications);
+    const { notifications } = await notificationsApi.badges();
+    if (asked === session) setUnread(notifications);
   } catch {
     // The bell waits for the next refresh.
   }
@@ -110,13 +122,20 @@ export async function refreshBell(): Promise<void> {
 
 /** After reading in A-13: the bell drops at once, before the next refresh. */
 export function bellRead(count: number | 'all'): void {
-  setBell(count === 'all' ? 0 : Math.max(0, bell - count));
+  setUnread(count === 'all' ? 0 : Math.max(0, bell - count));
+}
+
+/** The session ended, by sign-out or by the server: nobody's count stays on the bell or the icon. */
+export function clearBell(): void {
+  session += 1;
+  setUnread(0);
 }
 
 /** Refreshes the bell on mount, on a role change and on return to the foreground. */
 export function useBellRefresh(key: string | null): void {
   useEffect(() => {
     if (!key) {
+      // Not known yet, or signed out (`clearBell` cleared the icon then): the icon is left alone.
       setBell(0);
       return undefined;
     }
