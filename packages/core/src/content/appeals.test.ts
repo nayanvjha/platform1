@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { EMAIL_CODES, SMS_CODES } from '../notification-channels';
 import { isPushCode } from '../push';
-import { hideReasonText, ntf66AppealDecided, removalReasonText } from './appeals';
+import {
+  hideReasonText,
+  ntf33RightsHeld,
+  ntf33RightsHoldEnded,
+  ntf66AppealDecided,
+  removalReasonText,
+} from './appeals';
 
 describe('appeal words (PT-10 part 3)', () => {
   it('gives every decision a whole plain sentence and never a code', () => {
@@ -21,5 +27,22 @@ describe('appeal words (PT-10 part 3)', () => {
     );
     expect(isPushCode('NTF-66')).toBe(false);
     expect(Object.keys({ ...EMAIL_CODES, ...SMS_CODES })).not.toContain('NTF-66');
+  });
+
+  it('tells a publisher what is held and where to answer, and never who complained (PT-10 FR-6)', () => {
+    const held = ntf33RightsHeld('project', 'Hall in stone', false);
+    expect(held.code).toBe('NTF-33');
+    expect(held.deepLink).toBe('/account/decisions');
+    expect(held.body).toContain('"Hall in stone"');
+    expect(held.body).toContain('not deleted');
+    expect(held.body).toContain('send us your answer');
+    expect(ntf33RightsHeld('photo', 'Hall', true).body).toContain('We have your answer');
+    expect(ntf33RightsHeld('board', null, false).body).toContain('your board');
+    expect(ntf33RightsHoldEnded('photo', 'Hall', true).body).toBe(
+      'A photo in "Hall" is no longer hidden.',
+    );
+    expect(ntf33RightsHoldEnded('board', null, false).body).toContain('not public now');
+    for (const c of [held, ntf33RightsHoldEnded('project', null, true)])
+      expect(`${c.title} ${c.body}`).not.toMatch(/claimant|_|\u2014|\u2013/);
   });
 });

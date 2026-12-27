@@ -2047,6 +2047,9 @@ export const removalRequests = pgTable('removal_requests', {
   // PT-10 part 3 (0400): what the removal changed, and when an overturned one was put back.
   restoreSnapshot: jsonb('restore_snapshot'),
   restoredAt: tstz('restored_at'),
+  // PT-10 FR-6 (0417): the content is held through the case, and what the hold changed.
+  rightsHeldAt: tstz('rights_held_at'),
+  rightsHoldSnapshot: jsonb('rights_hold_snapshot'),
 });
 
 /** PT-10 (0285): a rights notice from the public as sent, kept as proof, with a hashed IP. */

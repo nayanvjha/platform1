@@ -188,6 +188,17 @@ describe('Removal requests (MB-6)', () => {
     expect(html(<LogRemoval canAdd={false} />)).toContain('Requires Ops role');
   });
 
+  it('offers "Hold content" for a rights holder only while rights notices are on, and says when held (PT-10 FR-6)', () => {
+    const row = (over: Partial<RemovalRequest>, hold: { heldAt: string | null } | null) =>
+      html(<RemovalRowActions request={removal(over)} canAct hold={hold} />);
+    expect(row({}, null)).not.toContain('Hold content');
+    expect(row({}, { heldAt: null })).toContain('Hold content');
+    expect(row({ kind: 'government_order' }, { heldAt: null })).not.toContain('Hold content');
+    const held = row({ status: 'acknowledged' }, { heldAt: '2026-10-20T05:00:00.000Z' });
+    expect(held).toContain('Held since');
+    expect(held).not.toContain('Hold content');
+  });
+
   it('clock lines name the legal hours', () => {
     expect(model.CLOCK_LINE.government_order).toContain('3 hours');
     expect(model.CLOCK_LINE.ncii).toContain('2 hours');

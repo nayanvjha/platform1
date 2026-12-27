@@ -146,6 +146,66 @@ export const RIGHTS_CASES = {
   sendFailed: DECISIONS.sendFailed,
 } as const;
 
+export type RightsContent = 'photo' | 'project' | 'board';
+interface RightsCopy {
+  code: 'NTF-33';
+  group: 'verification';
+  priority: 'high';
+  title: string;
+  body: string;
+  deepLink: string;
+}
+const rightsCopy = (title: string, body: string): RightsCopy => ({
+  // The code every "your content is hidden" notice uses, so installed apps and the push words know it.
+  code: 'NTF-33',
+  group: 'verification',
+  priority: 'high',
+  title,
+  body,
+  // The page with the case and the answer form (RIGHTS_CASES).
+  deepLink: '/account/decisions',
+});
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const named = (content: RightsContent, title: string | null) =>
+  !title ? `your ${content}` : content === 'photo' ? `a photo in "${title}"` : `"${title}"`;
+
+/**
+ * PT-10 FR-6, to the publisher when staff find a rights notice valid and hold the content.
+ * PROPOSED, AWAITING LEGAL REVIEW with `RIGHTS_CASES` (CQ-05, CQ-07); sent only through a route
+ * behind `mvx_rights_notice`. Never who complained, nor a deadline.
+ */
+export function ntf33RightsHeld(
+  content: RightsContent,
+  title: string | null,
+  answered: boolean,
+): RightsCopy {
+  return rightsCopy(
+    'Something of yours is hidden after a complaint about who owns it',
+    `We've hidden ${named(content, title)} while we look at the complaint. It is not deleted. ${
+      answered
+        ? 'We have your answer and will read it with the complaint.'
+        : 'If it is yours to show, open this to send us your answer. You can answer once.'
+    }`,
+  );
+}
+
+/** PROPOSED, as above: the case ended without a removal. True for what really happened to it. */
+export function ntf33RightsHoldEnded(
+  content: RightsContent,
+  title: string | null,
+  back: boolean,
+): RightsCopy {
+  return rightsCopy(
+    'We have looked at the complaint about who owns something of yours',
+    back
+      ? `${sentence(named(content, title))} is no longer hidden.`
+      : `We no longer hold ${named(content, title)} for this complaint, but it is not public now.`,
+  );
+}
+
+export const ntf33RightsDedupeKey = (removalId: string, step: 'held' | 'ended') =>
+  `ntf33:rights:${removalId}:${step}`;
+
 /** What to say when an answer to a rights case is refused, by the API's error code. */
 export function counterNoticeProblemText(code: string | null): string {
   if (code === 'COUNTER_NOTICE_EXISTS') return RIGHTS_CASES.exists;

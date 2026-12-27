@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { projectAccess } from '../projects/project-access';
+import { refuseHeldBoard } from '../safety/removal-sql';
 import { firstName, type Runner } from './conversation-views';
 
 /**
@@ -150,6 +151,7 @@ async function boardShare(tx: Tx, me: string, boardId: string, conversationId: s
      WHERE board_id = ${boardId} AND conversation_id = ${conversationId} AND kind = 'conversation'
        AND revoked_at IS NULL`)) as unknown as { id: string }[];
   if (live) return live.id;
+  await refuseHeldBoard(tx, boardId);
   const [row] = (await tx.execute(sql`
     INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
     VALUES (${boardId}, 'conversation', ${conversationId}, ${me}) RETURNING id`)) as unknown as {

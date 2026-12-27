@@ -1,4 +1,4 @@
-import { RemovalRequestList } from '@tatva/contracts';
+import { RemovalHoldList, RemovalRequestList } from '@tatva/contracts';
 import type { Metadata } from 'next';
 import { FilterTabs } from '@/components/admin/FilterTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
@@ -29,6 +29,9 @@ export default async function RemovalRequestsPage({
   const tab = removalTab(param(sp.status));
   const res = await adminGet(`/removal-requests?status=${tab}`, RemovalRequestList);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
+  // PT-10 FR-6: 404 while `mvx_rights_notice` is off, and the console is then as it was.
+  const holds = await adminGet('/removal-requests/holds', RemovalHoldList);
+  const held = holds.ok ? new Map(holds.data.data.map((r) => [r.removal_id, r.held_at])) : null;
   const canAct = me.role !== 'support';
   const page = res.ok ? pageOf(res.data.data, Number(param(sp.page) ?? 1)) : null;
   const status = tab === 'open' ? undefined : tab;
@@ -55,7 +58,11 @@ export default async function RemovalRequestsPage({
       <DataTable
         caption="Removal requests, soonest due first"
         columns={removalColumns((r) => (
-          <RemovalRowActions request={r} canAct={canAct} />
+          <RemovalRowActions
+            request={r}
+            canAct={canAct}
+            hold={held ? { heldAt: held.get(r.id) ?? null } : null}
+          />
         ))}
         rows={page?.rows ?? []}
         rowKey={(r) => r.id}

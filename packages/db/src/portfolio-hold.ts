@@ -141,7 +141,7 @@ export async function refreshPortfolioCompleteness(
  * confirmed, `published_at` set). With `force` (staff restore the project itself) it otherwise
  * becomes `hidden`, so the owner decides when to publish again; without `force` (a photo was
  * approved or restored) only a `held_for_review` project moves. Clears `moderation_hidden_at`
- * when it moves. The caller has locked the project row. Returns the status after the rule.
+ * when it moves. A project held by an open rights case goes back only to `held_for_review`. The caller has locked the project row. Returns the status after the rule.
  */
 export async function reopenPortfolioProject(
   run: SqlRunner,
@@ -157,19 +157,31 @@ export async function reopenPortfolioProject(
                        AND ((r.target_type = 'portfolio_project' AND r.target_id = pp.id)
                          OR (r.target_type = 'portfolio_image' AND r.target_id IN
                               (SELECT id FROM portfolio_images WHERE project_id = pp.id)))) AS held_by_reports,
+            EXISTS (SELECT 1 FROM removal_requests rr
+                     WHERE rr.target_kind = 'portfolio_project' AND rr.target_id = pp.id
+                       AND rr.rights_held_at IS NOT NULL AND rr.status <> 'resolved') AS held_by_rights,
             (pr.publishing_suspended_at IS NULL AND pp.rights_confirmed_at IS NOT NULL
              AND pp.published_at IS NOT NULL) AS may_publish
      FROM portfolio_projects pp JOIN professionals pr ON pr.id = pp.professional_id
      WHERE pp.id = $1 AND pp.deleted_at IS NULL`,
     [projectId],
-  )) as { status: string; ready: boolean; held_by_reports: boolean; may_publish: boolean }[];
+  )) as {
+    status: string;
+    ready: boolean;
+    held_by_reports: boolean;
+    held_by_rights: boolean;
+    may_publish: boolean;
+  }[];
   if (!p) return 'deleted';
   if (!opts.force && p.status !== 'held_for_review') return p.status;
   const clear = p.ready && !p.held_by_reports && p.may_publish;
   // A client who declined or withdrew, or agreed to something else, keeps it off the public pages.
   const next =
     clear && (await consentAllowsPublic(run, projectId))
-      ? 'published'
+      ? // PT-10 FR-6: an open rights case still holds it; resolving the case lets it go.
+        p.held_by_rights
+        ? 'held_for_review'
+        : 'published'
       : clear || opts.force
         ? 'hidden'
         : p.status;

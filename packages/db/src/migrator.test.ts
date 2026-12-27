@@ -346,6 +346,8 @@ describe('migrations', () => {
       '0412',
       // HZ-06: a saved search can belong to a home project.
       '0413',
+      // PT-10 FR-6: a valid rights notice holds the content through its case.
+      '0417',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

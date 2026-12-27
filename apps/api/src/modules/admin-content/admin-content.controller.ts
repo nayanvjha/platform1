@@ -26,6 +26,8 @@ import {
   type FileRightsResult,
   type FileTagRemoveResult,
   type IdeasExclusionResult,
+  type RemovalHold,
+  type RemovalHoldList,
   type RemovalRequest,
   type RemovalRequestList,
 } from '@tatva/contracts';
@@ -35,6 +37,8 @@ import { ApiError } from '../../common/errors/api-error';
 import { ActionReason } from '../../common/http/action-reason';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { ContentOpsService } from './content-ops.service';
+import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { RightsHoldService } from './rights-hold.service';
 import { StylesAdminService } from './styles-admin.service';
 
 const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND') });
@@ -52,6 +56,8 @@ export class AdminContentController {
   constructor(
     private readonly styles: StylesAdminService,
     private readonly content: ContentOpsService,
+    private readonly holds: RightsHoldService,
+    private readonly flags: FeatureFlagsService,
   ) {}
 
   @Get('taxonomy/styles')
@@ -174,6 +180,30 @@ export class AdminContentController {
     @ActionReason('R') reason: string,
   ): Promise<RemovalRequest> {
     return this.content.acknowledgeRemoval(staff, id, reason);
+  }
+
+  /**
+   * PT-10 FR-6: the open cases whose content is held. A path of its own, so the removal list keeps
+   * the shape an older console reads. 404 while `mvx_rights_notice` is off, as the hold below.
+   */
+  @Get('removal-requests/holds')
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: ALL })
+  async rightsHolds(): Promise<RemovalHoldList> {
+    await this.flags.assertOn('mvx_rights_notice');
+    return this.holds.list();
+  }
+
+  /** PT-10 FR-6: the notice is valid, so the content is held until the case is resolved. */
+  @Post('removal-requests/:id/hold')
+  @HttpCode(200)
+  @Access({ realm: 'admin', auth: 'staff', staffRoles: OPS })
+  async holdForRights(
+    @CurrentStaff() staff: StaffActor,
+    @Param('id', uuid) id: string,
+    @ActionReason('C1') reason: string,
+  ): Promise<RemovalHold> {
+    await this.flags.assertOn('mvx_rights_notice');
+    return this.holds.hold(staff, id, reason);
   }
 
   @Post('removal-requests/:id/resolve')

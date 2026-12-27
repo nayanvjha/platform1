@@ -46,6 +46,7 @@ import { ProfessionalsService } from '../professionals/professionals.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { beforeRightsHold, type HeldCase, RightsHoldService } from './rights-hold.service';
 
 const iso = (d: string | Date | null) => (d === null ? null : new Date(d).toISOString());
 const UNIQUE_VIOLATION = '23505';
@@ -71,6 +72,8 @@ interface RemovalRow {
   status: RemovalRequest['status'];
   staff_id: string | null;
   created_at: string;
+  rights_held_at: string | null;
+  rights_hold_snapshot: HeldCase['rights_hold_snapshot'];
 }
 
 function toRemoval(r: RemovalRow, now: Date): RemovalRequest {
@@ -111,6 +114,7 @@ export class ContentOpsService {
     private readonly settings: SettingsService,
     private readonly library: LibraryOpsService,
     private readonly flags: FeatureFlagsService,
+    private readonly holds: RightsHoldService,
   ) {}
 
   // ------------------------------------------------------------------------------------------
@@ -443,6 +447,10 @@ export class ContentOpsService {
                resolution_note = ${body.note ?? null},
                acknowledged_at = coalesce(acknowledged_at, now())
          WHERE id = ${id} RETURNING *`)) as unknown as RemovalRow[];
+      // PT-10 FR-6: a hold on a valid notice ends with its case, whatever the switch says by now.
+      if (body.resolution !== 'removed') {
+        effects = { ...effects, ...(await this.holds.release(tx, current)) };
+      }
       await this.audit.write(tx, {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },
         action: 'removal.resolve',
@@ -479,7 +487,10 @@ export class ContentOpsService {
       await tx.execute(sql`SELECT 1 FROM boards WHERE id = ${req.target_id} FOR UPDATE`);
       const revoked = (await tx.execute(sql`
         UPDATE board_shares SET revoked_at = now()
-         WHERE board_id = ${req.target_id} AND revoked_at IS NULL
+         WHERE board_id = ${req.target_id}
+           AND (revoked_at IS NULL
+                -- The shares a rights hold ended become this removal's, so an appeal finds them.
+                OR revoked_at = (SELECT rights_held_at FROM removal_requests WHERE id = ${req.id}))
          RETURNING id`)) as unknown as { id: string }[];
       return { shares_revoked: revoked.length };
     }
@@ -507,7 +518,7 @@ export class ContentOpsService {
     }
     // PT-10 part 3: only while appeals are on, what this removal changes, so it can be put back.
     const before = (await this.flags.isOn('mvx_moderation_appeals'))
-      ? await this.stateBefore(tx, req, fileIds)
+      ? beforeRightsHold(await this.stateBefore(tx, req, fileIds), req)
       : null;
     let killed = 0;
     for (const fileId of fileIds) {

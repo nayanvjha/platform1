@@ -23,6 +23,7 @@ import type { StaffActor } from '../../common/access/current-user.decorator';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
+import { releasePublications } from '../publications/held';
 import { NotificationService } from '../notifications/notification.service';
 import { earlierRightsNoticesSql, removalStandsSql } from '../safety/removal-sql';
 import { AccountActionsService } from './account-actions.service';
@@ -330,12 +331,19 @@ export class AppealsAdminService {
   ): Promise<{ state: AppealContentState; change: Record<string, unknown> }> {
     const id = a.removal_request_id!;
     if (a.target_type === 'board') {
-      return this.reviveShares(
+      const done = await this.reviveShares(
         tx,
         a.target_id,
         sql`(SELECT resolved_at FROM removal_requests WHERE id = ${id})`,
         { removalId: id, reportId: null },
       );
+      // PT-10 FR-6: the page a rights hold took down before the removal comes back with the shares.
+      const held = await one<{ pages: string[] | null }>(
+        tx,
+        sql`SELECT rights_hold_snapshot->'publications' AS pages FROM removal_requests WHERE id = ${id}`,
+      );
+      await releasePublications(tx, held?.pages ?? []);
+      return done;
     }
     const isProject = a.target_type === 'portfolio_project';
     if (isProject) {
