@@ -311,7 +311,7 @@ describe('J-41 redesign export', () => {
       expect(await runRedesignExport({ sql: temp.sql, storage }, id)).toBe('ready');
       const r = await exportRow(id);
       const l = pairLayout({ width: 900, height: 675 }, { width: 900, height: 675 });
-      return sharp(objects.get(r.storage_key!)!)
+      return sharp(objects.get(r.storage_key!))
         .extract({ left: 0, top: l.h, width: l.width, height: l.footer })
         .raw()
         .toBuffer();
