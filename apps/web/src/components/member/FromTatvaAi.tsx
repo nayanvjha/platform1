@@ -246,7 +246,9 @@ function Facts({
       ) : null}
       <FactList title={C.settings} lines={f.settings} />
       <FactList title={C.changed} lines={f.changed} />
-      <p className={styles.muted}>{aiConceptLabelLine(f.made_at)}</p>
+      <p>
+        <HonestyLabel kind="ai_concept" line={aiConceptLabelLine(f.made_at)} />
+      </p>
     </details>
   );
 }

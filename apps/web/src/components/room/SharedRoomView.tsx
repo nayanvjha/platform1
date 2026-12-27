@@ -1,6 +1,7 @@
 'use client';
 
 import type { RoomShareContent } from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { SegmentedControl } from '@tatva/ui-web/kit/SegmentedControl';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
@@ -48,6 +49,11 @@ export function SharedRoomView({ content: c }: { content: RoomShareContent }) {
         </div>
       </div>
       <div className={styles.facts}>
+        {c.total_paise === null && c.pieces.every((p) => p.amount_paise === null) ? null : (
+          <div>
+            <HonestyLabel kind="estimate" />
+          </div>
+        )}
         <dl className={styles.pieces}>
           {c.pieces.map((p, i) => (
             <div key={`${p.piece}-${i}`}>

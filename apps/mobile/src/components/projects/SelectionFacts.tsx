@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { color, radius, space } from '@/theme';
 import { PrivateImage } from '../ai/PrivateImage';
 import { BottomSheet } from '../Overlays';
+import { HonestyLabel } from '../states/StateKit';
 import { Text } from '../Text';
 
 /**
@@ -48,9 +49,11 @@ export function SelectionFacts({
           ) : null}
           <Lines title={C.settings} lines={f.settings} />
           <Lines title={C.changed} lines={f.changed} />
-          <Text variant="caption" tone="secondary" testID="selection-facts-label">
-            {aiConceptLabelLine(f.made_at)}
-          </Text>
+          <HonestyLabel
+            kind="ai_concept"
+            line={aiConceptLabelLine(f.made_at)}
+            testID="selection-facts-label"
+          />
         </View>
       ) : null}
     </BottomSheet>

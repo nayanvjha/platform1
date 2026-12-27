@@ -22,6 +22,7 @@ import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { projectHref } from '@/lib/project-routes';
+import { HonestyLabel } from '../states/StateKit';
 
 type State =
   | { kind: 'loading' }
@@ -161,11 +162,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
             />
           )}
           {/* 024 V2: said with the picture, in its caption line (nothing is written over a photo). */}
-          {a.made_with_ai ? (
-            <Text variant="caption" tone="secondary" testID="item-concept-note">
-              {SPINE_COPY.conceptNote}
-            </Text>
-          ) : null}
+          {a.made_with_ai ? <HonestyLabel kind="ai_concept" testID="item-concept-note" /> : null}
         </View>
       ) : null}
       <Text variant="title1" accessibilityRole="header">
@@ -181,11 +178,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
         </Text>
         {a.made_with_ai ? (
           <>
-            {picture ? null : (
-              <Text variant="small" tone="secondary">
-                {SPINE_COPY.conceptNote}
-              </Text>
-            )}
+            {picture ? null : <HonestyLabel kind="ai_concept" testID="item-concept-note" />}
             <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
           </>
         ) : null}

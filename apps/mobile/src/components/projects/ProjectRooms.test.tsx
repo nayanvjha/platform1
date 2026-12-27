@@ -473,6 +473,7 @@ describe('Rooms in the project hub (P2.9)', () => {
     expect(screen.getByText('TEST Rao residence. Our home, version 3')).toBeTruthy();
     expect(screen.getByText('Items in the kitchen')).toBeTruthy();
     expect(Number(screen.getByTestId('room-estimate-count').props.children)).toBeGreaterThan(0);
+    expect(screen.getByTestId('room-estimate-label')).toHaveTextContent('Estimate, not a quote');
     // No rupee figure without a published rate card (404 here).
     expect(screen.queryByTestId('estimate-band')).toBeNull();
     await press(screen.getByTestId('room-sheet-plan'));

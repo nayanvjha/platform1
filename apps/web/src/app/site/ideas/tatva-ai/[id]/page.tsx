@@ -1,4 +1,5 @@
 import type { TatvaAiConceptList } from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -79,6 +80,9 @@ export default async function ConceptPage({ params }: { params: Promise<{ id: st
             {C.concepts}
           </p>
           {d.summary ? <p>{d.summary}</p> : null}
+          <p>
+            <HonestyLabel kind="ai_concept" />
+          </p>
           <p className="t-small">{C.conceptNote}</p>
           {d.is_seed ? <p className={`t-small ${styles.sample}`}>{C.sample}</p> : null}
         </div>

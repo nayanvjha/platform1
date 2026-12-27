@@ -16,6 +16,7 @@ import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
+import { HonestyLabel } from '../states/StateKit';
 import { BeforeAfter } from './BeforeAfter';
 import { OutputLevelBadge } from './OutputLevelBadge';
 import { RECEIVED } from './redesign-copy';
@@ -145,9 +146,11 @@ function Ready({ design: d }: { design: Design }) {
         />
       ) : null}
       {d.made_with_ai ? (
-        <Text variant="caption" tone="secondary" testID="received-design-label">
-          {aiConceptLabelLine(d.created_at)}
-        </Text>
+        <HonestyLabel
+          kind="ai_concept"
+          line={aiConceptLabelLine(d.created_at)}
+          testID="received-design-label"
+        />
       ) : null}
       {d.style ? <Text variant="body">{RECEIVED.style(d.style)}</Text> : null}
       {person && d.note ? (

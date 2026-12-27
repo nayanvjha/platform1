@@ -1,6 +1,7 @@
 import { BEDROOM_LOOKS, LOOK_PICTURE_LABEL, type BedroomLookId } from '@tatva/contracts';
 import type { Version } from '../room-view/types';
 import { Button } from '@tatva/ui-web/ui/Button';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { hasLook } from './room-model';
 import styles from './looks.module.css';
 
@@ -64,7 +65,9 @@ export function Looks({
                   loading="lazy"
                   onClick={busy || hasLook(version, l) ? undefined : () => onChoose(l.id)}
                 />
-                <figcaption>{LOOK_PICTURE_LABEL}</figcaption>
+                <figcaption>
+                  <HonestyLabel kind="ai_concept" line={LOOK_PICTURE_LABEL} />
+                </figcaption>
               </figure>
             ))}
           </div>

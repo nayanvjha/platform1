@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeniedPanel } from './DeniedPanel';
 import { ErrorPanel } from './ErrorPanel';
+import { HONESTY_LABELS } from '@tatva/contracts';
 import { HonestyLabel } from './HonestyLabel';
 import { OfflineBannerView } from './OfflineBanner';
 
@@ -65,6 +66,20 @@ describe('HonestyLabel and OfflineBannerView (UX-03)', () => {
     act(() => root.render(<HonestyLabel kind="ai_concept" />));
     expect(host.textContent).toContain('Tatva AI concept, not measured');
     expect(host.querySelector('svg')).not.toBeNull();
+  });
+
+  it('a dated line replaces the visible words only: icon, kind and hint stay', () => {
+    const line = 'Tatva AI concept, not measured. Not to scale. 19 Dec 2026';
+    act(() => root.render(<HonestyLabel kind="ai_concept" line={line} />));
+    const label = host.querySelector('[data-honesty-kind="ai_concept"]')!;
+    const { hint } = HONESTY_LABELS.ai_concept;
+    expect(label.querySelector('svg')).not.toBeNull();
+    expect(label.querySelector('span:not(.visually-hidden)')!.textContent).toBe(line);
+    expect(label.querySelector('.visually-hidden')!.textContent).toBe(`. ${hint}`);
+    expect(label.getAttribute('title')).toBe(hint);
+    // A line that already ends in a full stop is not given a second one before the hint.
+    act(() => root.render(<HonestyLabel kind="ai_concept" line={`${line}.`} />));
+    expect(host.querySelector('.visually-hidden')!.textContent).toBe(` ${hint}`);
   });
 
   it('writes the offline line with the last sync time', () => {

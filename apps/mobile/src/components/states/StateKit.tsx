@@ -375,25 +375,34 @@ export function DeniedPanel({
  * HonestyLabel: the one label for Tatva AI concepts, estimates, measured, inferred and verified
  * content. Icon plus text, never colour alone, never removable (North Star P4). The words come
  * from the shared catalogue; the hint is read aloud with it.
+ *
+ * `line` replaces the words only (the dated `aiConceptLabelLine(date)`, or a look's
+ * `LOOK_PICTURE_LABEL`). Pass only text built from the shared words in `@tatva/contracts`.
+ * `grouped` is for a label inside a parent that is already one stop and says the words itself.
  */
 export function HonestyLabel({
   kind,
+  line,
+  grouped = false,
   testID = 'honesty-label',
 }: {
   kind: HonestyLabelKind;
+  line?: string;
+  grouped?: boolean;
   testID?: string;
 }) {
   const l = { ...LABEL_TEXT[kind], icon: HONESTY_LABELS[kind].icon };
+  const text = line ?? l.text;
   return (
     <View
       style={styles.label}
-      accessible
-      accessibilityLabel={`${l.text}. ${l.hint}`}
+      accessible={!grouped}
+      accessibilityLabel={grouped ? undefined : `${text.replace(/\.$/, '')}. ${l.hint}`}
       testID={testID}
     >
       <Icon name={l.icon as IconName} size={size.iconMd} color={color.textSecondary} />
       <Text variant="caption" tone="secondary" style={styles.labelText}>
-        {l.text}
+        {text}
       </Text>
     </View>
   );

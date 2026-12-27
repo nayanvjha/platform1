@@ -7,6 +7,7 @@ import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/Text';
 import { color, radius, size, space } from '@/theme';
+import { HonestyLabel } from '../states/StateKit';
 
 /**
  * AI-12 FR-5: a room design sent in the conversation (M-02), drawn like the shared-project card. It
@@ -58,11 +59,7 @@ export function RedesignMessageCard({
       <Text variant="small" tone="secondary">
         {SENT_DESIGN_COPY.version(card.version_number)}
       </Text>
-      {label ? (
-        <Text variant="caption" tone="secondary">
-          {label}
-        </Text>
-      ) : null}
+      {label ? <HonestyLabel kind="ai_concept" line={label} grouped /> : null}
       <Text variant="small" style={card.shared ? styles.link : undefined}>
         {last}
       </Text>

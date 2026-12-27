@@ -489,6 +489,7 @@ describe('EC-C-01 the plan estimate tab', () => {
   it('with rate data not approved: quantities and the rupee line, no rupee figure', async () => {
     serve({});
     show(<PlanEstimate version={3} plan={homePlan()} rates={{ state: 'off' }} />);
+    expect(screen.getByTestId('plan-estimate-label')).toHaveTextContent('Estimate, not a quote');
     await flush();
     expect(screen.getByText('What it takes to build your home')).toBeTruthy();
     expect(screen.getByText('Rupee estimates arrive once rate data is approved')).toBeTruthy();
