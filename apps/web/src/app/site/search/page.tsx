@@ -157,7 +157,10 @@ export default async function SearchPage({
                         <Link href={h.href} className={styles.textLink} prefetch={false}>
                           {h.title}
                         </Link>{' '}
-                        <span className={styles.muted}>{h.meta}</span>
+                        <span className={styles.muted}>
+                          {h.meta}
+                          {h.sample ? ` · ${C.sample}` : ''}
+                        </span>
                       </li>
                     ))}
                   </ul>

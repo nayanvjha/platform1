@@ -137,15 +137,14 @@ export async function siteSearch(
   if (pros?.kind === 'ok')
     groups.push({
       kind: 'professionals',
-      hits: pros.data.data
-        .filter((p) => !p.is_sample)
-        .slice(0, limit)
-        .map((p) => ({
-          id: p.id,
-          title: p.business_name ?? p.display_name,
-          meta: p.primary_category.name,
-          href: profilePath(p.slug),
-        })),
+      // Samples too, marked as one: the directory lists them, so "No results" would be untrue.
+      hits: pros.data.data.slice(0, limit).map((p) => ({
+        id: p.id,
+        title: p.business_name ?? p.display_name,
+        meta: p.primary_category.name,
+        href: profilePath(p.slug),
+        sample: p.is_sample,
+      })),
       seeAll: null,
     });
   else if (pros && pros.kind === 'failed') failed = true;

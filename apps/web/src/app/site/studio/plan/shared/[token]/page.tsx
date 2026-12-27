@@ -13,7 +13,7 @@ import { webFlagOn } from '@/lib/web-features';
  * `GET /api/v1/plans/shared/:token` (current version only); the token never reaches a log here.
  */
 export const metadata: Metadata = {
-  title: 'Shared home plan | Tatva',
+  title: { absolute: 'Shared home plan | Tatva' },
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

@@ -10,7 +10,7 @@ import { webFlagOn } from '@/lib/web-features';
  * (`WEB_MEMBER_SIGNIN`); not found while `PLAN_STUDIO` is not on. Never indexed.
  */
 export const metadata: Metadata = {
-  title: 'Plan sent to you | Tatva',
+  title: { absolute: 'Plan sent to you | Tatva' },
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

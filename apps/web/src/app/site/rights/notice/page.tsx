@@ -7,7 +7,7 @@ import styles from './notice.module.css';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Send a rights notice | Tatva',
+  title: { absolute: 'Send a rights notice | Tatva' },
   description:
     'If your photograph, drawing or text appears on Tatva without your permission, tell us.',
   robots: { index: false },

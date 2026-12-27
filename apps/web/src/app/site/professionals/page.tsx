@@ -43,7 +43,7 @@ import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import styles from './professionals.module.css';
 
 export const metadata: Metadata = {
-  title: 'Verified home professionals in Gurugram | Tatva',
+  title: { absolute: 'Verified home professionals in Gurugram | Tatva' },
   description: 'Home professionals in Gurugram whose documents Tatva has checked.',
 };
 

@@ -21,7 +21,7 @@ import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
 import { ideasOn, readIdea, readRelated } from '@/lib/web-ideas';
 
 export const metadata: Metadata = {
-  title: 'Idea | Tatva',
+  title: { absolute: 'Idea | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';
