@@ -1,12 +1,12 @@
 import type { SiteVisitDetail } from '@tatva/contracts';
-import { SITE_MEASURE_GUIDANCE, SITE_OPEN_WALL_WORDS } from '@tatva/design';
+import { SITE_BASIS_WORDS, SITE_MEASURE_GUIDANCE, SITE_OPEN_WALL_WORDS } from '@tatva/design';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
-import { Banner, ErrorState } from '@/components/States';
+import { Banner, ErrorState, Skeleton, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
@@ -14,6 +14,7 @@ import { pickRoomPhoto } from '@/lib/room-photo';
 import {
   differenceOf,
   differenceWords,
+  olderReading,
   progressWords,
   readLength,
   roomFor,
@@ -24,6 +25,7 @@ import {
 } from '@/lib/site-visit';
 import { uploadFile } from '@/lib/upload';
 import { color, radius, space } from '@/theme';
+import { SiteWallSketch } from './SiteWallSketch';
 
 /**
  * BF-141 running DS-055 item 3 and BF-141 item 7: the professional records a site visit for one
@@ -33,6 +35,12 @@ import { color, radius, space } from '@/theme';
  * sent; a failed photo keeps the measurement and offers "Try the photo again". Phone checks are the
  * founder's walks on the iPhone (TestFlight) and the low-end Android phone, never a simulator.
  */
+export const SITE_VISIT_COPY = {
+  loading: 'Opening the visit',
+  offline:
+    'You are offline. Your measurements stay on this phone. Send them when you are connected.',
+} as const;
+
 type PhotoState = 'waiting' | 'uploading' | 'sent' | 'failed';
 
 export function SiteVisitScreen({ visitId }: { visitId: string }) {
@@ -45,6 +53,9 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   const [photoState, setPhotoState] = useState<Record<string, PhotoState>>({});
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  /** The room chip picked for a wall an older app read: used once the wall is measured again. */
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const offline = useOffline();
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -95,7 +106,10 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   if (!detail)
     return (
       <PushedScreen title="Site visit">
-        <Text>Opening the visit</Text>
+        <View accessible accessibilityLabel={SITE_VISIT_COPY.loading} testID="site-visit-loading">
+          <Skeleton preset="image" />
+          <Skeleton />
+        </View>
       </PushedScreen>
     );
   const walls = detail.walls;
@@ -110,12 +124,17 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   // PS-03 (FR-1, FR-3, FR-8, FR-9): with a server that reads the basis, a wall on a closed room is
   // read inside face from the room chip picked; an open wall is centre to centre or skipped.
   const supported = detail.measurement_basis_supported === true;
-  const room = supported ? roomFor(wall, entry.room_id) : null;
+  const typed = readLength(text, feet);
+  const older = supported && typed === null && olderReading(wall, entry);
+  const chip = supported ? roomFor(wall, picked[wall.wall_id] ?? entry.room_id) : null;
+  const room = older ? null : chip;
   const drawnMm = room ? room.inside_mm : wall.drawn_mm;
-  const measured = readLength(text, feet) ?? entry.measured_mm;
+  const measured = typed ?? entry.measured_mm;
   const diff =
     measured !== null ? differenceOf(drawnMm, measured, detail.limits.tolerance_mm) : null;
-  const blocker = sendBlocker(draft, detail.limits.photos_min_per_wall);
+  const blocker = offline
+    ? SITE_VISIT_COPY.offline
+    : sendBlocker(draft, detail.limits.photos_min_per_wall);
 
   const addPhoto = async () => {
     const picked = await pickRoomPhoto('camera');
@@ -187,6 +206,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
         Wall {index + 1} of {walls.length}
         {wall.rooms.length ? `: ${wall.rooms.join(' and ')}` : ''}
       </Text>
+      <SiteWallSketch walls={walls} wall={wall} />
       {supported ? (
         <Text testID="site-visit-guidance">
           {wall.open_wall ? SITE_OPEN_WALL_WORDS : SITE_MEASURE_GUIDANCE}
@@ -203,8 +223,13 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
               key={o.room_id}
               label={o.name}
               single
-              selected={room?.room_id === o.room_id}
-              onPress={() => update({ ...draft, [wall.wall_id]: { ...entry, room_id: o.room_id } })}
+              selected={chip?.room_id === o.room_id}
+              onPress={() => {
+                setPicked((p) => ({ ...p, [wall.wall_id]: o.room_id }));
+                // An older reading was not taken from this room: it stays as read.
+                if (!olderReading(wall, entry))
+                  update({ ...draft, [wall.wall_id]: { ...entry, room_id: o.room_id } });
+              }}
               testID={`site-visit-room-${o.room_id}`}
             />
           ))}
@@ -212,7 +237,13 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
       ) : null}
       <Text tone="secondary">
         Drawn: {drawnMm.toLocaleString('en-IN')} mm
-        {room ? `, inside to inside from ${room.name}` : supported ? ', centre to centre' : ''}
+        {room
+          ? `, inside to inside from ${room.name}`
+          : older
+            ? `, ${SITE_BASIS_WORDS.centre_line_legacy}`
+            : supported
+              ? ', centre to centre'
+              : ''}
       </Text>
       <View style={styles.row}>
         <Text>Use feet and inches</Text>
@@ -231,7 +262,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
           accessibilityLiveRegion="polite"
         >
           {supported && measured !== null
-            ? differenceWords(drawnMm, measured, detail.limits.tolerance_mm, room !== null)
+            ? differenceWords(drawnMm, measured, detail.limits.tolerance_mm, room !== null, older)
             : `Difference: ${diff.diff > 0 ? '+' : ''}${diff.diff} mm${diff.outside ? ', outside the tolerance' : ''}`}
         </Text>
       ) : null}

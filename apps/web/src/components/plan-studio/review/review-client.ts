@@ -1,5 +1,7 @@
 import {
+  CLIENT_FEATURE,
   ExecutionApprovalState,
+  HEADER,
   PlanReviewDetail,
   PlanReviewList,
   PlanReviewOwnerDetail,
@@ -56,7 +58,13 @@ export const reviewerDetail = (reviewId: string, fetcher?: Fetcher) =>
   memberFetch(`/plan-reviews/${reviewId}`, PlanReviewDetail, {}, fetcher);
 
 export const siteVisits = (planId: string, fetcher?: Fetcher) =>
-  memberFetch(`/plans/${planId}/site-visits`, SiteVisitList, {}, fetcher);
+  memberFetch(
+    `/plans/${planId}/site-visits`,
+    SiteVisitList,
+    // PS-03: how each reading was taken is sent only to a client that names it.
+    { headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.siteBasis } },
+    fetcher,
+  );
 
 export const approvalState = (planId: string, fetcher?: Fetcher) =>
   memberFetch(`/plans/${planId}/execution-approval`, ExecutionApprovalState, {}, fetcher);

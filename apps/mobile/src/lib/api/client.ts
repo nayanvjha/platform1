@@ -39,6 +39,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.aiResults,
   CLIENT_FEATURE.planLabel,
   CLIENT_FEATURE.siteBasis,
+  CLIENT_FEATURE.siteSketch,
   CLIENT_FEATURE.jobStarted,
   CLIENT_FEATURE.jobWeekly,
   CLIENT_FEATURE.cardOption,

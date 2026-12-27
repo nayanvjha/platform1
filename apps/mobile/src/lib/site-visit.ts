@@ -6,11 +6,19 @@ import {
   SiteVisitDetail,
   SiteVisitList,
   SiteVisitSubmitted,
+  type PlanScene,
   type SiteMeasurement,
   type SiteVisitSummary,
   type SiteVisitWall,
+  type SiteWallDifference,
 } from '@tatva/contracts';
-import { MM_PER_FOOT, MM_PER_INCH, parseLength } from '@tatva/design';
+import {
+  analysePlan,
+  MM_PER_FOOT,
+  MM_PER_INCH,
+  parseLength,
+  SITE_BASIS_WORDS,
+} from '@tatva/design';
 import { File, Paths } from 'expo-file-system';
 import { z } from 'zod';
 import { api } from './api';
@@ -76,6 +84,13 @@ export function roomFor(wall: SiteVisitWall, picked: string | null | undefined) 
   return options.find((o) => o.room_id === picked) ?? options[0]!;
 }
 
+/**
+ * PS-03 (FR-2): a kept reading of a wall in a room that names no room was taken centre to centre by
+ * an older app. It is compared centre to centre and says so, until the wall is measured again.
+ */
+export const olderReading = (wall: SiteVisitWall, entry: DraftWall): boolean =>
+  roomFor(wall, null) !== null && entry.measured_mm !== null && !entry.room_id;
+
 const BASIS_WORDS = { inside: 'inside to inside', centre: 'centre to centre' } as const;
 
 /** PS-03 (FR-8): "4 mm shorter than the plan, inside to inside", in words, not colour. */
@@ -84,9 +99,13 @@ export function differenceWords(
   measuredMm: number,
   toleranceMm: number,
   inside: boolean,
+  /** FR-2: read by an older app, which knew only centre to centre. */
+  older = false,
 ): string {
   const { diff, outside } = differenceOf(drawnMm, measuredMm, toleranceMm);
-  const basis = BASIS_WORDS[inside ? 'inside' : 'centre'];
+  const basis = older
+    ? SITE_BASIS_WORDS.centre_line_legacy
+    : BASIS_WORDS[inside ? 'inside' : 'centre'];
   const size =
     diff === 0
       ? 'Matches the plan'
@@ -207,6 +226,35 @@ export function visitWithCorrections(items: readonly SiteVisitSummary[]): SiteVi
       .filter((v) => v.status === 'submitted' && v.differences.some((d) => !d.within_tolerance))
       .sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))[0] ?? null
   );
+}
+
+/** The newest submitted visit, or null: with nothing to correct, the owner is told so. */
+export const newestSubmitted = (items: readonly SiteVisitSummary[]): SiteVisitSummary | null =>
+  items
+    .filter((v) => v.status === 'submitted')
+    .sort((a, b) => (b.submitted_at ?? '').localeCompare(a.submitted_at ?? ''))[0] ?? null;
+
+/**
+ * PS-03 (FR-2): readings an older app took centre to centre that differ from the plan. No correction
+ * is worked out from one, so the owner is shown it as it was read.
+ */
+export const olderDifferences = (visit: SiteVisitSummary): SiteWallDifference[] =>
+  visit.differences.filter((d) => d.basis === 'centre_line_legacy' && !d.within_tolerance);
+
+/** "The wall of Bedroom and Kitchen", or "A wall" when it bounds no room on this plan any more. */
+export function wallWords(scene: PlanScene, wallId: string): string {
+  const rooms = new Set<string>();
+  for (const level of scene.levels) {
+    const an = analysePlan(scene, level.id);
+    for (const e of an.edges)
+      if (e.wall_id === wallId)
+        for (const f of e.faces) {
+          const id = f >= 0 ? an.roomOfFace.get(f) : undefined;
+          const name = scene.rooms.find((r) => r.id === id)?.name;
+          if (name) rooms.add(name);
+        }
+  }
+  return rooms.size ? `The wall of ${[...rooms].sort().join(' and ')}` : 'A wall';
 }
 
 /** PS-03 (FR-6): the plan owner's side: visits of a plan, their corrections, and applying them. */

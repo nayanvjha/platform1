@@ -93,6 +93,11 @@ export const CLIENT_FEATURE = {
    * and `open_wall`, and `measurement_basis_supported`. Older builds parse those objects strictly.
    */
   siteBasis: 'site_basis',
+  /**
+   * PS-03: a wall of a site visit may carry `line`, where it stands on its floor, so the visitor sees
+   * which wall to measure. Builds that already list `site_basis` parse a wall strictly without it.
+   */
+  siteSketch: 'site_sketch',
   /** INT-06: the answer to an acceptance may carry `job_started`. Older builds parse a job strictly. */
   jobStarted: 'job_started',
   /** INT-06: activity may carry the Monday line in `summary`. Older builds parse a row strictly. */
