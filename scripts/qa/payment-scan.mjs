@@ -18,7 +18,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parse, sources, ts, words } from './source-words.mjs';
+import { parse, sourcesIn, ts, words } from './source-words.mjs';
 
 const repository = new URL('../../', import.meta.url);
 
@@ -140,7 +140,7 @@ export function routesOf(text) {
 
 /** What speaks of payment under `base` and is not allowed, and the allowed words that were met. */
 export function scan(base = repository, trees = TREES) {
-  const files = trees.flatMap((t) => sources(t, base)).filter((f) => !NOT_SHOWN.test(f.path));
+  const files = trees.flatMap((t) => sourcesIn(base, t)).filter((f) => !NOT_SHOWN.test(f.path));
   const found = [];
   const met = new Set();
   // Parsing is the slow part, and a file that never uses one of the words has nothing to find.

@@ -6,13 +6,16 @@ import { createRequire } from 'node:module';
 export const ts = createRequire(import.meta.url)('typescript');
 const root = new URL('../../', import.meta.url);
 
+/** One argument only, so it can be given to `flatMap` as it is. */
+export const sources = (dir) => sourcesIn(root, dir);
+
 /** `base` is the folder `dir` is in: this repository, or a test's own copy of it. */
-export function sources(dir, base = root) {
+export function sourcesIn(base, dir) {
   const out = [];
   for (const e of readdirSync(new URL(dir, base), { withFileTypes: true })) {
     if (e.isDirectory()) {
       if (!/^(node_modules|dist|\.next|__tests__|testing)$/.test(e.name))
-        out.push(...sources(`${dir}${e.name}/`, base));
+        out.push(...sourcesIn(base, `${dir}${e.name}/`));
     } else if (/\.tsx?$/.test(e.name) && !/\.test\.|\.d\.ts$|fixtures/.test(e.name)) {
       const path = dir + e.name;
       out.push({ path, text: readFileSync(new URL(path, base), 'utf8') });
