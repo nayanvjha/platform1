@@ -88,6 +88,17 @@ describe('the copy check (AI-07 FR-6)', () => {
     expect(copiedReference(copy, await referenceHashes(ref), LIMIT)).toBe(true);
   });
 
+  it('a phone photo kept on its side is recognised the way up it is seen', async () => {
+    // The pixels lie on their side and the file says how to turn them, as a phone saves them.
+    const upright = await reference();
+    const saved = await sharp(await sharp(upright).rotate(270).toBuffer())
+      .withMetadata({ orientation: 6 })
+      .jpeg({ quality: 95 })
+      .toBuffer();
+    const copy = await perceptualHash(await made(upright, (s) => s.flop()));
+    expect(copiedReference(copy, await referenceHashes(saved), LIMIT)).toBe(true);
+  });
+
   it('a mirrored and cropped copy is one too', async () => {
     const ref = await reference();
     const mirrored = await made(ref, (s) => s.flop());
