@@ -838,6 +838,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     editsLeft: allowanceOf('room_edit'),
     locks: lockState.locks,
     products: featureOn(features, 'catalogue'),
+    productSearch: featureOn(features, 'product_search'),
     onMore: (v) => edit.start(v),
   });
   // RR-5: the chat's state lives here, so the thread sits in the sheet and the composer in its

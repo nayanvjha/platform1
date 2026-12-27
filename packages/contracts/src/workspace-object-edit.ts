@@ -73,6 +73,8 @@ export const OBJECT_EDIT_COPY = {
   productFind: 'Search',
   productsLoading: 'Loading products',
   productsNone: 'No listed products match. Try another word, or type what you want.',
+  /** The same while search is not on: there is no other word to try. */
+  productsNoneHere: 'No listed products for this yet. Type what you want instead.',
   productsFailed: 'Products could not load. Try again.',
   productsOffline: 'You are offline. You can still type what you want.',
   productsMore: 'Show more',

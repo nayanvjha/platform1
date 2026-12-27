@@ -25,10 +25,16 @@ interface Found {
   failed: boolean;
 }
 
+const withPage = (cards: CatalogueCard[], more: CatalogueCard[]) => [
+  ...cards,
+  ...more.filter((m) => !cards.some((c) => c.id === m.id)),
+];
+
 export function ReplaceProducts({
   object,
   words,
   online,
+  search = false,
   onPick,
 }: {
   /** The object being replaced ("sofa"), so the list opens on its own kind; null when marked. */
@@ -36,6 +42,8 @@ export function ReplaceProducts({
   /** The words of the change as they are now. */
   words: string;
   online: boolean;
+  /** Product search is on; without it the server refuses a search, so no box is drawn. */
+  search?: boolean;
   onPick: (words: string) => void;
 }) {
   const id = useId();
@@ -60,7 +68,8 @@ export function ReplaceProducts({
         return r.ok
           ? {
               at,
-              cards: page > 1 && before ? [...before.cards, ...r.data.data] : r.data.data,
+              // A page read again (the list was closed, or the connection came back) adds nothing twice.
+              cards: page > 1 && before ? withPage(before.cards, r.data.data) : r.data.data,
               total: r.data.total,
               failed: false,
             }
@@ -96,36 +105,40 @@ export function ReplaceProducts({
             <p className={styles.help}>{C.productsOffline}</p>
           ) : (
             <>
-              <form
-                role="search"
-                className={styles.row}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setPage(1);
-                  setQ(typed.trim());
-                }}
-              >
-                <label className={styles.label} htmlFor={`${id}-q`}>
-                  {C.productSearch}
-                </label>
-                <input
-                  id={`${id}-q`}
-                  type="search"
-                  className={styles.input}
-                  maxLength={60}
-                  value={typed}
-                  data-object-product-search=""
-                  onChange={(e) => setTyped(e.target.value)}
-                />
-                <button type="submit" className={styles.iconButton}>
-                  {C.productFind}
-                </button>
-              </form>
+              {search ? (
+                <form
+                  role="search"
+                  className={styles.row}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setPage(1);
+                    setQ(typed.trim());
+                  }}
+                >
+                  <label className={styles.label} htmlFor={`${id}-q`}>
+                    {C.productSearch}
+                  </label>
+                  <input
+                    id={`${id}-q`}
+                    type="search"
+                    className={styles.input}
+                    maxLength={60}
+                    value={typed}
+                    data-object-product-search=""
+                    onChange={(e) => setTyped(e.target.value)}
+                  />
+                  <button type="submit" className={styles.iconButton}>
+                    {C.productFind}
+                  </button>
+                </form>
+              ) : null}
               <p className={styles.help} role="status" data-object-products-state="">
                 {!shown
                   ? C.productsLoading
                   : !shown.failed && shown.cards.length === 0
-                    ? C.productsNone
+                    ? search
+                      ? C.productsNone
+                      : C.productsNoneHere
                     : ''}
               </p>
               {shown && shown.cards.length > 0 ? (

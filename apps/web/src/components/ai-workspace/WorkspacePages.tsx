@@ -743,6 +743,7 @@ export function ProjectWorkspace({
     reloadAi: ai.reloadStatus,
     onCompare: setCompare,
     products: featureState(features, 'catalogue') === 'on',
+    productSearch: featureState(features, 'product_search') === 'on',
     onMore: (v) => openEdit(v.id),
   });
   const watchedEdit = ws.project?.edits?.find((e) => e.id === watchEdit) ?? null;

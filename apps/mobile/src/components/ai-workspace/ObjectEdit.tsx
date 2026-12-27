@@ -82,6 +82,7 @@ export function useObjectEdit({
   editsLeft,
   locks,
   products = false,
+  productSearch = false,
   onMore,
 }: {
   ws: Pick<WorkspaceProjectHook, 'startEdit' | 'startSegments' | 'select' | 'restore' | 'branch'>;
@@ -95,6 +96,8 @@ export function useObjectEdit({
   locks: WorkspaceLocks | null;
   /** The product catalogue is on, so "Replace with" can name a listed product. */
   products?: boolean;
+  /** Product search is on too, so the list has a search box. */
+  productSearch?: boolean;
   /** The full editor (add something, the light, keep parts), for what this screen does not do. */
   onMore: (version: RedesignVersion) => void;
 }): {
@@ -353,6 +356,7 @@ export function useObjectEdit({
             object={only}
             words={words}
             online={online}
+            search={productSearch}
             onPick={(line) => choose(() => setWords(line))}
           />
         ) : null}

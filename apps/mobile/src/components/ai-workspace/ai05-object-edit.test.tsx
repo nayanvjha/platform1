@@ -80,12 +80,14 @@ function Flow({
   online = true,
   locks = null,
   products = false,
+  productSearch = true,
 }: {
   p: WorkspaceProject;
   ws: Ws;
   online?: boolean;
   locks?: WorkspaceLocks | null;
   products?: boolean;
+  productSearch?: boolean;
 }) {
   const api = useObjectEdit({
     ws: ws as unknown as Api,
@@ -97,6 +99,7 @@ function Flow({
     editsLeft: { remaining: 9, limit: 20 },
     locks,
     products,
+    productSearch,
     onMore: () => undefined,
   });
   const pc = api.pieces(p);
@@ -326,6 +329,29 @@ describe('AI-05 FR-2 replace with a listed product', () => {
     });
     await press('object-products-find');
     expect(mockBrowse).toHaveBeenLastCalledWith({ page: 1, q: 'lamp' });
+  });
+
+  it('a list closed and opened again after "Show more" has each product once', async () => {
+    const second = { ...card, id: wsId(501), name: 'TEST Teak sofa' };
+    mockBrowse.mockImplementation((q) =>
+      Promise.resolve({ data: q.page === 1 ? [card] : [second], total: 2 }),
+    );
+    await replaceSofa();
+    await press('object-products-open');
+    await press('object-products-more');
+    await press('object-products-open');
+    await press('object-products-open');
+    expect(mockBrowse).toHaveBeenCalledTimes(3);
+    expect(screen.getAllByTestId(`product-tile-${card.id}`)).toHaveLength(1);
+    expect(screen.getAllByTestId(`product-tile-${second.id}`)).toHaveLength(1);
+  });
+
+  it('has no search box while product search is off, and does not ask for another word', async () => {
+    mockBrowse.mockResolvedValue(answer([]));
+    await replaceSofa({ products: true, productSearch: false });
+    await press('object-products-open');
+    expect(screen.queryByTestId('object-products-search')).toBeNull();
+    expect(screen.getByText(C.productsNoneHere)).toBeTruthy();
   });
 
   it('is not offered while the catalogue is off, and says so offline', async () => {

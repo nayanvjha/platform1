@@ -100,11 +100,13 @@ function Flow({
   ws,
   online = true,
   products = false,
+  productSearch = true,
 }: {
   p: WorkspaceProject;
   ws: Ws;
   online?: boolean;
   products?: boolean;
+  productSearch?: boolean;
 }) {
   const api = useObjectEdit({
     ws: ws as unknown as Parameters<typeof useObjectEdit>[0]['ws'],
@@ -113,6 +115,7 @@ function Flow({
     reloadAi: () => undefined,
     onCompare: () => undefined,
     products,
+    productSearch,
     onMore: () => undefined,
   });
   const n = api.nodes(p);
@@ -311,9 +314,9 @@ describe('AI-05 FR-2 replace with a listed product on the web', () => {
     },
     size_count: 1,
   };
-  const start = async () => {
+  const start = async (productSearch = true) => {
     await act(() => {
-      root.render(<Flow p={project()} ws={ws} products />);
+      root.render(<Flow p={project()} ws={ws} products productSearch={productSearch} />);
       return Promise.resolve();
     });
     await click(host.querySelector('[data-open]'));
@@ -347,6 +350,31 @@ describe('AI-05 FR-2 replace with a listed product on the web', () => {
     expect(alert.textContent).toContain(C.productsFailed);
     await click(alert.querySelector('button'));
     expect(host.querySelector('[data-object-products-state]')!.textContent).toBe(C.productsNone);
+  });
+
+  it('a list closed and opened again after "Show more" has each product once', async () => {
+    const second = { ...card, id: ID(501), name: 'TEST Teak sofa' };
+    browse.mockImplementation((_q, page) =>
+      Promise.resolve({ ok: true, data: { data: page === 1 ? [card] : [second], total: 2 } }),
+    );
+    await start();
+    const more = [...host.querySelectorAll('[data-object-products] button')].find(
+      (b) => b.textContent === C.productsMore,
+    )!;
+    await click(more);
+    await click(action('products'));
+    await click(action('products'));
+    const listed = [...host.querySelectorAll('[data-object-product]')].map((b) =>
+      b.getAttribute('data-object-product'),
+    );
+    expect(listed).toEqual([card.id, second.id]);
+  });
+
+  it('has no search box while product search is off, and does not ask for another word', async () => {
+    browse.mockResolvedValue({ ok: true, data: { data: [], total: 0 } });
+    await start(false);
+    expect(host.querySelector('[data-object-product-search]')).toBeNull();
+    expect(host.textContent).toContain(C.productsNoneHere);
   });
 
   it('is not offered while the catalogue is off', async () => {
