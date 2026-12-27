@@ -48,7 +48,7 @@ export function useAskConcept(
     if (!active) return;
     let live = true;
     const find = async (): Promise<AskConcept> => {
-      const target = await aiSelectionsApi.target(conceptId!).catch((e: unknown) => {
+      const target = await aiSelectionsApi.target(conceptId).catch((e: unknown) => {
         if (e instanceof ApiError && e.status === 404) return null;
         throw e;
       });
@@ -57,7 +57,7 @@ export function useAskConcept(
       const at = target.project ?? target.projects.find((p) => own.some((o) => o.id === p.id));
       const project = at && own.some((o) => o.id === at.id) ? at : null;
       if (!project) return { status: 'no_project' };
-      const share = await shareWith(project, conceptId!);
+      const share = await shareWith(project, conceptId);
       if (!share) return { status: 'unsaved', project };
       if (live) onReady(share);
       return { status: 'ready' };
