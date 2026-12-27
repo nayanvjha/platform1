@@ -3,17 +3,14 @@ import { View } from 'react-native';
 import { ListRow } from '@/components/Display';
 import { BottomSheet } from '@/components/Overlays';
 import { useFeatures } from '@/lib/features';
-import { localised } from '@/lib/i18n';
 import { startChoices, type StartChoice } from '@/lib/start-choices';
+import { catalogued } from '@/lib/t';
 
 /** P3.1 (114): Hindi needs a native speaker's review before it is switched on (TODO(P3.1-hi-review)). */
-export const START_COPY = localised({
-  en: {
-    title: 'What would you like to design today?',
-    // Design parity 015 V3 and 016 V2: "Start".
-    button: 'Start',
-  } as const,
-  hi: { title: 'आज आप क्या डिज़ाइन करना चाहेंगे?', button: 'शुरू करें' },
+export const START_COPY = catalogued({
+  title: 'home.start.title',
+  // Design parity 015 V3 and 016 V2: "Start".
+  button: 'home.start.button',
 });
 
 /**

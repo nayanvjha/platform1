@@ -1,7 +1,7 @@
-import { STATE_COPY } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import type { ReactNode } from 'react';
 import styles from './states.module.css';
+import { t } from './t';
 
 /**
  * UX-03 FR-3: the denied state, beside `NotAvailable`. Says who can open it and how to ask, and
@@ -11,8 +11,8 @@ import styles from './states.module.css';
 export function DeniedPanel({
   back,
   request,
-  title = STATE_COPY.denied.title,
-  children = STATE_COPY.denied.line,
+  title = t('states.denied.title'),
+  children = t('states.denied.line'),
 }: {
   back: ReactNode;
   request?: ReactNode;

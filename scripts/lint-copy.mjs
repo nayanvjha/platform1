@@ -9,6 +9,8 @@
 //                (VerifiedPrice, estimate bands) are formatted by code and never appear as literals.
 // It is a ratchet: scripts/lint-copy-baseline.json holds the hits on main when it was added, per
 // file and rule. A count above the baseline fails; a count below it asks to lower the baseline.
+// The copy catalogue (packages/contracts/src/copy, UX-09 FR-3) has stricter rules of its own and no
+// baseline: see lintEntry().
 // usage: node scripts/lint-copy.mjs [--update-baseline]
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -103,8 +105,9 @@ const CATALOGUE_DIRS = ['apps/web/src', 'apps/mobile/src', 'packages/contracts/s
 const isCatalogue = (rel, source) =>
   !/\/console\/|\/openapi\//.test(rel) &&
   (/(^|\/|-)copy\.tsx?$|Copy\.tsx?$/.test(rel) ||
+    /^packages\/contracts\/src\/copy\//.test(rel) ||
     /^packages\/contracts\/src\/(labels|ai-label|project-words|quote-words)\.ts$/.test(rel) ||
-    /\blocalised\(/.test(source));
+    /\b(localised|catalogued)\(/.test(source));
 
 const bare = (node) => {
   let n = node;
@@ -138,8 +141,8 @@ function placeholders(node) {
 }
 
 /**
- * English and Hindi side by side: every `localised({ en, hi })` call and every `X` with `X_HI` in
- * one file. Returns how many pairs were compared and those whose placeholders differ.
+ * English and Hindi side by side: every `localised({ en, hi })` call, every `defineCopy` entry and
+ * every `X` with `X_HI` in one file. Returns how many pairs were compared and those whose placeholders differ.
  */
 export function placeholderCheck(source, name = 'x.tsx') {
   const file = parse(source, name);
@@ -154,6 +157,12 @@ export function placeholderCheck(source, name = 'x.tsx') {
         table?.properties?.find((p) => p.name?.getText() === k && p.initializer)?.initializer;
       if (get('en') && get('hi')) tables.push([get('en'), get('hi')]);
     }
+    if (ts.isCallExpression(n) && n.expression.getText() === 'defineCopy')
+      for (const e of bare(n.arguments[0])?.properties ?? []) {
+        const words = (k) =>
+          bare(e.initializer)?.properties?.find((p) => p.name?.getText() === k)?.initializer;
+        if (words('en') && words('hi')) tables.push([words('en'), words('hi'), e.name.text]);
+      }
     ts.forEachChild(n, visit);
   };
   visit(file);
@@ -184,9 +193,9 @@ export function placeholderCheck(source, name = 'x.tsx') {
     const b = placeholders(hi);
     if (a === null || b === null) return;
     compared += 1;
-    if (a !== b) mismatched.push({ key: path.slice(1), en: a, hi: b });
+    if (a !== b) mismatched.push({ key: path.replace(/^\./, ''), en: a, hi: b });
   };
-  for (const [en, hi] of tables) walkPair(en, hi, '');
+  for (const [en, hi, id] of tables) walkPair(en, hi, id ?? '');
   return { compared, mismatched };
 }
 
@@ -209,6 +218,95 @@ export function catalogue(root = ROOT) {
       out.compared += compared;
       for (const m of mismatched)
         out.problems.push(`${rel} [placeholder] ${m.key}: en {${m.en}} hi {${m.hi}}`);
+    }
+  }
+  return out;
+}
+
+// ---- UX-09 FR-3: the entries of `packages/contracts/src/copy`, one rule each, no baseline --------
+
+export const COPY_DIR = 'packages/contracts/src/copy';
+const MAX_LENGTH = 140;
+
+/** Words that commit Tatva to something: a named person approves them first (SH-F22, D-MVX-02). */
+export const PROMISE =
+  /\b(free|unlimited|guarantee[ds]?|promise[ds]?|(best|lowest) prices?|risk[- ]free)\b|100 ?%|गारंटी|मुफ\u093c?्त|फ\u093c?्री|असीमित|वादा|सबसे (कम|सस्त[ाी]) (दाम|कीमत)/i;
+
+/** The same words saying Tatva does NOT promise it. Exact strings, so a reworded one fails again. */
+export const NOT_A_PROMISE = new Set([
+  'Tatva checked the details marked here, such as identity or documents. It is not a guarantee of workmanship, quality or safety.',
+  'Tatva ने यहाँ बताई गई बातें जाँची हैं, जैसे पहचान या दस्तावेज़। यह कारीगरी, क्वालिटी या सुरक्षा की गारंटी नहीं है।',
+]);
+
+const isDay = (s) => {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s ?? '') ? new Date(`${s}T00:00:00Z`) : null;
+  return !!d && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+};
+
+/** The entries of every `defineCopy({ ... })` in one source, read without running it. */
+export function copyEntries(source, name = 'x.ts') {
+  const out = [];
+  const visit = (n) => {
+    if (!ts.isCallExpression(n) || n.expression.getText() !== 'defineCopy')
+      return ts.forEachChild(n, visit);
+    const table = bare(n.arguments[0]);
+    for (const p of table?.properties ?? []) {
+      const entry = { id: p.name?.text ?? p.getText().slice(0, 40), unread: [] };
+      for (const f of bare(p.initializer)?.properties ?? []) {
+        const key = f.name?.getText();
+        const v = bare(f.initializer);
+        if (v && ts.isStringLiteralLike(v)) entry[key] = v.text;
+        else if (key === 'long' && v?.kind === ts.SyntaxKind.TrueKeyword) entry.long = true;
+        else entry.unread.push(key ?? f.getText());
+      }
+      out.push(entry);
+    }
+  };
+  visit(parse(source, name));
+  return out;
+}
+
+/** Every rule an entry breaks, as `[rule] detail`. `namespace` is its file's name. */
+export function lintEntry(entry, namespace) {
+  const out = [];
+  if (!/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/.test(entry.id) || entry.id.split('.')[0] !== namespace)
+    out.push(`[id] ids are lowercase, dotted and start with "${namespace}."`);
+  if (entry.unread.length)
+    out.push(`[plain] ${entry.unread.join(', ')}: write the words as one plain string`);
+  if (!entry.en?.trim()) out.push('[english] every entry has English words');
+  if (entry.review !== 'draft' && entry.review !== 'reviewed')
+    out.push('[review] is "draft" or "reviewed"');
+  const signed = !!entry.reviewed_by?.trim() && isDay(entry.reviewed_on);
+  if (entry.review === 'reviewed' && !signed)
+    out.push('[reviewer] "reviewed" needs reviewed_by and reviewed_on (YYYY-MM-DD)');
+  for (const lang of ['en', 'hi']) {
+    const words = entry[lang];
+    if (words === undefined) continue;
+    if (RULES[0][1].test(words) && !BARE_AI_ALLOWED.has(words)) out.push(`[bare-ai] ${lang}`);
+    if (RULES[1][1].test(words)) out.push(`[dash] ${lang}`);
+    if (RULES[2][1].test(words)) out.push(`[rupee-figure] ${lang}`);
+    if (/#[0-9a-f]{3,8}\b/i.test(words)) out.push(`[hex-colour] ${lang}`);
+    const promise = words.normalize('NFC').match(PROMISE)?.[0];
+    if (promise && !NOT_A_PROMISE.has(words) && entry.review !== 'reviewed')
+      out.push(`[promise] ${lang}: "${promise}" needs a named review`);
+    if ([...words].length > MAX_LENGTH && !entry.long)
+      out.push(`[length] ${lang}: ${[...words].length} characters, at most ${MAX_LENGTH}`);
+  }
+  return out;
+}
+
+/** Every catalogue entry by namespace, and what is wrong with them. */
+export function copyCatalogue(root = ROOT) {
+  const out = { entries: [], problems: [] };
+  const seen = new Set();
+  for (const file of readdirSync(join(root, COPY_DIR)).sort()) {
+    if (!file.endsWith('.ts') || /\.test\.ts$/.test(file)) continue;
+    const namespace = file.slice(0, -3);
+    for (const entry of copyEntries(readFileSync(join(root, COPY_DIR, file), 'utf8'), file)) {
+      out.entries.push({ namespace, ...entry });
+      if (seen.has(entry.id)) out.problems.push(`${entry.id} [id] is used twice`);
+      seen.add(entry.id);
+      for (const p of lintEntry(entry, namespace)) out.problems.push(`${entry.id} ${p}`);
     }
   }
   return out;
@@ -239,9 +337,12 @@ if (isMain) {
   const entries = catalogue();
   for (const p of entries.problems) console.error(p);
   problems += entries.problems.length;
+  const words = copyCatalogue();
+  for (const p of words.problems) console.error(`${COPY_DIR}: ${p}`);
+  problems += words.problems.length;
   if (problems) {
     console.error(
-      `\n${problems} copy lint problem(s): say "Tatva AI", no em or en dashes, and no rupee figure typed into copy (render VerifiedPrice or a band instead).`,
+      `\n${problems} copy lint problem(s): say "Tatva AI", no em or en dashes, and no rupee figure typed into copy (render VerifiedPrice or a band instead). In the copy catalogue, promise words need a named review and long entries the "long" tag.`,
     );
     process.exit(1);
   }

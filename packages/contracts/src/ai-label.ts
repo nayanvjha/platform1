@@ -1,10 +1,12 @@
+import { LABELS } from './copy/labels';
+
 /**
  * AI-12: the one wording of the label every Tatva AI concept picture carries when it is saved,
  * shared, sent or put on a project record. A concept picture is not a plan, not a quote and not a
  * measured design, so the label says so in the same words in the app, on the web, in exports and in
  * messages. Words only: no figure, no colour, no layout.
  */
-export const AI_CONCEPT_LABEL = 'Tatva AI concept, not measured';
+export const AI_CONCEPT_LABEL = LABELS['labels.ai_concept.text'].en;
 export const AI_CONCEPT_NOT_TO_SCALE = 'Not to scale';
 
 /** AI-12: the words of "Save and share" that the phone and the web both say. */

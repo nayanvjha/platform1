@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // UX-09 FR-8: a progress report, never a failure. For the twelve journey screens on the phone it
-// lists the words a person reads that are still typed outside `localised({ en, hi })`, and counts
-// the English words inside it that have no Hindi yet. Reads source only.
+// lists the words a person reads that are still typed outside the copy catalogue
+// (packages/contracts/src/copy) and outside `localised({ en, hi })` tables not moved into it yet, and
+// counts the English words in either that have no Hindi yet. Reads source only.
 // usage: node scripts/copy-extract.mjs [--list | --json | --hindi]
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { copyCatalogue } from './lint-copy.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const SRC = join(ROOT, 'apps/mobile/src');
@@ -52,6 +54,8 @@ function leaves(node, prefix = '') {
   );
 }
 
+const CATALOGUE = new Map(copyCatalogue().entries.map((e) => [e.id, e]));
+
 /** What one source file says: words outside the catalogue, and catalogue keys with no Hindi. */
 export function scanSource(source, name = 'x.tsx') {
   const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -65,6 +69,12 @@ export function scanSource(source, name = 'x.tsx') {
   };
   const visit = (n) => {
     if (ts.isImportDeclaration(n) || ts.isTypeNode(n)) return;
+    // A catalogue id, in `catalogued({ ... })` or `t('...')`: the words are in the catalogue.
+    if (ts.isStringLiteralLike(n) && CATALOGUE.has(n.text)) {
+      english += 1;
+      if (!CATALOGUE.get(n.text).hi) noHindi += 1;
+      return;
+    }
     if (ts.isCallExpression(n) && n.expression.getText() === 'localised') {
       const table = n.arguments[0];
       if (table && ts.isObjectLiteralExpression(table)) {
@@ -97,42 +107,17 @@ export function scanSource(source, name = 'x.tsx') {
   return { outside, english, noHindi };
 }
 
-/** UX-09 FR-4: where the Hindi words of the five shared parts of the catalogue are kept. */
-export const HINDI_PARTS = {
-  'nav and create': ['components/nav/shell-copy.ts', 'components/nav/tab-words.ts'],
-  home: [
-    'components/home/DescribeRoomField.tsx',
-    'components/home/HomeBlocks.tsx',
-    'components/home/ProfessionalMore.tsx',
-    'components/home/StartChooser.tsx',
-  ],
-  states: [
-    'components/states/state-copy.ts',
-    'components/NotAvailable.tsx',
-    'components/NotSetUp.tsx',
-  ],
-  labels: ['../../../packages/contracts/src/labels.ts'],
-};
-
-/** Hindi entries in one source: every string or template written in Devanagari. */
-export function hindiEntries(source, name = 'x.tsx') {
-  const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  let n = 0;
-  const visit = (node) => {
-    if (isText(node) && /[\u0900-\u097F]/.test(templateText(node))) n += 1;
-    else ts.forEachChild(node, visit);
-  };
-  visit(file);
-  return n;
+/** UX-09 FR-4: Hindi entries of the shared namespaces, by namespace, and how many are reviewed. */
+export function hindiCount(entries = [...CATALOGUE.values()]) {
+  const out = {};
+  for (const e of entries) {
+    const n = (out[e.namespace] ??= { hindi: 0, reviewed: 0 });
+    if (!/[\u0900-\u097F]/.test(e.hi ?? '')) continue; // a name kept in English is not a translation
+    n.hindi += 1;
+    if (e.review === 'reviewed') n.reviewed += 1;
+  }
+  return out;
 }
-
-export const hindiCount = () =>
-  Object.fromEntries(
-    Object.entries(HINDI_PARTS).map(([part, files]) => [
-      part,
-      files.reduce((n, f) => n + hindiEntries(readFileSync(join(SRC, f), 'utf8'), f), 0),
-    ]),
-  );
 
 function resolve(from, spec) {
   const base = spec.startsWith('@/')

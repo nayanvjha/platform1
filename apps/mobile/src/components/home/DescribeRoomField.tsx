@@ -3,27 +3,18 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { DESIGNER_SENTENCE_MAX } from '@/components/ai-workspace/designer-model';
 import { featureOn, useFeatures } from '@/lib/features';
-import { localised } from '@/lib/i18n';
+import { catalogued } from '@/lib/t';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { useOffline } from '../States';
 import { TextField } from '../TextField';
 
-export const DESCRIBE_COPY = localised({
-  en: {
-    label: 'Describe the room you want',
-    hint: 'For example: a calm bedroom with warm wood',
-    helper: 'Tatva AI starts only after you check the details and choose Go.',
-    go: 'Continue with Tatva AI',
-    offline: 'You are offline. Connect to continue with Tatva AI.',
-  },
-  hi: {
-    label: 'आपको कैसा कमरा चाहिए, लिखिए',
-    hint: 'जैसे: हल्की लकड़ी वाला शांत बेडरूम',
-    helper: 'Tatva AI तभी शुरू होगा जब आप जानकारी देखकर आगे बढ़ेंगे।',
-    go: 'Tatva AI के साथ आगे बढ़ें',
-    offline: 'आप ऑफ़लाइन हैं। Tatva AI के साथ आगे बढ़ने के लिए इंटरनेट से जुड़ें।',
-  },
+export const DESCRIBE_COPY = catalogued({
+  label: 'home.describe.label',
+  hint: 'home.describe.hint',
+  helper: 'home.describe.helper',
+  go: 'home.describe.go',
+  offline: 'home.describe.offline',
 });
 
 /** The designer route with the sentence; `?brief=` only fills the step 4 sentence (AI-01). */
