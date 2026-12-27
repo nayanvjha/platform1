@@ -7,7 +7,7 @@ and `tatva-live` on `PATH`. No package to install.
 ## The five rules
 
 1. **A screenshot before every tap.** The runner takes `tatva-live shot` before it acts on the phone.
-2. **Never touch payment controls.** A step whose target says Pay, Subscribe, Buy or Purchase stops the run.
+2. **Never touch payment controls.** A step whose target says Pay, Subscribe, Buy or Purchase stops the run, and so does a tap on a control that says one of them on the screen, whatever the step calls it.
 3. **Sign-ins and codes are the founder's.** They are `founder` steps: the runner pauses and waits. It never types a password or code.
 4. **Staging only.** The runner refuses to start unless the live app's API host is staging, and never takes over a phone another session has claimed.
 5. **Evidence stays on the SSD**, in `TATVA-MVP-EXPERIENCE/EVIDENCE/<ID>/`, never in this repository or a pull request.
