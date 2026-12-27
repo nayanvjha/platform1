@@ -16,8 +16,8 @@ import {
   type SimpleUnits,
   isUnscaled,
 } from '@tatva/design';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useLayoutEffect, useMemo, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 import Svg, { Circle, G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { Button } from '@/components/Button';
@@ -211,6 +211,40 @@ export function keepInView(v: View2, width: number, height: number): View2 {
   return { s: v.s, tx: Math.min(x, Math.max(-x, v.tx)), ty: Math.min(y, Math.max(-y, v.ty)) };
 }
 
+/**
+ * The view while fingers are moving, kept outside React: each move slides and scales the picture
+ * already drawn, and the plan is drawn afresh once the fingers lift. Redrawing it on every move
+ * ran at about 22 frames a second on the low-end Android phone.
+ */
+function liveView() {
+  let at = FIT;
+  // One start each: a finger that lands during a pinch must not move the pinch's own start.
+  let pinchFrom = FIT;
+  let panFrom = FIT;
+  const s = new Animated.Value(1);
+  const tx = new Animated.Value(0);
+  const ty = new Animated.Value(0);
+  const move = (v: View2) => {
+    at = v;
+    s.setValue(v.s);
+    tx.setValue(v.tx);
+    ty.setValue(v.ty);
+  };
+  return {
+    transform: [{ translateX: tx }, { translateY: ty }, { scale: s }],
+    now: () => at,
+    beginPinch: () => {
+      pinchFrom = at;
+    },
+    beginPan: () => {
+      panFrom = at;
+    },
+    pinchFrom: () => pinchFrom,
+    panFrom: () => panFrom,
+    move,
+  };
+}
+
 export function PlanView2D({
   plan,
   levelId,
@@ -238,7 +272,9 @@ export function PlanView2D({
 }) {
   const [width, setWidth] = useState(0);
   const [view, setView] = useState<View2>(FIT);
-  const [start, setStart] = useState<View2>(FIT);
+  const [moving] = useState(liveView);
+  // Before paint, so a view set by "Fit" or by lifting the fingers never shows the old place first.
+  useLayoutEffect(() => moving.move(view), [moving, view]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const an = useMemo(() => analysePlan(plan, levelId), [plan, levelId]);
   const outer = useMemo(() => outerExtentsOf(an, plan), [an, plan]);
@@ -286,33 +322,40 @@ export function PlanView2D({
   const say = planUnits(plan) === 'metric' ? metres : feetInches;
   const north = planNorth(plan);
 
+  // Handles and pins sit over the plan and are placed by React, so with them each move redraws.
+  const follows = edit !== undefined || pins !== undefined;
+  const moveTo = (next: View2) => {
+    const v = keepInView(next, width, height);
+    moving.move(v);
+    if (follows) setView(v);
+  };
+  const settle = () => setView(moving.now());
   const pinch = Gesture.Pinch()
     .runOnJS(true)
-    .onStart(() => setStart(view))
+    .withTestId('plan-2d-pinch')
+    .onStart(moving.beginPinch)
     .onUpdate((e) =>
-      setView(
-        keepInView(
-          { ...start, s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, start.s * e.scale)) },
-          width,
-          height,
-        ),
-      ),
-    );
+      moveTo({
+        ...moving.now(),
+        s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, moving.pinchFrom().s * e.scale)),
+      }),
+    )
+    .onFinalize(settle);
   // Whole plan on screen: there is nowhere to pan to, so one finger scrolls the page past it.
   const pan = Gesture.Pan()
     .runOnJS(true)
+    .withTestId('plan-2d-pan')
     .enabled(view.s > 1)
     .minDistance(8)
-    .onStart(() => setStart(view))
+    .onStart(moving.beginPan)
     .onUpdate((e) =>
-      setView((v) =>
-        keepInView(
-          { ...v, tx: start.tx + e.translationX, ty: start.ty + e.translationY },
-          width,
-          height,
-        ),
-      ),
-    );
+      moveTo({
+        ...moving.now(),
+        tx: moving.panFrom().tx + e.translationX,
+        ty: moving.panFrom().ty + e.translationY,
+      }),
+    )
+    .onFinalize(settle);
   // Plan millimetres to screen points: the SVG's "meet" fit, then the zoom and pan transform
   // (React Native scales about the view's centre).
   const k = 1 / mmPerPx;
@@ -488,11 +531,7 @@ export function PlanView2D({
           testID="plan-2d"
         >
           {box && width ? (
-            <View
-              style={{
-                transform: [{ translateX: view.tx }, { translateY: view.ty }, { scale: view.s }],
-              }}
-            >
+            <Animated.View testID="plan-2d-stage" style={{ transform: moving.transform }}>
               <Svg
                 width={width}
                 height={height}
@@ -715,7 +754,7 @@ export function PlanView2D({
                   />
                 ) : null}
               </Svg>
-            </View>
+            </Animated.View>
           ) : null}
           {box && width
             ? handles.map((h) => {
