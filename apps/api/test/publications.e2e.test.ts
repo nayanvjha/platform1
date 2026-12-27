@@ -349,7 +349,9 @@ describe('withdrawal, contact details and ineligible items (PT-08)', () => {
     const words = [
       page.title,
       page.display_name,
-      ...page.items.map((i) => (i.kind === 'swatch' ? i.name : i.text)),
+      ...page.items.map((i) =>
+        i.kind === 'swatch' ? i.name : i.kind === 'picture' ? i.label : i.text,
+      ),
     ].join('\n');
     // Own patterns, so the screen under test does not mark its own work.
     for (const found of [/\d[\d -]{8,}\d/, /@/, /https?:|www\./i, /\b(flat|house|road|street)\b/i])
