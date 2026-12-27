@@ -64,6 +64,18 @@ const step = {
   reason: 'Suggested by your project',
 };
 
+/** What the new-project sheet needs around it. */
+const Frame = ({ children }: { children: ReactNode }) => (
+  <SafeAreaProvider
+    initialMetrics={{
+      frame: { x: 0, y: 0, width: 390, height: 844 },
+      insets: { top: 0, left: 0, right: 0, bottom: 0 },
+    }}
+  >
+    {children}
+  </SafeAreaProvider>
+);
+
 beforeEach(() => {
   mock.latest = { id: 'p1', name: 'Flat' };
   mock.loaded = true;
