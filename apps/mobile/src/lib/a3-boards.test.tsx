@@ -129,12 +129,13 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 }));
 
 let mockBeside = false;
+let mockOn: string[] = [];
 jest.mock('@/lib/features', () => {
   const actual = jest.requireActual<typeof FeaturesModule>('@/lib/features');
   return {
     ...actual,
     featureOn: (...[f, id]: Parameters<typeof actual.featureOn>) =>
-      id === 'smc_phone_boards' ? mockBeside : actual.featureOn(f, id),
+      id === 'smc_phone_boards' ? mockBeside : mockOn.includes(id) || actual.featureOn(f, id),
   };
 });
 
@@ -626,6 +627,50 @@ describe('A3 B-02 Board detail (phase 10.2)', () => {
       { path: B1, body: { move_to_board_id: B2 } },
       { path: B2, body: { move_to_board_id: B1, sort_order: 0 } },
     ]);
+  });
+
+  it('B-02 / Moved: Undo puts it back in its section, before the item it stood before', async () => {
+    const [item, next, section] = [uuid(0x100), uuid(0x101), uuid(0x201)];
+    const places: unknown[] = [];
+    let stale = false;
+    const list = {
+      board_id: B1,
+      sections: [{ id: section, name: 'Kitchen', room_type: null, item_ids: [item, next] }],
+      unsorted_item_ids: [],
+      rooms_to_add: 0,
+      collage: [],
+    };
+    mockOn = ['mvx_save_v2', 'smc_board_sections'];
+    routes[`GET /boards/${B1}`] = () => detail();
+    routes[`GET /boards/${B1}/sections`] = () => list;
+    routes[`POST /boards/${B1}/items/move`] = (o) => {
+      places.push(o?.body);
+      if (stale && (o?.body as { before_item_id?: string }).before_item_id)
+        throw new ApiError('NOT_FOUND', 404, 'r');
+      return list;
+    };
+    routes['GET /boards'] = twoBoards;
+    for (const b of [B1, B2]) routes[`PATCH /boards/${b}/items/${item}`] = () => ideaItem(0);
+    try {
+      const undoAMove = async () => {
+        fireEvent.press(screen.getAllByLabelText(/^Item actions/)[0]!);
+        fireEvent.press(screen.getByText('Move to another board'));
+        await flush();
+        fireEvent.press(screen.getByLabelText(/Kitchen, 0 items/));
+        await flush();
+        fireEvent.press(screen.getByLabelText('Undo'));
+        await flush();
+      };
+      await show(<BoardDetailScreen id={B1} />);
+      await undoAMove();
+      expect(places).toEqual([{ item_ids: [item], section_id: section, before_item_id: next }]);
+      // The neighbour has gone meanwhile: the end of the section.
+      stale = true;
+      await undoAMove();
+      expect(places.slice(2)).toEqual([{ item_ids: [item], section_id: section }]);
+    } finally {
+      mockOn = [];
+    }
   });
 
   it('B-02 / Offline', async () => {

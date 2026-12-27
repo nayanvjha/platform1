@@ -1279,7 +1279,7 @@ function AppliedChipView({ label, onRemove }: { label: string; onRemove: () => v
         accessibilityRole="button"
         accessibilityLabel={IDEAS.removeChip(label)}
         onPress={onRemove}
-        hitSlop={space[12]}
+        hitSlop={space[16]}
       >
         <Icon name="close" size={size.iconSm} color={color.textSecondary} />
       </Pressable>

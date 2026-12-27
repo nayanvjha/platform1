@@ -679,3 +679,27 @@ export function resetAppFlags(): void {
 export function useAppFlags(): AppFlags {
   return toAppFlags(useFeatures());
 }
+
+/** Where an item stands: its section, and the item after it there. Null when it is in no section. */
+export function placeOf(
+  sections: BoardSections | null,
+  itemId: string,
+): { section_id: string; before_item_id?: string } | null {
+  const s = sections?.sections.find((x) => x.item_ids.includes(itemId));
+  if (!s) return null;
+  const next = s.item_ids[s.item_ids.indexOf(itemId) + 1];
+  return { section_id: s.id, ...(next ? { before_item_id: next } : {}) };
+}
+
+/** Undo: puts an item back where `placeOf` found it, at the section's end if that neighbour has gone. */
+export async function putBack(
+  boardId: string,
+  itemId: string,
+  place: ReturnType<typeof placeOf>,
+): Promise<void> {
+  if (!place) return;
+  await boardsApi.moveItems(boardId, { item_ids: [itemId], ...place }).catch((err: unknown) => {
+    if (!place.before_item_id) throw err;
+    return boardsApi.moveItems(boardId, { item_ids: [itemId], section_id: place.section_id });
+  });
+}
