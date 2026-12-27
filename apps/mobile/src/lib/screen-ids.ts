@@ -85,6 +85,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'boards/[id]/share': 'B-05',
   // PT-08 publish a board (SCR-17): no analytics screen id yet (the ScreenId list is a contract).
   'boards/[id]/publish': null,
+  'ai/publish/[id]': null,
   // PT-05: invitations and boards shared with me; joining by an invite link.
   'boards/invitations': 'B-08',
   'boards/join/[token]': 'B-08',
@@ -145,6 +146,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'discover/look': null,
   'discover/results': 'H-31',
   'ideas/[id]': 'C-02',
+  // PT-08: a concept a member published; no analytics screen id yet (the ScreenId list is a contract).
+  'ideas/member/[id]': null,
   locality: 'H-04',
   'messages/[id]': 'M-02',
   'messages/new/[slug]': 'M-03',

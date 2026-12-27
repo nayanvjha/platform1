@@ -66,6 +66,8 @@ export const ReportTarget = z.enum([
   'photo_answer',
   /** PT-05 (0406): a comment on a shared board the reporter can read. Its author is the subject. */
   'board_comment',
+  /** PT-10 (0407): a published board or Tatva AI concept, by its page's id. Its owner is the subject. */
+  'publication',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 

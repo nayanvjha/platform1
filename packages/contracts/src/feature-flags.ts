@@ -1956,14 +1956,14 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
   },
   {
     id: 'mvx_member_publish',
-    title: 'Members publish boards',
+    title: 'Members publish boards and Tatva AI pictures',
     area: 'Ideas and boards',
     brief: false,
     built: true,
     backing: [feature('mvx_member_publish')],
     requires: ['mvx_publish_v2'],
     testingDefault: false,
-    note: "PT-08: a member publishes a board by ticking items (none ticked by default; at least 3, at most 50), confirming the rights statement and choosing a display name; version 1 publishes notes, colours and labels only (photos, other professionals' ideas and products are refused item by item, a Tatva AI concept collection waits). Withdrawing hides the page within 60 seconds and keeps the proof; at most 10 publishes a day. LEGAL GATE: never on in production until counsel records the takedown clocks (CQ-05), the moderation duty is staffed (CQ-07) and the statement is confirmed; the tracker marks it. Search engines never list member pages (noindex). Off everywhere (seed 341).",
+    note: "PT-08: a member publishes a board by ticking items (none ticked by default; at least 3, at most 50), confirming the rights statement and choosing a display name; a board publishes notes, colours and labels only (photos, other professionals' ideas and products are refused item by item). One of the member's own Tatva AI pictures, once its check has passed, is published by itself (migration 0407): it always carries its label, shows on its own page and in the 'Made with Tatva AI' collection only (GET /publications/concepts), and never in the Ideas feed. Withdrawing hides the page within 60 seconds and keeps the proof; at most 10 publishes a day. LEGAL GATE: never on in production until counsel records the takedown clocks (CQ-05), the moderation duty is staffed (CQ-07) and the statement is confirmed; the tracker marks it. Search engines never list member pages (noindex). Off everywhere (seed 341).",
   },
   {
     id: 'mvx_moodboard_assist',

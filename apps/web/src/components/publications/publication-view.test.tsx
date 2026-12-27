@@ -57,6 +57,31 @@ describe('PT-08 public publication page', () => {
     expect(text).not.toMatch(/@|\+91|\d{10}/);
   });
 
+  it('a concept shows its picture with the label and what it is not (FR-5)', () => {
+    const data = PublicPublication.parse({
+      ...FIXTURE,
+      kind: 'ai_concept',
+      items: [
+        {
+          kind: 'picture',
+          label: 'Made with Tatva AI',
+          url: 'https://img.test/a.jpg',
+          width: 1200,
+          height: 900,
+        },
+      ],
+    });
+    act(() => root.render(<PublicationView data={data} />));
+    expect(host.querySelector('img')?.getAttribute('src')).toBe('https://img.test/a.jpg');
+    expect(host.querySelector('[data-testid="publication-label"]')?.textContent).toBe(
+      'Made with Tatva AI',
+    );
+    expect(host.textContent).toContain('Level 1: Visual idea only');
+    expect(host.textContent).toContain(C.concept_note);
+    expect(host.textContent).not.toContain(C.items_heading);
+    expect(host.textContent).toContain('Report this page');
+  });
+
   it('paints only a well-formed colour value', () => {
     act(() => root.render(<PublicationView data={FIXTURE} />));
     const swatches = host.querySelectorAll<HTMLElement>('[data-kind="swatch"] span[aria-hidden]');

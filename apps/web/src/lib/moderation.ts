@@ -32,6 +32,7 @@ export const TARGET_WORD: Record<QueueReport['target_type'], string> = {
   photo_question: 'Photo question',
   photo_answer: 'Photo answer',
   board_comment: 'Board comment',
+  publication: 'Published page',
 };
 
 /** The thing a hide removes, for "Hide this message?". */
@@ -49,6 +50,7 @@ export const TARGET_NOUN: Record<QueueReport['target_type'], string> = {
   photo_question: 'question about a photo',
   photo_answer: 'answer about a photo',
   board_comment: 'comment on a board',
+  publication: 'published page',
 };
 
 export const REASON_WORD: Record<QueueReport['reason'], string> = {

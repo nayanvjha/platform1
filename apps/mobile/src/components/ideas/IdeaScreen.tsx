@@ -644,7 +644,12 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         saved={saver.saved.has(idea.id) || (!saveOpened && seeded)}
         onShare={
           shareUrl
-            ? () => void shareLink(idea.project_title, shareUrl).catch(() => undefined)
+            ? () =>
+                void shareLink(
+                  // PT-03: what the picture is goes with it, "Compact kitchen (Real project) on Tatva".
+                  idea.source ? `${idea.project_title} (${idea.source.label})` : idea.project_title,
+                  shareUrl,
+                ).catch(() => undefined)
             : undefined
         }
         onMessage={message.onMessage}

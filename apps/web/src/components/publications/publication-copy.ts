@@ -1,15 +1,24 @@
-import { SHARE_LINK_GONE_TEXT } from '@tatva/contracts';
+import {
+  PUBLICATION_CONCEPT_STATEMENT_VERSION,
+  PUBLICATION_STATEMENTS,
+  SHARE_LINK_GONE_TEXT,
+} from '@tatva/contracts';
 
 /**
- * PT-08 words for a published board's public page (`/p/{id}`). A private, withdrawn, held or
+ * PT-08 words for the public page of a published board or Tatva AI concept (`/p/{id}`). A private, withdrawn, held or
  * unknown page all read the same "gone" words, so a link never tells anyone that something exists.
  */
 export const PUBLICATION_COPY = {
-  page_title: 'A board published on Tatva',
+  page_title: 'Published on Tatva',
+  /** The preview card's second line: who, and what the picture is (FR-6). */
+  preview: (name: string, label: string | null) =>
+    label ? `${label}. Published by ${name} on Tatva.` : `Published by ${name} on Tatva.`,
   published_by: (name: string) => `Published by ${name}`,
   published_on: (when: string) => `Published ${when}`,
   items_heading: 'What is on this board',
   item_count: (n: number) => (n === 1 ? '1 item' : `${n} items`),
+  concept_note: PUBLICATION_STATEMENTS[PUBLICATION_CONCEPT_STATEMENT_VERSION] ?? '',
+  concepts_all: 'More made with Tatva AI',
   note: 'Note',
   colour: 'Colour',
   label: 'Label',

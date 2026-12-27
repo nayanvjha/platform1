@@ -9,6 +9,8 @@ import { UseInProject } from './UseInProject';
 /** INT-02 on the phone: one press puts a Tatva AI picture in the project, and the hub shows it. */
 let mockFlags: Record<string, { state: string }> = {};
 let mockOffline = false;
+/** Runs what the page does when it comes to the front again. */
+let mockComeBack: () => void = () => undefined;
 const mockRequest = jest.fn<Promise<unknown>, [string, { method?: string; body?: object }?]>();
 const mockToast = jest.fn();
 jest.mock('@/lib/api', () => ({
@@ -33,7 +35,10 @@ jest.mock('expo-router', () => {
   const { useEffect } = require('react') as { useEffect: (f: () => void, d: unknown[]) => void };
   return {
     router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-    useFocusEffect: (cb: () => void) => useEffect(cb, [cb]),
+    useFocusEffect: (cb: () => void) => {
+      mockComeBack = cb;
+      useEffect(cb, [cb]);
+    },
   };
 });
 
@@ -136,6 +141,35 @@ describe('Use in my project', () => {
       { room_key: 't:dining', replace: false },
     ]);
     expect(screen.getByText('Dining')).toBeTruthy();
+  });
+
+  it('looks again when the page comes back, so a picture taken out elsewhere can be used again', async () => {
+    answer({ 'GET target': () => target({ selection: sel() }) });
+    wrap(<UseInProject versionId={id(9)} disabledReason={null} />);
+    await flush();
+    expect(screen.getByTestId('use-in-project-done')).toBeTruthy();
+    answer({ 'GET target': () => target() });
+    act(() => mockComeBack());
+    await flush();
+    expect(screen.queryByTestId('use-in-project-done')).toBeNull();
+    expect(screen.getByTestId('use-in-project-button')).toBeTruthy();
+  });
+
+  it('an answer asked for before the press never undoes it', async () => {
+    answer({ 'GET target': () => target(), 'POST ai-selections': () => wrote(sel()) });
+    wrap(<UseInProject versionId={id(9)} disabledReason={null} />);
+    await flush();
+    let late: (t: unknown) => void = () => undefined;
+    answer({
+      'GET target': () => new Promise((r) => (late = r)),
+      'POST ai-selections': () => wrote(sel()),
+    });
+    act(() => mockComeBack());
+    fireEvent.press(screen.getByTestId('use-in-project-button'));
+    await flush();
+    late(target());
+    await flush();
+    expect(screen.getByTestId('use-in-project-done')).toBeTruthy();
   });
 
   it('two quick presses send one request', async () => {

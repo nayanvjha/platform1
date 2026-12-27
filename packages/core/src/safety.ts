@@ -34,7 +34,9 @@ export type ReportTarget =
   | 'photo_question'
   | 'photo_answer'
   /** PT-05 (0406): a comment on a shared board; held at the threshold, as a message. */
-  | 'board_comment';
+  | 'board_comment'
+  /** PT-10 (0407): a published board or Tatva AI concept; held at the threshold, as a message. */
+  | 'publication';
 export type ReportReason =
   | 'spam'
   | 'abuse'
@@ -94,6 +96,8 @@ export function reportTitle(target: ReportTarget, first: string): string {
     case 'plan_comment':
     case 'board_comment':
       return 'Report this comment';
+    case 'publication':
+      return 'Report this page';
     case 'project':
       return 'Report this job';
     case 'review':

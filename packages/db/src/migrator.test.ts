@@ -334,6 +334,8 @@ describe('migrations', () => {
       '0405',
       // PT-05: a comment on a shared board can be reported and held.
       '0406',
+      // PT-08: a Tatva AI concept can be published.
+      '0407',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -3923,8 +3925,8 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
 
   it('appends library_design to the report, moderation and board item enums', async () => {
     // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`,
-    // PT-09 (0399) `photo_question` and `photo_answer`, PT-05 (0406) `board_comment`.
-    expect((await values('report_target')).slice(-7)).toEqual([
+    // PT-09 (0399) `photo_question` and `photo_answer`, PT-05 (0406) `board_comment`, PT-10 (0407) `publication`.
+    expect((await values('report_target')).slice(-8)).toEqual([
       'library_design',
       'plan_comment',
       'project',
@@ -3932,8 +3934,9 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       'photo_question',
       'photo_answer',
       'board_comment',
+      'publication',
     ]);
-    expect((await values('moderation_target')).slice(-7)).toEqual([
+    expect((await values('moderation_target')).slice(-8)).toEqual([
       'library_design',
       'plan_comment',
       'project',
@@ -3941,6 +3944,7 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       'photo_question',
       'photo_answer',
       'board_comment',
+      'publication',
     ]);
     expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
   });

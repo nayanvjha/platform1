@@ -274,7 +274,15 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ),
     warning: reasons.map((r) => NTF.warning(r)),
     contentHidden: (
-      ['message', 'board', 'Tatva AI design', 'question', 'photo answer', 'comment'] as const
+      [
+        'message',
+        'board',
+        'Tatva AI design',
+        'question',
+        'photo answer',
+        'comment',
+        'page',
+      ] as const
     ).flatMap((kind) => reasons.map((r) => NTF.contentHidden(kind, r, `/messages/${id}`))),
     suspended: reasons.map((r) => NTF.suspended(r)),
     reinstated: [NTF.reinstated(at)],
@@ -371,6 +379,7 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ntf33PhotoQuestionUnderReview: (['question', 'answer'] as const).map((half) =>
       core.ntf33PhotoQuestionUnderReview(half),
     ),
+    ntf33PublicationUnderReview: [core.ntf33PublicationUnderReview()],
     ntf33BoardCommentUnderReview: [core.ntf33BoardCommentUnderReview()],
     ntf40HandoverPackReady: [core.ntf40HandoverPackReady(job, id)],
     ntf49ChangeApproved: Object.keys(core.PROPOSED_FIELD_LABEL).map((f) =>

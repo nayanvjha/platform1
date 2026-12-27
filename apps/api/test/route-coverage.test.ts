@@ -501,6 +501,7 @@ describe('route coverage', () => {
       'GET /api/v1/publications session',
       'GET /api/v1/publications/:id session',
       'GET /api/v1/publications/:id/public optional',
+      'GET /api/v1/publications/concepts optional',
       'GET /api/v1/quote-links/:token optional',
       'GET /api/v1/rate-cards optional',
       'GET /api/v1/resolve/project/:id session',

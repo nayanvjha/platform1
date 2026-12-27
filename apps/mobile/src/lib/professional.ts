@@ -47,7 +47,21 @@ export function useProfessional() {
   }, []);
   /** Re-reads without clearing what is on screen (return from an edit screen). */
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
-  return { pro, setPro, error, errorCode, reload, refresh, loading: pro === undefined && !error };
+  /** The profile a save answered with: on screen at once, with no second read (HZ-02 AC-4). */
+  const accept = useCallback((p: ProfessionalSelf) => {
+    cached = { pro: p, at: Date.now() };
+    setPro(p);
+  }, []);
+  return {
+    pro,
+    setPro,
+    accept,
+    error,
+    errorCode,
+    reload,
+    refresh,
+    loading: pro === undefined && !error,
+  };
 }
 
 /** Saves the onboarding step reached (PROFILE-012: resume where the professional left off). */

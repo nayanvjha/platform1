@@ -313,7 +313,12 @@ export function IdeasFeed({
 
   // PT-02 FR-6 (D-SMC-16): Tatva AI concepts show only while this chip is picked, from their own read.
   const conceptsOn = conceptsPicked && studioOn && !search;
-  const concepts = useTatvaAiConcepts(conceptsOn, room);
+  const concepts = useTatvaAiConcepts(
+    conceptsOn,
+    room,
+    // PT-08 FR-5: members' own Tatva AI pictures, only while they may publish them.
+    featureOn(features, 'mvx_publish_v2') && featureOn(features, 'mvx_member_publish'),
+  );
 
   // MB-7: preferences narrow the feed (prefs=1); room and style chips still filter on top.
   // A filters-only search (no text) is read from the feed: POST /ideas/search needs text.

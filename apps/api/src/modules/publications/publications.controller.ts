@@ -7,16 +7,22 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
+  Req,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
-  PublishBoard,
+  PublicationsQuery,
+  PublishedConceptsQuery,
+  PublishRequest,
   type Publication,
   type PublicationList,
   type PublicPublication,
+  type PublishedConceptList,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
+import type { ActorRequest } from '../../common/access/access.guard';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -62,7 +68,7 @@ export class PublicationsController {
   @RateLimit(L_PUBLISH)
   async publish(
     @CurrentUser() actor: UserActor,
-    @Body(new ZodPipe(PublishBoard)) body: PublishBoard,
+    @Body(new ZodPipe(PublishRequest)) body: PublishRequest,
     @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Publication> {
@@ -74,8 +80,22 @@ export class PublicationsController {
 
   @Get()
   @Access(READ)
-  list(@CurrentUser() actor: UserActor): Promise<PublicationList> {
-    return this.publications.list(actor);
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(PublicationsQuery)) query: PublicationsQuery,
+  ): Promise<PublicationList> {
+    return this.publications.list(actor, query.kind ?? 'board');
+  }
+
+  /** FR-5: the member half of the "Made with Tatva AI" collection. */
+  @Get('concepts')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_PUBLIC)
+  concepts(
+    @Req() req: ActorRequest,
+    @Query(new ZodPipe(PublishedConceptsQuery)) query: PublishedConceptsQuery,
+  ): Promise<PublishedConceptList> {
+    return this.publications.concepts(req.actor, query);
   }
 
   @Get(':id/public')

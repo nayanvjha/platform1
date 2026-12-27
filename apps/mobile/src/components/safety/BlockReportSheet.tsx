@@ -34,6 +34,8 @@ export type SafetyTarget =
   | { kind: 'portfolio_image'; first: string; caption?: string | null; thumbUri?: string | null }
   /** A3: a board shared with the reporter (B-06 "Report board", D-MB3-11). */
   | { kind: 'board'; first: string; title: string; thumbUri?: string | null }
+  /** PT-10: a page a member published; `first` is empty, the page shows only a chosen name. */
+  | { kind: 'publication'; first: string; title: string; thumbUri?: string | null }
   /** TC-15 (D-EV-01): a library design on ST-02; nobody authored it, so `first` is empty. */
   | { kind: 'library_design'; first: string; title: string; thumbUri?: string | null };
 
@@ -337,6 +339,7 @@ function TargetPreview({ target }: { target: SafetyTarget }) {
     target.kind === 'portfolio_project' ||
     target.kind === 'portfolio_image' ||
     target.kind === 'board' ||
+    target.kind === 'publication' ||
     target.kind === 'library_design'
   ) {
     const label = target.kind === 'portfolio_image' ? (target.caption ?? '') : target.title;

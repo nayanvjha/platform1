@@ -161,6 +161,8 @@ export class AiSelectionsService {
     runner: Runner,
     projectId: string,
     head: { name: string; role: ProjectRole; archived: boolean },
+    /** The plan's rooms when the caller has just read them in the same transaction. */
+    plan?: PlanRoomRow[],
   ): Promise<AiSelectionList> {
     const rows = (await runner.execute(sql`
       SELECT s.id, s.asset_id, s.role, s.room_key, s.room_name, s.label_key, s.note, s.created_at,
@@ -202,7 +204,7 @@ export class AiSelectionsService {
         file_id: r.available ? r.file_id : null,
         created_at: iso(r.created_at),
       })),
-      rooms: selectionRooms(await this.planRooms(runner, projectId)),
+      rooms: selectionRooms(plan ?? (await this.planRooms(runner, projectId))),
       can_edit: projectRoleCan(head.role, 'edit') && !head.archived,
     };
   }
@@ -430,7 +432,7 @@ export class AiSelectionsService {
       });
       return {
         created: !same,
-        body: { selection_id: id, list: await this.read(tx, projectId, head) },
+        body: { selection_id: id, list: await this.read(tx, projectId, head, plan) },
       };
     });
   }

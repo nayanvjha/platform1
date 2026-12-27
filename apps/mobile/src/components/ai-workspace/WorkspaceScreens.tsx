@@ -2060,6 +2060,18 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     });
                   }
                 : null,
+            onPublish:
+              targetVersion &&
+              featureOn(features, 'mvx_publish_v2') &&
+              featureOn(features, 'mvx_member_publish')
+                ? () => {
+                    setSaveShareOpen(false);
+                    router.push({
+                      pathname: '/ai/publish/[id]',
+                      params: { id: targetVersion.id, project: p.id },
+                    });
+                  }
+                : null,
             checking: review !== undefined,
             readOnly,
           })}

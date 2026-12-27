@@ -475,10 +475,10 @@ describe('an open page follows what the other person does', () => {
       const lists = () =>
         mockRequest.mock.calls.filter(([path]) => path === `/projects/${PID}/estimates`);
       expect(lists()).toHaveLength(1);
-      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      await act(() => jest.advanceTimersByTimeAsync(5_000));
       expect(lists()).toHaveLength(1);
       current = { ...current, title: 'Kitchen, second phase' };
-      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      await act(() => jest.advanceTimersByTimeAsync(5_000));
       expect(lists()).toHaveLength(2);
       expect(screen.getAllByText('Kitchen, second phase').length).toBeGreaterThan(0);
     } finally {
