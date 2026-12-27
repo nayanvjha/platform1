@@ -244,8 +244,8 @@ export function furnish(drawing: RoomDrawing, step = 0.05): Furnished {
   if (ground.any) {
     const middle = (b: Flat, y: number): V3 => [(b[0] + b[2]) / 2, y, (b[1] + b[3]) / 2];
     const start = ground.nearest(enter);
-    const far = bed ? middle(bed, 0.95) : ([mid[0], 1.1, mid[1]] as V3);
-    places.push({ name: 'Door', at: start, to: away(start, far) });
+    const ahead = bed ? middle(bed, 0.95) : ([mid[0], 1.1, mid[1]] as V3);
+    places.push({ name: 'Door', at: start, to: away(start, ahead) });
     if (bed) places.push({ name: 'Bed', at: ground.view(bed, foot, 0.9), to: middle(bed, 0.75) });
     for (const [id, name] of [
       ['desk', 'Table'],
@@ -257,7 +257,9 @@ export function furnish(drawing: RoomDrawing, step = 0.05): Furnished {
       if (!found) continue;
       const b = prints.get(found.id)!;
       const to = middle(b, id === 'desk' ? 0.85 : 1.25);
-      places.push({ name, at: ground.view(b, frontOf(b, w, d), id === 'desk' ? 1.1 : 1.8), to });
+      // A wardrobe is tall: from nearer, a phone shows nothing but its doors.
+      const far = id === 'desk' ? 1.1 : id === 'shelf' ? 1.8 : 2.8;
+      places.push({ name, at: ground.view(b, frontOf(b, w, d), far), to });
     }
   }
   const { drawn, lit } = make.done();

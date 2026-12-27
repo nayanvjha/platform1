@@ -140,13 +140,21 @@ export class Ground {
       if (this.stands(x + a, z + b)) return [x + a, z + b];
     return this.stands(x, z) ? from : this.nearest(from);
   }
+  /** Whether every cell the line from `a` to `b` goes through or touches can be stood in. */
   private straight(a: Spot, b: Spot) {
-    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (CELL / 2));
-    for (let i = 0; i <= n; i++) {
-      const t = n ? i / n : 0;
-      if (!this.stands(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false;
+    const cuts = [0, 1];
+    for (const k of [0, 1] as const) {
+      const [from, to] = [a[k] / CELL, b[k] / CELL];
+      const last = Math.max(from, to);
+      for (let line = Math.ceil(Math.min(from, to)); line <= last && from !== to; line++)
+        cuts.push((line - from) / (to - from));
     }
-    return true;
+    // Where it crosses into the next cell, both are looked at; at a corner, all four.
+    const e = 1e-6;
+    return cuts.every((t) => {
+      const [x, z] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      return [-e, e].every((dx) => [-e, e].every((dz) => this.stands(x + dx, z + dz)));
+    });
   }
   /** A way round the furniture, as few straight lines as it takes. */
   way(from: Spot, to: Spot): Spot[] {
