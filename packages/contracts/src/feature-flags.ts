@@ -326,6 +326,8 @@ export const FeatureFlagId = z.enum([
   'lab_send_room',
   'lab_quote_check',
   'lab_room_walk',
+  // Continue with Google, beside the phone code.
+  'google_sign_in',
 ]);
 export type FeatureFlagId = z.infer<typeof FeatureFlagId>;
 
@@ -2454,6 +2456,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['lab_room_page'],
     testingDefault: false,
     note: '"Stand inside" in the 3D view of /studio/room opens the planned room full screen, with daylight and evening light worked out on the person\'s own device. A device that cannot show it gets the plain 3D view. No server work and no picture service. Off: the plain 3D view, and nothing more is downloaded. Off everywhere (seed 532).',
+  },
+  {
+    id: 'google_sign_in',
+    title: 'Continue with Google',
+    area: 'Web',
+    brief: false,
+    built: true,
+    backing: [feature('google_signin')],
+    requires: ['web_sign_in'],
+    testingDefault: false,
+    note: 'A Google account opens a Tatva account on the web sign-in page, beside the phone code. Only Google’s id for the person is kept: no email address, name or picture. Also needs GOOGLE_SIGNIN_CLIENT_ID and GOOGLE_SIGNIN_CLIENT_SECRET on the api service. Off: /auth/google/start and /callback answer 404 and no button shows. Before production: a way for a member with no phone number to download their data and delete their account by themselves. Off everywhere (seed 533).',
   },
 ];
 

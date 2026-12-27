@@ -90,6 +90,12 @@ export const EnvSchema = z
     OPENAI_API_KEY: z.string().min(1).optional(),
     /** ARD 03B: the `fal` SAM 3 segmentation adapter. Only presence is ever reported. */
     FAL_KEY: z.string().min(1).optional(),
+    /**
+     * Continue with Google (web sign-in): the OAuth web client, from Google Cloud. Both or neither;
+     * with one missing the button does not show. The secret is a sealed server variable, never logged.
+     */
+    GOOGLE_SIGNIN_CLIENT_ID: emptyAsUnset(z.string().max(300)),
+    GOOGLE_SIGNIN_CLIENT_SECRET: emptyAsUnset(z.string().max(300)),
     /** HMAC key for phone hashes and OTP code hashes (07 principle 10). 32+ characters, from Secrets Manager. */
     OTP_HMAC_KEY: z.string().min(32),
     /**

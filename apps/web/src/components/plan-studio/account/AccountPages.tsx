@@ -1,6 +1,6 @@
 'use client';
 
-import { ACCESSIBILITY_COPY, type MemberSession } from '@tatva/contracts';
+import { ACCESSIBILITY_COPY, type GoogleSignInOutcome, type MemberSession } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../studio.module.css';
@@ -17,7 +17,8 @@ import { SignInForm, SIGN_IN_COPY } from './SignInForm';
 
 export const ACCOUNT_COPY = {
   title: 'Your account',
-  phone: (last2: string) => `Signed in with the number ending ${last2}`,
+  phone: (last2: string | null) =>
+    last2 ? `Signed in with the number ending ${last2}` : 'Signed in with Google',
   sessions: 'Where you are signed in',
   this_browser: 'This browser',
   sign_out: 'Sign out',
@@ -49,8 +50,11 @@ export function SignInPage({
   title = SIGN_IN_COPY.title,
   back = { href: '/studio/plan', label: 'Continue on this device' },
   welcome,
+  google,
 }: {
   next: string;
+  /** What Google answered, when it just sent the person back here. */
+  google?: GoogleSignInOutcome;
   title?: string;
   /** G-04: web onboarding (`/welcome`); a member who has not finished it goes there first. */
   welcome?: string;
@@ -62,6 +66,7 @@ export function SignInPage({
     <div className={styles.accountPage}>
       <h1 className={styles.display}>{title}</h1>
       <SignInForm
+        google={{ next, outcome: google }}
         onSignedIn={(me) =>
           router.push(
             welcome && (!me.onboarding.name_done || !me.onboarding.role_done) ? welcome : next,

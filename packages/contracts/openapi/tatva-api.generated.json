@@ -5757,6 +5757,34 @@
                   "state",
                   "missing"
                 ]
+              },
+              "google_sign_in": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
               }
             }
           }
@@ -5972,7 +6000,8 @@
                     "lab_room_looks",
                     "lab_send_room",
                     "lab_quote_check",
-                    "lab_room_walk"
+                    "lab_room_walk",
+                    "google_sign_in"
                   ]
                 },
                 "title": {
@@ -6190,6 +6219,7 @@
                     "lab_send_room",
                     "lab_quote_check",
                     "lab_room_walk",
+                    "google_sign_in",
                     null
                   ]
                 },
@@ -6385,7 +6415,8 @@
                       "lab_room_looks",
                       "lab_send_room",
                       "lab_quote_check",
-                      "lab_room_walk"
+                      "lab_room_walk",
+                      "google_sign_in"
                     ]
                   }
                 },

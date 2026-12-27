@@ -766,4 +766,6 @@ export const SETTING = {
   labRoomWalkFeatures: { key: 'features.lab_room_walk', schema: FeatureSwitchSetting },
   labSendRoomFeatures: { key: 'features.lab_send_room', schema: FeatureSwitchSetting },
   labQuoteCheckFeatures: { key: 'features.lab_quote_check', schema: FeatureSwitchSetting },
+  /** Continue with Google on the web sign-in page (seed 533). */
+  googleSignin: { key: 'features.google_signin', schema: FeatureSwitchSetting },
 } as const;
