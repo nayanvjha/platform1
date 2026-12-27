@@ -63,6 +63,11 @@ export function isBackgroundRead(): boolean {
   return storage.getStore()?.backgroundRead === true;
 }
 
+/** False for app 0.4.0 as it was installed: it sends no `x-tatva-client-features` at all. */
+export function clientNamesFeatures(): boolean {
+  return (storage.getStore()?.clientFeatures?.length ?? 0) > 0;
+}
+
 /** True only when this request's client listed `feature` in `x-tatva-client-features`. */
 export function clientHasFeature(feature: string): boolean {
   return storage.getStore()?.clientFeatures?.includes(feature) === true;

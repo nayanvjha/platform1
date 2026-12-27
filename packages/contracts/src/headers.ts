@@ -51,7 +51,7 @@ export const CLIENT_FEATURE = {
   /**
    * `GET /app/features` may name switches this build does not know. Builds before release B (17 Dec
    * 2026) refuse the whole list for one unknown name, so without this word the server names only
-   * `FLAGS_OLD_BUILDS_READ`.
+   * `FLAGS_OLD_BUILDS_READ`, or `FLAGS_BUILD_0_4_0_READS` without this header.
    */
   openFlags: 'open_flags',
   /** PT-03: ideas may carry `source` and `place`, related ideas `relaxed`. Same reason. */
