@@ -49,12 +49,12 @@ export function FromTatvaAi({ projectId, toDesigner }: { projectId: string; toDe
     () => memberFetch(`/home-projects/${projectId}/ai-selections`, AiSelectionList, READS_FACTS),
     [projectId],
   );
-  const show = (r: Awaited<ReturnType<typeof read>>) => {
+  const show = useCallback((r: Awaited<ReturnType<typeof read>>) => {
     if (r.ok) {
       setList(r.data);
       setState('ready');
     } else setState(r.status === 404 || r.status === 403 ? 'hidden' : 'failed');
-  };
+  }, []);
   useEffect(() => {
     let live = true;
     void read().then((r) => {
@@ -64,7 +64,7 @@ export function FromTatvaAi({ projectId, toDesigner }: { projectId: string; toDe
       live = false;
       clearTimeout(timer.current);
     };
-  }, [read]);
+  }, [read, show]);
 
   if (state === 'hidden') return null;
 

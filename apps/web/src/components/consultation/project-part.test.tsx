@@ -14,7 +14,15 @@ vi.mock('@/lib/member-api', () => ({ memberFetch: vi.fn() }));
 const fetcher = vi.mocked(memberFetch);
 
 const SCENE = applyPlanCommands(createBlankPlan('Our home'), [
-  { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4_000, h_mm: 3_600, name: 'Kitchen' },
+  {
+    type: 'add_rect_room',
+    room_type: 'kitchen',
+    x_mm: 0,
+    y_mm: 0,
+    w_mm: 4_000,
+    h_mm: 3_600,
+    name: 'Kitchen',
+  },
 ]);
 
 let host: HTMLDivElement;

@@ -22,7 +22,7 @@ describe('INT-02: which room a choice is for', () => {
   });
   it("puts a product in the plan's one room of its kind, else keeps the kind", () => {
     expect(productRoom('t:living', plan)?.key).toBe('r:r1');
-    expect(productRoom('t:bedroom', plan)?.key).toBe('t:bedroom');
+    expect(productRoom('t:bedroom_master', plan)?.key).toBe('t:bedroom_master');
     expect(productRoom('r:r2', plan)?.key).toBe('r:r2');
     expect(productRoom(null, plan)?.key).toBeNull();
     expect(productRoom('t:nowhere', plan)).toBeNull();

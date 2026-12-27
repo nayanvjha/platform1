@@ -587,7 +587,7 @@ describe('who may read and write (AC-5)', () => {
     const lines = await selections();
     expect(lines[0]).toMatchObject({
       text: expect.stringMatching(/^Living room: Tatva AI concept chosen, /),
-      detail: 'Modern warm. Tatva AI concept, not measured',
+      detail: 'Modern warm, version 1. Tatva AI concept, not measured',
       evidence: 'generated',
     });
     expect(lines.filter((l) => l.text === 'Modern warm')).toHaveLength(
