@@ -95,7 +95,7 @@ test('Projects leads with the project photo, invitations first, and opens by key
   await expect(page.getByTestId('project-stages')).toContainText('Discover');
   await expect(
     page.getByTestId('project-next').getByRole('link', { name: 'Find professionals' }),
-  ).toHaveAttribute('href', '/professionals');
+  ).toHaveAttribute('href', `/professionals?project=${PID}`);
 });
 
 test('the project shows kinds, people with roles and steps; no placeholder actions', async ({
