@@ -11,7 +11,10 @@ const io = vi.hoisted(() => ({
   readFeed: vi.fn(),
   readMemberFeed: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: io.push }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: io.push }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/lib/member-api', () => ({ memberFetch: io.memberFetch }));
 vi.mock('@/lib/web-ideas', () => ({
   memberOrderOn: io.memberOrderOn,
@@ -20,6 +23,8 @@ vi.mock('@/lib/web-ideas', () => ({
 }));
 const { HomeNext } = await import('./HomeNext');
 const { DescribeRoom } = await import('./DescribeRoom');
+const { clearDrafts } = await import('@/lib/reply-draft');
+const { UPLOAD_PROJECT_KEY } = await import('../plan-studio/account/UploadToProject');
 const { IdeasRail } = await import('./IdeasRail');
 const { readBrief } = await import('@/components/ai-workspace/brief-handover');
 const { siteFeaturesFrom } = await import('@/lib/site-features');
@@ -127,6 +132,11 @@ it('the sentence goes to the guided flow in the tab, never in the address', asyn
   act(() => go.click());
   expect(io.push).toHaveBeenCalledExactlyOnceWith('/studio/ai/designer?brief=1');
   expect(readBrief()).toBe('A calm bedroom');
+  // Signing out leaves nothing of it for the next person at this computer.
+  window.sessionStorage.setItem(UPLOAD_PROJECT_KEY, 'p1');
+  clearDrafts();
+  expect(readBrief()).toBeNull();
+  expect(window.sessionStorage.getItem(UPLOAD_PROJECT_KEY)).toBeNull();
   expect(io.memberFetch).not.toHaveBeenCalled();
 });
 

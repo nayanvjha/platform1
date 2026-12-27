@@ -114,6 +114,32 @@ describe('the consultation form', () => {
     expect(create.mock.calls[0]![0]).not.toHaveProperty('update_project');
   });
 
+  it('after "Update my project too", the next request reads the project again', async () => {
+    const reads = () => fetcher.mock.calls.filter(([p]) => p.includes('/context')).length;
+    const tick = () =>
+      act(async () => {
+        [...host.querySelectorAll('label')]
+          .find((l) => l.textContent.includes(CONSULT_COPY.updateProject))!
+          .querySelector('input')!
+          .click();
+        await settle();
+      });
+    await show(true);
+    expect(reads()).toBe(1);
+    create.mockResolvedValue({
+      ok: true,
+      status: 201,
+      data: { conversation: { id: 'c1' } },
+    } as never);
+    await tick();
+    await submit();
+    expect(create.mock.calls[0]![0]).toMatchObject({ update_project: true });
+    act(() => root.unmount());
+    root = createRoot(host);
+    await show(true);
+    expect(reads()).toBe(2);
+  });
+
   it('lets an answer given here win, an emptied one too', async () => {
     await show(true);
     await change(field(CONSULT_COPY.area), '90');

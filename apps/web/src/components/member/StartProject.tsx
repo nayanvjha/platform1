@@ -2,14 +2,15 @@
 
 import { buttonClass } from '@tatva/ui-web';
 import { Sheet } from '@tatva/ui-web/kit/Sheet';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useOnline } from '@/components/ui/useOnline';
 import { NewProject, PROJECT_CHIP } from './ProjectContextChip';
 
 /**
  * Starts a home project and opens it (UX-02 FR-4, UX-08): a name in a sheet, as the phone asks for
- * it. `fromAddress` also opens the sheet for `?new=1`, where the Create menu's "Start a project" goes.
+ * it. `fromAddress` also opens the sheet for `?new=1`, where the Create menu's "Start a project" goes,
+ * and takes the request out of the address, so it opens again when it is asked for again.
  */
 export function StartProject({
   label = PROJECT_CHIP.newProject,
@@ -23,12 +24,13 @@ export function StartProject({
   const router = useRouter();
   const online = useOnline();
   const [open, setOpen] = useState(false);
+  const asked = useSearchParams().get('new') === '1' && fromAddress;
   useEffect(() => {
-    if (!fromAddress || new URLSearchParams(window.location.search).get('new') !== '1') return;
-    // The address is known in the browser only, so the sheet opens after the first paint.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!asked) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time request in the address
     setOpen(true);
-  }, [fromAddress]);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [asked]);
   return (
     <>
       <button

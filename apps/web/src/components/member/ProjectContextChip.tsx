@@ -46,14 +46,18 @@ export function ProjectContextChip({ projectId }: { projectId: string | null }) 
 
 /**
  * The same line for a page with no picker of its own: the project in `?project=`, or "Choose a
- * project", which sets it and leaves the member on the page. Needs `ProjectContextProvider` above it.
+ * project", which sets it and leaves the member on the page. One that cannot be read says so and
+ * another can be chosen. Needs `ProjectContextProvider` above it.
  */
 export function PageProjectChip() {
   const at = useProjectContext();
-  return at.projectId ? (
-    <Named projectId={at.projectId} load={at} />
-  ) : (
-    <ChooseProject onPick={(p) => at.choose(p.id)} />
+  return (
+    <>
+      <Named projectId={at.projectId} load={at} />
+      {at.status === 'none' || at.status === 'unavailable' ? (
+        <ChooseProject onPick={(p) => at.choose(p.id)} />
+      ) : null}
+    </>
   );
 }
 

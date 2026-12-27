@@ -160,6 +160,22 @@ describe('the project of a page', () => {
     expect(host.querySelector('b')!.textContent).toBe('null:none');
   });
 
+  it('one that cannot be read says so, and another can be chosen', async () => {
+    io.params = new URLSearchParams({ project: A });
+    io.memberFetch.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/me/projects'
+          ? { ok: true, data: { data: list } }
+          : { ok: false, status: 404, code: 'NOT_FOUND', details: {} },
+      ),
+    );
+    await show(page());
+    expect(host.textContent).toContain(PROJECT_CHIP.unavailable);
+    await press(PROJECT_CHIP.choose);
+    await press('Home 1');
+    expect(io.replace).toHaveBeenCalledWith('/professionals?project=p1', { scroll: false });
+  });
+
   it('can be chosen without leaving: only projects the member can change are offered', async () => {
     io.params = new URLSearchParams({ trade: 'carpenters', city: 'indore' });
     await show(page());

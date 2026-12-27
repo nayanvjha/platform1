@@ -4,9 +4,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 /** UX-08 FR-1: "Continue my project" goes to the member's project, and says so only when there is one. */
-const io = vi.hoisted(() => ({ memberFetch: vi.fn(), push: vi.fn() }));
+const io = vi.hoisted(() => ({ memberFetch: vi.fn(), push: vi.fn(), path: '/home' }));
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/home',
+  usePathname: () => io.path,
   useRouter: () => ({ push: io.push }),
 }));
 vi.mock('@/lib/member-api', () => ({ memberFetch: io.memberFetch }));
@@ -34,6 +34,7 @@ beforeEach(() => {
     project('invited', '2026-12-25T00:00:00Z', { invite_id: 'i' }),
   ];
   last = null;
+  io.path = '/home';
   io.push.mockReset();
   io.memberFetch
     .mockReset()
@@ -53,7 +54,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
 });
-const open = async (lastProject = false) => {
+const show = (lastProject: boolean) =>
   act(() =>
     root.render(
       <MemberRail
@@ -63,9 +64,12 @@ const open = async (lastProject = false) => {
       />,
     ),
   );
+const create = () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Create')!;
+const open = async (lastProject = false) => {
+  show(lastProject);
   // Nothing is read until the button is reached.
   expect(io.memberFetch).not.toHaveBeenCalled();
-  const button = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Create')!;
+  const button = create();
   await act(async () => {
     button.focus();
     button.click();
@@ -105,4 +109,26 @@ it('does not say there is none when the projects could not be read', async () =>
   await open();
   pick('Continue my project');
   expect(io.push).toHaveBeenCalledWith('/projects');
+});
+
+it('reads again on the next page: a project opened since is the one to continue', async () => {
+  last = { project_id: 'old', name: 'Old', job_id: null };
+  show(true);
+  // The pointer passed over the button and went on; the menu was never opened.
+  await act(async () => {
+    create().focus();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  expect(io.memberFetch).toHaveBeenCalledTimes(1);
+  last = { project_id: 'new', name: 'New', job_id: null };
+  io.path = '/projects/new';
+  show(true);
+  await act(async () => {
+    create().blur();
+    create().focus();
+    create().click();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  pick('Continue my project');
+  expect(io.push).toHaveBeenCalledWith('/projects/new');
 });

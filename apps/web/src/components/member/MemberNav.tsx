@@ -37,16 +37,21 @@ function CreateMenu({
   placement: 'member_rail' | 'member_bar';
 }) {
   const router = useRouter();
+  const path = usePathname();
   const [mine, setMine] = useState<LatestWebProject | null | undefined>(undefined);
-  const asked = useRef(false);
+  /** The page the answer was read on: the menu outlives the page, and the next may open a project. */
+  const askedOn = useRef<string | null>(null);
   const continues = intents.some((i) => i.key === 'continue');
-  // Read when the button is reached, not on every page; a failed read is asked again next time.
+  // Read when the button is reached, once a page; a failed read is asked again next time.
   const ask = () => {
-    if (!continues || asked.current) return;
-    asked.current = true;
+    if (!continues || askedOn.current === path) return;
+    askedOn.current = path;
+    // Until the new answer is here the row opens the list, never the project that was the latest.
+    setMine(undefined);
     void latestProject(lastProject).then((p) => {
+      if (askedOn.current !== path) return;
       setMine(p);
-      if (p === undefined) asked.current = false;
+      if (p === undefined) askedOn.current = null;
     });
   };
   const menu = (
@@ -67,7 +72,7 @@ function CreateMenu({
         onSelect: () => {
           webEvent('site_nav_clicked', { item: 'create', placement });
           // The next time the menu opens, another project may be the latest.
-          asked.current = false;
+          askedOn.current = null;
           router.push(
             i.key !== 'continue' || mine === undefined
               ? i.href

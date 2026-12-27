@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ChooseProject, ProjectContextChip } from '@/components/member/ProjectContextChip';
+import { useProjectRead } from '@/lib/project-context';
 import styles from '../studio.module.css';
 import { readPreferred, rememberUploadProject } from './UploadToProject';
 
@@ -35,13 +36,13 @@ export function PlanStartProject() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setProject(asked || q.get('upload') !== '1' ? readPreferred() : null);
   }, []);
+  // Deleted, or another member's from earlier in this tab: it is not promised, and can be replaced.
+  const gone = useProjectRead(project).status === 'unavailable';
   return (
     <div role="group" aria-label={PLAN_START_PROJECT_COPY.region} data-testid="plan-start-project">
-      {project ? (
-        <>
-          <ProjectContextChip projectId={project} />
-          <p className={styles.caption}>{PLAN_START_PROJECT_COPY.chosen}</p>
-        </>
+      <ProjectContextChip projectId={project} />
+      {project && !gone ? (
+        <p className={styles.caption}>{PLAN_START_PROJECT_COPY.chosen}</p>
       ) : (
         <ChooseProject
           onPick={(p) => {
