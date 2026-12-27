@@ -4,6 +4,7 @@ import {
   hasPicks,
   interleave,
   isNegative,
+  PICK_ABOVE,
   scoreTile,
   whyReasons,
   type TasteSignals,
@@ -67,7 +68,14 @@ describe('PT-02 feed score', () => {
       { code: 'style', value: 'japandi' },
       { code: 'room', value: 'living' },
     ]);
-    expect(whyReasons(tile({ inCity: true }), signals)).toEqual([{ code: 'city', value: 'pune' }]);
+    // The city alone is not a pick: the feed lays such a tile out as a different one.
+    expect(whyReasons(tile({ inCity: true }), signals)).toEqual([
+      { code: 'different', value: null },
+      { code: 'city', value: 'pune' },
+    ]);
+    expect(scoreTile(tile({ inCity: true }), signals)).toBeLessThanOrEqual(PICK_ABOVE);
+    for (const t of [{ room: 'living' }, { styles: ['japandi'] }, { followed: true }])
+      expect(scoreTile(tile(t), signals)).toBeGreaterThan(PICK_ABOVE);
     expect(whyReasons(tile({ room: 'kitchen' }), signals)).toEqual([
       { code: 'different', value: null },
     ]);

@@ -13,6 +13,13 @@ import { sql, type SQL } from 'drizzle-orm';
  */
 export const FEED_WEIGHTS = { room: 3, style: 2, follow: 2, city: 1, negative: -5 } as const;
 
+/**
+ * A tile counts as one of the member's picks above this score: a room, a style or a followed
+ * professional. The city alone does not. Where most of the work is in one city, it would make every
+ * tile a match and leave nothing for "Something different" (FR-2).
+ */
+export const PICK_ABOVE = FEED_WEIGHTS.city;
+
 /** FR-2: every 5th tile of a page comes from outside the picks ("Something different"). */
 export const VARIETY_EVERY = 5;
 
@@ -84,8 +91,8 @@ export interface WhyReason {
 }
 
 /**
- * FR-3: at most two reasons, strongest first (style, room, followed, city); a tile with none of
- * them is "Something different".
+ * FR-3: at most two reasons, strongest first (style, room, followed, city); a tile with no style,
+ * room or followed professional is "Something different", as it is in the feed (`PICK_ABOVE`).
  */
 export function whyReasons(t: TileFacts, signals: TasteSignals): WhyReason[] {
   const s = effective(signals);
@@ -94,8 +101,9 @@ export function whyReasons(t: TileFacts, signals: TasteSignals): WhyReason[] {
   if (style) out.push({ code: 'style', value: style });
   if (t.room !== null && s.rooms.includes(t.room)) out.push({ code: 'room', value: t.room });
   if (t.followed) out.push({ code: 'followed', value: null });
+  if (out.length === 0) out.push({ code: 'different', value: null });
   if (t.inCity && s.city !== null) out.push({ code: 'city', value: s.city });
-  return out.length > 0 ? out.slice(0, 2) : [{ code: 'different', value: null }];
+  return out.slice(0, 2);
 }
 
 /**
