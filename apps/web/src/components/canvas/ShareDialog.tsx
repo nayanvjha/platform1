@@ -27,7 +27,7 @@ export const ROLE_WORDS: Record<CanvasShareRole, string> = {
 
 /** SMC-15 (D-G-06): a shared link never moves by itself, with live editing or without it. */
 export const SHARE_WORDS =
-  'People you invite can view or comment. Changes appear when they reopen the canvas.';
+  'People you invite can view or comment. Changes appear when they reopen the moodboard.';
 
 const DAYS = [7, 30, 90] as const;
 
@@ -80,7 +80,7 @@ export function ShareDialog({
       data-testid="share-dialog"
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
-      <h2 id="share-title">{share ? 'Share moodboard' : 'Share this canvas'}</h2>
+      <h2 id="share-title">{share ? 'Share moodboard' : 'Share this moodboard'}</h2>
       {projectId ? (
         <p>
           People who edit join through the project.{' '}

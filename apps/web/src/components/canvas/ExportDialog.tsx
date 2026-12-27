@@ -32,7 +32,7 @@ export const ERROR_WORDS: Record<string, string> = {
   too_large:
     'This area is too large to export. Export frames one at a time, or at normal sharpness.',
   file_too_large: 'The file would be too large. Try fewer frames or normal sharpness.',
-  empty: 'There is nothing on this canvas to export.',
+  empty: 'There is nothing on this moodboard to export.',
 };
 
 export function exportBody(o: {
@@ -138,7 +138,7 @@ export function ExportDialog({
     if (!r.ok)
       return setNote(
         r.code === 'CANVAS_EXPORT_ACTIVE'
-          ? 'Another export of this canvas is still running. Try again when it finishes.'
+          ? 'Another export of this moodboard is still running. Try again when it finishes.'
           : r.code === 'RATE_LIMITED'
             ? 'You have made 10 files this hour. Try again later.'
             : 'The export could not start. Try again.',

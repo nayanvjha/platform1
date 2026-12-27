@@ -396,7 +396,7 @@ describe('with the switch on', () => {
     await open(true, [TEXT]);
     click(byId('canvas-share')!);
     expect(byId('share-words')!.textContent).toBe(
-      'People you invite can view or comment. Changes appear when they reopen the canvas.',
+      'People you invite can view or comment. Changes appear when they reopen the moodboard.',
     );
     expect(byId('share-dialog')!.contains(document.activeElement)).toBe(true);
     expect(byId('canvas-live')).toBeNull();

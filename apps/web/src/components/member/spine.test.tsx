@@ -187,7 +187,7 @@ describe('helpers', () => {
 
   it('has no placeholder actions on a card', () => {
     const html = renderToStaticMarkup(<AssetCard asset={asset()} />);
-    expect(html).not.toMatch(/Open in Studio|Send to Canvas|Animate/);
+    expect(html).not.toMatch(/Open in Studio|Send to a moodboard|Animate/);
     expect(html).toContain('Photo: Tatva Environment');
   });
 });

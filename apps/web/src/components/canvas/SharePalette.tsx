@@ -15,7 +15,7 @@ export const SHARE_PALETTE_COPY = {
   ready: 'The picture is ready.',
   download: 'Download palette (PNG)',
   failed: 'The picture was not made. Try again.',
-  active: 'Another export of this canvas is still running. Try again when it finishes.',
+  active: 'Another export of this moodboard is still running. Try again when it finishes.',
   limit: 'You have made 10 files this hour. Try again later.',
   offline: 'You are offline. Connect to share the palette.',
   saving: 'Saving your moodboard first.',
