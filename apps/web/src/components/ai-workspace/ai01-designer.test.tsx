@@ -109,6 +109,7 @@ beforeEach(() => {
     project: {
       id: ID(1),
       source_file_id: ID(2),
+      settings: {},
       seed_supported: false,
       reading: null,
       uses: { remaining: 5, limit: 10 },
