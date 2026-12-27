@@ -49,7 +49,7 @@ describe('api client', () => {
     // server leaves the key off, which is what keeps builds that predate it parsing the jobs list.
     expect(headers['x-tatva-job-fields']).toBe('waiting_count,agreed_total_paise');
     expect(headers['x-tatva-client-features']).toBe(
-      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai,open_flags,job_photo,person_trade,idea_source,consent_facts,ai_jobs,source_removed,moodboard_cards,ai_surfaces,ai_results,plan_label,site_basis,job_started,job_weekly,card_option,quote_fees,compare_accepted,ai_references,selection_facts,concept_style',
+      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai,open_flags,job_photo,person_trade,idea_source,consent_facts,ai_jobs,source_removed,moodboard_cards,ai_surfaces,ai_results,plan_label,site_basis,site_sketch,job_started,job_weekly,card_option,quote_fees,compare_accepted,ai_references,selection_facts,selection_source,concept_style',
     );
   });
 
