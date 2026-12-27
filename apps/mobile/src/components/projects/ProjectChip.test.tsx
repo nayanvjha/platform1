@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import type * as React from 'react';
 import { ApiError, NetworkError } from '@/lib/api';
 import { CONTEXT_FRESH_MS, forgetProjectContext, projectContextApi } from '@/lib/project-context';
+import ResultsScreen from '@/app/discover/results';
 import { spineApi } from '@/lib/project-spine';
 import { MoodboardListScreen } from '../moodboards/MoodboardListScreen';
 import { NewPlanScreen } from '../plans/NewPlanScreen';
@@ -12,6 +13,7 @@ import { TemplatesScreen } from '../canvas/TemplatesScreen';
 import { wrap as render } from '../project-record/testing';
 import * as Chip from './ProjectChip';
 import { chipName, ProjectChip } from './ProjectChip';
+import { ProjectStart } from './ProjectStart';
 
 /** INT-01: the project chip, and the read behind it (60 second memory, offline copy, 404). */
 let mockSwitch = 'on';
@@ -19,6 +21,9 @@ jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
   useFeatures: () => ({
     mvx_project_context: { state: mockSwitch, missing: [] },
+    ai: { state: 'on', missing: [] },
+    ai_workspace: { state: 'on', missing: [] },
+    mvx_ai_designer_entry: { state: 'on', missing: [] },
     mvx_moodboard_entry: { state: 'on', missing: [] },
     canvas_phone: { state: 'on', missing: [] },
   }),
@@ -41,10 +46,12 @@ jest.mock('@/lib/auth', () => ({
   ...jest.requireActual<object>('@/lib/auth'),
   useAuth: () => ({ state: { kind: 'signed_in', me: { active_role: 'homeowner' } } }),
 }));
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof React>('react');
   return {
     router: { push: jest.fn(), setParams: jest.fn(), back: jest.fn(), canGoBack: () => true },
+    useLocalSearchParams: () => mockParams,
     useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
     useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
   };
@@ -220,5 +227,36 @@ describe('the tools that name their project', () => {
     await act(async () => Promise.resolve());
     expect(tree()).toBe(off);
     without.mockRestore();
+  });
+});
+
+describe('opened from a project (INT-01 walk steps 1 and 2)', () => {
+  it('Tatva AI and the directory are told which project it was', () => {
+    render(<ProjectStart projectId={ID} planIds={[]} />);
+    fireEvent.press(screen.getByTestId('project-start-picture'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/ai/designer',
+      params: { home_project: ID },
+    });
+    fireEvent.press(screen.getByTestId('project-start-ask'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/discover/results',
+      params: { project: ID },
+    });
+  });
+
+  it('the directory names the project, and asks for none when opened by itself', async () => {
+    mockParams = { project: ID };
+    render(<ResultsScreen />);
+    await waitFor(() => expect(screen.getByTestId('project-chip')).toBeTruthy());
+    expect(screen.getByText('My home, Indore')).toBeTruthy();
+    screen.unmount();
+    mockParams = {};
+    render(<ResultsScreen />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('project-chip')).toBeNull();
+    expect(screen.queryByTestId('project-chip-choose')).toBeNull();
   });
 });
