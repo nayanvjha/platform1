@@ -661,7 +661,7 @@ function PlanStudioHome({
             </p>
           ) : null}
           <p className={styles.caption}>
-            Plans are saved in this browser only, until web sign-in arrives. Nothing is uploaded.
+            A new plan stays in this browser until you save it to a project.
           </p>
           <div className={styles.cards}>
             <button type="button" className={styles.card} onClick={() => setStart('generate')}>

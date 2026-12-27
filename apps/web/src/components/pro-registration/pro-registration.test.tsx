@@ -36,12 +36,14 @@ let root: Root;
 let calls: { url: string; method: string; body: unknown }[];
 let registration: () => Response;
 let roles: () => Response;
+let switched: () => Response;
 let saved: Record<string, string | null>;
 
 beforeEach(() => {
   calls = [];
   registration = () => json(200, draft());
   roles = () => json(500, {});
+  switched = () => json(200, {});
   saved = { business_name: null, gstin: null, coa_registration_no: null };
   vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
     const path = url.replace('/api/v1', '');
@@ -91,6 +93,7 @@ beforeEach(() => {
       return Promise.resolve(method === 'GET' ? json(200, saved) : json(200, {}));
     if (path === '/professionals/me/categories') return Promise.resolve(json(200, {}));
     if (path === '/me/roles') return Promise.resolve(roles());
+    if (path === '/me/active-role') return Promise.resolve(switched());
     if (path === '/me') return Promise.resolve(json(200, {}));
     if (path === '/professionals/me/areas')
       return Promise.resolve(json(200, draft({ pincodes: ['122001', '122002'] })));
@@ -158,6 +161,12 @@ describe('ProRegistration', () => {
       url: '/me/roles',
       method: 'PATCH',
       body: { add: 'professional' },
+    });
+    // The side that was added is not the one in use until the account moves to it.
+    expect(calls.find((c) => c.url === '/me/active-role')).toEqual({
+      url: '/me/active-role',
+      method: 'PATCH',
+      body: { role: 'professional' },
     });
     expect(text()).toContain('Step 1 of 6');
   });

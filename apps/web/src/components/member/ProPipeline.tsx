@@ -24,6 +24,7 @@ import { CHECKLIST_PATH, checklistItemPath } from '@/lib/checklist-path';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { LeadRequest } from './LeadRequest';
+import { FinishRegistration } from './FinishRegistration';
 import styles from './pro-pipeline.module.css';
 
 const OFFLINE_WORDS =
@@ -129,7 +130,12 @@ export function ProPipeline({ thread = false }: { thread?: boolean }) {
   }
 
   if (state.kind === 'loading') return <p role="status">Loading your leads...</p>;
-  if (state.kind === 'gone') return <p>Leads are not available for this account.</p>;
+  if (state.kind === 'gone')
+    return (
+      <FinishRegistration>
+        <p>Leads are not available for this account.</p>
+      </FinishRegistration>
+    );
   if (state.kind === 'failed')
     return (
       <div>

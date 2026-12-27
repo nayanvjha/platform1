@@ -17,6 +17,7 @@ import { CHECKLIST_PATH, checklistItemPath } from '@/lib/checklist-path';
 import { memberFetch } from '@/lib/member-api';
 import { PRO_REGISTER_PATH } from '@/lib/pro-registration';
 import { PictureForm, TextForm } from './ChecklistForms';
+import { FinishRegistration } from '@/components/member/FinishRegistration';
 import styles from './pro-checklist.module.css';
 
 /** The seven published items in order, with the words shown once an item is done. */
@@ -145,13 +146,15 @@ export function ProChecklist({
     return (
       <section className={styles.page}>
         <h1 className="t-title-1">Your profile checklist</h1>
-        <Banner
-          tone="danger"
-          title={load.offline ? 'You are offline.' : "Couldn't load your checklist."}
-        />
-        <Button variant="secondary" onClick={() => void read()}>
-          Try again
-        </Button>
+        <FinishRegistration headingLevel={2}>
+          <Banner
+            tone="danger"
+            title={load.offline ? 'You are offline.' : "Couldn't load your checklist."}
+          />
+          <Button variant="secondary" onClick={() => void read()}>
+            Try again
+          </Button>
+        </FinishRegistration>
       </section>
     );
 

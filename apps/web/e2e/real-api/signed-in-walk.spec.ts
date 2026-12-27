@@ -126,13 +126,8 @@ test('a homeowner walks the website signed in', async ({ page }) => {
 
   await part('Account', async () => {
     await see('/account', '03-account');
-    for (const name of [
-      'Change my interests and goals',
-      'Your taste',
-      'Work with Tatva as a professional',
-    ])
+    for (const name of ['Your taste', 'Work with Tatva as a professional'])
       await expect.soft(page.getByRole('link', { name })).toBeVisible();
-    await see('/account/interests', '04-interests');
     await see('/account/taste', '05-taste');
     await expect.soft(page.getByRole('heading', { level: 1, name: 'Your taste' })).toBeVisible();
     await see('/professionals/register', '06-register');
@@ -147,7 +142,7 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await see(`/projects/${project.id}`, '09-project');
     await expect.soft(page.getByText('Walk flat').first()).toBeVisible();
     await see(`/studio/plan?upload=1&project=${project.id}`, '10-upload-plan');
-    await expect.soft(page.getByText('Try a sample plan').first()).toBeVisible();
+    await expect.soft(page.getByRole('button', { name: 'Choose a file' })).toBeVisible();
   });
 
   await part('Moodboards', async () => {
@@ -156,10 +151,7 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await see('/canvas/templates', '12-templates');
     await expect.soft(page.getByText(/canvas/i)).toHaveCount(0);
     await see(`/canvas/${doc.id}`, '13-moodboard');
-    await page
-      .getByRole('button', { name: /palette/i })
-      .first()
-      .click();
+    await page.getByRole('button', { name: 'Colours' }).click();
     await expect.soft(page.getByRole('button', { name: 'Share palette' })).toBeVisible();
     await shot(page, '14-palette');
     await page.keyboard.press('Escape');
@@ -180,5 +172,34 @@ test('a homeowner walks the website signed in', async ({ page }) => {
       await see(path, name);
       await expect.soft(page.getByRole('heading').first()).toBeVisible();
     }
+  });
+
+  await part('The professional side', async () => {
+    await see('/professionals/register', '30-register');
+    await page.getByRole('button', { name: 'Add professional to my account' }).click();
+    await expect(page.getByTestId('step-heading')).toBeVisible();
+    await shot(page, '31-register-first-step');
+    for (const [path, name] of [
+      ['/home', '32-pro-home'],
+      ['/pro', '33-pro-clients'],
+      ['/pro/quotes', '34-pro-quotes'],
+      ['/pro/quotes/details', '35-pro-business'],
+      ['/pro/quotes/rates', '36-pro-rates'],
+      ['/pro/questions', '37-pro-questions'],
+      ['/portfolio', '38-portfolio'],
+      ['/account/portfolio-import', '39-import'],
+      ['/professionals/checklist', '40-checklist'],
+      ['/professionals/shortlist', '41-shortlist'],
+      ['/professionals/look', '42-look'],
+      ['/account', '43-account-both'],
+    ] as const) {
+      await see(path, name);
+      await expect.soft(page.getByRole('heading').first(), path).toBeVisible();
+      // Registration was not started: no page may be a dead end.
+      await expect.soft(page.getByText(/could not load|couldn.t load/i), path).toHaveCount(0);
+    }
+    await page.getByRole('button', { name: 'Switch to homeowner' }).click();
+    await page.waitForURL('**/home');
+    await expect(page.getByRole('heading', { name: 'Your day' })).toHaveCount(0);
   });
 });

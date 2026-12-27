@@ -189,7 +189,9 @@ export class ProfessionalsController {
   }
 
   /** Logo, qualifications and typical prices (TATVA-DOCS/51, 08): never part of `GET me` (D-PM-06). */
+  // INT-05: the web business details page shows the logo printed on a quote.
   @Get('extras')
+  @WebSession()
   @Access(READ)
   getExtras(@CurrentUser() actor: UserActor): Promise<ProfessionalExtrasSelf> {
     return this.extras.get(actor.userId);

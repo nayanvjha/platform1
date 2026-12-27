@@ -19,6 +19,7 @@ import { nameOf } from './Inbox';
 import { ProjectCover } from './ProjectCover';
 import { RowSkeleton } from './NotificationsList';
 import styles from './home-today.module.css';
+import { FinishRegistration } from './FinishRegistration';
 import cards from './projects.module.css';
 
 const day = (iso: string) =>
@@ -117,6 +118,8 @@ export function HomeToday({
           </button>
         </p>
       ) : null}
+
+      {role === 'professional' && !profile ? <FinishRegistration headingLevel={2} /> : null}
 
       {role === 'professional' && enquiries ? (
         <Block id="enquiries" title="Waiting for your reply">
