@@ -116,7 +116,8 @@ describe('Tatva AI processing (UX-08 FR-5)', () => {
     given = '2026-12-10T06:00:00.000Z';
     memberFetch.mockImplementation((path, _s, init) => {
       if (path === '/ai/status') return ok(status(given));
-      const action = (init?.body as { action: string }).action;
+      if (!init) return no();
+      const action = (init.body as { action: string }).action;
       given = action === 'given' ? '2026-12-27T06:00:00.000Z' : null;
       return ok({});
     });

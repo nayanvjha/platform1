@@ -170,7 +170,7 @@ describe('the project of a board (INT-01 FR-5)', () => {
         return Promise.resolve(
           ok({ data: [{ id: HOME, name: 'My home', role: 'owner', invite_id: null }] }),
         );
-      if (path.startsWith('/me/project-assets') || path.includes('/assets?'))
+      if (path.startsWith('/me/library?'))
         return Promise.resolve(
           ok({
             data: linked ? [{ id: ID(71), project_id: HOME, ref_id: BOARD }] : [],

@@ -140,7 +140,8 @@ describe('the shared read', () => {
 });
 
 describe('the project of a page', () => {
-  const page = (
+  // A new element each time, as a changed address renders the page again.
+  const page = () => (
     <ProjectContextProvider drop={['city']}>
       <PageProjectChip />
       <Shared />
@@ -149,19 +150,19 @@ describe('the project of a page', () => {
 
   it('is the one in the address; anything that is no id is no project', async () => {
     io.params = new URLSearchParams({ project: A });
-    await show(page);
+    await show(page());
     const chip = host.querySelector('[data-testid="project-context-chip"]')!;
     expect(chip.textContent).toBe('Open My home, Indore');
     expect(host.querySelector('b')!.textContent).toBe(`${A}:ready`);
     expect(reads()).toBe(1);
     io.params = new URLSearchParams({ project: 'my home' });
-    await show(page);
+    await show(page());
     expect(host.querySelector('b')!.textContent).toBe('null:none');
   });
 
   it('can be chosen without leaving: only projects the member can change are offered', async () => {
     io.params = new URLSearchParams({ trade: 'carpenters', city: 'indore' });
-    await show(page);
+    await show(page());
     expect(io.memberFetch).not.toHaveBeenCalled();
     await press(PROJECT_CHIP.choose);
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
@@ -177,7 +178,7 @@ describe('the project of a page', () => {
 
   it('offers a search from eight projects', async () => {
     list = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => project(n));
-    await show(page);
+    await show(page());
     await press(PROJECT_CHIP.choose);
     type(host.querySelector('input')!, 'home 3');
     expect(host.textContent).toContain('Home 3');
@@ -187,7 +188,7 @@ describe('the project of a page', () => {
   });
 
   it('a new project is made and chosen in place', async () => {
-    await show(page);
+    await show(page());
     await press(PROJECT_CHIP.choose);
     await press(PROJECT_CHIP.newProject);
     await press(PROJECT_CHIP.create);
@@ -203,7 +204,7 @@ describe('the project of a page', () => {
 
   it('says so when the projects cannot be read', async () => {
     io.memberFetch.mockResolvedValue({ ok: false, status: 500, code: 'X', details: {} });
-    await show(page);
+    await show(page());
     await press(PROJECT_CHIP.choose);
     expect(host.querySelector('[role="alert"]')!.textContent).toBe(PROJECT_CHIP.failed);
   });

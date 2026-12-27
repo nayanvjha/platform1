@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MEMBER_SESSION_COOKIE } from '@tatva/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +23,7 @@ vi.mock('next/headers', () => ({
   cookies: () =>
     Promise.resolve({
       get: (name: string) =>
-        io.session && name.includes('session') ? { name, value: 'x' } : undefined,
+        io.session && name === MEMBER_SESSION_COOKIE ? { name, value: 'x' } : undefined,
     }),
 }));
 vi.mock('next/navigation', () => ({

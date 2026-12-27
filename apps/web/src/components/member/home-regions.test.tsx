@@ -168,7 +168,7 @@ it('each part is offered only while its switch and what it opens are on', () => 
         flags: Object.fromEntries(
           ['web_member_shell', ...on].map((k) => [k, { state: 'on', missing: [] }]),
         ),
-      } as unknown as Parameters<typeof siteFeaturesFrom>[0],
+      },
       env,
     );
   expect(read('mvx_home_next_step', 'project_spine')).toMatchObject({ homeNext: true });

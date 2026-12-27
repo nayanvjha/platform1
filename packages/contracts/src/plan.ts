@@ -2021,9 +2021,7 @@ export function planFindingsLine(n: { errors: number; warnings: number; info: nu
 }
 
 /** The counts `planFindingsLine` reads, from a version's own findings. */
-export const planFindingCounts = (
-  findings: readonly { severity: z.infer<typeof PlanFindingSeverity> }[],
-) => ({
+export const planFindingCounts = (findings: readonly Pick<PlanFinding, 'severity'>[]) => ({
   errors: findings.filter((f) => f.severity === 'error').length,
   warnings: findings.filter((f) => f.severity === 'warning').length,
   info: findings.filter((f) => f.severity === 'info').length,
