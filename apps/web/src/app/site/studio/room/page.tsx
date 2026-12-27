@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { RoomPage } from '@/components/room/RoomPage';
+import { WalkSwitch } from '@/components/room/walk-switch';
 import { signedIn } from '@/lib/signed-in';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
 import { z } from 'zod';
@@ -22,13 +23,15 @@ export default async function Page({
   const features = await siteFeatures();
   const room = z.uuid().safeParse((await searchParams).room);
   return (
-    <RoomPage
-      account={features.keptRooms === true}
-      signedIn={await signedIn(features)}
-      room={room.data}
-      send={features.sendRoom === true}
-      quotation={features.quoteCheck === true}
-      looks={flags.lab_room_looks?.state === 'on'}
-    />
+    <WalkSwitch on={flags.lab_room_walk?.state === 'on'}>
+      <RoomPage
+        account={features.keptRooms === true}
+        signedIn={await signedIn(features)}
+        room={room.data}
+        send={features.sendRoom === true}
+        quotation={features.quoteCheck === true}
+        looks={flags.lab_room_looks?.state === 'on'}
+      />
+    </WalkSwitch>
   );
 }

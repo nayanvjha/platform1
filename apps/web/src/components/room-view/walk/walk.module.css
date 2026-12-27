@@ -1,0 +1,156 @@
+.walk {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+}
+.walk canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline-offset: calc(-1 * var(--tv-space-4));
+}
+.wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--tv-space-24);
+  background: var(--tv-surface-card);
+  text-align: center;
+}
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-12);
+  padding-top: max(var(--tv-space-12), env(safe-area-inset-top));
+  pointer-events: none;
+}
+.top > *,
+.foot > * {
+  pointer-events: auto;
+}
+.back {
+  display: flex;
+  align-self: start;
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-raised);
+}
+.pair {
+  display: flex;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-raised);
+  overflow: hidden;
+}
+.pair button,
+.places button {
+  min-height: var(--tv-space-40);
+  padding: 0 var(--tv-space-12);
+  border: 0;
+  background: var(--tv-surface-raised);
+  color: var(--tv-text-primary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pair button[aria-pressed='true'],
+.places button[aria-pressed='true'] {
+  background: var(--tv-color-brand-soft);
+}
+.walk button:focus-visible,
+.walk canvas:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+}
+.pair button:focus-visible {
+  outline-offset: calc(-1 * var(--tv-border-width-focus));
+}
+.foot {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: var(--tv-space-8);
+  justify-items: center;
+  padding: var(--tv-space-12);
+  padding-bottom: max(var(--tv-space-12), env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.places {
+  display: flex;
+  gap: var(--tv-space-8);
+  max-width: 100%;
+  padding: var(--tv-space-4);
+  overflow-x: auto;
+}
+.places button {
+  flex: none;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: var(--tv-radius-control);
+}
+.how,
+.about {
+  max-width: 44rem;
+  padding: var(--tv-space-4) var(--tv-space-12);
+  border-radius: var(--tv-radius-control);
+  background: var(--tv-surface-raised);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.how button {
+  min-height: var(--tv-space-24);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tv-text-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.touch {
+  display: none;
+}
+.pad {
+  display: none;
+  justify-self: end;
+  width: 6rem;
+  height: 6rem;
+  place-items: center;
+  border: var(--tv-border-width-hairline) solid var(--tv-border-control);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tv-surface-raised) 60%, transparent);
+  touch-action: none;
+}
+.pad span {
+  width: var(--tv-space-40);
+  height: var(--tv-space-40);
+  border-radius: 50%;
+  background: var(--tv-surface-raised);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+}
+@media (pointer: coarse) {
+  .pad {
+    display: grid;
+  }
+  .touch {
+    display: inline;
+  }
+  .mouse {
+    display: none;
+  }
+  .pair button,
+  .places button {
+    min-height: var(--tv-space-48);
+  }
+}

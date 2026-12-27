@@ -3,9 +3,15 @@
 import type { PlanScene } from '@tatva/contracts';
 import { SceneView } from '../room-view/scene3d';
 import { Button } from '@tatva/ui-web/ui/Button';
-import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { use, useEffect, useRef, useState } from 'react';
+import type { RoomDrawing } from '../room-view/types';
 import { serverDraw, type Draw } from './room-engine';
 import styles from './room.module.css';
+import { RoomWalk } from './walk-switch';
+
+/** Fetched only when somebody walks in. */
+const Walk = dynamic(() => import('../room-view/walk/Walk'), { ssr: false });
 
 const DRAW = serverDraw();
 
@@ -25,6 +31,15 @@ export default function Room3D({
   const view = useRef<SceneView | null>(null);
   const [state, setState] = useState<'drawing' | 'ready' | 'part' | 'failed' | 'away'>('drawing');
   const [inside, setInside] = useState(false);
+  const walk = use(RoomWalk);
+  const [drawn, setDrawn] = useState<RoomDrawing | null>(null);
+  const [walking, setWalking] = useState(false);
+  /** This device could not show the walk, so "Stand inside" is the plain view again. */
+  const [plain, setPlain] = useState(false);
+  const look = (to: boolean) => {
+    view.current?.look(to);
+    setInside(to);
+  };
 
   useEffect(() => {
     let v: SceneView | null = null;
@@ -48,6 +63,7 @@ export default function Room3D({
         if (left) return;
         if (!v || !drawing) return setState('failed');
         v.put(drawing);
+        setDrawn(drawing);
         setState(v.missing().length ? 'part' : 'ready');
       },
       () => {
@@ -67,14 +83,23 @@ export default function Room3D({
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => {
-              view.current?.look(!inside);
-              setInside(!inside);
-            }}
+            onClick={() => (walk && !plain && !inside ? setWalking(true) : look(!inside))}
           >
             {inside ? 'See it from above' : 'Stand inside'}
           </Button>
         </div>
+      ) : null}
+      {walking && drawn ? (
+        <Walk
+          drawing={drawn}
+          label={label}
+          onClose={() => setWalking(false)}
+          onFail={() => {
+            setWalking(false);
+            setPlain(true);
+            look(true);
+          }}
+        />
       ) : null}
       {state === 'ready' ? null : (
         <p role="status">
