@@ -15,7 +15,7 @@ export function OfflineChip() {
   const line = offlineLine(null, 'web');
   return (
     <span
-      className={`${styles.badge} ${styles.badgeWarn}`}
+      className={`${styles.badge} ${styles.badgeIcon} ${styles.badgeWarn}`}
       role="status"
       title={line}
       data-testid="studio-offline"
