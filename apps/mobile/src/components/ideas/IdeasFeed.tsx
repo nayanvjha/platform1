@@ -67,8 +67,8 @@ import {
   HIDE_TOAST_MS,
   hideItem,
   interestLabels,
-  onHiddenChange,
   useCanHide,
+  useFollowHidden,
   useInterests,
   type HideKind,
 } from '@/lib/member-controls';
@@ -373,35 +373,8 @@ export function IdeasFeed({
   }, []);
   // PT-10 FR-3: a report or block anywhere reads the list again.
   useEffect(() => onSafetyChange(() => restart()), [restart]);
-  // Hidden from its own page: the tile leaves this grid too, and Undo there puts it back in place.
-  const shown = useRef(items);
-  useEffect(() => {
-    shown.current = items;
-  }, [items]);
-  const hiddenAway = useRef(new Map<string, { idea: Idea; index: number }>());
-  useEffect(
-    () =>
-      onHiddenChange(({ kind, id, hidden }) => {
-        if (kind !== 'idea') return;
-        if (hidden) {
-          const index = shown.current.findIndex((i) => i.id === id);
-          const idea = shown.current[index];
-          if (!idea) return;
-          hiddenAway.current.set(id, { idea, index });
-          setItems((cur) => cur.filter((i) => i.id !== id));
-          return;
-        }
-        const was = hiddenAway.current.get(id);
-        hiddenAway.current.delete(id);
-        if (!was) return;
-        setItems((cur) => {
-          if (cur.some((i) => i.id === id)) return cur;
-          const next = [...cur];
-          next.splice(Math.min(was.index, next.length), 0, was.idea);
-          return next;
-        });
-      }),
-    [],
+  useFollowHidden(items, setItems, (i, { kind, id }) =>
+    kind === 'design' ? designs.get(i.id)?.id === id : i.id === id && !designs.has(i.id),
   );
   // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
   useOnReconnect(offline, () => setReloadKey((k) => k + 1));

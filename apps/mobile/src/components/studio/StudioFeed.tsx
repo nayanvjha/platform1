@@ -10,7 +10,7 @@ import { NetworkError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { useOnReconnect } from '@/lib/connection';
-import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
+import { HIDE_TOAST_MS, hideItem, useCanHide, useFollowHidden } from '@/lib/member-controls';
 import { formatTime } from '@/lib/dates';
 import { ideasApi, tileUri } from '@/lib/ideas';
 import {
@@ -109,6 +109,7 @@ export function StudioFeed() {
       }),
     [restart],
   );
+  useFollowHidden(items, setItems, (i, { kind, id }) => kind === 'design' && i.design.id === id);
   // A saved page reads again by itself when the connection returns; the tiles stay meanwhile.
   useOnReconnect(offline, () => setReloadKey((k) => k + 1));
   const retryFirst = () => {
