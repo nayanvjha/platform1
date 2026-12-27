@@ -17,7 +17,7 @@ const tabStops = (box: HTMLElement) =>
 /**
  * The box of every moodboard dialog (QA-07 FR-9). Each says `aria-modal`, so the keyboard has to agree:
  * focus moves in when it opens, Tab and Shift+Tab stay inside, Escape closes it wherever the focus is
- * in it, and the focus goes back to the button that opened it unless the editor has already moved it on.
+ * in it (also after the control that had it is switched off or taken away), and the focus goes back to the button that opened it unless the editor has already moved it on.
  */
 export function ModalBox({
   labelledBy,
@@ -46,6 +46,13 @@ export function ModalBox({
       if (!now || now === document.body || box.contains(now)) restoreFocus(opener);
     };
   }, [opener]);
+  // "Suggest" is switched off while it works, then its form goes away: the focus would fall to the page,
+  // where Escape and Tab no longer reach the dialog. Looked at after every change to what is inside.
+  useLayoutEffect(() => {
+    const now = document.activeElement;
+    if (!now || now === document.body || (ref.current!.contains(now) && now.matches(':disabled')))
+      ref.current!.focus();
+  });
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.stopPropagation();

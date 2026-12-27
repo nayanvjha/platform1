@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
@@ -66,6 +66,7 @@ vi.mock('@/lib/site-features', () => ({
 
 import CanvasPage from '@/app/site/canvas/[id]/page';
 import { CanvasEditor, type CanvasFeatures } from './CanvasEditor';
+import { ModalBox } from './ModalBox';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const ok = (data: unknown) => Promise.resolve({ ok: true, data });
@@ -488,6 +489,32 @@ describe('a dialog by keyboard', () => {
     expect(byId(id)).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
+});
+
+it('a dialog keeps the keyboard when the button that had it is switched off or goes away', () => {
+  const close = vi.fn();
+  const show = (inside: ReactNode) =>
+    act(() =>
+      root.render(
+        <ModalBox labelledBy="t" testId="box" onClose={close}>
+          <h2 id="t">Title</h2>
+          {inside}
+        </ModalBox>,
+      ),
+    );
+  for (const after of [<button key="b" disabled />, null]) {
+    show(<button key="b" data-testid="go" />);
+    act(() => byId('go')!.focus());
+    expect(document.activeElement).toBe(byId('go'));
+    show(after);
+    expect(document.activeElement).toBe(byId('box'));
+  }
+  act(() => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+  });
+  expect(close).toHaveBeenCalledTimes(1);
 });
 
 describe('the export dialog', () => {
