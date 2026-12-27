@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
+  CLIENT_FEATURE,
   Estimate,
   HEADER,
   MilestoneDetail,
   MilestoneList,
+  MilestoneOwnerChoices,
   MessageList,
   Project,
   type ProjectEventCardPayload,
@@ -565,6 +567,130 @@ describe('MVP-T16: the homeowner confirms a milestone from the web session', () 
       (await call('get', `/projects/${project.id}/milestones/${m.id}`, ho.token).expect(200)).body,
     );
     expect(phone.status).toBe('confirmed');
+    await setWebSignin(h, false);
+  });
+});
+
+describe('QA-05: who looks after a milestone', () => {
+  const READS = { [HEADER.clientFeatures]: CLIENT_FEATURE.milestoneOwner };
+  const listed = async (pid: string, token: string) =>
+    MilestoneList.parse(
+      (await call('get', `/projects/${pid}/milestones`, token).set(READS).expect(200)).body,
+    ).data;
+  const set = (pid: string, mid: string, token: string, owner: string | null) =>
+    call('put', `/projects/${pid}/milestones/${mid}/owner`, token).set(READS).send({ owner });
+  const choices = async (pid: string, token: string) =>
+    MilestoneOwnerChoices.parse(
+      (await call('get', `/projects/${pid}/milestone-owners`, token).expect(200)).body,
+    ).data;
+
+  /** An agreed job on the homeowner's own project, with one more person on that project. */
+  async function shared() {
+    const made = await agreed();
+    const [home] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'TEST Our flat')
+      RETURNING id`;
+    await h.db.sql`UPDATE projects SET home_project_id = ${home!.id} WHERE id = ${made.project.id}`;
+    const join = async (userId: string) => {
+      const [row] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+        VALUES (${home!.id}, ${userId}, 'viewer', 'active', ${ho.userId}) RETURNING id`;
+      return row!.id;
+    };
+    return {
+      pid: made.project.id,
+      mid: made.ms[0]!.id,
+      join,
+      member: await join(strangerHo.userId),
+    };
+  }
+
+  it('is absent for a client that did not ask, so installed builds still parse a milestone', async () => {
+    const { project, ms } = await agreed();
+    await set(project.id, ms[0]!.id, ho.token, 'professional').expect(200);
+    const [plain] = (await call('get', `/projects/${project.id}/milestones`, ho.token).expect(200))
+      .body.data as object[];
+    expect(Object.keys(plain!)).not.toContain('owner');
+    const one = await call('get', `/projects/${project.id}/milestones/${ms[0]!.id}`, ho.token);
+    expect(Object.keys(one.body as object)).not.toContain('owner');
+    const [asked, other] = await listed(project.id, ho.token);
+    expect(asked!.owner).toEqual({ ref: 'professional', name: 'Ankit Sharma' });
+    expect(other!.owner).toBeNull();
+  });
+
+  it('stays when an older client starts, moves and submits the milestone', async () => {
+    const { project, ms } = await agreed();
+    const mid = ms[0]!.id;
+    await set(project.id, mid, pro.token, 'homeowner').expect(200);
+    await submitted(project.id, mid);
+    expect((await listed(project.id, pro.token))[0]!.owner!.ref).toBe('homeowner');
+    await act(project.id, mid, 'confirm', ho.token, {
+      wording_version: MILESTONE_CONFIRM_WORDING_VERSION,
+    }).expect(200);
+    // Confirmed: still shown, no longer changed.
+    expect((await listed(project.id, pro.token))[0]!.owner!.ref).toBe('homeowner');
+    expect(err(await set(project.id, mid, ho.token, null).expect(409)).code).toBe('PROJECT_STATE');
+  });
+
+  it('names a member of the project, and nobody once that person has left', async () => {
+    const { pid, mid, member } = await shared();
+    expect((await choices(pid, ho.token)).map((c) => c.ref)).toEqual([
+      'homeowner',
+      'professional',
+      member,
+    ]);
+    const d = MilestoneDetail.parse((await set(pid, mid, ho.token, member).expect(200)).body);
+    expect(d.owner).toEqual({ ref: member, name: 'Sanjana' });
+    await h.db.sql`UPDATE project_members SET status = 'left' WHERE id = ${member}`;
+    expect((await listed(pid, ho.token))[0]!.owner).toBeNull();
+    expect((await choices(pid, ho.token)).map((c) => c.ref)).toEqual(['homeowner', 'professional']);
+    expect((await set(pid, mid, ho.token, member).expect(400)).text).toContain('not_on_project');
+  });
+
+  it('does not tell a professional outside the home project who is on it', async () => {
+    const { pid, mid, member, join } = await shared();
+    await set(pid, mid, ho.token, member).expect(200);
+    expect((await listed(pid, pro.token))[0]!.owner).toEqual({ ref: null, name: null });
+    expect((await choices(pid, pro.token)).map((c) => c.ref)).toEqual([
+      'homeowner',
+      'professional',
+    ]);
+    expect((await set(pid, mid, pro.token, member).expect(400)).text).toContain('not_on_project');
+    await join(pro.userId);
+    expect((await listed(pid, pro.token))[0]!.owner).toEqual({ ref: member, name: 'Sanjana' });
+    expect((await choices(pid, pro.token)).map((c) => c.ref)).toContain(member);
+  });
+
+  it('refuses a member who is not on the job, and a person who is on another project', async () => {
+    const { pid, mid, member } = await shared();
+    for (const res of [
+      await set(pid, mid, strangerHo.token, 'homeowner'),
+      await call('get', `/projects/${pid}/milestone-owners`, strangerHo.token),
+    ]) {
+      expect(res.status).toBe(404);
+    }
+    const [elsewhere] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO home_projects (owner_user_id, name) VALUES (${ho.userId}, 'TEST Another')
+      RETURNING id`;
+    await h.db.sql`UPDATE project_members SET project_id = ${elsewhere!.id} WHERE id = ${member}`;
+    await set(pid, mid, ho.token, member).expect(400);
+    await set(pid, mid, ho.token, 'somebody').expect(400);
+  });
+
+  it('is chosen from the web session with the CSRF header', async () => {
+    await setWebSignin(h, true);
+    const { project, ms } = await agreed();
+    const web = await webOf(ho);
+    const path = `/api/v1/projects/${project.id}/milestones/${ms[0]!.id}/owner`;
+    await request(server())
+      .put(path)
+      .set('Cookie', web.cookie)
+      .set('Origin', WEB_ORIGIN)
+      .send({ owner: 'homeowner' })
+      .expect(403);
+    const res = await webWrite(h, web, 'put', path).set(READS).send({ owner: 'homeowner' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(MilestoneDetail.parse(res.body).owner!.ref).toBe('homeowner');
     await setWebSignin(h, false);
   });
 });

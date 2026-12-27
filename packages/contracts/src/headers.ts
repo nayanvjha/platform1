@@ -142,6 +142,8 @@ export const CLIENT_FEATURE = {
    * named in `widened`. Older builds parse the answer strictly, so for them it stays in the city.
    */
   lookNearby: 'look_nearby',
+  /** QA-05: a milestone may carry `owner`. Installed builds parse a milestone strictly. */
+  milestoneOwner: 'milestone_owner',
 } as const;
 
 export const API_PREFIX = '/api/v1';

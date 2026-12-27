@@ -467,6 +467,40 @@ export const MilestoneEvidence = z
   .strict();
 export type MilestoneEvidence = z.infer<typeof MilestoneEvidence>;
 
+/**
+ * QA-05: who may look after a milestone: one of the job's two people, or somebody on the home project
+ * the job hangs from (by the id of their place on it). Nobody else.
+ */
+export const MilestoneOwnerRef = z.union([ProjectSide, id]);
+export type MilestoneOwnerRef = z.infer<typeof MilestoneOwnerRef>;
+
+/**
+ * Who looks after a milestone now. Somebody who has left the project is never named: the milestone
+ * then has no owner. Both parts are null for a professional who is not on the home project, when the
+ * homeowner chose one of its members: who is on it is not theirs to read.
+ */
+export const MilestoneOwner = z
+  .object({
+    ref: MilestoneOwnerRef.nullable(),
+    name: z.string().max(PROJECT_NAME_MAX).nullable(),
+  })
+  .strict();
+export type MilestoneOwner = z.infer<typeof MilestoneOwner>;
+
+/** `GET /projects/{id}/milestone-owners`: everyone the reader may choose, the job's two people first. */
+export const MilestoneOwnerChoices = z
+  .object({
+    data: z
+      .array(z.object({ ref: MilestoneOwnerRef, name: z.string().max(PROJECT_NAME_MAX) }).strict())
+      .max(200),
+  })
+  .strict();
+export type MilestoneOwnerChoices = z.infer<typeof MilestoneOwnerChoices>;
+
+/** `PUT /projects/{id}/milestones/{mid}/owner`: null for nobody. */
+export const SetMilestoneOwnerBody = z.object({ owner: MilestoneOwnerRef.nullable() }).strict();
+export type SetMilestoneOwnerBody = z.infer<typeof SetMilestoneOwnerBody>;
+
 export const Milestone = z
   .object({
     id,
@@ -492,6 +526,8 @@ export const Milestone = z
      * "Moved from 12 Dec to 3 Jan: material delayed by supplier"). Optional so older readers parse.
      */
     last_move_reason: z.string().max(REASON_MAX).nullable().optional(),
+    /** QA-05: null for nobody. Only to a client that lists `milestone_owner`; staff never read it. */
+    owner: MilestoneOwner.nullable().optional(),
   })
   .strict();
 export type Milestone = z.infer<typeof Milestone>;

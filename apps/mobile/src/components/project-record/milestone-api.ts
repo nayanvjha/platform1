@@ -1,11 +1,13 @@
 import {
   MilestoneDetail,
   MilestoneList,
+  MilestoneOwnerChoices,
   ProjectEvidence,
   type AddEvidenceBody,
   type EstimateMilestone,
   type EstimateMilestoneInput,
   type Milestone,
+  type MilestoneOwnerRef,
   type MoveMilestoneBody,
   type SubmitMilestoneBody,
 } from '@tatva/contracts';
@@ -61,6 +63,15 @@ export const milestoneApi = {
     api.request(`${base(id)}/${enc(mid)}/confirm`, {
       method: 'POST',
       body: { wording_version: MILESTONE_CONFIRM_WORDING_VERSION },
+      schema: MilestoneDetail,
+    }),
+  /** QA-05: who can look after a milestone of this job; read each time the sheet opens. */
+  owners: (id: string) =>
+    api.request(`/projects/${enc(id)}/milestone-owners`, { schema: MilestoneOwnerChoices }),
+  setOwner: (id: string, mid: string, owner: MilestoneOwnerRef | null) =>
+    api.request(`${base(id)}/${enc(mid)}/owner`, {
+      method: 'PUT',
+      body: { owner },
       schema: MilestoneDetail,
     }),
   addEvidence: (id: string, body: AddEvidenceBody) =>

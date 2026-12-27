@@ -5814,6 +5814,11 @@ export const projectMilestones = pgTable('project_milestones', {
   submittedAt: tstz('submitted_at'),
   confirmedAt: tstz('confirmed_at'),
   withdrawnAt: tstz('withdrawn_at'),
+  /** QA-05 (0416): who looks after it, one of the job's two people or a member of its home project. */
+  ownerSide: text('owner_side'),
+  ownerMemberId: uuid('owner_member_id').references(() => projectMembers.id, {
+    onDelete: 'set null',
+  }),
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
 });

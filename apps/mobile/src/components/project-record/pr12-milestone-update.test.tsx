@@ -373,3 +373,81 @@ describe('PR-12 update (professional)', () => {
     expect(screen.queryByTestId('milestone-remind')).toBeNull();
   });
 });
+
+describe('QA-05 who looks after a milestone', () => {
+  const MEMBER = '00000000-0000-4000-8000-00000000d001';
+  const ownersPath = `/projects/${PID}/milestone-owners`;
+  const choices = {
+    data: [
+      { ref: 'homeowner', name: 'Priya' },
+      { ref: 'professional', name: 'Ankit Sharma' },
+      { ref: MEMBER, name: 'Ravi' },
+    ],
+  };
+  const pick = async () => {
+    fireEvent.press(screen.getByTestId('milestone-owner-choose'));
+    await flush();
+  };
+
+  it('shows nobody, offers the people of the project and saves the one tapped', async () => {
+    m = { ...m, owner: null };
+    answer = (path) =>
+      path === ownersPath
+        ? Promise.resolve(choices)
+        : path === `${base}/owner`
+          ? Promise.resolve({ ...m, owner: { ref: MEMBER, name: 'Ravi' } })
+          : null;
+    await show();
+    expect(screen.getByTestId('milestone-owner')).toHaveTextContent(MILESTONE.ownerNone);
+    await pick();
+    const sheet = screen.getByTestId('milestone-owner-sheet');
+    expect(
+      within(sheet)
+        .getAllByRole('radio')
+        .map((r) => r.props.accessibilityLabel),
+    ).toEqual([MILESTONE.ownerYou, 'Ankit Sharma', 'Ravi', MILESTONE.ownerNone]);
+    fireEvent.press(within(sheet).getByRole('radio', { name: 'Ravi' }));
+    await flush();
+    expect(calls('/owner')[0]![1]).toEqual(
+      expect.objectContaining({ method: 'PUT', body: { owner: MEMBER } }),
+    );
+    expect(screen.getByTestId('milestone-owner')).toHaveTextContent('Ravi');
+  });
+
+  it('says so when the person has left since, and reads the list again', async () => {
+    m = { ...m, owner: null };
+    let list = choices;
+    answer = (path) => {
+      if (path === ownersPath) return Promise.resolve(list);
+      if (path !== `${base}/owner`) return null;
+      list = { data: choices.data.slice(0, 2) };
+      return Promise.reject(new ApiError('VALIDATION_FAILED', 400, 'r', {}));
+    };
+    await show();
+    await pick();
+    fireEvent.press(screen.getByRole('radio', { name: 'Ravi' }));
+    await flush();
+    expect(screen.getByText(MILESTONE.ownerLeft)).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Ravi' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Ankit Sharma' })).toBeTruthy();
+  });
+
+  it('keeps a failed list on the sheet with Try again', async () => {
+    m = { ...m, owner: null };
+    answer = (path) => (path === ownersPath ? Promise.reject(new Error('x')) : null);
+    await show();
+    await pick();
+    expect(screen.getByText(MILESTONE.ownersFailed)).toBeTruthy();
+  });
+
+  it('only shows it once the milestone is confirmed, and shows nothing from an older server', async () => {
+    m = { ...m, status: 'confirmed', confirmed_at: LATER, owner: { ref: null, name: null } };
+    await show();
+    expect(screen.getByTestId('milestone-owner')).toHaveTextContent(MILESTONE.ownerHidden);
+    expect(screen.queryByTestId('milestone-owner-choose')).toBeNull();
+    screen.unmount();
+    m = milestoneDetail();
+    await show();
+    expect(screen.queryByTestId('milestone-owner')).toBeNull();
+  });
+});
