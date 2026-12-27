@@ -5,7 +5,12 @@
  * offered once after sign-in: the person still presses to use them.
  */
 
-import { sampleRoomOf, type WorkspaceSettings } from '@tatva/contracts';
+import {
+  sampleRoomOf,
+  type WorkspaceBudgetBand,
+  type WorkspaceRoomType,
+  type WorkspaceSettings,
+} from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -30,7 +35,7 @@ import { JobCards } from './JobCards';
 import { SampleRooms } from './PhotoIntake';
 import { photoToolsOn } from './photo-tools';
 import { PresetNote } from './Looks';
-import { applyRoomPreset } from './room-presets';
+import { applyRoomPreset, presetBand } from './room-presets';
 import { RoomTypePicker } from './RoomTypePicker';
 import type { WorkspaceSample } from './samples';
 import { surfaceRows } from './SurfacesPanel';
@@ -43,6 +48,8 @@ interface GuestDesign {
   sample: WorkspaceSample;
   settings: WorkspaceSettings;
   job: DesignerJob;
+  /** AI-03: the budget feel, which is kept with the design rather than in its settings. */
+  band: WorkspaceBudgetBand | null;
 }
 
 let kept: GuestDesign | null = null;
@@ -70,6 +77,7 @@ export function GuestDesigner({
   const [sample, setSample] = useState<WorkspaceSample | null>(null);
   const [job, setJob] = useState<DesignerJob>('redesign');
   const [choices, setDraft] = useState<WorkspaceSettings>(() => withBrief({}, brief) ?? {});
+  const [band, setBand] = useState<WorkspaceBudgetBand | null>(null);
   // The gallery's look, until the person chooses another (or Surprise me, which is null).
   const lookId = styleLoad.items.find((i) => i.slug === look)?.id;
   const draft: WorkspaceSettings =
@@ -79,8 +87,14 @@ export function GuestDesigner({
     [styleLoad.items, draft.style_id],
   );
 
+  const pickRoom = (room: WorkspaceRoomType | undefined) => {
+    if (!looks) return setDraft({ ...draft, room_type: room });
+    setBand((b) => presetBand(draft.room_type, room, b) ?? b);
+    setDraft(applyRoomPreset(draft, room, styleLoad.items));
+  };
+
   const signIn = () => {
-    kept = sample ? { sample, settings: applyJob(draft, job, photoTools, modes), job } : null;
+    kept = sample ? { sample, settings: applyJob(draft, job, photoTools, modes), job, band } : null;
     signInFlow.startGated(COPY.guestSignIn, DESIGNER_ROUTE);
     router.push('/sign-in');
   };
@@ -132,12 +146,7 @@ export function GuestDesigner({
             onPick={(s) => {
               setSample(s);
               const room = sampleRoomOf(s.file)?.room_type;
-              if (room)
-                setDraft(
-                  looks
-                    ? applyRoomPreset(draft, room, styleLoad.items)
-                    : { ...draft, room_type: room },
-                );
+              if (room) pickRoom(room);
               setStep('room');
             }}
           />
@@ -153,11 +162,7 @@ export function GuestDesigner({
         <RoomTypePicker
           roomTypes={roomTypes}
           value={draft.room_type}
-          onChange={(v) =>
-            setDraft(
-              looks ? applyRoomPreset(draft, v, styleLoad.items) : { ...draft, room_type: v },
-            )
-          }
+          onChange={pickRoom}
           disabled={false}
         />
       ) : null}
@@ -200,6 +205,7 @@ export function GuestDesigner({
           styleLoad={styleLoad}
           tested={looks?.tested}
           surfaces={surfaces}
+          options={looks ? { band: { value: band, onChange: setBand } } : undefined}
           onChange={setDraft}
           disabled={false}
         />
@@ -207,8 +213,12 @@ export function GuestDesigner({
       {step === 'go' ? (
         <Summary
           rows={[
-            ...assumptions(applyJob(draft, job, photoTools, modes), { styleName, job }),
-            ...(surfaces ? surfaceRows(draft) : []),
+            ...assumptions(applyJob(draft, job, photoTools, modes), {
+              styleName,
+              job,
+              looks: looks ? { band } : undefined,
+            }),
+            ...(surfaces ? surfaceRows(draft, !looks) : []),
           ]}
         />
       ) : null}

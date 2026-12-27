@@ -28,6 +28,10 @@ describe('where a next step opens on the web', () => {
     expect(nextStepWebHref(ideas, PID, { ...none, canvas: true })).toBe(`/canvas?project=${PID}`);
     expect(nextStepWebHref(ideas, PID, none)).toBeNull();
     expect(nextStepWebHref(step('create_concept', '/ai'), PID, ALL)).toBe('/studio/ai');
+    // AI-01 FR-1: the guided flow, already filed in this project.
+    expect(nextStepWebHref(step('create_concept', '/ai'), PID, { ...ALL, designer: true })).toBe(
+      `/studio/ai/designer?project=${PID}`,
+    );
     expect(nextStepWebHref(step('create_concept', '/ai'), PID, none)).toBeNull();
   });
   it('opens messages in the inbox, and has no web page for the brief', () => {

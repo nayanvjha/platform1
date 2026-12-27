@@ -8,6 +8,7 @@ export {
   applyRoomPreset,
   firstLooks,
   orderLooks,
+  presetBand,
   presetFor,
   roomPhrase,
   type Look,

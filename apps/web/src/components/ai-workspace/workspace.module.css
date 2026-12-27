@@ -2160,6 +2160,26 @@ span.readingChip {
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
 }
 
+/* AI-03: one line each for colour mood, budget feel and Vastu, open in place. */
+.lookOption {
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.lookOption > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-target-min);
+  cursor: pointer;
+}
+
+.lookOptionBody {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding-bottom: var(--tv-space-16);
+}
+
 .designerSummary {
   display: grid;
   margin: 0;

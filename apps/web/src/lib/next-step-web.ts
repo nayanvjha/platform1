@@ -1,4 +1,5 @@
 import type { HomeNextStep } from '@tatva/contracts';
+import { designerProjectPath } from '@/components/ai-workspace/paths';
 
 /** The tools this site has on: a step that needs a missing one gets no link. */
 export interface ProjectTools {
@@ -6,6 +7,8 @@ export interface ProjectTools {
   canvas: boolean;
   /** The Tatva AI room designer (`/studio/ai`). */
   design: boolean;
+  /** AI-01: the guided flow, which files the new design in the project it was opened from. */
+  designer?: boolean;
 }
 
 const enc = encodeURIComponent;
@@ -28,7 +31,8 @@ export function nextStepWebHref(
     case 'find_professionals':
       return '/professionals';
     case 'create_concept':
-      return tools.design ? '/studio/ai' : null;
+      if (!tools.design) return null;
+      return tools.designer ? designerProjectPath(projectId) : '/studio/ai';
     case 'find_ideas':
       return tools.ideas ? '/ideas' : tools.canvas ? `/canvas?project=${enc(projectId)}` : null;
     case 'check_messages':
