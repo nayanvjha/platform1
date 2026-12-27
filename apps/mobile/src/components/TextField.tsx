@@ -263,7 +263,15 @@ const styles = StyleSheet.create({
   error: { borderColor: color.borderError },
   readOnly: { backgroundColor: color.bgSubtle, borderColor: color.borderDefault },
   disabled: { backgroundColor: color.bgSubtle, borderColor: color.borderDefault },
-  input: { ...typography.bodyLg, flex: 1, color: color.textPrimary, paddingVertical: space[12] },
+  input: {
+    ...typography.bodyLg,
+    flex: 1,
+    color: color.textPrimary,
+    paddingVertical: space[12],
+    // Android: with font padding an empty field is taller inside than its box, so it counts as
+    // something to scroll and keeps a swipe that starts on it; the page then did not move.
+    includeFontPadding: false,
+  },
   inputMultiline: {
     minHeight: size.textArea - space[16] * 2,
     textAlignVertical: 'top',
