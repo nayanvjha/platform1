@@ -2,6 +2,7 @@ import type { CanvasElement } from '@tatva/contracts';
 import { act, fireEvent, render as mount, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastProvider } from '../Overlays';
 import { MINI_TARGET, miniBarAt, TOOL_TARGET } from './CanvasChrome';
 import { CanvasScreen } from './CanvasScreen';
 import { CANVAS_EDIT } from './canvas-edit-copy';
@@ -93,7 +94,9 @@ const open = async (elements: CanvasElement[], role = 'owner') => {
         insets: { top: 47, left: 0, right: 0, bottom: 34 },
       }}
     >
-      <CanvasScreen id={id(1)} />
+      <ToastProvider>
+        <CanvasScreen id={id(1)} />
+      </ToastProvider>
     </SafeAreaProvider>,
   );
   await screen.findByText('Our home');

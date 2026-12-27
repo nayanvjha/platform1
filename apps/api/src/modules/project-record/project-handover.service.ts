@@ -62,7 +62,7 @@ const EXPORT_COLUMNS = sql.raw(`
   ${isoSql('e.created_at')} AS created_at, ${isoSql('e.updated_at')} AS updated_at`);
 
 /** A Drizzle handle or transaction as the shared `SqlRunner` (reads only use `execute`). */
-const runOf = (runner: Runner) => runnerOf(runner as unknown as Tx);
+const runOf = (runner: Runner) => runnerOf(runner);
 
 /**
  * Scenario 2 W4.02 structured handover (PR-3 of 33-PROJECT-RECORD/04). The professional asks for

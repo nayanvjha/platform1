@@ -243,10 +243,11 @@ it('AC-4: no words on the moodboard screens say canvas', () => {
     const code = readFileSync(f, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/(^|\s)\/\/.*$/gm, '');
-    // A sentence or a title: "canvas" beside a space, or a capital "Canvas" alone in quotes.
+    // A sentence or a title: "canvas" beside a space, or a capital "Canvas" alone in quotes. An
+    // arrow (`=>`) is not the end of a tag, so what follows it is code.
     const words = [
       ...code.matchAll(/(['"`])((?:(?!\1)[^\n\\]|\\.)*)\1/g),
-      ...code.matchAll(/(>)([^<>{}]+)</g),
+      ...code.matchAll(/(?<!=)(>)([^<>{}]+)</g),
     ].map((m) => m[2]!);
     for (const w of words)
       if (/(^|\s)canvas(es)?([\s.,?!]|$)/i.test(w.trim()) && (/\s/.test(w.trim()) || /^C/.test(w)))
