@@ -289,6 +289,43 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     });
   });
 
+  it('PS-05: opens on the parts a blocker names, in the finding words, and can be put away', async () => {
+    const room = detail.scene.rooms[1]!;
+    const wall = detail.scene.walls[0]!;
+    const finding = {
+      rule_id: 'PL-X-01',
+      severity: 'error' as const,
+      basis: 'geometric' as const,
+      message: 'Bedroom 1 needs a door.',
+      element_ids: [room.id, wall.id],
+      source: null,
+    };
+    viewer({
+      [`/plans/${PLAN_ID}`]: () => Promise.resolve({ ...detail, findings: [finding] }),
+    });
+    show(<PlanViewerScreen id={PLAN_ID} start={{ tab: 'plan', show: [room.id, wall.id] }} />);
+    await flush();
+    expect(screen.getByText('Bedroom 1 needs a door.')).toBeTruthy();
+    expect(screen.getByText('Marked on the plan below.')).toBeTruthy();
+    fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 300, x: 0, y: 0 } },
+    });
+    expect(screen.getByTestId(`plan-room-${room.id}`).props.strokeWidth).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('Bedroom 1 needs a door.')).toBeNull();
+    expect(screen.getByTestId(`plan-room-${room.id}`).props.strokeWidth).toBeUndefined();
+  });
+
+  it('PS-05: a part that has left the plan since opens the checks instead', async () => {
+    viewer();
+    show(<PlanViewerScreen id={PLAN_ID} start={{ tab: 'plan', show: ['gone'] }} />);
+    await flush();
+    expect(screen.queryByTestId('plan-2d')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Checks' }).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+  });
+
   it('says "Opening your plan" while it loads', () => {
     serve({});
     show(<PlanViewerScreen id={PLAN_ID} />);
