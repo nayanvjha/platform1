@@ -54,34 +54,33 @@ export function useHomeNextStep(projectId: string | null, enabled: boolean, stam
   useEffect(() => {
     if (!enabled || !projectId) return;
     let live = true;
-    Promise.resolve()
-      .then(() => nextStepApi.read(projectId))
-      .then(
-        (res) => {
-          if (!live) return;
-          writeCache(cacheKey(projectId), res);
-          setLoad({ kind: 'ready', step: res.step, offline: false, savedAt: null });
-        },
-        async (err: unknown) => {
-          if (err instanceof ApiError && err.status === 404) {
-            dropCache(cacheKey(projectId));
-            if (live) setLoad({ kind: 'off' });
-            return;
-          }
-          const saved =
-            err instanceof NetworkError
-              ? await readCache(cacheKey(projectId), HomeNextStepResponse)
-              : null;
-          if (!live) return;
-          setLoad((was) =>
-            was.kind === 'ready'
-              ? was
-              : saved
-                ? { kind: 'ready', step: saved.value.step, offline: true, savedAt: saved.savedAt }
-                : { kind: 'failed' },
-          );
-        },
-      );
+    // Asked at once: the project page's order of questions depends on it (UX-06).
+    nextStepApi.read(projectId).then(
+      (res) => {
+        if (!live) return;
+        writeCache(cacheKey(projectId), res);
+        setLoad({ kind: 'ready', step: res.step, offline: false, savedAt: null });
+      },
+      async (err: unknown) => {
+        if (err instanceof ApiError && err.status === 404) {
+          dropCache(cacheKey(projectId));
+          if (live) setLoad({ kind: 'off' });
+          return;
+        }
+        const saved =
+          err instanceof NetworkError
+            ? await readCache(cacheKey(projectId), HomeNextStepResponse)
+            : null;
+        if (!live) return;
+        setLoad((was) =>
+          was.kind === 'ready'
+            ? was
+            : saved
+              ? { kind: 'ready', step: saved.value.step, offline: true, savedAt: saved.savedAt }
+              : { kind: 'failed' },
+        );
+      },
+    );
     return () => {
       live = false;
     };

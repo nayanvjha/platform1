@@ -29,6 +29,7 @@ import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
 import { projectContextOn, useProjectContext } from '@/lib/project-context';
 import { refHref } from '@/lib/quotes';
+import { knownProject } from '@/lib/known-projects';
 import { SPINE_COPY, spineApi, spineOn } from '@/lib/project-spine';
 import { color, size, space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
@@ -412,16 +413,37 @@ export function HomeProjectScreen({
 }) {
   const offline = useOffline();
   const phoneEdit = usePhonePlanEdit();
-  const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
-  const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
   const features = useFeatures();
+  const spine = spineOn(features);
   // PS-06: the plan card's label is asked for only while the upload switch is on.
   const labels = featureOn(features, 'mvx_plan_upload_in_project');
+  // UX-06: Android sends five questions to a server at a time, so these five, which the top of the
+  // page waits for, are asked first: detail, people, next step, the seven steps and jobs. The list's own words
+  // for the project (`card`) come after them, since the Projects list has usually read them already.
   const detail = useLoad(
     () => homeProjectApi.detail(id, labels),
     `hp-detail:${id}${labels ? ':labels' : ''}`,
   );
+  const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
+  // Prototype 10: the one next step, for someone who can act on the project. Asked for with the
+  // rest of the top, before the role is in; `nextOn` decides whether it shows.
+  const myRole = people.data?.people.find((p) => p.is_me)?.role;
+  const nextStepOn = featureOn(features, 'mvx_home_next_step');
+  const nextOn =
+    nextStepOn && detail.data?.archived === false && (myRole === 'owner' || myRole === 'editor');
+  const next = useHomeNextStep(id, nextStepOn);
+  // INT-07: the seven steps and the full-screen Brain, instead of the short stage row and the sheet.
+  const journeyOn = featureOn(features, 'mvx_brain_panel');
+  const journey = useProjectJourney(id, journeyOn);
   const jobs = useLoad(() => homeProjectApi.jobs(id), `hp-jobs:${id}`);
+  const card = useLoad(
+    () =>
+      spine
+        ? spineApi.projects().then((r) => r.data.find((p) => p.id === id) ?? false)
+        : Promise.resolve(false as const),
+    `hp-card:${id}:${spine}`,
+  );
+  const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
   const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   useRememberOpened('project', id, detail.data?.archived === false);
   const [title, setTitle] = useState('');
@@ -452,7 +474,6 @@ export function HomeProjectScreen({
     setOpenedAt(open.at);
     if (open.mode === 'brief' || open.mode === 'rooms' || open.mode === 'brain') setMode(open.mode);
   }
-  const spine = spineOn(features);
   // INT-01: the answers kept with a request, so the hub never says a budget is missing when it is not.
   const kept = useProjectContext(projectContextOn(features) ? id : null);
   // On a link straight here the switches are not read yet, so nothing is said to be missing.
@@ -471,26 +492,11 @@ export function HomeProjectScreen({
     () => (spine ? spineApi.assets(id, `limit=${HUB_ITEMS}`) : Promise.resolve(null)),
     `hp-items:${id}:${spine}`,
   );
-  const card = useLoad(
-    () =>
-      spine
-        ? spineApi.projects().then((r) => r.data.find((p) => p.id === id) ?? false)
-        : Promise.resolve(false as const),
-    `hp-card:${id}:${spine}`,
-  );
   // False once it is known that the list does not have this project.
-  const listed = card.data || null;
+  // Until then, what the Projects list already said of it (UX-06): its name shows at the press.
+  const known = knownProject(id);
+  const listed = card.data === null ? known : card.data || null;
   const token = useToken();
-  // Prototype 10: the one next step, for someone who can act on the project.
-  const myRole = people.data?.people.find((p) => p.is_me)?.role;
-  const nextOn =
-    featureOn(features, 'mvx_home_next_step') &&
-    detail.data?.archived === false &&
-    (myRole === 'owner' || myRole === 'editor');
-  const next = useHomeNextStep(id, nextOn);
-  // INT-07: the seven steps and the full-screen Brain, instead of the short stage row and the sheet.
-  const journeyOn = featureOn(features, 'mvx_brain_panel');
-  const journey = useProjectJourney(id, journeyOn);
   // Back from a plan, a board, a job or an approval made from here: the overview says so.
   const readAgain = () => {
     for (const part of [
@@ -753,9 +759,16 @@ export function HomeProjectScreen({
   // UX-06: the page fills from the top down, so nothing on it moves while the rest arrives.
   const settled = (l: { data: unknown; error: unknown }) => !!(l.data || l.error);
   const brainIn = settled(brain);
-  const headReady = settled(detail) && (card.data !== null || !!card.error);
+  // Someone who only looks has a strip above the name, so for them the page waits.
+  const early =
+    !!known && known.role !== 'viewer' && known.role !== 'commenter' && !settled(detail);
+  const headReady = early || (settled(detail) && (card.data !== null || !!card.error || !!known));
   const stepsReady =
-    !journey.loading && settled(people) && !(nextOn && next.load.kind === 'loading');
+    settled(detail) &&
+    settled(jobs) &&
+    !journey.loading &&
+    settled(people) &&
+    !(nextOn && next.load.kind === 'loading');
   const nextCard = nextOn ? (
     <ProjectNext
       load={next.load}
@@ -885,57 +898,58 @@ export function HomeProjectScreen({
           {
             key: 'summary',
             ready: headReady,
-            node: detail.data ? (
-              <HubSummary
-                detail={detail.data}
-                rooms={brain.data ? brain.data.rooms.length : null}
-                professional={job?.professional_name ?? proPerson?.first_name ?? null}
-                jobs={liveJobs.length}
-                keptLoading={pending || kept.status === 'loading'}
-                keptBudget={
-                  kept.status === 'ready' ? kept.context.request_brief?.budget_band : null
-                }
-                role={me ? TEAM_APP.role[me.role] : null}
-                activeAt={listed?.last_activity_at ?? detail.data.updated_at}
-                cover={
-                  listed?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null
-                }
-                name={detail.data.name}
-                stages={
-                  stepsReady && journey.data ? (
-                    <JourneyStepper
-                      stages={journey.data.stages}
-                      canSkip={journey.data.can_skip && !offline}
-                      busy={journey.busy}
-                      next={nextCard}
-                      onOpen={openRef}
-                      onMark={(s, needed) => void journey.mark(s.key, needed)}
-                    />
-                  ) : !stepsReady ? (
-                    // As tall as the steps to come, so the page does not read as the shorter layout first.
-                    <View testID="journey-loading">
-                      {Array.from({ length: JOURNEY_STEPS }, (_, i) => (
-                        <Skeleton key={i} preset="row" now />
-                      ))}
-                    </View>
-                  ) : stages.length ? (
-                    <ProjectStages steps={stages} testID="hub-stages" />
-                  ) : null
-                }
-                next={
-                  !stepsReady || journey.data?.stages.some((s) => s.state === 'current')
-                    ? null
-                    : nextCard
-                }
-                facts={stepsReady && brainIn && settled(jobs)}
-                onRooms={() => setMode('rooms')}
-                onBudget={() => {
-                  setMode('brief');
-                  setBriefTab('budget');
-                }}
-                onProfessional={owner && job ? () => router.push(jobHref(job.id)) : undefined}
-              />
-            ) : null,
+            node:
+              detail.data || (early && known) ? (
+                <HubSummary
+                  detail={detail.data}
+                  rooms={brain.data ? brain.data.rooms.length : null}
+                  professional={job?.professional_name ?? proPerson?.first_name ?? null}
+                  jobs={liveJobs.length}
+                  keptLoading={pending || kept.status === 'loading'}
+                  keptBudget={
+                    kept.status === 'ready' ? kept.context.request_brief?.budget_band : null
+                  }
+                  role={me ? TEAM_APP.role[me.role] : null}
+                  activeAt={listed?.last_activity_at ?? detail.data?.updated_at ?? ''}
+                  cover={
+                    listed?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null
+                  }
+                  name={detail.data?.name ?? known?.name ?? ''}
+                  stages={
+                    stepsReady && journey.data ? (
+                      <JourneyStepper
+                        stages={journey.data.stages}
+                        canSkip={journey.data.can_skip && !offline}
+                        busy={journey.busy}
+                        next={nextCard}
+                        onOpen={openRef}
+                        onMark={(s, needed) => void journey.mark(s.key, needed)}
+                      />
+                    ) : !stepsReady ? (
+                      // As tall as the steps to come, so the page does not read as the shorter layout first.
+                      <View testID="journey-loading">
+                        {Array.from({ length: JOURNEY_STEPS }, (_, i) => (
+                          <Skeleton key={i} preset="row" now />
+                        ))}
+                      </View>
+                    ) : stages.length ? (
+                      <ProjectStages steps={stages} testID="hub-stages" />
+                    ) : null
+                  }
+                  next={
+                    !stepsReady || journey.data?.stages.some((s) => s.state === 'current')
+                      ? null
+                      : nextCard
+                  }
+                  facts={stepsReady && brainIn && settled(jobs)}
+                  onRooms={() => setMode('rooms')}
+                  onBudget={() => {
+                    setMode('brief');
+                    setBriefTab('budget');
+                  }}
+                  onProfessional={owner && job ? () => router.push(jobHref(job.id)) : undefined}
+                />
+              ) : null,
           },
           {
             key: 'start',
