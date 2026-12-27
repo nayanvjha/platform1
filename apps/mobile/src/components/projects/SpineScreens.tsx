@@ -1,5 +1,6 @@
 import type {
   HomeProjectSummary,
+  ProjectCard,
   ProjectAsset,
   ProjectAssetKind,
   ProjectMemberList,
@@ -175,6 +176,7 @@ export function SpineProjectsScreen({
   refreshKey?: number;
 } = {}) {
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
+  const [cards, setCards] = useState<ReadonlyMap<string, ProjectCard>>(new Map());
   const [tick, setTick] = useState(0);
   const features = useFeatureSnapshot();
   const token = useToken();
@@ -189,7 +191,16 @@ export function SpineProjectsScreen({
   useEffect(() => {
     let live = true;
     spineApi.projects().then(
-      (r) => live && setState({ kind: 'ready', data: r.data }),
+      (r) => {
+        if (!live) return;
+        setState({ kind: 'ready', data: r.data });
+        // Rooms and next steps join the rows when they come; without them the list still works.
+        if (r.data.some((p) => !p.invite_id))
+          spineApi.cards().then(
+            (c) => live && setCards(c),
+            () => undefined,
+          );
+      },
       () => live && setState({ kind: 'failed' }),
     );
     if (canCreate)
@@ -279,6 +290,7 @@ export function SpineProjectsScreen({
         <ProjectLead
           key={homes[0].id}
           project={homes[0]}
+          card={cards.get(homes[0].id)}
           token={token}
           menu={menuFor(homes[0])}
           nextOn={featureOn(features, 'mvx_home_next_step')}
@@ -292,7 +304,13 @@ export function SpineProjectsScreen({
             {SPINE_COPY.moreProjects}
           </Text>
           {homes.slice(1).map((p) => (
-            <ProjectRow key={p.id} project={p} token={token} menu={menuFor(p)} />
+            <ProjectRow
+              key={p.id}
+              project={p}
+              card={cards.get(p.id)}
+              token={token}
+              menu={menuFor(p)}
+            />
           ))}
         </View>
       ) : null}

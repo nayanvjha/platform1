@@ -506,6 +506,8 @@ export function SpineProject({
     </div>
   );
 
+  const jobCount =
+    jobs && jobs !== 'failed' ? jobs.data.filter((j) => j.status !== 'cancelled').length : 0;
   return (
     <article ref={page} className={look.page} aria-labelledby="project-title">
       {back}
@@ -519,6 +521,11 @@ export function SpineProject({
             {activityLabel(p.last_activity_at)}
             {owner ? '' : ` · ${ROLE_LABEL[p.role]}`}
           </span>
+          {jobCount > 0 ? (
+            <span className={styles.muted} data-testid="job-count">
+              Jobs with professionals: {jobCount}
+            </span>
+          ) : null}
           {brain ? (
             <button
               ref={brainButton}

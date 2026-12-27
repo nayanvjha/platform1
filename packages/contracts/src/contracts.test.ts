@@ -408,6 +408,7 @@ describe('openapi', () => {
       '/me/portfolio-consents',
       '/me/portfolio-consents/{id}',
       '/me/portfolio-consents/{id}/decision',
+      '/me/project-cards',
       '/me/project-invites/{id}/accept',
       '/me/project-invites/{id}/decline',
       '/me/projects',

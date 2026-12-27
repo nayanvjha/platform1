@@ -8,7 +8,11 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { DismissHomeNextStep, type HomeNextStepResponse } from '@tatva/contracts';
+import {
+  DismissHomeNextStep,
+  type HomeNextStepResponse,
+  type ProjectCardList,
+} from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -54,5 +58,22 @@ export class NextStepController {
     @Body(new ZodPipe(DismissHomeNextStep)) body: DismissHomeNextStep,
   ): Promise<HomeNextStepResponse> {
     return this.nextStep.dismiss(actor, id, body);
+  }
+}
+
+/** Read with the project list, so as often as that list is. */
+const L_CARDS = { id: 'L-PROJECT-CARDS', limit: 60, windowS: 60, key: 'user' } as const;
+
+/** UX-07 section 6: the rooms and the next step on each project card, beside `GET /me/projects`. */
+@Controller('me/project-cards')
+@WebSession()
+export class ProjectCardsController {
+  constructor(private readonly nextStep: NextStepService) {}
+
+  @Get()
+  @Access(READ)
+  @RateLimit(L_CARDS)
+  cards(@CurrentUser() actor: UserActor): Promise<ProjectCardList> {
+    return this.nextStep.cards(actor);
   }
 }

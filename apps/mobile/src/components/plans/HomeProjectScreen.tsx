@@ -628,7 +628,8 @@ export function HomeProjectScreen({
   });
   const me = people.data?.people.find((p) => p.is_me);
   // 004: who the project is with. A cancelled job is with nobody.
-  const job = primaryJob((jobs.data?.data ?? []).filter((j) => j.status !== 'cancelled'));
+  const liveJobs = (jobs.data?.data ?? []).filter((j) => j.status !== 'cancelled');
+  const job = primaryJob(liveJobs);
   const proPerson = people.data?.people.find((p) => p.role === 'professional');
   // 025, 031: said only over something loaded; with nothing kept the body says what is needed.
   const offlineLine =
@@ -888,6 +889,7 @@ export function HomeProjectScreen({
                 detail={detail.data}
                 rooms={brain.data ? brain.data.rooms.length : null}
                 professional={job?.professional_name ?? proPerson?.first_name ?? null}
+                jobs={liveJobs.length}
                 keptLoading={pending || kept.status === 'loading'}
                 keptBudget={
                   kept.status === 'ready' ? kept.context.request_brief?.budget_band : null

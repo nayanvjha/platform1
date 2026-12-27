@@ -374,6 +374,7 @@ describe('route coverage', () => {
       'GET /api/v1/me/onboarding/homeowner session',
       'GET /api/v1/me/portfolio-consents session',
       'GET /api/v1/me/portfolio-consents/:id session',
+      'GET /api/v1/me/project-cards session',
       'GET /api/v1/me/projects session',
       'GET /api/v1/me/questions session',
       'GET /api/v1/me/removals session',

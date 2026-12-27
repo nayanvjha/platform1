@@ -100,7 +100,8 @@ const ok = (data: unknown): Reply => ({ ok: true, data, status: 200 });
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
-  memberFetch.mockReset();
+  // Anything a test does not answer is not there (as the project cards are on an older server).
+  memberFetch.mockReset().mockResolvedValue({ ok: false, status: 404 });
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -251,6 +252,24 @@ describe('/projects', () => {
     expect(cards[0]!.querySelector('[aria-hidden="true"]')!.textContent).toBe('V');
     expect(cards[0]!.textContent).toContain('1 item');
     expect(cards[0]!.querySelector('a')!.getAttribute('href')).toBe(`/projects/${B}`);
+  });
+
+  it('UX-07: a card says its rooms and its one next step, and nothing when they cannot be read', async () => {
+    const list = ok({ data: [project()] });
+    memberFetch.mockResolvedValueOnce(list);
+    await render(<SpineProjects key="a" />);
+    const lead = () => host.querySelector('[data-testid="project-lead"]')!.textContent;
+    expect(lead()).toContain('2 items');
+    expect(lead()).not.toMatch(/room|Next/);
+    memberFetch
+      .mockResolvedValueOnce(list)
+      .mockResolvedValueOnce(
+        ok({ data: [{ id: PID, rooms: 3, next: { id: 'find_ideas', title: 'Find ideas' } }] }),
+      );
+    await render(<SpineProjects key="b" />);
+    expect(memberFetch.mock.calls.at(-1)![0]).toBe('/me/project-cards');
+    expect(lead()).toContain('3 rooms · 2 items');
+    expect(lead()).toContain('Next: Find ideas');
   });
 
   it('an answer that does not go through says so and keeps the invitation', async () => {
@@ -609,6 +628,9 @@ describe('/projects/[id]', () => {
       ],
     });
     await render(<SpineProject id={PID} />);
+    // UX-07 section 6: the header counts them too, a cancelled one never.
+    const count = () => host.querySelector('[data-testid="job-count"]')?.textContent;
+    expect(count()).toBe('Jobs with professionals: 1');
     const jobs = host.querySelector('[data-testid="jobs"]')!.textContent;
     expect(jobs).toContain('Kitchen and living');
     expect(jobs).toContain('Sharma Interiors · In progress · quote version 2 accepted');

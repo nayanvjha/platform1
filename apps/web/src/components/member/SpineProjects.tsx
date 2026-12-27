@@ -1,6 +1,12 @@
 'use client';
 
-import { ProjectMember, SpineProjectList, type SpineProject } from '@tatva/contracts';
+import {
+  ProjectCardList,
+  ProjectMember,
+  SpineProjectList,
+  type ProjectCard,
+  type SpineProject,
+} from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
@@ -16,11 +22,26 @@ import styles from './projects.module.css';
 
 type State = { kind: 'loading' } | { kind: 'ready'; data: SpineProject[] } | { kind: 'failed' };
 
-/** "Active today · 6 items", and the person's part in a project that is not theirs. */
-const line = (p: SpineProject) =>
-  `${activityLabel(p.last_activity_at)} · ${p.asset_count} ${p.asset_count === 1 ? 'item' : 'items'}${
-    p.role === 'owner' ? '' : ` · ${ROLE_LABEL[p.role]}`
-  }`;
+/** "Active today · 3 rooms · 6 items", and the person's part in a project that is not theirs. */
+const line = (p: SpineProject, card: ProjectCard | undefined) =>
+  [
+    activityLabel(p.last_activity_at),
+    card?.rooms ? `${card.rooms} ${card.rooms === 1 ? 'room' : 'rooms'}` : null,
+    `${p.asset_count} ${p.asset_count === 1 ? 'item' : 'items'}`,
+    p.role === 'owner' ? null : ROLE_LABEL[p.role],
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+/** What a card says under the name; the next step (UX-07 section 6) only while there is one. */
+function CardLines({ project, card }: { project: SpineProject; card: ProjectCard | undefined }) {
+  return (
+    <>
+      <span className={styles.muted}>{line(project, card)}</span>
+      {card?.next ? <span data-testid="card-next">Next: {card.next.title}</span> : null}
+    </>
+  );
+}
 
 /**
  * G-10, prototype 10: `/projects` with the project spine on. Open invitations first (Accept and
@@ -34,6 +55,7 @@ export function SpineProjects({
   start?: { collections: boolean; plan: boolean };
 }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [cards, setCards] = useState<ReadonlyMap<string, ProjectCard>>(new Map());
   const [tick, setTick] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
   /** The pressed button goes away with what it answered, so focus moves to the page heading. */
@@ -46,7 +68,15 @@ export function SpineProjects({
     let live = true;
     void memberFetch('/me/projects', SpineProjectList).then((r) => {
       if (!live) return;
-      if (r.ok) return setState({ kind: 'ready', data: r.data.data });
+      if (r.ok) {
+        setState({ kind: 'ready', data: r.data.data });
+        // The rooms and next steps join the cards when they come; without them the cards still work.
+        if (r.data.data.some((p) => !p.invite_id))
+          void memberFetch('/me/project-cards', ProjectCardList).then(
+            (c) => live && c.ok && setCards(new Map(c.data.data.map((x) => [x.id, x]))),
+          );
+        return;
+      }
       if (r.status === 401) return window.location.assign(signInFor('/projects'));
       setState({ kind: 'failed' });
     });
@@ -135,7 +165,7 @@ export function SpineProjects({
             <ProjectCover project={first} sizes="(min-width: 768px) 60vw, 100vw" priority />
             <span className={styles.words}>
               <span className={`t-title-1 ${styles.name}`}>{first.name}</span>
-              <span className={styles.muted}>{line(first)}</span>
+              <CardLines project={first} card={cards.get(first.id)} />
             </span>
           </Link>
         </article>
@@ -152,7 +182,7 @@ export function SpineProjects({
                   <ProjectCover project={p} sizes="(min-width: 768px) 33vw, 50vw" />
                   <span className={styles.words}>
                     <span className={`t-title-3 ${styles.name}`}>{p.name}</span>
-                    <span className={styles.muted}>{line(p)}</span>
+                    <CardLines project={p} card={cards.get(p.id)} />
                   </span>
                 </Link>
               </li>

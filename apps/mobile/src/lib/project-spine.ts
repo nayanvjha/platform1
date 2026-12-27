@@ -4,6 +4,7 @@ import {
   LibrarySearch,
   ProjectAsset,
   ProjectAssetList,
+  ProjectCardList,
   ProjectMember,
   type ProjectMemberInvite,
   ProjectMemberList,
@@ -47,6 +48,14 @@ export const spineApi = {
     const list = await api.request('/me/projects', { schema: SpineProjectList, screenId: 'HP-01' });
     noteOwnProjects(list.data);
     return list;
+  },
+  /** UX-07 section 6: the rooms and the next step on each project card. */
+  cards: async () => {
+    const r = await api.request('/me/project-cards', {
+      schema: ProjectCardList,
+      screenId: 'HP-01',
+    });
+    return new Map(r.data.map((c) => [c.id, c]));
   },
   /**
    * HP-01 "New project": the same `POST /home-projects` the web plan studio already uses
@@ -195,6 +204,8 @@ export const SPINE_COPY = {
   goneBody: 'It may have been deleted, or you may no longer have access.',
   invited: (name: string | null) => `${name ?? 'Someone'} invited you to a home project`,
   items: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
+  rooms: (n: number) => `${n} ${n === 1 ? 'room' : 'rooms'}`,
+  next: (title: string) => `Next: ${title}`,
   sharedBy: (name: string | null) => (name ? `Shared by ${name}` : 'Shared with you'),
   moreProjects: 'More projects',
   accept: 'Accept',
