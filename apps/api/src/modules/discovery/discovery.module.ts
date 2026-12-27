@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { BoardAccess } from '../boards/board-access';
 import { DirectoryService } from './directory.service';
 import { ForLookService } from './for-look.service';
+import { AdminLookRequestsController, LookRequestsController } from './look-requests.controller';
+import { LookRequestsService } from './look-requests.service';
 import { DiscoveryController } from './discovery.controller';
 import { DiscoveryService } from './discovery.service';
 import {
@@ -24,6 +26,8 @@ import { DiscoveryRevisionService } from './revision.service';
     HomeController,
     PublicImagesController,
     SavedSearchesController,
+    LookRequestsController,
+    AdminLookRequestsController,
   ],
   providers: [
     DiscoveryService,
@@ -32,6 +36,7 @@ import { DiscoveryRevisionService } from './revision.service';
     DirectoryService,
     SavedSearchesService,
     ForLookService,
+    LookRequestsService,
     BoardAccess,
   ],
   exports: [DiscoveryService, PublicService],

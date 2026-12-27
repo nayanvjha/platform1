@@ -14,6 +14,7 @@ import { Banner } from '@/components/ui/Status';
 import { DESIGN, WALL } from './copy';
 import { WALL_START_PATH, wallDesignPath, wallResultPath } from './paths';
 import { WallFrame } from './WallFrame';
+import { useWallHref } from './WallProject';
 import { createRedesign } from './wall-client';
 import {
   EMPTY_WALL_ANSWERS,
@@ -44,6 +45,7 @@ export function WallDesignPage({ setId }: { setId: string }) {
  */
 export function WallDesign({ ctx, setId }: { ctx: AiContext; setId: string }) {
   const router = useRouter();
+  const href = useWallHref();
   const ids = useId();
   const [a, setA] = useState<WallAnswers>(EMPTY_WALL_ANSWERS);
   const [busy, setBusy] = useState(false);
@@ -76,7 +78,7 @@ export function WallDesign({ ctx, setId }: { ctx: AiContext; setId: string }) {
       }
       return setError(p.text);
     }
-    router.push(wallResultPath(r.data.run.id));
+    router.push(href(wallResultPath(r.data.run.id)));
   }
 
   return (
@@ -218,7 +220,7 @@ export function WallDesign({ ctx, setId }: { ctx: AiContext; setId: string }) {
           </h2>
           <p className={styles.lede}>{DESIGN.notOnBody}</p>
           <div className={styles.actions}>
-            <Link href={WALL_START_PATH}>{DESIGN.another}</Link>
+            <Link href={href(WALL_START_PATH)}>{DESIGN.another}</Link>
             <Link href={AI_HUB_PATH}>{WALL.back}</Link>
           </div>
         </section>

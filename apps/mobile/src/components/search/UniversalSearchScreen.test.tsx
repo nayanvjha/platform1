@@ -354,7 +354,9 @@ describe('universal search (dp-search, C-05)', () => {
     });
     // A board with no picture keeps its icon rather than an empty square.
     expect(screen.queryByTestId('search-hit-collections-board-1-image')).toBeNull();
-    expect(screen.getByLabelText('Meera Shah, Interior design, Verified')).toBeTruthy();
+    // QA-04 FR-6: the mark carries the month Tatva verified them.
+    expect(screen.getByLabelText('Meera Shah, Interior design, Verified Jan 2026')).toBeTruthy();
+    expect(screen.getByText('Verified, Jan 2026')).toBeTruthy();
   });
 
   it('a sample person shows by name with Sample, never as verified', async () => {
@@ -374,7 +376,7 @@ describe('universal search (dp-search, C-05)', () => {
       expect(screen.getByLabelText('Meera Shah, Interior design, Sample')).toBeTruthy(),
     );
     expect(screen.getByText('Sample · Interior design')).toBeTruthy();
-    expect(screen.queryByText('Verified')).toBeNull();
+    expect(screen.queryByText(/^Verified/)).toBeNull();
   });
 
   it('Recent (038) lists what was opened, newest first, once each, and opens it again', async () => {

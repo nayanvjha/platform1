@@ -12,6 +12,7 @@ import { lookOf } from '@/lib/enquiry-look';
 import { memberFetch } from '@/lib/member-api';
 import styles from '@/app/site/professionals/professionals.module.css';
 import { AddToShortlist } from './AddToShortlist';
+import { LookRequest } from './LookRequest';
 import { LookConsult, LookView } from './LookView';
 
 /** The signed-in read: their board, their blocks, their shortlist. */
@@ -67,6 +68,8 @@ export function MemberLook({
     <LookView
       data={data}
       results={results}
+      // Another look or city is another request.
+      need={<LookRequest key={JSON.stringify(data.applied)} applied={data.applied} />}
       cityPicker={
         <div role="group" aria-label="City">
           {[{ slug: null, name: 'Any city' }, ...data.cities].map((c) => (

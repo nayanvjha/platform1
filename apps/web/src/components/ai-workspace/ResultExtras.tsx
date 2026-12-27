@@ -1,13 +1,13 @@
 'use client';
 
 /*
- * AI-08 (`mvx_ai_results`) on the web, under a finished picture: "Another look" (two more takes on
- * the picture shown) and "Was this useful?". Another look spends a design, so it says what it uses
+ * AI-08 on the web, under a finished picture: "Another look" (`mvx_ai_results`, two more takes on
+ * the picture shown) and "Was this useful?" (AI-11, as on the phone). Another look spends a design, so it says what it uses
  * and starts only on Make it, once per press; a retry after a lost answer is the same request
  * (`studio-client`). Feedback is free and kept with the picture, as on the phone.
  */
 
-import { AiRunOutput, type AiFeedback } from '@tatva/contracts';
+import { AI_DOWN_REASONS, AiRunOutput, type AiFeedback } from '@tatva/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { memberFetch } from '@/lib/member-api';
@@ -29,13 +29,6 @@ export const EXTRAS_COPY = {
   why: 'What was wrong?',
   thanks: 'Thanks. Your answer was sent.',
   failed: "Couldn't send. Nothing was lost. Try again.",
-  reason: {
-    wrong_room: 'It is not my room',
-    changed_structure: 'The shape or windows moved',
-    wrong_style: 'Not the style I asked for',
-    low_quality: 'Not good enough',
-    other: 'Something else',
-  } satisfies Record<Exclude<AiFeedback, 'liked'>, string>,
 } as const;
 
 /** How many takes "Another look" asks for (FR-4). */
@@ -133,8 +126,6 @@ export function AnotherLook({
   );
 }
 
-const REASONS = Object.keys(EXTRAS_COPY.reason) as (keyof typeof EXTRAS_COPY.reason)[];
-
 /** Thumbs on one Tatva AI picture. The answer is about the picture, never a score of the room. */
 export function ResultFeedback({
   runId,
@@ -199,17 +190,17 @@ export function ResultFeedback({
       </div>
       {asking ? (
         <div className={styles.resultBar} role="group" aria-label={EXTRAS_COPY.why}>
-          {REASONS.map((r) => (
+          {AI_DOWN_REASONS.map((r) => (
             <button
-              key={r}
+              key={r.value}
               type="button"
               className={styles.iconButton}
-              aria-pressed={answer === r}
+              aria-pressed={answer === r.value}
               disabled={off}
-              data-feedback={r}
-              onClick={() => void send(r)}
+              data-feedback={r.value}
+              onClick={() => void send(r.value)}
             >
-              {EXTRAS_COPY.reason[r]}
+              {r.label}
             </button>
           ))}
         </div>

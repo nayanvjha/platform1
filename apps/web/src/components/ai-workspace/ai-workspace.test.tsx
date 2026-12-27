@@ -965,6 +965,13 @@ describe('ARD 06: concepts, why, stages and Improve', () => {
     expect(options[1]!.textContent).toContain(WS['ws.canvas.kept']);
   });
 
+  it('AI-11: asks about the picture shown, also while the results switch is off, as the phone does', async () => {
+    await open(project({ runs: [engineRun()] }));
+    expect(host.querySelectorAll('[data-result-feedback]')).toHaveLength(1);
+    click(host.querySelectorAll('[role="option"]')[1]);
+    expect(host.querySelectorAll('[data-result-feedback]')).toHaveLength(1);
+  });
+
   it('arrow keys still move between concepts and select them', async () => {
     await open(project({ runs: [engineRun()] }));
     const options = [...host.querySelectorAll<HTMLElement>('[role="option"]')];

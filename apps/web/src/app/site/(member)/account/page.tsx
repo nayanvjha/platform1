@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { MemberAccount } from '@/components/member/MemberAccount';
 import { accessibilityOn } from '@/lib/accessibility-server';
 import { readAppFeatures } from '@/lib/site-features';
+import { siteFeatures } from '@/lib/site-features';
 import { proRegistrationWebOn } from '@/lib/web-features';
 
 export const metadata: Metadata = { title: { absolute: 'Account | Tatva' } };
@@ -33,6 +34,7 @@ export default async function MemberAccountPage() {
       interests={on('mvx_onboarding_intent')}
       taste={on('mvx_taste_onboarding')}
       aiRuns={on('mvx_ai_allowance')}
+      jobs={(await siteFeatures()).quoteDocument === true}
       decisions={on('mvx_moderation_appeals') || on('mvx_rights_notice')}
     />
   );

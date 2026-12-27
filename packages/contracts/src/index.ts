@@ -22,6 +22,7 @@ export * from './portfolio';
 export * from './verification';
 export * from './discovery';
 export * from './look-filters';
+export * from './look-requests';
 export * from './site';
 export * from './collections';
 export * from './admin-collections';

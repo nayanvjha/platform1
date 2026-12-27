@@ -1,4 +1,4 @@
-import type { AiFeedback, AiRunOutput } from '@tatva/contracts';
+import { AI_DOWN_REASONS, type AiFeedback, type AiRunOutput } from '@tatva/contracts';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -14,18 +14,12 @@ import { FEEDBACK } from './copy';
 /** The 300-character limit on `ai_run_outputs.feedback_text` (0020) and `UpdateAiRunOutput`. */
 export const FEEDBACK_NOTE_MAX = 300;
 
-const PROBLEMS: readonly AiFeedback[] = [
-  'wrong_room',
-  'changed_structure',
-  'wrong_style',
-  'low_quality',
-  'other',
-];
+type Reason = { value: AiFeedback; label: string };
 
 /** What may be said of a result: `problem` after "What is wrong?", `useful` after "Was this useful?". */
-export const FEEDBACK_REASONS: Record<'problem' | 'useful', readonly AiFeedback[]> = {
-  problem: PROBLEMS,
-  useful: ['liked', ...PROBLEMS],
+export const FEEDBACK_REASONS: Record<'problem' | 'useful', readonly Reason[]> = {
+  problem: AI_DOWN_REASONS,
+  useful: [{ value: 'liked', label: FEEDBACK.liked }, ...AI_DOWN_REASONS],
 };
 
 /** One reason and one note on one result, for the sheet and for the panel under a row (059). */
@@ -43,7 +37,10 @@ export function useAiFeedback({
   onSent?: (out: AiRunOutput) => void;
 }) {
   const offline = useIsOffline();
-  const [reason, setReason] = useState<AiFeedback | null>(initial?.feedback ?? null);
+  const [reason, setReason] = useState<AiFeedback | null>(
+    // A reason that is no longer offered is not chosen unseen: the member picks again.
+    FEEDBACK_REASONS.useful.find((r) => r.value === initial?.feedback)?.value ?? null,
+  );
   const [note, setNote] = useState(initial?.feedback_text ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,11 +121,11 @@ export function AiFeedbackSheet({
       <View accessibilityRole="radiogroup" style={styles.list}>
         {reasons.map((r) => (
           <Radio
-            key={r}
-            label={FEEDBACK.reason[r]}
-            selected={reason === r}
+            key={r.value}
+            label={r.label}
+            selected={reason === r.value}
             disabled={busy}
-            onSelect={() => setReason(r)}
+            onSelect={() => setReason(r.value)}
           />
         ))}
       </View>

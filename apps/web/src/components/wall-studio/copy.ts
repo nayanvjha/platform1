@@ -103,6 +103,16 @@ export const STAGES = [
   'Composing your designs',
 ] as const;
 
+/** INT-01 FR-6: a wall design into one of the member's projects. */
+export const WALL_PROJECT = {
+  assetTitle: 'Wall design',
+  save: (name: string) => `Save to ${name}`,
+  saving: 'Saving',
+  saved: (name: string) => `Saved to ${name}`,
+  failed: 'That did not save. Try again.',
+  offline: 'You are offline. Try again when you are back.',
+} as const;
+
 export const RESULT = {
   title: 'Your designs',
   loading: 'Loading',

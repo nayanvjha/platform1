@@ -508,6 +508,24 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'none',
     audit: [],
   },
+  // INT-03 FR-8: what a homeowner needs when nobody fits their look. Every staff role answers members,
+  // so all may read and move one; the phone number stays on the person record. Outside 08 §5 numbering.
+  {
+    row: 129,
+    method: 'GET',
+    path: '/admin/look-requests',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 130,
+    method: 'PATCH',
+    path: '/admin/look-requests/{id}',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'R',
+    audit: ['look_request.update'],
+  },
 ];
 
 export interface AdminCliCommand {

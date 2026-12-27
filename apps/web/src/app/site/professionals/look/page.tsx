@@ -1,10 +1,12 @@
-import { LookQuery, LookResults, MEMBER_SESSION_COOKIE } from '@tatva/contracts';
+import { LOOK_REQUEST_COPY, LookQuery, LookResults, MEMBER_SESSION_COOKIE } from '@tatva/contracts';
+import { buttonClass } from '@tatva/ui-web';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LookConsult, LookView } from '@/components/directory/LookView';
 import { MemberLook } from '@/components/directory/MemberLook';
+import { signInHref } from '@/components/sharing/return-path';
 import { lookOf } from '@/lib/enquiry-look';
 import { publicPost } from '@/lib/public-api';
 import { readAppFeatures, siteFeatures } from '@/lib/site-features';
@@ -71,6 +73,17 @@ export default async function LookPage({
         <LookView
           data={res.data}
           results={res.data.results}
+          need={
+            // Only where a sign-in leads back to the member's own page, which holds the form.
+            features.memberShell ? (
+              <Link
+                className={buttonClass('secondary', 'md')}
+                href={signInHref(href(query.city ?? null))}
+              >
+                {LOOK_REQUEST_COPY.open}
+              </Link>
+            ) : undefined
+          }
           action={
             features.consultation
               ? (p) => (

@@ -139,6 +139,19 @@ export const AiFeedback = z.enum([
 ]);
 export type AiFeedback = z.infer<typeof AiFeedback>;
 
+/**
+ * AI-08 (FR-8), AI-11 (FR-7): the four reasons after a thumbs down, in order, with their words on the
+ * phone and the web. They are stored under the values every installed build already reads (a run's
+ * answer carries this value and older builds parse it strictly), so "Looks fake" is `low_quality`.
+ * `wrong_room` is no longer offered and stays readable where an older build sent it.
+ */
+export const AI_DOWN_REASONS = [
+  { value: 'changed_structure', label: 'Layout changed' },
+  { value: 'wrong_style', label: 'Style not right' },
+  { value: 'low_quality', label: 'Looks fake' },
+  { value: 'other', label: 'Other' },
+] as const satisfies readonly { value: Exclude<AiFeedback, 'liked'>; label: string }[];
+
 /** Named progress stages only; never a percentage (prompt 68.5). */
 export const AiStage = z.enum([
   'queued',

@@ -299,7 +299,7 @@ describe('the search page', () => {
 
   it('a scope searches that one thing and stays on the next search', async () => {
     const html = await page({ q: 'teak', scope: 'ideas' });
-    expect(h.post.mock.calls.map((c) => c[0])).toEqual(['/studio/search']);
+    expect(h.post.mock.calls.map((c) => c[0]).sort()).toEqual(['/ideas/search', '/studio/search']);
     expect(html).toContain('<input type="hidden" name="scope" value="ideas"/>');
     h.post.mockClear();
     await page({ q: 'teak', scope: 'professionals' });
@@ -322,15 +322,52 @@ describe('the search page', () => {
         },
       },
     });
-    h.post.mockResolvedValue({
-      ...nothing(),
-      data: { ...nothing().data, data: [design(1, true), design(2, false)] },
-    });
+    h.post.mockImplementation((path) =>
+      Promise.resolve({
+        ...nothing(),
+        data: {
+          ...nothing().data,
+          data: path === '/studio/search' ? [design(1, true), design(2, false)] : [],
+        },
+      }),
+    );
     const html = await page({ q: 'teak', scope: 'ideas' });
     expect(html).toContain('src="/small-1.jpg" alt="Room 1"');
     expect(html).toContain('src="/big-2.jpg" alt="Room 2"');
     expect(html).toContain(`href="/ideas/${id(101)}"`);
     expect(html.split(C.sample)).toHaveLength(2);
+  });
+
+  it('finds the photos on the Ideas page, and does not list one twice as a design', async () => {
+    const image = (n: number) => ({ display: `/idea-${n}.jpg`, w400: null, alt: `Idea ${n}` });
+    const idea = (n: number) => ({
+      id: id(n),
+      project_title: `Warm family home ${n}`,
+      professional: { display_name: 'Ravi Builder' },
+      image: image(n),
+      is_sample: false,
+    });
+    const design = {
+      id: id(50),
+      title: 'The same photo as a design',
+      category: { slug: 'living', name: 'Living' },
+      is_seed: false,
+      idea: { id: id(1), is_sample: false, image: image(1) },
+    };
+    h.post.mockImplementation((path) =>
+      Promise.resolve({
+        ...nothing(),
+        data: {
+          ...nothing().data,
+          data: path === '/studio/search' ? [design] : [idea(1), idea(2)],
+        },
+      }),
+    );
+    const html = await page({ q: 'warm family', scope: 'ideas' });
+    expect(html).toContain('data-group="ideas"');
+    expect(html).toContain('Warm family home 2');
+    expect(html.split(`href="/ideas/${id(1)}"`)).toHaveLength(2);
+    expect(html).not.toContain('The same photo as a design');
   });
 
   it('a professional who is a sample is found, and says so', async () => {

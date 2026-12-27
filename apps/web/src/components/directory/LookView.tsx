@@ -36,12 +36,15 @@ export function LookView({
   cityPicker,
   more,
   action,
+  need,
 }: {
   data: LookResults;
   results: LookResults['results'];
   cityPicker: ReactNode;
   more: ReactNode;
   action?: (card: CardRow) => ReactNode;
+  /** FR-8: "Tell us what you need", shown only when nobody fits. */
+  need?: ReactNode;
 }) {
   const rows: CardRow[] = results.map((r) => ({ ...r.card, why: r.reasons }));
   return (
@@ -64,7 +67,10 @@ export function LookView({
       ) : null}
       {data.unmatched.includes('budget_band') ? <p>Nobody here lists this budget yet.</p> : null}
       {rows.length === 0 ? (
-        <p>No professionals to suggest for this look yet. Nothing is shown that does not fit.</p>
+        <>
+          <p>No professionals to suggest for this look yet. Nothing is shown that does not fit.</p>
+          {need}
+        </>
       ) : (
         <>
           <details className={styles.ordering}>

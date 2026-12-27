@@ -1107,7 +1107,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       : null;
   const failedPanel =
     newest && lastFailed && ws.selected === null && plainFailure ? (
-      <View style={st.panel} accessibilityRole="alert" testID="ws-failure">
+      <View accessible style={st.panel} accessibilityRole="alert" testID="ws-failure">
         <WsText variant="body">{plainFailure}</WsText>
       </View>
     ) : newest && lastFailed && ws.selected === null ? (

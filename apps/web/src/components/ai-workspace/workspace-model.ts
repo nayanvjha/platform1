@@ -656,6 +656,22 @@ export function conceptOfVersion(
   return null;
 }
 
+/**
+ * AI-11 FR-1: the run and picture a thumbs up or down is about, wherever the phone asks: a look, or
+ * the version made from one. Null for the photo, an edited design and a picture that is held.
+ */
+export function feedbackTarget(
+  p: Pick<WorkspaceProject, 'runs'>,
+  at: { outputId?: string | null; version?: Pick<RedesignVersion, 'id' | 'kind'> | null },
+): { runId: string; outputId: string } | null {
+  if (at.version && (at.version.kind === 'original' || at.version.kind === 'ai_edit')) return null;
+  for (const run of p.runs)
+    for (const c of madeConcepts(run))
+      if (at.outputId ? c.output_id === at.outputId : at.version && c.version_id === at.version.id)
+        return c.review === 'held' ? null : { runId: run.run_id, outputId: c.output_id };
+  return null;
+}
+
 /** A version's time on its row ("25 Nov, 4:05 pm"). */
 export function versionTime(iso: string): string {
   return new Date(iso).toLocaleString('en-IN', {

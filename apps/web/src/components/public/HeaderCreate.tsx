@@ -4,10 +4,10 @@ import { buttonClass, Popover } from '@tatva/ui-web';
 import { CreateTile } from '@tatva/ui-web/smc';
 import { Icon } from '@tatva/icons/web';
 import { usePathname, useRouter } from 'next/navigation';
-import { useSyncExternalStore, type ReactNode } from 'react';
-import { csrfToken } from '@/lib/member-api';
+import { type ReactNode } from 'react';
 import type { CreateItem } from '@/lib/site-nav';
 import { webEvent } from '@/lib/web-events';
+import { useSignedIn } from '@/lib/use-signed-in';
 import styles from './header-create.module.css';
 
 /**
@@ -17,11 +17,9 @@ import styles from './header-create.module.css';
  * kit Popover gives Escape, press-outside and focus return; it is keyed by the path, so it closes
  * once a choice has navigated. Only live items reach it (`createItems`), never a dead one.
  */
-const noSubscribe = () => () => undefined;
-const hasSession = () => csrfToken() !== null;
 
 export function HeaderCreate({ items, signedOut }: { items: CreateItem[]; signedOut: ReactNode }) {
-  const signedIn = useSyncExternalStore(noSubscribe, hasSession, () => false);
+  const signedIn = useSignedIn();
   const router = useRouter();
   const path = usePathname();
   if (!signedIn || items.length === 0) return <>{signedOut}</>;

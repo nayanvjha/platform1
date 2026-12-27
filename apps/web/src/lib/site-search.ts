@@ -3,6 +3,7 @@ import {
   DIRECTORY_BUDGET_LABEL,
   DIRECTORY_LANGUAGE_LABEL,
   DirectoryList,
+  IdeasSearchResult,
   ProfessionalList,
   SearchParseResult,
   StudioChipList,
@@ -46,7 +47,7 @@ export interface SearchHit {
   sample?: boolean;
 }
 export interface SearchGroup {
-  kind: 'designs' | 'products' | 'professionals';
+  kind: 'ideas' | 'designs' | 'products' | 'professionals';
   hits: SearchHit[];
   seeAll: string | null;
 }
@@ -215,7 +216,7 @@ export async function siteSearch(
     scope === 'professionals' && f.searchV2 && f.searchPros && f.describeSearch
       ? await readForDirectory(q, limit)
       : null;
-  const [designs, products, pros] = await Promise.all([
+  const [designs, products, pros, ideas] = await Promise.all([
     f.ideas && (all || scope === 'ideas')
       ? visitorPost('/studio/search', { q, limit }, StudioSearchResult)
       : Promise.resolve(null),
@@ -227,24 +228,51 @@ export async function siteSearch(
       : all || scope === 'professionals'
         ? visitorPost('/professionals/search', { q, limit }, ProfessionalList)
         : Promise.resolve(null),
+    // PT-06: the photos on the Ideas page, as the phone's search has them, read as a
+    // guest (everything in it is public). Its text starts at 2 letters.
+    f.searchV2 && f.ideas && (all || scope === 'ideas') && q.length >= 2
+      ? publicPost('/ideas/search', { q, limit }, IdeasSearchResult)
+      : Promise.resolve(null),
   ]);
   let failed = false;
   const groups: SearchGroup[] = [];
+  const shown = new Set<string>();
+  if (ideas?.kind === 'ok')
+    groups.push({
+      kind: 'ideas',
+      hits: ideas.data.data.slice(0, limit).map((i) => {
+        shown.add(i.id);
+        return {
+          id: i.id,
+          title: i.project_title,
+          meta: i.professional.display_name,
+          href: `/ideas/${i.id}`,
+          picture: { src: i.image.w400 ?? i.image.display, alt: i.image.alt, credit: null },
+          sample: i.is_sample,
+        };
+      }),
+      seeAll: null,
+    });
+  else if (ideas && ideas.kind === 'failed') failed = true;
   if (designs?.kind === 'ok')
     groups.push({
       kind: 'designs',
-      hits: designs.data.data.slice(0, limit).map((d) => ({
-        id: d.id,
-        title: d.title,
-        meta: d.category.name,
-        href: `/ideas/${d.idea.id}`,
-        picture: {
-          src: d.idea.image.w400 ?? d.idea.image.display,
-          alt: d.idea.image.alt,
-          credit: null,
-        },
-        sample: d.is_seed || d.idea.is_sample,
-      })),
+      // A Studio design stands on an idea's photo: one already listed above is not shown twice.
+      hits: designs.data.data
+        .filter((d) => !shown.has(d.idea.id))
+        .slice(0, limit)
+        .map((d) => ({
+          id: d.id,
+          title: d.title,
+          meta: d.category.name,
+          href: `/ideas/${d.idea.id}`,
+          picture: {
+            src: d.idea.image.w400 ?? d.idea.image.display,
+            alt: d.idea.image.alt,
+            credit: null,
+          },
+          sample: d.is_seed || d.idea.is_sample,
+        })),
       seeAll: null,
     });
   else if (designs && designs.kind === 'failed') failed = true;

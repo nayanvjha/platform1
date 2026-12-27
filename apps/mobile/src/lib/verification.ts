@@ -329,6 +329,8 @@ export const P06_COPY = {
   viewStatus: 'View status',
   resubmitTitle: 'We need a bit more',
   resubmitHelper: 'Send only what was asked for. Everything already accepted stays as it is.',
+  nothingTitle: 'Your documents',
+  nothingHelper: 'Everything already accepted stays as it is.',
   nothingToResubmit: 'There is nothing to resubmit right now.',
   sendForReview: 'Send for review',
   sentToast: 'Sent for review',

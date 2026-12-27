@@ -56,7 +56,12 @@ export const SEARCH_COPY = {
       details: 'Materials and details',
     },
   },
-  groups: { designs: 'Designs', products: 'Products', professionals: 'Professionals' },
+  groups: {
+    ideas: 'Ideas',
+    designs: 'Designs',
+    products: 'Products',
+    professionals: 'Professionals',
+  },
   seeAll: 'See all',
   empty: (q: string) => `No results for "${q}"`,
   suggestions: 'Popular searches',

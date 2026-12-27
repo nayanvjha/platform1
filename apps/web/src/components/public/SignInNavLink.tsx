@@ -1,16 +1,13 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
-import { csrfToken } from '@/lib/member-api';
 import type { NavItem } from '@/lib/site-nav';
+import { useSignedIn } from '@/lib/use-signed-in';
 import { SiteNavLink } from './SiteNavLink';
-
-const noSubscribe = () => () => undefined;
-const hasSession = () => csrfToken() !== null;
 
 /**
  * "Sign in", or for a signed-in member `account` in its place (nothing while there is no Account
  * page). Signed in is read from the CSRF cookie, as `AiNavLink` does; the server render is signed out.
+ * The header stays mounted from page to page, so the cookie is read again when the path changes.
  */
 export function SignInNavLink({
   signIn,
@@ -25,7 +22,7 @@ export function SignInNavLink({
   className?: string;
   onNavigate?: () => void;
 }) {
-  const signedIn = useSyncExternalStore(noSubscribe, hasSession, () => false);
+  const signedIn = useSignedIn();
   const item = signedIn ? account : signIn;
   if (!item) return null;
   return (

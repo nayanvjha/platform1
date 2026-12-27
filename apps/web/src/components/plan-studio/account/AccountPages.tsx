@@ -56,7 +56,7 @@ export function SignInPage({
   /** What Google answered, when it just sent the person back here. */
   google?: GoogleSignInOutcome;
   title?: string;
-  /** G-04: web onboarding (`/welcome`); a member who has not finished it goes there first. */
+  /** G-04: web onboarding (`/welcome`); a member who has not finished it goes there first, then on to `next`. */
   welcome?: string;
   /** EC-018: the general `/sign-in` page goes back to the page that sent the person. */
   back?: { href: string; label: string };
@@ -69,7 +69,11 @@ export function SignInPage({
         google={{ next, outcome: google }}
         onSignedIn={(me) =>
           router.push(
-            welcome && (!me.onboarding.name_done || !me.onboarding.role_done) ? welcome : next,
+            welcome && (!me.onboarding.name_done || !me.onboarding.role_done)
+              ? next === '/'
+                ? welcome
+                : `${welcome}?next=${encodeURIComponent(next)}`
+              : next,
           )
         }
       />

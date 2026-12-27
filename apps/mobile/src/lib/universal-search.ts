@@ -6,6 +6,7 @@ import {
   OUTPUT_LEVEL_LABELS,
   type ProjectAsset,
 } from '@tatva/contracts';
+import { istMonth } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRODUCTS_APP } from '@/components/products/copy';
 import { api } from './api';
@@ -92,6 +93,8 @@ export interface SearchHit {
   /** A second, quieter line (a product's price line). */
   note?: string;
   verified?: boolean;
+  /** QA-04 FR-6: the month Tatva verified them, "Aug 2026". */
+  verifiedSince?: string;
   sample?: boolean;
 }
 
@@ -215,6 +218,7 @@ async function peopleHits(q: string): Promise<SearchHit[]> {
     // The list only ever holds verified professionals (DISCOVERY-007). A sample person is not a real
     // one, so it carries "Sample" as in Discover and never the verified mark.
     verified: !p.is_sample,
+    ...(p.is_sample ? {} : { verifiedSince: istMonth(p.verified_at) }),
     sample: p.is_sample,
   }));
 }

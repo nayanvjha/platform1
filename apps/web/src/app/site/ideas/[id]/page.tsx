@@ -9,7 +9,12 @@ import { IdeaMaker } from '@/components/ideas/IdeaMaker';
 import { SaveIdea } from '@/components/ideas/SaveIdea';
 import { ShareIdea } from '@/components/ideas/ShareIdea';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
-import { IdeasGrid, WEB_IDEAS_COPY as C } from '@/components/ideas/IdeasGrid';
+import {
+  IdeasGrid,
+  ideasHref,
+  projectAsked,
+  WEB_IDEAS_COPY as C,
+} from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
 import { NotAvailable } from '@/components/states/NotAvailable';
 import { publicOrigin } from '@/lib/public-api';
@@ -30,7 +35,13 @@ export const dynamic = 'force-dynamic';
  * EC-I-10 web idea detail (EC-007; PT-03 FR-4): the photo, what it is, its room and styles, who made
  * it, the three actions (Save, Find professionals, Share) and related ideas. No prices.
  */
-export default async function IdeaPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function IdeaPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   if (!(await ideasOn())) {
     return (
       <NotAvailable
@@ -43,6 +54,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
     );
   }
   const { id } = await params;
+  const project = projectAsked((await searchParams)?.project);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [res, related, features] = await Promise.all([
     readIdea(id),
@@ -72,7 +84,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
     flags.ai_workspace?.state === 'on';
   return (
     <article className={styles.page}>
-      <Link href="/ideas" className={styles.link}>
+      <Link href={ideasHref({}, null, false, project)} className={styles.link}>
         {C.back}
       </Link>
       <section className={styles.detail}>
@@ -158,7 +170,7 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
             {C.related}
           </h2>
           {related.data.relaxed ? <p className="t-small">{C.relatedRelaxed}</p> : null}
-          <IdeasGrid ideas={related.data.data} />
+          <IdeasGrid ideas={related.data.data} project={project} />
         </section>
       ) : null}
     </article>
