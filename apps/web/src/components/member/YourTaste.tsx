@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  TASTE_MAX_PICKS,
   TASTE_MIN_PICKS,
   TasteRoom,
   TasteView,
@@ -318,6 +319,7 @@ function TasteForm({
               <input
                 type="checkbox"
                 checked={trades.includes(o.slug)}
+                disabled={!trades.includes(o.slug) && trades.length >= TASTE_MAX_PICKS}
                 onChange={(e) =>
                   setTrades((l) =>
                     e.target.checked ? [...l, o.slug] : l.filter((x) => x !== o.slug),

@@ -95,6 +95,24 @@ describe('Your taste', () => {
     );
   });
 
+  it('a professional can tick no more trades than are kept', async () => {
+    const trades = Array.from({ length: 9 }, (_, i) => ({
+      slug: `trade-${i}`,
+      name: `Trade ${i}`,
+    }));
+    const view = taste({ role: 'professional', trades: trades.slice(0, 7).map((t) => t.slug) });
+    memberFetch.mockImplementation(() => ok({ ...view, options: { ...view.options, trades } }));
+    await render(<YourTaste editing />);
+    const box = (name: string) =>
+      [...host.querySelectorAll('label')]
+        .find((l) => l.textContent === name)!
+        .querySelector('input')!;
+    expect(box('Trade 8').disabled).toBe(false);
+    act(() => box('Trade 7').click());
+    expect(box('Trade 8').disabled).toBe(true);
+    expect(box('Trade 7').disabled).toBe(false);
+  });
+
   it('resets only after the question, and keeps the picks when that fails', async () => {
     let fail = true;
     memberFetch.mockImplementation((_p, _s, init) =>
