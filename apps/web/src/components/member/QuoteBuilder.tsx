@@ -9,6 +9,7 @@ import {
   LINE_TAX_CHOICES,
   lineTaxFrom,
   lineTaxValue,
+  liveFigures,
   numberFromText,
   paiseAsText,
   paiseFromText,
@@ -69,8 +70,8 @@ type Load =
 
 /**
  * INT-05 FR-3 to FR-5 and FR-9 (switch `quotation_studio`): the professional builds, checks and
- * sends one job's quote on the web. The server works out every figure; this page only holds what was
- * typed and says plainly whether Tatva has it yet.
+ * sends one job's quote on the web. The page holds what was typed
+ * and says plainly whether Tatva has it yet; until then its figures come from the server's own engine.
  */
 export function QuoteBuilder({ jobId }: { jobId: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -268,6 +269,13 @@ function Builder({
   const problemsWith = (d: QuoteDocument | null) =>
     sendProblems(draft, body, fees, d, reason, today);
   const problems = problemsWith(doc);
+  // Worked out here while a change is on its way, by the engine Tatva stores it with; then Tatva's.
+  const live = useMemo(
+    () => (unsaved ? liveFigures(draft.gst_registered, body, fees, doc) : null),
+    [unsaved, draft.gst_registered, body, fees, doc],
+  );
+  const taxRows = unsaved ? live?.tax_rows : doc?.tax_rows;
+  const total = unsaved ? live?.total : doc?.totals.total;
   // What keeps the draft from being stored. The connection has no part in it.
   const missing = unsaved ? storeProblems(body, fees)[0] : undefined;
   // With no GSTIN a rate changes nothing. One already chosen stays in reach, to be taken off.
@@ -650,11 +658,10 @@ function Builder({
 
       <section className={styles.summary} aria-labelledby="send-title" data-testid="quote-send">
         <h2 id="send-title" className="t-title-2">
-          {Q.total}{' '}
-          <span className={styles.figure}>{doc && !unsaved ? doc.totals.total.display : ''}</span>
+          {Q.total} <span className={styles.figure}>{total?.display ?? ''}</span>
         </h2>
-        {doc && !unsaved
-          ? doc.tax_rows.map((r) => (
+        {total
+          ? taxRows?.map((r) => (
               <p key={r.rate_percent} className={styles.small}>
                 {Q.taxRow(r.rate_percent, r.taxable.display)}: {r.tax.display}.{' '}
                 {r.cgst && r.sgst
@@ -665,8 +672,8 @@ function Builder({
               </p>
             ))
           : null}
-        {doc && !unsaved && fees.length > 0 ? <p className={styles.small}>{Q.plusFee}</p> : null}
-        {unsaved ? (
+        {total && fees.length > 0 ? <p className={styles.small}>{Q.plusFee}</p> : null}
+        {unsaved && !total ? (
           <p className={styles.muted}>The total shows once your changes are saved.</p>
         ) : null}
         {draft.needs_reason ? (

@@ -151,6 +151,18 @@ describe('the quote builder', () => {
     expect(host.querySelector('[data-testid=save-state]')?.textContent).toBe(B.saved);
   });
 
+  it('works out the total while a change is on its way (FR-3)', async () => {
+    served = draft({ gst_registered: false });
+    await draw(<QuoteBuilder jobId={JOB} />);
+    type(field('Rate in rupees'), '1,250');
+    expect(calls('PUT')).toHaveLength(0);
+    expect(host.querySelector('[data-testid=quote-send] h2')?.textContent).toContain(
+      'Rs\u00a01,250.00',
+    );
+    await settle(1_000);
+    expect(host.querySelector('[data-testid=quote-send] h2')?.textContent).toContain('₹590');
+  });
+
   it('never says saved after a failed save, and sends the same words on "Save now"', async () => {
     saveAnswer = () => ({ ok: false, status: 0, code: 'NETWORK', details: {} });
     await draw(<QuoteBuilder jobId={JOB} />);

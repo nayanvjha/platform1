@@ -5,6 +5,7 @@ import {
   keepConfirmed,
   lineTaxFrom,
   lineTaxValue,
+  liveFigures,
   paiseAsText,
   paiseFromText,
   saveRefusal,
@@ -14,6 +15,7 @@ import {
   type DraftSaveState,
   type QuoteDraftBody,
 } from './quote-draft';
+import { formatInr } from './quotation-engine';
 import type { QuoteDocument } from './quotation-studio';
 
 /** INT-05 FR-3, FR-4 and FR-10. Every name and figure is a TEST FIXTURE. */
@@ -34,6 +36,54 @@ const stage = (title: string, planned_date: string, percent: number) => ({
   title,
   planned_date,
   amount: { basis: 'percent' as const, percent },
+});
+
+describe('liveFigures (INT-05 FR-3)', () => {
+  const kitchen = { ...line, quantity: 2, rate_paise: 50_050, tax_rate_percent: 18 };
+  const tiles = {
+    ...withMethod({ ...line, line_key: 'tiles', label: 'Tiles' }, 'area'),
+    length: 10,
+    width: 12.5,
+    rate_paise: 8_000,
+    tax_rate_percent: 5,
+    discount: { kind: 'percent' as const, percent: 10 },
+  };
+  const stored = { business: { gstin: '06ABCDE1234F1Z5' } } as unknown as QuoteDocument;
+  const quote = (state: string | null) =>
+    body({ lines: [kitchen, tiles], place_of_supply_state_code: state });
+
+  it('gives items, GST rows, total and fee options, as the engine prices them', () => {
+    const fee = {
+      title: 'Design',
+      basis: { method: 'fixed' as const, amount_paise: 100_000 },
+      tax: { treatment: 'taxable' as const, rate_percent: 18 },
+      scope: '',
+      deliverables: '',
+      exclusions: '',
+    };
+    const live = liveFigures(true, quote('06'), [fee], stored)!;
+    // Kitchen 2 x 500.50 = 1,001.00. Tiles 125 x 80 = 10,000 less 10% = 9,000.00.
+    expect([...live.amounts.values()]).toEqual([formatInr(100_100), formatInr(900_000)]);
+    expect(live.tax_rows.map((r) => [r.rate_percent, r.tax.paise, r.igst])).toEqual([
+      [5, 45_000, null],
+      [18, 18_018, null],
+    ]);
+    // 10,001.00 + 450.00 + 180.18 = 10,631.18, to the rupee.
+    expect(live.total.paise).toBe(1_063_100);
+    expect(live.fees[0]!.paise).toBe(118_000);
+    expect(liveFigures(true, quote('27'), [], stored)!.tax_rows[0]!.igst!.paise).toBe(45_000);
+  });
+
+  it('gives none while one would be a guess', () => {
+    expect(liveFigures(true, body({ lines: [] }), [], stored)).toBeNull();
+    // Registered, and the state is not known on this device yet.
+    expect(liveFigures(true, quote('06'), [], null)).toBeNull();
+    expect(liveFigures(false, body({ lines: [{ ...line, quantity: 0 }] }), [], null)).toBeNull();
+    // Without a GSTIN there is nothing to wait for.
+    expect(
+      liveFigures(false, body({ lines: [{ ...line, quantity: 3 }] }), [], null)!.total.paise,
+    ).toBe(300);
+  });
 });
 
 describe('quote draft', () => {
