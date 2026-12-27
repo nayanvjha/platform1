@@ -6,6 +6,8 @@ import type {
   AdminMatchReviews,
   AdminMatchToReview,
 } from '@tatva/contracts';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,10 +24,10 @@ vi.mock('@/lib/admin-api', () => ({ adminGet }));
 
 const { ModelComparison, COMPARE_COPY } =
   await import('@/components/admin/ai/eval/ModelComparison');
-const { EvalPictureView, PICTURE_COPY, NO_ANSWER, pictureBody } =
+const { EvalPictureView, NO_ANSWER, enterSaves, pictureBody } =
   await import('@/components/admin/ai/eval/EvalPictureReview');
-const { MatchView, MatchTotals, MATCH_COPY } =
-  await import('@/components/admin/ai/eval/MatchReview');
+const { MatchView, MatchTotals } = await import('@/components/admin/ai/eval/MatchReview');
+const { MATCH_COPY, PICTURE_COPY } = await import('@/components/admin/ai/eval/quality-copy');
 const { FeedbackFacts } = await import('@/components/admin/ai/MetricsTables');
 const { OFFLINE_LINE } = await import('@/lib/admin-client');
 const comparePage = (await import('./(app)/ai/eval/compare/page')).default;
@@ -104,7 +106,9 @@ describe('Model comparison (AI-11)', () => {
     expect(table).toContain(COMPARE_COPY.notEnough);
     expect(table).not.toMatch(/PASS|FAIL/);
     expect(table).toContain('2 of 3');
-    expect(out).toContain(COMPARE_COPY.none);
+    expect(out).toContain(COMPARE_COPY.waiting);
+    expect(out).not.toContain(COMPARE_COPY.none);
+    expect(table).toContain('18 of 18');
     expect(out).toContain(COMPARE_COPY.reportOnly);
     expect(out).toContain('Compared by code: 0 of 18');
     expect(out).toContain('Tatva AI concept, not measured');
@@ -136,6 +140,26 @@ describe('Model comparison (AI-11)', () => {
     expect(out).toContain(COMPARE_COPY.recommended('standard-1k'));
     expect(out.match(/<details/g)).toHaveLength(2);
     expect(out).toContain('<progress');
+  });
+
+  it('a round with no style question is not measured, never FAIL and never short of raters', () => {
+    const verdicts = { ...candidate().verdicts, 'AI-Q1': 'PASS', 'AI-Q2': 'PASS' } as const;
+    const stats = { ...candidate().stats, style_identified_rate: null, style_pictures: 0 };
+    const out = html(
+      <ModelComparison
+        data={comparison({
+          ...base,
+          state: 'revealed',
+          pictures_left: 0,
+          candidates: [candidate({ result: 'not_measured', verdicts, stats })],
+          recommended: null,
+        })}
+      />,
+    );
+    expect(out).not.toMatch(/FAIL/);
+    expect(out).not.toContain(COMPARE_COPY.notEnough);
+    expect(out).toContain('No picture of this round asks for one style');
+    expect(out).toContain(COMPARE_COPY.none);
   });
 
   it('a hidden round names no candidate and says how many pictures are left', () => {
@@ -230,6 +254,15 @@ describe('rating one picture (AI-11)', () => {
     });
   });
 
+  it('Enter saves from the page and from a choice already made, not from another button', () => {
+    expect(enterSaves('BODY', null)).toBe(true);
+    // After a click on a style the focus is still on it.
+    expect(enterSaves('BUTTON', 'true')).toBe(true);
+    expect(enterSaves('BUTTON', 'false')).toBe(false);
+    expect(enterSaves('BUTTON', null)).toBe(false);
+    expect(enterSaves('A', null)).toBe(false);
+  });
+
   it('offline, saving is blocked and said', () => {
     const answer = { quality: 4, style: 'japandi' as const, flags: [] };
     expect(html(<EvalPictureView image={image} answer={answer} />)).not.toMatch(save);
@@ -310,6 +343,27 @@ describe('thumbs up over 7 days (AI-11 FR-7)', () => {
     expect(out).toContain('No ratings yet');
     expect(out).not.toMatch(/: met|not met/);
   });
+});
+
+it('no page of the eval reads a value from a client file: on the server it would be empty', () => {
+  const src = join(__dirname, '../..');
+  const dir = join(__dirname, '(app)/ai/eval');
+  const pages = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) =>
+    f.endsWith('.tsx'),
+  );
+  expect(pages.length).toBeGreaterThan(6);
+  for (const page of pages) {
+    const text = readFileSync(join(dir, page), 'utf8');
+    for (const [, names, path] of text.matchAll(/import \{([^}]*)\} from '@\/([^']+)'/g)) {
+      const values = names!.split(',').filter((n) => /^[A-Z][A-Z0-9_]+$/.test(n.trim()));
+      const file = ['.tsx', '.ts'].map((x) => join(src, path! + x)).find((f) => existsSync(f));
+      if (!values.length || !file) continue;
+      expect(
+        readFileSync(file, 'utf8').startsWith("'use client'"),
+        `${page}: ${values.join()}`,
+      ).toBe(false);
+    }
+  }
 });
 
 it('the words follow the copy rules', () => {

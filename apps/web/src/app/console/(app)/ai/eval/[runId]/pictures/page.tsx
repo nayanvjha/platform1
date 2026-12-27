@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { EvalPictureReview, PICTURE_COPY } from '@/components/admin/ai/eval/EvalPictureReview';
+import { EvalPictureReview } from '@/components/admin/ai/eval/EvalPictureReview';
+import { PICTURE_COPY } from '@/components/admin/ai/eval/quality-copy';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
 import { ButtonLink } from '@/components/ui/Button';

@@ -27,10 +27,12 @@ export const COMPARE_COPY = {
   measured: 'Tatva AI concept, not measured',
   notEnough: 'Not enough ratings',
   noData: 'Not measured',
-  hidden: 'The models stay hidden until you have rated every picture and pair of this round.',
+  hidden:
+    'The models stay hidden until you have rated every picture and pair of this round. Rate the pictures first: a pair shows the brief, which can name the style.',
   noPictures: 'This round stored no pictures, so nobody can rate it.',
   fake: 'Fake adapter (test only)',
-  none: 'No candidate passes everything yet. Keep the current model.',
+  none: 'No candidate passes everything. Keep the current model.',
+  waiting: 'Some candidates still need raters, so none is recommended yet.',
   recommended: (name: string) => `Cheapest that passes everything: ${name}`,
   rate: 'Rate pictures',
   pairs: 'Compare pairs',
@@ -50,7 +52,10 @@ const LABEL: Record<AiJudged, string> = {
   [COST]: 'Cost of a picture',
 };
 
-/** PASS, FAIL or no verdict yet, always with an icon and words, never colour alone. */
+/**
+ * PASS, FAIL or no verdict (`rated`: because raters are missing), always with an icon and words,
+ * never colour alone.
+ */
 export function VerdictChip({ verdict, rated }: { verdict: AiVerdict; rated: boolean }) {
   if (verdict === 'PASS') return <StatusPill tone="success" icon="status-success" label="PASS" />;
   if (verdict === 'FAIL') return <StatusPill tone="danger" icon="status-danger" label="FAIL" />;
@@ -67,7 +72,7 @@ export function ResultChip({ result }: { result: AdminEvalComparisonRow['result'
   return (
     <VerdictChip
       verdict={result === 'pass' ? 'PASS' : result === 'fail' ? 'FAIL' : 'NO DATA'}
-      rated
+      rated={result === 'not_enough_ratings'}
     />
   );
 }
@@ -97,7 +102,10 @@ export function figureOf(q: AiJudged, s: AdminEvalComparisonRow['stats']): Figur
       };
     case STYLE:
       return {
-        value: percentText(s.style_identified_rate),
+        value:
+          s.style_pictures === 0
+            ? 'No picture of this round asks for one style'
+            : `${percentText(s.style_identified_rate)} of the pictures with a style question${s.style_pictures === undefined ? '' : ` (${s.style_pictures})`}`,
         target: `At least ${percentText(Q[q].style_identified_min)}`,
         bar: s.style_identified_rate,
       };
@@ -138,7 +146,10 @@ function CandidateDetail({ row }: { row: AdminEvalComparisonRow }) {
           return (
             <li key={q} className={styles.criterion}>
               <span className={styles.criterionName}>{LABEL[q]}</span>
-              <VerdictChip verdict={row.verdicts[q]} rated={AI_JUDGED_BY_RATERS.includes(q)} />
+              <VerdictChip
+                verdict={row.verdicts[q]}
+                rated={AI_JUDGED_BY_RATERS.includes(q) && row.result === 'not_enough_ratings'}
+              />
               <span>{f.value}</span>
               {f.bar === null ? null : (
                 <progress className={styles.bar} max={1} value={f.bar} aria-hidden="true" />
@@ -176,6 +187,7 @@ function Round({ round }: { round: AdminEvalRound }) {
                 <tr>
                   <th scope="col">Candidate</th>
                   <th scope="col">Result</th>
+                  <th scope="col">Pictures made</th>
                   <th scope="col">Median rating</th>
                   <th scope="col">Raters on each picture</th>
                   <th scope="col">Median time</th>
@@ -188,6 +200,9 @@ function Round({ round }: { round: AdminEvalRound }) {
                     <th scope="row">{c.stats.candidate}</th>
                     <td>
                       <ResultChip result={c.result} />
+                    </td>
+                    <td>
+                      {c.stats.outputs} of {c.stats.outputs + (c.stats.failed ?? 0)}
                     </td>
                     <td>{c.stats.median_rating ?? COMPARE_COPY.noData}</td>
                     <td>
@@ -204,7 +219,12 @@ function Round({ round }: { round: AdminEvalRound }) {
             <CandidateDetail key={c.stats.candidate} row={c} />
           ))}
           <p className={styles.line}>
-            {round.recommended ? COMPARE_COPY.recommended(round.recommended) : COMPARE_COPY.none}
+            {round.recommended
+              ? COMPARE_COPY.recommended(round.recommended)
+              : round.pictures > 0 &&
+                  round.candidates.some((c) => c.result === 'not_enough_ratings')
+                ? COMPARE_COPY.waiting
+                : COMPARE_COPY.none}
           </p>
         </>
       )}

@@ -15,30 +15,7 @@ import { Button, ButtonLink } from '@/components/ui/Button';
 import { useOnline } from '@/components/ui/useOnline';
 import { AdminApiError, adminPost, adminRead, OFFLINE_LINE } from '@/lib/admin-client';
 import styles from './eval.module.css';
-
-/** AI-11 (FR-4) single-picture rating words. */
-export const PICTURE_COPY = {
-  title: 'Rate pictures',
-  loading: 'Loading the next picture.',
-  empty: 'This round has no pictures to rate.',
-  emptyLine: 'Pictures appear when a run stored its output. Fake runs store none.',
-  failed: "We couldn't load the next picture. Try again.",
-  saveFailed: "We couldn't save this rating. Nothing was saved. Try again.",
-  retry: 'Try again',
-  input: 'Room photo',
-  noInput: 'The room photo is not available.',
-  output: 'Tatva AI concept, not measured',
-  left: (n: number) => `${n} ${n === 1 ? 'picture' : 'pictures'} left for you`,
-  quality: 'How good is this picture?',
-  style: 'Which style is this?',
-  flags: 'What is wrong with the room? (optional)',
-  incomplete: 'Choose a score, and a style where it is asked.',
-  keys: 'Keys: 1 to 5 for the score, Enter to save.',
-  next: 'Save and next',
-  saving: 'Saving',
-  done: 'You have rated every picture of this round.',
-  compare: 'Open the model comparison',
-} as const;
+import { PICTURE_COPY } from './quality-copy';
 
 export const QUALITY_LABEL: Record<number, string> = {
   1: '1. Unusable',
@@ -47,6 +24,15 @@ export const QUALITY_LABEL: Record<number, string> = {
   4: '4. Good',
   5: '5. Excellent',
 };
+
+/**
+ * Whether Enter saves from where the focus is. After a click the focus stays on the chosen button,
+ * so Enter on something already chosen saves; on another button or a link it does its own work.
+ */
+export function enterSaves(tag: string | undefined, pressed: string | null): boolean {
+  if (tag === 'BUTTON') return pressed === 'true';
+  return tag !== 'A' && tag !== 'SUMMARY';
+}
 
 export interface PictureAnswer {
   quality: number | null;
@@ -253,14 +239,16 @@ export function EvalPictureReview({ runId }: { runId: string }) {
     if (!rating) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target instanceof HTMLElement ? e.target : null;
+      // Typing in a field of the console is never a score.
+      if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
       if (/^[1-5]$/.test(e.key)) {
         e.preventDefault();
         setAnswer((a) => ({ ...a, quality: Number(e.key) }));
         setProblem(null);
         return;
       }
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (e.key === 'Enter' && tag !== 'BUTTON' && tag !== 'A') {
+      if (e.key === 'Enter' && enterSaves(t?.tagName, t?.getAttribute('aria-pressed') ?? null)) {
         e.preventDefault();
         void saveRef.current();
       }

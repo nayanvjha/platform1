@@ -14,33 +14,7 @@ import { AccessReasonDialog } from '@/components/verification/AccessReason';
 import { AdminApiError, adminPost, adminRead, isSignedOut, OFFLINE_LINE } from '@/lib/admin-client';
 import { percentText } from '@/lib/ai-admin-model';
 import styles from './eval.module.css';
-
-/** AI-09 (AC-5) suggested product review words. */
-export const MATCH_COPY = {
-  title: 'Suggested products',
-  intro:
-    'Products that Shop the look suggested for a Tatva AI concept. Say if each one is similar in style or material. The member is never named here.',
-  loading: 'Loading the next suggested product.',
-  empty: 'No suggested products yet',
-  emptyLine: 'They appear here after members open Shop the look on a concept.',
-  done: 'You have reviewed every suggested product.',
-  failed: "We couldn't load the suggested products. Try again.",
-  saveFailed: "We couldn't save this answer. Nothing was saved. Try again.",
-  gone: 'This suggestion is no longer there. The next one is shown.',
-  retry: 'Try again',
-  question: 'Is this product similar in style or material to the concept?',
-  yes: 'Yes, similar',
-  no: 'No, not similar',
-  noPicture:
-    'The concept picture is private and is not open to you. Judge from the style and materials below.',
-  showPicture: 'Show the concept picture',
-  hidePicture: 'Hide the concept picture',
-  pictureFailed: "We couldn't open the picture. Try again.",
-  pictureAlt: 'Tatva AI concept, not measured',
-  notRecorded: 'Not recorded',
-  left: (n: number) => `${n} ${n === 1 ? 'product' : 'products'} left for you`,
-  noAnswers: 'No answers yet',
-} as const;
+import { MATCH_COPY } from './quality-copy';
 
 const REASON: Record<ConceptSimilarReason, string> = {
   style: 'Same style',

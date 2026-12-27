@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { EvalTabs } from '@/components/admin/ai/eval/EvalTabs';
-import { MATCH_COPY, MatchReview } from '@/components/admin/ai/eval/MatchReview';
+import { MatchReview } from '@/components/admin/ai/eval/MatchReview';
+import { MATCH_COPY } from '@/components/admin/ai/eval/quality-copy';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { requireStaff } from '@/lib/admin-session';
 import { EvalForbidden } from '../EvalForbidden';

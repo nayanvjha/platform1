@@ -161,7 +161,8 @@ test.describe('AI eval blind review (ARD 12)', () => {
     await expect(page.getByText('1 picture left for you')).toBeVisible();
     await page.keyboard.press('4');
     await page.getByRole('button', { name: 'Japandi' }).click();
-    await page.getByRole('button', { name: 'Save and next' }).click();
+    // The focus is still on the chosen style, and Enter saves from there.
+    await page.keyboard.press('Enter');
     await expect(page.getByText('You have rated every picture of this round.')).toBeVisible();
     expect(bodies).toEqual([{ ref: 'opaque', quality: 4, style: 'japandi', flags: [] }]);
   });

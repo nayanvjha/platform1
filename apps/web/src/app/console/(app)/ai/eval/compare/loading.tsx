@@ -11,9 +11,15 @@ export default function ModelComparisonLoading() {
       <EvalTabs current="compare" />
       <DataTable
         caption="Model comparison, loading"
-        columns={['Candidate', 'Result', 'Median rating', 'Median time', 'Cost of a picture'].map(
-          (label) => ({ key: label, label, render: () => null }),
-        )}
+        columns={[
+          'Candidate',
+          'Result',
+          'Pictures made',
+          'Median rating',
+          'Raters on each picture',
+          'Median time',
+          'Cost of a picture',
+        ].map((label) => ({ key: label, label, render: () => null }))}
         rows={[]}
         rowKey={() => ''}
         state="loading"
