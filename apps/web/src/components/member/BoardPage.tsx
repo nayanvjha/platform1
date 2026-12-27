@@ -326,14 +326,16 @@ export function BoardPage({
           }}
         />
       )}
-      <ActionToast
-        message={moved ? S.moved(moved.name) : null}
-        messageKey={moved?.key ?? null}
-        actionLabel={S.undo}
-        onAction={() => moved && void undoMove(moved.undo)}
-        onDone={() => setMoved(null)}
-        testId="board-move-toast"
-      />
+      <div className={extra.toastSlot}>
+        <ActionToast
+          message={moved ? S.moved(moved.name) : null}
+          messageKey={moved?.key ?? null}
+          actionLabel={S.undo}
+          onAction={() => moved && void undoMove(moved.undo)}
+          onDone={() => setMoved(null)}
+          testId="board-move-toast"
+        />
+      </div>
       {moving && sections ? (
         <MoveSheet
           sections={sections}
