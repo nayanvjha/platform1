@@ -314,7 +314,13 @@ export default function EditProfile() {
       ? `You can save again in ${rate.minutes} ${rate.minutes === 1 ? 'minute' : 'minutes'}.`
       : null;
   const missingItems = pro
-    ? MISSING_ORDER.filter((m) => pro.profile_missing_items.includes(m))
+    ? MISSING_ORDER.filter(
+        // What is being saved leaves the list at the press, however slow the network (HZ-02 AC-4);
+        // a save that fails brings it back. "Saved" still waits for the server.
+        (m) =>
+          pro.profile_missing_items.includes(m) &&
+          !(saving && (m === 'bio' || m === 'business_name') && form?.[m].trim()),
+      )
     : [];
   const noMain = missingItems.includes('primary_category');
   const ro = saving;
