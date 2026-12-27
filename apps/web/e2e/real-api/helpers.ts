@@ -41,7 +41,11 @@ export async function routeToRealApi(page: Page) {
   await page.route(`${WEB}/api/v1/**`, async (route) => {
     const u = new URL(route.request().url());
     try {
-      const res = await route.fetch({ url: `${REAL_API}${u.pathname}${u.search}` });
+      // A kept-alive connection the server has just closed is reset; a browser asks again, so does this.
+      const res = await route.fetch({
+        url: `${REAL_API}${u.pathname}${u.search}`,
+        maxRetries: 2,
+      });
       await route.fulfill({ response: res });
     } catch (e) {
       // A call still in flight when the test ends has nobody left to answer (CI, 18 Dec 2026:
