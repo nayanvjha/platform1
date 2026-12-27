@@ -71,7 +71,7 @@ export function MilestoneOwner({
       MilestoneDetail,
       {
         method: 'PUT',
-        body: { owner: (chosen || null) as MilestoneOwnerRef | null },
+        body: { owner: (chosen || null) },
         headers: READS_OWNER,
       },
     );

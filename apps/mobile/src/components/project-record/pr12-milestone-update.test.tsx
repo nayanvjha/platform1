@@ -404,7 +404,7 @@ describe('QA-05 who looks after a milestone', () => {
     expect(
       within(sheet)
         .getAllByRole('radio')
-        .map((r) => r.props.accessibilityLabel),
+        .map((r) => r.props.accessibilityLabel as string),
     ).toEqual([MILESTONE.ownerYou, 'Ankit Sharma', 'Ravi', MILESTONE.ownerNone]);
     fireEvent.press(within(sheet).getByRole('radio', { name: 'Ravi' }));
     await flush();
