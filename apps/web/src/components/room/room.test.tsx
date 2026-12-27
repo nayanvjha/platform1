@@ -177,7 +177,7 @@ describe('a room kept in the member\u2019s project', () => {
     expect(loadRoom(window.localStorage)).toBeNull();
     expect(window.location.search).toBe(`?room=${box.room!.id}`);
 
-    await press('Make the wardrobe 300 mm narrower');
+    await press('Make the wardrobe 1 ft narrower');
     await press('Make this change', await until(dialog));
     await until(() => box.room?.versions.length === 2);
     expect(loadRoom(window.localStorage)).toBeNull();
@@ -248,17 +248,17 @@ describe('the room page', () => {
   it('shows a change first, makes it only on a yes, and goes back to the version before', async () => {
     await open();
     const before = price();
-    await press('Make the wardrobe 300 mm narrower');
+    await press('Make the wardrobe 1 ft narrower');
     const sheet = await until(dialog);
     expect(sheet.textContent).toMatch(/Nothing has changed yet/);
-    expect(sheet.textContent).toMatch(/2,400 mm to 2,100 mm/);
+    expect(sheet.textContent).toMatch(/7 ft 10 in \(2,400 mm\) to 6 ft 11 in \(2,100 mm\)/);
     expect(sheet.textContent).toMatch(/Study table/);
     await press('Not now', sheet);
     await until(() => !dialog());
     expect(price()).toBe(before);
     expect(loadRoom(window.localStorage)!.versions).toHaveLength(1);
 
-    await press('Make the wardrobe 300 mm narrower');
+    await press('Make the wardrobe 1 ft narrower');
     const again = await until(dialog);
     const total = /New total (Rs\u00a0[\d,]+)/.exec(again.textContent ?? '')![1];
     expect(total).not.toBe(before);
@@ -349,6 +349,31 @@ describe('a look chosen from pictures', () => {
       document.querySelector('section[aria-labelledby="look-walnut-grey"]')!.textContent,
     ).toMatch(/In your room now/);
   }, 60_000);
+
+  it('shuts on a no without waiting, and does what is asked next once the answer is back', async () => {
+    await see();
+    let answer = () => {};
+    const slow: Engine = {
+      run: async (p, job) => {
+        if (job.do === 'drop') await new Promise<void>((go) => (answer = go));
+        return work(p, job);
+      },
+    };
+    await show(<RoomPage engine={slow} looks />);
+    await view('Look');
+    await press('See it in my room');
+    await press('Not now', await until(dialog));
+    expect(dialog()).toBeNull();
+    // A picture asks for its look, as the button does.
+    const picture = document.querySelector<HTMLElement>(
+      'section[aria-labelledby="look-walnut-grey"] img',
+    )!;
+    await act(() => Promise.resolve(picture.click()));
+    expect(dialog()).toBeNull();
+    await act(() => Promise.resolve(answer()));
+    await until(dialog);
+    expect(kept().versions).toHaveLength(1);
+  }, 30_000);
 
   it('changes nothing on a no', async () => {
     await see();

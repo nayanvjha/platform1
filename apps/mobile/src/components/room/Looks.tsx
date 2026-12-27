@@ -1,6 +1,13 @@
 import { BEDROOM_LOOKS, LOOK_PICTURE_LABEL, type BedroomLookId } from '@tatva/contracts';
 import { bedroom } from '@tatva/core';
-import { Image, ScrollView, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import type { RoomVersion } from '@/lib/bedroom';
@@ -56,13 +63,20 @@ export function Looks({
           >
             {l.pictures.map((p) => (
               <View key={p.file} style={styles.picture}>
-                <Image
-                  source={PICTURES[p.file]}
-                  style={styles.image}
-                  accessible
-                  accessibilityRole="image"
-                  accessibilityLabel={p.alt}
-                />
+                {/* The button below does the same for a screen reader. */}
+                <Pressable
+                  accessible={false}
+                  disabled={off || bedroom.hasLook(version, l)}
+                  onPress={() => onChoose(l.id)}
+                >
+                  <Image
+                    source={PICTURES[p.file]}
+                    style={styles.image}
+                    accessible
+                    accessibilityRole="image"
+                    accessibilityLabel={p.alt}
+                  />
+                </Pressable>
                 <Text variant="small" tone="secondary">
                   {LOOK_PICTURE_LABEL}
                 </Text>

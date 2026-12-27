@@ -82,12 +82,32 @@ export function assumedLine(facts: readonly { field: string; value?: unknown }[]
 
 /** Changes to try when the last answer brought none of its own. */
 export const tries = (scene: { cabinet_runs?: readonly { shutter?: unknown }[] | undefined }) => [
-  'Make the wardrobe 300 mm wider',
-  scene.cabinet_runs?.some((r) => r.shutter === 'sliding')
-    ? 'Change to hinged doors'
-    : 'Change to sliding doors',
-  'Make the wardrobe 300 mm narrower',
+  { label: 'Make the wardrobe 1 ft wider', say: 'Make the wardrobe 300 mm wider' },
+  ...(scene.cabinet_runs?.some((r) => r.shutter === 'sliding')
+    ? ['Change to hinged doors']
+    : ['Change to sliding doors']
+  ).map((t) => ({ label: t, say: t })),
+  { label: 'Make the wardrobe 1 ft narrower', say: 'Make the wardrobe 300 mm narrower' },
 ];
+
+/** "7 ft 10 in", to the nearest inch: how a homeowner gives a size and reads it back. */
+export function feet(mm: number): string {
+  const inches = Math.round(mm / 25.4);
+  const [ft, rest] = [Math.floor(inches / 12), inches % 12];
+  return [ft ? `${ft} ft` : '', rest || !ft ? `${rest} in` : ''].filter(Boolean).join(' ');
+}
+/**
+ * A sentence from the engine for a homeowner: feet first, with the exact millimetres after them. Small
+ * sizes and pairs such as "600 to 750 mm" stay as they were written.
+ */
+export const inFeet = (text: string) =>
+  said(text).replace(
+    /(\d[\d,]* (?:to|by|or|and) )?(\d[\d,]*) mm\b/g,
+    (all: string, pair: string | undefined, n: string) => {
+      const mm = Number(n.replace(/,/g, ''));
+      return pair || mm < 100 ? all : `${feet(mm)} (${all})`;
+    },
+  );
 
 /**
  * Whole rupees as Tatva writes money everywhere (`RUPEES_PREFIX` in @tatva/contracts): "Rs 1,76,035"
@@ -141,6 +161,39 @@ export function stays(p: {
   ];
   const line = parts.join(', ');
   return line.charAt(0).toUpperCase() + line.slice(1);
+}
+
+interface Making {
+  scene: {
+    rooms: Coloured['rooms'];
+    cabinet_runs?:
+      | readonly { shutter?: unknown; shutter_finish?: unknown; modules: readonly object[] }[]
+      | undefined;
+  };
+  making: readonly { kind?: unknown; text: string }[];
+}
+/**
+ * What the making of a changed wardrobe leaves to say. A thing that cannot be made as drawn is said
+ * in full. What only the maker can settle is one plain line, with the maker's own words apart from it;
+ * a change of colours alone changes none of it, so it is not said again.
+ */
+export function makingOf(p: Making, now: Coloured): { say: string[]; maker: string[] } {
+  if (onlyColours(now, p.scene)) return { say: [], maker: [] };
+  const maker = p.making.filter((m) => m.kind !== 'problem').map((m) => m.text);
+  const sliding = p.scene.cabinet_runs?.some((r) => r.shutter === 'sliding');
+  const drawers = p.scene.cabinet_runs?.some((r) =>
+    r.modules.some((m) => 'inside' in m && m.inside === 'drawers'),
+  );
+  const line = sliding
+    ? `Your maker chooses the sliding track and confirms the door sizes and the depth${drawers ? ', and that the drawers open clear of the doors' : ''}.`
+    : 'Your maker confirms the doors and their hinges before making them.';
+  return {
+    say: [
+      ...p.making.filter((m) => m.kind === 'problem').map((m) => m.text),
+      ...(maker.length ? [line] : []),
+    ],
+    maker,
+  };
 }
 
 interface Asked {

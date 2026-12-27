@@ -1,5 +1,6 @@
 import type { PlanScene } from '@tatva/contracts';
 import { alongRun, analysePlan, moduleSize, placeModules, pointAt, runAxis } from '@tatva/design';
+import { bedroom } from '@tatva/core';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
@@ -49,6 +50,19 @@ export function RoomPlan({
             divides: placed
               .slice(1)
               .map((m) => [alongRun(ax, m.start_mm, 0), alongRun(ax, m.start_mm, depth)] as const),
+            sliding:
+              run.shutter === 'sliding'
+                ? // Two panels on two tracks, one passing behind the other.
+                  [
+                    [alongRun(ax, 0, depth + 30), alongRun(ax, length * 0.54, depth + 30)] as const,
+                    [
+                      alongRun(ax, length * 0.46, depth + 80),
+                      alongRun(ax, length, depth + 80),
+                    ] as const,
+                  ]
+                : [],
+            label: `Wardrobe, ${bedroom.feet(run.length_mm)}`,
+            length,
             mid,
             upright: Math.abs(end.y - mid.y) > Math.abs(end.x - mid.x),
           },
@@ -157,7 +171,7 @@ export function RoomPlan({
             </SvgText>
           );
         })}
-        {wardrobes.map(({ run, corners, divides, mid, upright }) => (
+        {wardrobes.map(({ run, corners, divides, sliding, label: name, length, mid, upright }) => (
           <G key={run.id}>
             <Polygon
               points={pts(corners)}
@@ -176,16 +190,27 @@ export function RoomPlan({
                 strokeWidth={12}
               />
             ))}
+            {sliding.map(([a, b]) => (
+              <Line
+                key={`${a.x},${a.y}`}
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+                stroke={color.textPrimary}
+                strokeWidth={30}
+              />
+            ))}
             <SvgText
               x={mid.x}
-              y={mid.y + words / 3}
-              fontSize={words}
+              y={mid.y + Math.min(words, (length * 0.92) / (name.length * 0.56)) / 3}
+              fontSize={Math.min(words, (length * 0.92) / (name.length * 0.56))}
               fontFamily={FONT.textMedium}
               fill={color.textPrimary}
               textAnchor="middle"
               transform={upright ? `rotate(-90 ${mid.x} ${mid.y})` : undefined}
             >
-              {`${run.length_mm.toLocaleString('en-IN')} mm`}
+              {name}
             </SvgText>
           </G>
         ))}

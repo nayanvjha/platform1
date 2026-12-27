@@ -96,6 +96,7 @@ export const CHANGE = {
   notDone: 'Not done',
   stays: 'Stays the same',
   look: 'Look at this first',
+  maker: 'Notes for your maker',
   ways: 'Another way to do it',
   asAsked: 'As asked',
   without: (what: string) => `Without: ${what}`,

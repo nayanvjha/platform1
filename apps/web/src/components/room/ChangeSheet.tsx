@@ -8,7 +8,9 @@ import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { RoomPlan } from '../room-view/RoomPlan';
 import {
+  inFeet,
   LOOK_STAYS,
+  makingOf,
   money,
   onlyColours,
   rateWords,
@@ -33,6 +35,7 @@ export function ChangeSheet({
   onDrop,
   cost: priced,
   colours = false,
+  whose = 'mine',
 }: {
   project: Project;
   now: PlanScene;
@@ -46,7 +49,12 @@ export function ChangeSheet({
   cost?: kept.ItemisedChange | 'failed' | null | undefined;
   /** A change of colours alone is shown in 3D, for two plans would look the same. */
   colours?: boolean;
+  /** A homeowner reads feet and plain words; a professional reads the maker's own. */
+  whose?: 'mine' | 'client';
 }) {
+  const mine = whose === 'mine';
+  const words = mine ? inFeet : said;
+  const units = mine ? 'ft' : 'mm';
   const cost = priced === 'failed' ? null : priced;
   const unpriced = cost
     ? ['A rate is missing', 'Put it in on the cost sheet to see the price']
@@ -76,10 +84,10 @@ export function ChangeSheet({
   const look3d = colours && onlyColours(now, shown.scene);
   const o = project.proposal_options;
   const finish = (other ? o?.other[p.alternatives.indexOf(other)] : o?.main)?.finish;
-  const look = [
-    ...(other ? other.checks : p.new_problems).map((c) => c.text),
-    ...p.making.map((m) => m.text),
-  ];
+  const making = mine
+    ? makingOf({ scene: shown.scene, making: p.making }, now)
+    : { say: p.making.map((m) => m.text), maker: [] };
+  const look = [...(other ? other.checks : p.new_problems).map((c) => c.text), ...making.say];
   const moves = other
     ? other.steps
     : [...p.understood.map((u) => `${u.label}: ${u.from} to ${u.to}`), ...p.moves, ...p.assumed];
@@ -88,7 +96,7 @@ export function ChangeSheet({
     <Sheet
       open
       wide
-      title={said(p.title ?? p.words)}
+      title={words(p.title ?? p.words)}
       onClose={onDrop}
       closeLabel="Close, change nothing"
     >
@@ -107,6 +115,7 @@ export function ChangeSheet({
                 after={now}
                 selected=""
                 small
+                units={units}
                 label="Your room now, from above"
               />
               <figcaption>Now</figcaption>
@@ -117,6 +126,7 @@ export function ChangeSheet({
                 after={shown.scene}
                 selected=""
                 small
+                units={units}
                 label="Your room with this change, from above"
               />
               <figcaption>With this change</figcaption>
@@ -147,7 +157,7 @@ export function ChangeSheet({
         <h3>Changes</h3>
         <ul>
           {moves.map((m) => (
-            <li key={m}>{said(m)}</li>
+            <li key={m}>{words(m)}</li>
           ))}
         </ul>
         {notDone.length ? (
@@ -155,7 +165,7 @@ export function ChangeSheet({
             <h3>Not done</h3>
             <ul>
               {notDone.map((m) => (
-                <li key={m}>{said(m)}</li>
+                <li key={m}>{words(m)}</li>
               ))}
             </ul>
           </>
@@ -170,7 +180,7 @@ export function ChangeSheet({
           <div className={styles.look} role="note" aria-label="Look at this first">
             <ul>
               {look.map((l) => (
-                <li key={l}>{l}</li>
+                <li key={l}>{words(l)}</li>
               ))}
             </ul>
           </div>
@@ -182,7 +192,7 @@ export function ChangeSheet({
               { id: null, words: 'As asked', total: priceOf(null).total },
               ...p.alternatives.map((a) => ({
                 id: a.id,
-                words: said([...a.steps, ...a.gives_up.map((g) => `Without: ${g}`)].join('. ')),
+                words: words([...a.steps, ...a.gives_up.map((g) => `Without: ${g}`)].join('. ')),
                 total: priceOf(a.id).total,
               })),
             ].map((o) => (
@@ -198,6 +208,16 @@ export function ChangeSheet({
               </label>
             ))}
           </fieldset>
+        ) : null}
+        {making.maker.length ? (
+          <details className={styles.made}>
+            <summary>Notes for your maker</summary>
+            <ul>
+              {making.maker.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </details>
         ) : null}
         <div className={styles.decide}>
           <Button variant="secondary" onClick={onDrop}>

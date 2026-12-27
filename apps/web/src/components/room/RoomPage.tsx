@@ -50,6 +50,9 @@ export function RoomPage({
   const [edited, setEdited] = useState(false);
   const { kept, keep, open: fetchRoom, close } = useKeptRoom(fetcher);
   const steps = useRef<Engine | null>(null);
+  /** "Not now" shuts the sheet at once. What is asked before its answer is back runs right after it. */
+  const letting = useRef(false);
+  const after = useRef<[Job, (() => void) | undefined] | null>(null);
 
   const take = useCallback((r: Awaited<ReturnType<typeof fetchRoom>>) => {
     if (typeof r === 'string') return setShut(r);
@@ -71,21 +74,36 @@ export function RoomPage({
     setProject(loadRoom(window.localStorage));
   }, [engine, account, room, fetchRoom, take]);
 
-  const run = async (job: Job, done?: () => void) => {
-    if (busy || keeping || project === 'opening') return;
-    setBusy(true);
+  const run = async (job: Job, done?: () => void, from = project) => {
+    if (busy || keeping || from === 'opening') return;
+    if (letting.current) {
+      after.current = [job, done];
+      setBusy(true);
+      return;
+    }
+    if (job.do === 'drop' && from) {
+      letting.current = true;
+      setProject({ ...from, proposal: null });
+    } else setBusy(true);
     setFailed(null);
+    let next: Project | null = null;
     try {
-      const r = await steps.current!.run(project, job);
+      const r = await steps.current!.run(from, job);
+      next = r.project;
       setProject(r.project);
       setReply(r.reply);
       if (kept.in === 'account') void keep(r.project);
       else if (r.project.versions.length) setHere(keepRoom(window.localStorage, r.project));
       done?.();
     } catch (e) {
+      if (job.do === 'drop') setProject(from);
       setFailed({ job, why: whyOf(e) });
     } finally {
+      letting.current = false;
       setBusy(false);
+      const waiting = after.current;
+      after.current = null;
+      if (waiting && next) void run(...waiting, next);
     }
   };
 

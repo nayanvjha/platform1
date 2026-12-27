@@ -14,6 +14,7 @@ import {
   answersOf,
   assumedLine,
   currentVersion,
+  inFeet,
   mmText,
   money,
   rateWords,
@@ -77,6 +78,7 @@ export function Room({
   const v = currentVersion(project);
   if (!v) return null;
   const answers = answersOf(reply);
+  const words = whose === 'client' ? said : inFeet;
   const Heading = whose === 'client' ? 'h2' : 'h1';
   const room = whose === 'client' ? 'The room' : 'Your room';
   const budgetOf = whose === 'client' ? 'the budget' : 'your budget';
@@ -132,6 +134,7 @@ export function Room({
                     before={v.scene}
                     after={v.scene}
                     selected=""
+                    units={whose === 'client' ? 'mm' : 'ft'}
                     label={`${room} from above, version ${v.n}`}
                   />
                 ) : (
@@ -197,10 +200,10 @@ export function Room({
           <div className={styles.talk} aria-live="polite">
             {v.checks.map((c) => (
               <p key={c.id} className={styles.look}>
-                {said(c.text)}
+                {words(c.text)}
               </p>
             ))}
-            {reply ? <p>{cost === undefined ? said(reply.text) : onSheet(reply, v.n)}</p> : null}
+            {reply ? <p>{cost === undefined ? words(reply.text) : onSheet(reply, v.n)}</p> : null}
           </div>
           {again}
           {readOnly ? <p className={styles.quiet}>{readOnly}</p> : null}
@@ -214,19 +217,17 @@ export function Room({
               }}
             >
               <div className={styles.chips}>
-                {(answers.length ? answers : tries(v.scene).map((t) => ({ label: t, say: t }))).map(
-                  (a) => (
-                    <button
-                      key={a.say}
-                      type="button"
-                      className={styles.chip}
-                      disabled={busy}
-                      onClick={() => run({ do: 'say', words: a.say })}
-                    >
-                      {said(a.label)}
-                    </button>
-                  ),
-                )}
+                {(answers.length ? answers : tries(v.scene)).map((a) => (
+                  <button
+                    key={a.say}
+                    type="button"
+                    className={styles.chip}
+                    disabled={busy}
+                    onClick={() => run({ do: 'say', words: a.say })}
+                  >
+                    {words(a.label)}
+                  </button>
+                ))}
               </div>
               <label htmlFor="room-ask" className="visually-hidden">
                 Ask or describe a change
@@ -311,6 +312,7 @@ export function Room({
           onDrop={() => run({ do: 'drop' })}
           cost={change}
           colours={looks}
+          whose={whose}
         />
       ) : null}
     </>

@@ -15,3 +15,10 @@ export function frontOf(run: PlanCabinetRun): number {
   const { depth_mm } = moduleSize('wardrobe', run.tier, run);
   return Math.max(doors, depth_mm + DEFAULT_RULES.drawer_standing.value_mm);
 }
+
+/** What that floor is for: sliding doors need none to open, but drawers behind them do. */
+export function frontFor(run: PlanCabinetRun): string {
+  const drawers = run.modules.some((m) => m.kind === 'wardrobe' && m.inside === 'drawers');
+  if (run.shutter === 'sliding') return drawers ? 'to pull out drawers' : 'to stand';
+  return 'to open';
+}

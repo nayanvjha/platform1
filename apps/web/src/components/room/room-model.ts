@@ -4,7 +4,7 @@ import type { Project, Version } from '../room-view/types';
 /** The words and rules the phone app shares (`packages/core/src/bedroom.ts`). */
 export const { NEEDS, BUDGETS, FIRST, toggle, side, startWords } = bedroom;
 export const { money, lakh, said, signed, tries, wayOf, stays, answersOf, assumedLine } = bedroom;
-export const { onlyColours, hasLook, LOOK_STAYS } = bedroom;
+export const { onlyColours, hasLook, LOOK_STAYS, inFeet, makingOf } = bedroom;
 export type Need = bedroom.Need;
 export type Start = bedroom.Start;
 export type Size = bedroom.Size;
