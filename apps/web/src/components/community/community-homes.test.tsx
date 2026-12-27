@@ -19,6 +19,7 @@ vi.mock('@/lib/member-api', () => ({
 }));
 const { AskForm, HomeStoryFollow, HomeStoryProvider, PhotoAsk } = await import('./HomeStory');
 const { FollowingFeed } = await import('./FollowingFeed');
+const { PublicationView } = await import('../publications/PublicationView');
 const { MyQuestions, ProQuestions } = await import('./Questions');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -218,6 +219,58 @@ describe('a home story', () => {
     root = createRoot(host);
     await page({}, true);
     expect(calls('GET', '/portfolio-images/')).toHaveLength(1);
+  });
+});
+
+describe('following a published board (PT-09 FR-4)', () => {
+  const page = (kind: 'board' | 'ai_concept' = 'board', canFollow = true) =>
+    show(
+      <PublicationView
+        canFollow={canFollow}
+        data={{
+          id: id(70),
+          kind,
+          title: 'Calm living room',
+          display_name: 'Asha K.',
+          published_at: '2026-12-19T06:30:00.000Z',
+          items: [],
+        }}
+      />,
+    );
+  const following = (boards: object[] = []) => ({
+    'GET /community/following': { data: [], next_cursor: null, professionals: [], boards },
+    'GET /publications': { data: [] },
+    'PUT /follows/board/': { kind: 'board', id: id(70), following: true },
+  });
+
+  it('follows the board, and stops', async () => {
+    serve(following());
+    await page();
+    await click(button('Follow Calm living room')!);
+    expect(calls('PUT', `/follows/board/${id(70)}`)).toHaveLength(1);
+    expect(text()).toContain('Only you can see who you follow.');
+    await click(button('Following Calm living room')!);
+    expect(calls('DELETE', `/follows/board/${id(70)}`)).toHaveLength(1);
+    expect(button('Follow Calm living room')).toBeTruthy();
+  });
+
+  it('shows a board already followed, and offers nothing on one of your own', async () => {
+    serve(following([{ id: id(70), title: 'Calm living room' }]));
+    await page();
+    expect(button('Following Calm living room')).toBeTruthy();
+    act(() => root.unmount());
+    root = createRoot(host);
+    serve({ ...following(), 'GET /publications': { data: [{ id: id(70) }] } });
+    await page();
+    expect(button('Follow')).toBeUndefined();
+  });
+
+  it('is not on a concept, nor anywhere while following is off', async () => {
+    serve(following());
+    await page('ai_concept');
+    expect(button('Follow')).toBeUndefined();
+    await page('board', false);
+    expect(button('Follow')).toBeUndefined();
   });
 });
 

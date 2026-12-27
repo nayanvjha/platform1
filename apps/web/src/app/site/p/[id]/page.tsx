@@ -6,6 +6,7 @@ import { NotAvailable } from '@/components/states/NotAvailable';
 import { PUBLICATION_COPY as C } from '@/components/publications/publication-copy';
 import { PublicationView } from '@/components/publications/PublicationView';
 import { publicRead } from '@/lib/public-api';
+import { siteFeatures } from '@/lib/site-features';
 
 /**
  * PT-08 (`mvx_publish_v2` and `mvx_member_publish`, both off): a board or a Tatva AI concept a member published, opened
@@ -54,7 +55,11 @@ export default async function PublicationRoute({ params }: { params: Promise<{ i
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const res = await read(id);
-  if (res.kind === 'ok') return <PublicationView data={res.data} />;
+  if (res.kind === 'ok') {
+    // PT-09 FR-4: a board can be followed while following is switched on.
+    const { communityFollows = false } = await siteFeatures();
+    return <PublicationView data={res.data} canFollow={communityFollows} />;
+  }
   if (res.kind === 'gone' || (res.kind === 'failed' && res.status >= 400 && res.status < 500)) {
     notFound();
   }
