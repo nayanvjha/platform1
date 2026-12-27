@@ -16,14 +16,17 @@ import { groupedSuggestions, SiteSearchBox } from './SiteSearchBox';
 
 /** PT-06 (`mvx_search_v2`): the website's one search page, with a scope. */
 
-const h = vi.hoisted(() => ({
-  features: Object.create(null) as Record<string, boolean>,
-  member: false,
-  popular: { kind: 'gone' } as { kind: string; data?: unknown },
-  path: '/',
-  push: vi.fn<(href: string) => void>(),
-  post: vi.fn<(path: string, body: Record<string, unknown>) => Promise<unknown>>(),
-}));
+const h = vi.hoisted(() => {
+  const popular: { kind: string; data?: unknown } = { kind: 'gone' };
+  return {
+    features: Object.create(null) as Record<string, boolean>,
+    member: false,
+    popular,
+    path: '/',
+    push: vi.fn<(href: string) => void>(),
+    post: vi.fn<(path: string, body: Record<string, unknown>) => Promise<unknown>>(),
+  };
+});
 vi.mock('@/lib/site-editorial', () => ({ requireEditorial: () => Promise.resolve(h.features) }));
 vi.mock('@/lib/web-events', () => ({ webEvent: vi.fn() }));
 vi.mock('@/lib/signed-in', () => ({

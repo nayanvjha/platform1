@@ -120,7 +120,7 @@ export function MoodboardColours({
           {C.moodboardsNone}
         </WsText>
       ) : (
-        <View style={s.gap} accessibilityLabel={C.chooseMoodboard}>
+        <View style={s.gap}>
           <WsText variant="label" header>
             {C.chooseMoodboard}
           </WsText>
