@@ -47,6 +47,17 @@ export const jobHref = (
 ): `/record/${string}` =>
   `/record/${[id, ...screen].map((p) => enc(String(p))).join('/')}${qs(query)}`;
 
+/**
+ * The pages an alert opens, in order. A Job's page is told it came from an alert, so Back goes to
+ * its Project; one of its screens (a stage, an issue) opens over the Job.
+ */
+export function alertPages(path: string): string[] {
+  const m = /^\/record\/([0-9a-f-]{36})(\/[^?]+)?(?:\?(.*))?$/.exec(path);
+  if (!m) return [path];
+  if (m[2]) return [jobHref(m[1]!, [], { from: 'alert' }), path];
+  return [`${path}${m[3] ? '&' : '?'}from=alert`];
+}
+
 /** Starting a Job from a conversation. */
 export const startJobHref = (conversationId: string): `/record/new/${string}` =>
   `/record/new/${enc(conversationId)}`;

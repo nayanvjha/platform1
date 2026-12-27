@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import { QUOTE_WORDS, type EstimateSummary, type Project } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ReactModule from 'react';
@@ -415,6 +416,26 @@ describe('UX-07: a Job is never taken for its Project', () => {
     expect(screen.queryByText('With Ankit Mehra')).toBeNull();
     fireEvent.press(screen.getByTestId('job-breadcrumb-project'));
     expect(router.push).toHaveBeenCalledWith(`/home-projects/${HOME_ID}`);
+  });
+
+  it('opened from an alert, Back goes to its Project, from the bar and from the phone', async () => {
+    mockWords = true;
+    serve({ ...project(), home_project_name: 'Rao residence' });
+    const phoneBack = jest.spyOn(BackHandler, 'addEventListener');
+    wrap(<ProjectHomeScreen id={PID} fromAlert />);
+    await flush();
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(router.replace).toHaveBeenCalledWith(`/home-projects/${HOME_ID}`);
+    expect(router.back).not.toHaveBeenCalled();
+    jest.mocked(router.replace).mockClear();
+    expect((phoneBack.mock.calls.at(-1)?.[1] as () => boolean)()).toBe(true);
+    expect(router.replace).toHaveBeenCalledWith(`/home-projects/${HOME_ID}`);
+    screen.unmount();
+    phoneBack.mockClear();
+    await show();
+    expect(phoneBack).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(router.back).toHaveBeenCalled();
   });
 
   it('says when the Job is on no Project', async () => {
