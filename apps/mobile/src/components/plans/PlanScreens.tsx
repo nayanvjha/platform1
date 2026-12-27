@@ -162,7 +162,9 @@ type Tab = 'plan' | 'rooms' | 'iso' | 'checks' | 'estimate' | 'spatial';
 /** What a link may open the plan on: the estimate by trade, room or material (007), the checks, or
  * the plan with the parts one check is about marked (PS-05, from "Fix these first"). */
 export type PlanStart =
-  { tab: 'estimate'; by: EstimateGroup } | { tab: 'checks' } | { tab: 'plan'; show: string[] };
+  | { tab: 'estimate'; by: EstimateGroup }
+  | { tab: 'checks' }
+  | { tab: 'plan'; show: string[]; rule?: string };
 
 /** Which link was followed, so the same one twice changes nothing and another one does. */
 const linkKey = (s: PlanStart | undefined): string =>
@@ -171,7 +173,7 @@ const linkKey = (s: PlanStart | undefined): string =>
     : s.tab === 'estimate'
       ? `estimate:${s.by}`
       : s.tab === 'plan'
-        ? `show:${s.show.join(',')}`
+        ? `show:${s.rule ?? ''}:${s.show.join(',')}`
         : s.tab;
 
 /** DS-041 items 5 to 13 and BF-151 section 7: the read-only viewer and the conversation sheet. */
@@ -326,11 +328,14 @@ function PlanViewer({
     setUnmarked(null);
     if (linked) setLevelId(linked.levelId);
   }
-  // The check in its own words; one raised only by the server's gate has no words here.
+  // The check in its own words, never those of another check on the same part; one raised only by
+  // the server's gate has no words here.
+  const rule = start?.tab === 'plan' ? start.rule : undefined;
   const marked =
     marks && show
-      ? (detail.findings.find((f) => f.element_ids.join() === show.join())?.message ??
-        PLAN_APP.markedPlan)
+      ? (detail.findings.find(
+          (f) => (!rule || f.rule_id === rule) && f.element_ids.join() === show.join(),
+        )?.message ?? PLAN_APP.markedPlan)
       : null;
   const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
   const rows = useMemo(

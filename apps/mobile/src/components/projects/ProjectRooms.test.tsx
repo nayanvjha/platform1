@@ -240,6 +240,16 @@ describe('Rooms in the project hub (P2.9)', () => {
       });
       unmount();
     }
+    // An archived project takes no new plan.
+    serve();
+    const route = `GET /home-projects/${HP}`;
+    mockRoutes[route] = ok({ ...(mockRoutes[route]!(undefined).body as object), archived: true });
+    const shelved = show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByRole('tab', { name: 'Rooms' }));
+    await flush();
+    expect(screen.queryByTestId('rooms-upload-plan')).toBeNull();
+    shelved.unmount();
     serve({ role: 'viewer' });
     const viewer = show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
     await flush();

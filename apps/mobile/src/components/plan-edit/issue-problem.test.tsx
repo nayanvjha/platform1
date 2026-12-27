@@ -55,7 +55,7 @@ describe('a refused construction issue', () => {
     expect(onLeave).toHaveBeenCalled();
     expect(router.push).toHaveBeenLastCalledWith({
       pathname: '/plans/[id]',
-      params: { id: 'p1', show: 'o1,w2' },
+      params: { id: 'p1', show: 'o1,w2', rule: 'A' },
     });
     expect(screen.getByText('The plan has no way in.')).toBeTruthy();
   });
