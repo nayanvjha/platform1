@@ -2,6 +2,7 @@ import { ImageCrop, ImagePair, RoomType } from './portfolio';
 import { ConversationStatus, ConversationSummary } from './conversations';
 import { CategoryRef, LocalityRef, PublicImage, ServiceRef } from './refs';
 import { ProBudgetBand, WorkLanguage } from './professionals';
+import { CitySlug } from './taxonomy';
 import { VerificationDocType } from './verification';
 import { z } from './zod';
 
@@ -560,6 +561,8 @@ export const DirectoryQuery = z
     style_ids: z.array(id).min(1).max(3).optional(),
     responds_within: DirectoryRespondsWithin.optional(),
     pincode: DirectoryPincode.optional(),
+    /** INT-01 FR-6: only professionals who work in an area of this city. No installed app sends it. */
+    city: CitySlug.optional(),
     /** Ignored while reviews are off. */
     min_rating: DirectoryMinRating.optional(),
     /** With `min_rating`: keep profiles that have fewer than 3 reviews too. */
@@ -599,6 +602,8 @@ export const DirectoryFilterKey = z.enum([
   'min_rating',
   'responds_within',
   'pincode',
+  /** Answered only to a query that sent `city`. */
+  'city',
 ]);
 export type DirectoryFilterKey = z.infer<typeof DirectoryFilterKey>;
 
@@ -661,8 +666,12 @@ export const DIRECTORY_LANGUAGE_LABEL: Readonly<Record<WorkLanguage, string>> = 
 export const SAVED_SEARCH_LIMIT = 10;
 export const SAVED_SEARCH_NAME_MAX = 60;
 
-/** The filters a saved search keeps: the directory vocabulary without paging or the count flag. */
+/**
+ * The filters a saved search keeps: the directory vocabulary without paging or the count flag, and
+ * without `city` (INT-01): the city is the project's, and installed apps read saved searches strictly.
+ */
 export const SavedSearchQuery = DirectoryQuery.omit({
+  city: true,
   cursor: true,
   limit: true,
   count_only: true,

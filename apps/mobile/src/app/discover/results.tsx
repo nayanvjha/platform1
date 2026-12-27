@@ -4,8 +4,9 @@ import {
   normaliseSearchText,
   type CategoryRef,
 } from '@tatva/contracts';
+import { cityName, citySlug } from '@tatva/core';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -38,6 +39,8 @@ import { useAuth } from '@/lib/auth';
 import { recheckConnection } from '@/lib/connection';
 import { ideasApi } from '@/lib/ideas';
 import { formatTime } from '@/lib/dates';
+import { projectContextOn, useProjectContext } from '@/lib/project-context';
+import { useFeatures } from '@/lib/features';
 import { takeHandedSearch } from '@/lib/search-scope';
 import {
   directoryExtras,
@@ -78,6 +81,25 @@ function filtersFrom(params: { category?: string; locality?: string; years?: str
 }
 
 /**
+ * INT-01 FR-6: hands the project's city over once, as the directory's own filter, so a search opened
+ * from a project starts where the home is. Draws nothing, and does nothing while the project
+ * context or the directory is off, or when the project holds no city.
+ */
+function ProjectCity({ projectId, onCity }: { projectId: string; onCity: (slug: string) => void }) {
+  const on = projectContextOn(useFeatures()) && directoryOn();
+  const load = useProjectContext(on ? projectId : null);
+  const place = load.status === 'ready' ? load.context.place?.city : undefined;
+  const city = place ? citySlug(place) : null;
+  const told = useRef(false);
+  useEffect(() => {
+    if (!city || told.current) return;
+    told.current = true;
+    onCity(city);
+  }, [city, onCity]);
+  return null;
+}
+
+/**
  * H-31 results and filters (DISCOVERY-002, 003, 008; P8 phase 3.6). Text search runs on the
  * search key through `POST /professionals/search`; there is no type-ahead. The text lives only in
  * this screen's state: never in the route, a chip, a heading or the offline cache. A list without
@@ -92,7 +114,7 @@ export default function ResultsScreen() {
     locality?: string;
     years?: string;
     run?: string;
-    /** INT-01: the project this was opened from; its name shows, and nothing is filtered by it. */
+    /** INT-01: the project this was opened from. Its name shows, and its city is chosen first. */
     project?: string;
   }>();
   const offline = useOffline();
@@ -248,6 +270,16 @@ export default function ResultsScreen() {
     !locked &&
     (suggestions.state.kind === 'loading' ||
       (suggestions.state.kind === 'rows' && suggestions.state.rows.length > 0));
+  // The project's city runs the list at once. With no connection the kept results stay as they are.
+  const project = signedIn && params.project && UUID.test(params.project) ? params.project : null;
+  const chooseCity = useCallback(
+    (city: string) => {
+      if (offline) return;
+      setFilters((f) => ({ ...f, city }));
+      setRan(true);
+    },
+    [offline],
+  );
   const changeFilters = (next: Filters) => (ran ? run(next, submitted) : setFilters(next));
 
   const tradeName = (id: string) => trades.value?.find((t) => t.id === id)?.name ?? null;
@@ -269,6 +301,12 @@ export default function ResultsScreen() {
           changeFilters({ ...filters, localityIds: filters.localityIds.filter((x) => x !== id) }),
       });
   }
+  if (filters.city)
+    chips.push({
+      key: 'city',
+      label: cityName(filters.city),
+      remove: () => changeFilters({ ...filters, city: null }),
+    });
   if (filters.minYears)
     chips.push({
       key: 'years',
@@ -456,8 +494,11 @@ export default function ResultsScreen() {
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <AppBar variant="back" />
       <View style={styles.header}>
-        {signedIn && params.project && UUID.test(params.project) ? (
-          <ProjectChip projectId={params.project} />
+        {project ? (
+          <>
+            <ProjectChip projectId={project} />
+            <ProjectCity key={project} projectId={project} onCity={chooseCity} />
+          </>
         ) : null}
         <SearchField
           value={text}

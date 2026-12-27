@@ -26,7 +26,8 @@ export function nextStepWebHref(
       return job ? `/projects/${enc(projectId)}/jobs/${enc(decodeURIComponent(job))}` : null;
     }
     case 'find_professionals':
-      return '/professionals';
+      // INT-01 FR-6: the list then starts in the project's city.
+      return `/professionals?project=${enc(projectId)}`;
     case 'create_concept':
       return tools.design ? '/studio/ai' : null;
     case 'find_ideas':

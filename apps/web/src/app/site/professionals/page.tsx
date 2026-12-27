@@ -5,13 +5,17 @@ import {
   ProfessionalList,
   StyleList,
   MEMBER_SESSION_COOKIE,
+  ProjectContext,
   type DirectoryCard as DirectoryResult,
 } from '@tatva/contracts';
+import { cityName, citySlug } from '@tatva/core';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApplyFilters } from '@/components/directory/ApplyFilters';
 import { DirectoryCards } from '@/components/directory/DirectoryCards';
 import { MemberDirectory } from '@/components/directory/MemberDirectory';
+import { PageProjectChip } from '@/components/member/ProjectContextChip';
+import { ProjectContextProvider } from '@/lib/project-context';
 import { applyFilters, forgetPincode } from './actions';
 import { loadCardBadges } from '@/lib/public-pages';
 import type { Metadata } from 'next';
@@ -20,6 +24,7 @@ import { EmptyState } from '@/components/states/EmptyState';
 import {
   activeFilterCount,
   BUDGET_OPTIONS,
+  clearedQuery,
   directoryParams,
   directoryQuery,
   directoryRequest,
@@ -30,6 +35,7 @@ import {
 } from '@/lib/directory-filters';
 import { publicRead } from '@/lib/public-api';
 import { visitorPost, visitorRead } from '@/lib/signed-in';
+import { Icon } from '@tatva/icons/web';
 import { SiteCta } from '@/components/site/SiteCta';
 import site from '@/components/site/site.module.css';
 import { PROFESSIONALS_COPY as P } from '@/content/site/professionals';
@@ -68,17 +74,26 @@ export default async function ProfessionalsPage({
         publicRead('/taxonomy/styles', StyleList),
       ])
     : [null, null, null];
-  const filters = directoryParams(params, jar.get(PINCODE_COOKIE)?.value);
+  const features = await siteFeatures();
+  // A signed-in member's list is read in their browser with their session.
+  const member = v2 && features.memberShell && !!jar.get(MEMBER_SESSION_COOKIE);
+  const asked = directoryParams(params, jar.get(PINCODE_COOKIE)?.value);
+  // INT-01: the member's own project, and only while the project context is on.
+  const projectOn = member && features.projectContext === true;
+  const filters = {
+    ...asked,
+    project: projectOn ? asked.project : null,
+    city: v2 ? asked.city : null,
+  };
+  if (filters.project && !filters.city && !filters.anyCity)
+    filters.city = await projectCity(filters.project);
   // An old link with a pincode is sent on without it.
   if (params.pincode !== undefined) redirect(`/professionals?${directoryQuery(filters, cursor)}`);
   const q = new URLSearchParams({ limit: '24' });
   if (cursor) q.set('cursor', cursor);
-  const [res, features] = await Promise.all([
-    v2
-      ? visitorPost('/professionals/directory', directoryRequest(filters, 24), DirectoryList)
-      : visitorRead(`/professionals?${q.toString()}`, ProfessionalList),
-    siteFeatures(),
-  ]);
+  const res = v2
+    ? await visitorPost('/professionals/directory', directoryRequest(filters, 24), DirectoryList)
+    : await visitorRead(`/professionals?${q.toString()}`, ProfessionalList);
   if (res.kind === 'failed') throw new Error(`professionals list ${res.status}`);
   const list: (ProfessionalList['data'][number] & Partial<DirectoryResult>)[] =
     res.kind === 'ok' ? res.data.data : [];
@@ -112,8 +127,6 @@ export default async function ProfessionalsPage({
       : `/professionals?cursor=${encodeURIComponent(next)}`
     : null;
   const badges = await loadCardBadges(list.map((p) => p.id));
-  // A signed-in member's list is read in their browser with their session.
-  const member = v2 && features.memberShell && !!jar.get(MEMBER_SESSION_COOKIE);
   return (
     <>
       {features.editorial && !cursor ? (
@@ -149,13 +162,40 @@ export default async function ProfessionalsPage({
       ) : null}
       <section className={styles.page} aria-labelledby="pros-title">
         <h1 id="pros-title" className="t-title-1">
-          Verified professionals in Gurugram
+          Verified professionals in {filters.city ? cityName(filters.city) : 'Gurugram'}
         </h1>
         <p className={styles.lede}>
           Each one has passed Tatva&apos;s document checks. Open a profile to see their work.
         </p>
+        {projectOn || filters.city ? (
+          <div className={styles.project}>
+            {projectOn ? (
+              // Another project has another city.
+              <ProjectContextProvider drop={['city', 'cursor']}>
+                <PageProjectChip />
+              </ProjectContextProvider>
+            ) : null}
+            {filters.city ? (
+              <Link
+                className={styles.cityChip}
+                href={`/professionals?${withoutQuery(filters, 'city')}`}
+                aria-label={`Remove filter: ${cityName(filters.city)}`}
+                data-testid="city-chip"
+              >
+                {cityName(filters.city)}
+                <Icon name="close" size={16} />
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
         {v2 ? (
           <form action={applyFilters} className={styles.filters} aria-label="Filters">
+            {filters.project ? (
+              <input type="hidden" name="project" value={filters.project} />
+            ) : null}
+            {filters.city || filters.anyCity ? (
+              <input type="hidden" name="city" value={filters.city ?? 'any'} />
+            ) : null}
             {trades?.kind === 'ok' ? (
               <label className={styles.filter}>
                 <span>Trade</span>
@@ -271,7 +311,7 @@ export default async function ProfessionalsPage({
               {activeFilterCount(filters) > 0 ? (
                 <button
                   type="submit"
-                  formAction={forgetPincode.bind(null, '')}
+                  formAction={forgetPincode.bind(null, clearedQuery(filters))}
                   formNoValidate
                   className={styles.more}
                 >
@@ -323,4 +363,17 @@ export default async function ProfessionalsPage({
       </section>
     </>
   );
+}
+
+/**
+ * INT-01 FR-6: the city of the member's project, as the directory's filter. Null when the project
+ * holds none or cannot be read: the list then starts as it always did.
+ */
+async function projectCity(projectId: string): Promise<string | null> {
+  const read = await visitorRead(
+    `/home-projects/${encodeURIComponent(projectId)}/context?for=self`,
+    ProjectContext,
+  );
+  const city = read.kind === 'ok' ? read.data.place?.city : undefined;
+  return city ? citySlug(city) : null;
 }
