@@ -43,7 +43,8 @@ for (const [name, viewport, touch] of [
   test.describe(name, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
     test(`the planned room is walked through on a ${name}`, async ({ page }) => {
-      test.setTimeout(150_000);
+      // The checks' machines draw 3D without a graphics card, four pages at a time.
+      test.setTimeout(240_000);
       const problems: string[] = [];
       const files: string[] = [];
       page.on('pageerror', (e) => problems.push(e.message));
@@ -70,12 +71,12 @@ for (const [name, viewport, touch] of [
         await page.mouse.move(pad.x + 48, pad.y + 48);
         await page.mouse.down();
         await page.mouse.move(pad.x + 48, pad.y + 8);
-        await expect.poll(look, { timeout: 20_000 }).not.toBe(start);
+        await expect.poll(look, { timeout: 45_000 }).not.toBe(start);
         await page.mouse.up();
       } else {
         await canvas.focus();
         await page.keyboard.down('ArrowUp');
-        await expect.poll(look, { timeout: 20_000 }).not.toBe(start);
+        await expect.poll(look, { timeout: 45_000 }).not.toBe(start);
         await page.keyboard.up('ArrowUp');
       }
       await walk.getByRole('button', { name: 'Wardrobe' }).click();
@@ -111,7 +112,7 @@ test('a device whose helpers do not start shows the plain view instead', async (
 test('the page inside the phone app draws the room it is handed, and says when the person goes back', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await page.setViewportSize({ width: 390, height: 844 });
@@ -128,7 +129,7 @@ test('the page inside the phone app draws the room it is handed, and says when t
     recordedDrawing,
   );
   const walk = page.getByRole('dialog');
-  await expect(walk.getByRole('button', { name: 'Evening' })).toBeVisible({ timeout: 60_000 });
+  await expect(walk.getByRole('button', { name: 'Evening' })).toBeVisible({ timeout: 90_000 });
   await shot(page, 'walk-in-app');
   await walk.getByRole('button', { name: 'Back to your plan' }).click();
   await expect.poll(said).toContain('closed');

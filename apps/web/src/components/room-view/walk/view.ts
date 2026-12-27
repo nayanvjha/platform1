@@ -33,6 +33,8 @@ export class WalkView {
   private clock = 0;
   private awake = true;
   private late = 0;
+  /** The last step drew a picture, so the time since then is what it took. */
+  private drew = false;
   private pixels = Math.min(2, devicePixelRatio);
   private mirrors = true;
   /** Settles once the light is as good as it gets. */
@@ -131,6 +133,8 @@ export class WalkView {
     });
     this.watch = new ResizeObserver(() => this.size());
     this.watch.observe(host);
+    // Time spent in another tab says nothing about this device.
+    document.addEventListener('visibilitychange', this.away);
     this.size();
     this.setDay(1);
     this.job = solve(room.lit, room.lights, (all, share) => {
@@ -274,22 +278,29 @@ export class WalkView {
         }
         moving = true;
       }
-      if (moving) {
-        // On a slow device the picture gets coarser first, then the floor stops mirroring.
-        this.late = real > 38 ? this.late + 1 : Math.max(0, this.late - 2);
+      // On a slow device the picture gets coarser first, then the floor stops mirroring. How long a
+      // picture took is seen at the next step, and one that took seconds says enough by itself.
+      if (this.drew && (moving || real > 250)) {
+        this.late = real > 38 ? this.late + Math.ceil(real / 75) : Math.max(0, this.late - 2);
         if (this.late > 20) {
           this.late = 0;
-          if (this.pixels > 1) this.pixels = Math.max(1, this.pixels - 0.5);
+          if (this.pixels > 1) this.pixels = real > 1_500 ? 1 : Math.max(1, this.pixels - 0.5);
           else this.mirrors = false;
+          if (real > 1_500) this.mirrors = false;
           this.size();
         }
       }
-      if (!moving && !this.awake) return;
+      this.drew = moving || this.awake;
+      if (!this.drew) return;
       this.awake = false;
       this.draw();
     };
     this.frame = requestAnimationFrame(step);
   }
+
+  private readonly away = () => {
+    this.drew = false;
+  };
 
   /** From the thumb pad: sideways and forwards, -1 to 1. */
   push(x: number, y: number) {
@@ -312,6 +323,7 @@ export class WalkView {
     cancelAnimationFrame(this.frame);
     this.job.stop();
     this.watch.disconnect();
+    document.removeEventListener('visibilitychange', this.away);
     this.walker.close();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
