@@ -9,6 +9,12 @@ import type { Project, RoomJob } from '../src/components/room-view/types';
  * phone, with the light worked out by real workers under the site's own security policy, and that
  * nothing of it is fetched before somebody walks in. ROOM_SHOTS keeps the pictures.
  */
+// The checks' machines draw 3D without a graphics card, so one walk at a time and not at a phone's
+// triple sharpness. Pictures are kept at double.
+test.describe.configure({ mode: 'default' });
+test.use({ deviceScaleFactor: process.env.ROOM_SHOTS ? 2 : 1 });
+const SLOW = { timeout: 45_000 };
+
 const out = process.env.ROOM_SHOTS;
 const shot = async (page: Page, name: string) => {
   if (!out) return;
@@ -43,7 +49,6 @@ for (const [name, viewport, touch] of [
   test.describe(name, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
     test(`the planned room is walked through on a ${name}`, async ({ page }) => {
-      // The checks' machines draw 3D without a graphics card, four pages at a time.
       test.setTimeout(240_000);
       const problems: string[] = [];
       const files: string[] = [];
@@ -71,29 +76,29 @@ for (const [name, viewport, touch] of [
         await page.mouse.move(pad.x + 48, pad.y + 48);
         await page.mouse.down();
         await page.mouse.move(pad.x + 48, pad.y + 8);
-        await expect.poll(look, { timeout: 45_000 }).not.toBe(start);
+        await expect.poll(look, SLOW).not.toBe(start);
         await page.mouse.up();
       } else {
         await canvas.focus();
         await page.keyboard.down('ArrowUp');
-        await expect.poll(look, { timeout: 45_000 }).not.toBe(start);
+        await expect.poll(look, SLOW).not.toBe(start);
         await page.keyboard.up('ArrowUp');
       }
       await walk.getByRole('button', { name: 'Wardrobe' }).click();
       await walk.getByRole('button', { name: 'Evening' }).click();
-      await expect(walk.getByRole('button', { name: 'Evening' })).toHaveAttribute('aria-pressed', 'true'); // prettier-ignore
+      await expect(walk.getByRole('button', { name: 'Evening' })).toHaveAttribute('aria-pressed', 'true', SLOW); // prettier-ignore
       await page.waitForTimeout(4_000);
       await shot(page, `walk-${name}-evening`);
       await walk.getByRole('button', { name: 'What is only for the look?' }).click();
-      await expect(walk.getByText('They are not in your plan or its price.')).toBeVisible();
+      await expect(walk.getByText('They are not in your plan or its price.')).toBeVisible(SLOW);
       await shot(page, `walk-${name}-about`);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
       ).toBeLessThanOrEqual(0);
 
       await page.keyboard.press('Escape');
-      await expect(walk).toHaveCount(0);
-      await expect(stand).toBeFocused();
+      await expect(walk).toHaveCount(0, SLOW);
+      await expect(stand).toBeFocused(SLOW);
       expect(problems).toEqual([]);
     });
   });
@@ -132,6 +137,6 @@ test('the page inside the phone app draws the room it is handed, and says when t
   await expect(walk.getByRole('button', { name: 'Evening' })).toBeVisible({ timeout: 90_000 });
   await shot(page, 'walk-in-app');
   await walk.getByRole('button', { name: 'Back to your plan' }).click();
-  await expect.poll(said).toContain('closed');
+  await expect.poll(said, SLOW).toContain('closed');
   expect(problems).toEqual([]);
 });
