@@ -563,6 +563,8 @@ export function Tabs<T extends string>({
       ref={row}
       horizontal
       showsHorizontalScrollIndicator={false}
+      // Under a search box the keyboard is up: without this the first press only closes it.
+      keyboardShouldPersistTaps="handled"
       accessibilityRole="tablist"
       accessibilityLabel={label}
       testID={testID}
