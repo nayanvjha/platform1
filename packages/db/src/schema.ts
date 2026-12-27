@@ -2595,6 +2595,7 @@ export const lookRequests = pgTable('look_requests', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id').notNull(),
   styleIds: uuid('style_ids').array().notNull(),
+  trade: text('trade'),
   budgetBand: text('budget_band'),
   city: text('city'),
   note: text('note'),

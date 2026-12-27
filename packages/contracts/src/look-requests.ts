@@ -9,8 +9,8 @@ import { z } from './zod';
  */
 export const LOOK_REQUEST_NOTE_MAX = 300;
 
-/** Letters and hyphens only, so a number can never travel as a city. */
-const citySlug = z
+/** Letters and hyphens only, so a number can never travel as a city or a trade. */
+const wordSlug = z
   .string()
   .max(80)
   .regex(/^[a-z]+(?:-[a-z]+)*$/);
@@ -18,8 +18,10 @@ const citySlug = z
 export const LookRequestCreate = z
   .object({
     style_ids: z.array(z.uuid()).max(LOOK_STYLE_MAX).default([]),
+    /** Whom they look for, as the page says it. Alone it is not a request. */
+    trade: wordSlug.optional(),
     budget_band: ProBudgetBand.optional(),
-    city: citySlug.optional(),
+    city: wordSlug.optional(),
     /** Contact details in it answer 422 BLOCKED_TEXT (never echoed). */
     note: z.string().trim().min(1).max(LOOK_REQUEST_NOTE_MAX).optional(),
   })
@@ -41,6 +43,7 @@ export const AdminLookRequest = z
   .object({
     id: z.uuid(),
     member: z.object({ id: z.uuid(), name: z.string().nullable() }).strict(),
+    trade: z.string().nullable(),
     styles: z.array(z.string()),
     budget_band: ProBudgetBand.nullable(),
     city: z.string().nullable(),
@@ -82,6 +85,7 @@ export const LOOK_REQUEST_COPY = {
   intro:
     'Tatva staff read this and look for someone. No professional is contacted or shown your request.',
   sending: 'What we will send',
+  trade: 'Looking for',
   looks: 'Looks',
   budget: 'Budget',
   city: 'City',

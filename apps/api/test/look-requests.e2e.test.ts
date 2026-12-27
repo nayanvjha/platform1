@@ -57,6 +57,7 @@ describe('POST /discovery/look-requests', () => {
     const key = randomUUID();
     const body = {
       style_ids: [style.id],
+      trade: 'carpenters',
       budget_band: '5_to_15l',
       city: 'gurugram',
       note: '  A calm bedroom for my parents  ',
@@ -69,6 +70,7 @@ describe('POST /discovery/look-requests', () => {
       expect.objectContaining({
         id: first.id,
         style_ids: [style.id],
+        trade: 'carpenters',
         budget_band: '5_to_15l',
         city: 'gurugram',
         note: 'A calm bedroom for my parents',
@@ -101,6 +103,7 @@ describe('POST /discovery/look-requests', () => {
     await request(server()).post(PATH).send({ city: 'gurugram' }).expect(401);
     expect(code(await send({ city: 'gurugram' }, pro.token).expect(403))).toBe('ROLE_REQUIRED');
     await send({ style_ids: [randomUUID()] }).expect(400);
+    await send({ city: 'gurugram', trade: 'no-such-trade' }).expect(400);
     await send({}).expect(400);
     await request(server())
       .post(PATH)
@@ -157,13 +160,14 @@ describe('the staff side', () => {
   };
 
   it('lists the longest waiting first with who asked, never a phone number, even switched off', async () => {
-    await send({ style_ids: [style.id], city: 'gurugram' }).expect(201);
+    await send({ style_ids: [style.id], trade: 'carpenters', city: 'gurugram' }).expect(201);
     await send({ note: 'A second one' }).expect(201);
     await flag(false);
     const res = await list();
     expect(res.counts).toEqual({ new: 2, contacted: 0, closed: 0 });
     expect(res.data[0]).toMatchObject({
       member: { id: homeowner.userId, name: 'TEST Request Homeowner' },
+      trade: 'Carpenter',
       styles: [style.name],
       city: 'gurugram',
       note: null,

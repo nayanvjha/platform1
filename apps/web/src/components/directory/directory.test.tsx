@@ -366,6 +366,7 @@ describe('Tell us what you need (INT-03 FR-8)', () => {
     expect(keys[0]).not.toBe(keys[1]);
     expect(sends().at(-1)![2]!.body).toEqual({
       style_ids: [HOME],
+      trade: 'interior-designers',
       budget_band: '5_to_15l',
       city: 'indore',
       note: 'A calm bedroom',

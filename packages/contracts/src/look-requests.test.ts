@@ -18,6 +18,7 @@ describe('LookRequestCreate (INT-03 FR-8)', () => {
   it('refuses a request that says nothing', () => {
     expect(ok({})).toBe(false);
     expect(ok({ style_ids: [], note: '   ' })).toBe(false);
+    expect(ok({ trade: 'plumbers' })).toBe(false);
   });
 
   it('names what went wrong, and never promises a time', () => {

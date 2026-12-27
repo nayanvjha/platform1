@@ -18809,6 +18809,12 @@
             ],
             "additionalProperties": false
           },
+          "trade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "styles": {
             "type": "array",
             "items": {
@@ -18869,6 +18875,7 @@
         "required": [
           "id",
           "member",
+          "trade",
           "styles",
           "budget_band",
           "city",
@@ -18911,6 +18918,12 @@
                     "name"
                   ],
                   "additionalProperties": false
+                },
+                "trade": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "styles": {
                   "type": "array",
@@ -18972,6 +18985,7 @@
               "required": [
                 "id",
                 "member",
+                "trade",
                 "styles",
                 "budget_band",
                 "city",
@@ -107549,6 +107563,11 @@
                     },
                     "maxItems": 5,
                     "default": []
+                  },
+                  "trade": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "pattern": "^[a-z]+(?:-[a-z]+)*$"
                   },
                   "budget_band": {
                     "type": "string",

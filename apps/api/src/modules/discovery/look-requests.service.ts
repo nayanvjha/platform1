@@ -61,9 +61,16 @@ export class LookRequestsService {
           )) as unknown as { n: number }[];
           if (known!.n !== styleIds.length)
             throw new ApiError('VALIDATION_FAILED', { field: 'style_ids', rule: 'unknown' });
+          if (body.trade) {
+            const [trade] = (await tx.execute(
+              sql`SELECT 1 FROM categories WHERE slug = ${body.trade}`,
+            )) as unknown as unknown[];
+            if (!trade)
+              throw new ApiError('VALIDATION_FAILED', { field: 'trade', rule: 'unknown' });
+          }
           const [row] = (await tx.execute(sql`
-            INSERT INTO look_requests (user_id, style_ids, budget_band, city, note)
-            VALUES (${actor.userId}, ${ids}, ${body.budget_band ?? null}, ${body.city ?? null},
+            INSERT INTO look_requests (user_id, style_ids, trade, budget_band, city, note)
+            VALUES (${actor.userId}, ${ids}, ${body.trade ?? null}, ${body.budget_band ?? null}, ${body.city ?? null},
                     ${body.note ?? null})
             RETURNING id`)) as unknown as { id: string }[];
           const id = row!.id;
@@ -78,6 +85,7 @@ export class LookRequestsService {
     const rows = (await runner.execute(sql`
       SELECT r.id, r.user_id, u.name AS member_name, r.budget_band, r.city, r.note, r.status,
              s.name AS handled_by, r.handled_at, r.created_at,
+             (SELECT c.name FROM categories c WHERE c.slug = r.trade) AS trade,
              ARRAY(SELECT st.name FROM styles st WHERE st.id = ANY(r.style_ids)
                     ORDER BY array_position(r.style_ids, st.id)) AS styles
         FROM look_requests r

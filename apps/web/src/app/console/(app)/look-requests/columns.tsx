@@ -38,6 +38,7 @@ export function lookRequestColumns(
       wrap: true,
       render: (r) => (
         <span className={content.stack}>
+          <span>Looking for: {r.trade ?? 'not recorded'}</span>
           <span>Looks: {r.styles.join(', ') || 'not chosen'}</span>
           <span>
             Budget: {r.budget_band ? DIRECTORY_BUDGET_LABEL[r.budget_band] : 'not chosen'}

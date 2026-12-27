@@ -24,6 +24,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const row: AdminLookRequest = {
   id: id(1),
   member: { id: id(2), name: 'TEST Asha' },
+  trade: 'Plumber',
   styles: ['Warm', 'Classic'],
   budget_band: '5_to_15l',
   city: 'navi-mumbai',

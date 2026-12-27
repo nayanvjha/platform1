@@ -19,7 +19,7 @@ import { memberFetch } from '@/lib/member-api';
 
 /**
  * INT-03 FR-8 "Tell us what you need", for a look nobody fits. The member reads what is sent (the
- * looks, budget and city on the page) and may add a note. Staff read it; no professional does.
+ * trade, looks, budget and city on the page) and may add a note. Staff read it; no professional does.
  */
 export function LookRequest({ applied }: { applied: LookResults['applied'] }) {
   const online = useOnline();
@@ -43,6 +43,7 @@ export function LookRequest({ applied }: { applied: LookResults['applied'] }) {
     setError(null);
     const body: LookRequestInput = {
       style_ids: applied.styles.map((s) => s.id),
+      trade: applied.trade.slug,
       ...(applied.budget_band ? { budget_band: applied.budget_band } : {}),
       ...(applied.city ? { city: applied.city.slug } : {}),
       ...(words ? { note: words } : {}),
@@ -79,6 +80,9 @@ export function LookRequest({ applied }: { applied: LookResults['applied'] }) {
       >
         <div>
           <strong>{C.sending}</strong>
+          <p className={styles.meta}>
+            {C.trade}: {applied.trade.name}
+          </p>
           <p className={styles.meta}>
             {C.looks}: {applied.styles.map((s) => s.name).join(', ') || C.none}
           </p>

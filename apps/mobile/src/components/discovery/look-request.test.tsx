@@ -85,6 +85,7 @@ it('shows what is sent, keeps the note when it fails, retries with the same key,
     method: 'POST',
     body: {
       style_ids: [STYLE],
+      trade: 'interior-designers',
       budget_band: '5_to_15l',
       city: 'gurugram',
       note: 'A calm bedroom',
@@ -93,7 +94,8 @@ it('shows what is sent, keeps the note when it fails, retries with the same key,
   expect(calls[1]![1]!.idempotencyKey).toBe(calls[2]![1]!.idempotencyKey);
   expect(calls[0]![1]!.idempotencyKey).not.toBe(calls[1]![1]!.idempotencyKey);
   expect(
-    screen.getAllByText('Sent. Tatva staff will look for someone who fits. This is not a booking.').length,
+    screen.getAllByText('Sent. Tatva staff will look for someone who fits. This is not a booking.')
+      .length,
   ).toBeGreaterThan(0);
   expect(screen.queryByRole('button', { name: 'Send' })).toBeNull();
 });

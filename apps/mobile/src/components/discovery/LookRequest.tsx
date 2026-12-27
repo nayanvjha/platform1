@@ -61,6 +61,7 @@ export function LookRequest({
       await sendLookRequest(
         {
           style_ids: applied.styles.map((s) => s.id),
+          trade: applied.trade.slug,
           ...(applied.budget_band ? { budget_band: applied.budget_band } : {}),
           ...(applied.city ? { city: applied.city.slug } : {}),
           ...(words ? { note: words } : {}),
@@ -115,6 +116,9 @@ export function LookRequest({
             <Text variant="body">{C.intro}</Text>
             <View style={styles.lines}>
               <Text variant="label">{C.sending}</Text>
+              <Text variant="body">
+                {C.trade}: {applied.trade.name}
+              </Text>
               <Text variant="body">
                 {C.looks}: {applied.styles.map((s) => s.name).join(', ') || C.none}
               </Text>

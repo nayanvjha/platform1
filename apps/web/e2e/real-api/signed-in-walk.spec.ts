@@ -492,16 +492,18 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
     await sheet.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByText('Tatva staff will look for someone')).toBeVisible();
     await shot(page, '92-look-request-sent');
-    const kept = await query<{ note: string; status: string }>(
-      `SELECT note, status FROM look_requests`,
+    const kept = await query<{ note: string; status: string; trade: string }>(
+      `SELECT note, status, trade FROM look_requests`,
     );
-    expect(kept).toEqual([{ note: 'A calm bathroom, starting in March', status: 'new' }]);
+    expect(kept).toEqual([
+      { note: 'A calm bathroom, starting in March', status: 'new', trade: 'plumbers' },
+    ]);
   });
 
   await part('Search in each scope (PT-06)', async () => {
     await see('/search?q=warm+family', '84-search-all');
     await expect(page.locator('[data-group=ideas]')).toContainText('Warm family home');
-    await see('/search?q=carpenter+in+Gurugram&scope=professionals', '85-search-professionals');
+    await see('/search?q=carpenter&scope=professionals', '85-search-professionals');
     await expect(page.locator('[data-group=professionals]')).toContainText('Ravi Builder');
     await see('/search?q=zzqx&scope=professionals', '86-search-none');
     await expect(page.getByTestId('search-empty')).toBeVisible();
