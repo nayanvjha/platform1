@@ -27,6 +27,16 @@ it('follows the bell: set when the count is read, lower as notices are read, 0 w
   expect(icon()).toEqual([3, 2, 0]);
 });
 
+it('a tap that opens the app does not empty the phone before the count is known', async () => {
+  // Marked read before the first count came back: 0 here would take every other alert away.
+  bellRead(1);
+  expect(icon()).toEqual([]);
+  await new Promise((r) => setTimeout(r, 0));
+  expect(icon()).toEqual([3]);
+  bellRead(1);
+  expect(icon()).toEqual([3, 2]);
+});
+
 it('is set again when the bell has not moved: a push may have changed it meanwhile', async () => {
   await refreshBell();
   await refreshBell();

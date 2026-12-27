@@ -6,8 +6,10 @@ import * as Notifications from 'expo-notifications';
  * (apps/worker/src/push/payload.ts); the app sets it again whenever it learns the count.
  *
  * iPhone shows it only when badges are allowed. An Android launcher that has no numbers says so and
- * keeps its own dot. At 0, Android also takes away the alerts still in the shade, which are all
- * about things already read. Never throws and is never waited on.
+ * keeps its own dot. At 0, expo-notifications on Android takes away the alerts still in the shade,
+ * which are all about things already read, and tells the launcher nothing: the number goes with the
+ * alerts where the launcher counts those, and a launcher that keeps its own may show the last one
+ * until the next count. So 0 is only for a count that is known. Never throws, never waited on.
  */
 export async function setIconBadge(count: number): Promise<void> {
   try {
