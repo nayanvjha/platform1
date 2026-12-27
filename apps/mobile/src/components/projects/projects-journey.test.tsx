@@ -11,6 +11,7 @@ import { RefreshControl, StyleSheet } from 'react-native';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import { nextStepHref } from '@/lib/home-next-step';
+import { testIdOrder } from '@/lib/testing/fixtures';
 import { color } from '@/theme';
 import { HomeProjectScreen } from '../plans/HomeProjectScreen';
 import { flush, wrap } from '../project-record/testing';
@@ -269,8 +270,8 @@ describe('Project page', () => {
     expect(screen.getAllByText('TEST Sector 56 flat')).toHaveLength(1);
     expect(screen.getByLabelText('Discover: Nothing yet')).toBeTruthy();
     expect(filled('project-next-action')).toBe(true);
-    const tree = JSON.stringify(screen.toJSON());
-    const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
+    const ids = testIdOrder(screen.toJSON());
+    const at = (id: string) => ids.indexOf(id);
     expect(at('hub-name')).toBeLessThan(at('hub-stages'));
     expect(at('hub-stages')).toBeLessThan(at('project-next'));
     expect(at('project-next')).toBeLessThan(at('hub-budget'));

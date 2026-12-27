@@ -14,7 +14,15 @@ vi.mock('@/lib/member-api', () => ({ memberFetch: vi.fn() }));
 const fetcher = vi.mocked(memberFetch);
 
 const SCENE = applyPlanCommands(createBlankPlan('Our home'), [
-  { type: 'add_rect_room', x_mm: 0, y_mm: 0, w_mm: 4_000, h_mm: 3_600, name: 'Kitchen' },
+  {
+    type: 'add_rect_room',
+    x_mm: 0,
+    y_mm: 0,
+    w_mm: 4_000,
+    h_mm: 3_600,
+    name: 'Kitchen',
+    room_type: 'kitchen',
+  },
 ]);
 
 let host: HTMLDivElement;
@@ -47,7 +55,7 @@ const answer = (role: string) =>
       ? {
           data: ['p1', 'p2'].map((id) => ({ id, name: `Home ${id}`, role, invite_id: null })),
         }
-      : path.includes('kind=board')
+      : path.startsWith('/boards') || path.includes('kind=board')
         ? { data: [asset('b1', 'Warm neutrals')] }
         : path.includes('kind=redesign_version')
           ? { data: [asset('v1', 'Warm study'), asset('v2', 'Blue study')] }

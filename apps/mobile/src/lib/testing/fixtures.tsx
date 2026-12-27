@@ -79,3 +79,19 @@ export function emitConnection(isConnected: boolean, isInternetReachable: boolea
   };
   netinfo.__emit({ isConnected, isInternetReachable });
 }
+
+type Drawn = ReturnType<ReturnType<typeof render>['toJSON']>;
+
+/** The testIDs on the screen from the top down, to check what comes before what. */
+export function testIdOrder(tree: Drawn): string[] {
+  const out: string[] = [];
+  const walk = (n: Drawn | string) => {
+    if (!n || typeof n === 'string') return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    const { testID } = n.props as { testID?: string };
+    if (testID) out.push(testID);
+    (n.children ?? []).forEach(walk);
+  };
+  walk(tree);
+  return out;
+}

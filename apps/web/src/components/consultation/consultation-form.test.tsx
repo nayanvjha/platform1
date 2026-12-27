@@ -275,7 +275,14 @@ describe('the consultation form', () => {
     expect(host.querySelector('input[type=date]')).toBeNull();
     await press(days[2]!.label);
     await press(CONSULT_COPY.addTime);
-    await press(days[1]!.label);
+    // Every time has its own days: the last is the second time's.
+    await act(async () => {
+      [...host.querySelectorAll('button')]
+        .filter((b) => b.textContent === days[1]!.label)
+        .at(-1)!
+        .click();
+      await settle();
+    });
     // The second time is changed to a date of the member's own.
     const others = [...host.querySelectorAll('button')].filter(
       (b) => b.textContent === CONSULT_COPY.anotherDay,
