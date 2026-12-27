@@ -94,6 +94,44 @@ describe('DirectoryFilters', () => {
   });
 });
 
+describe('a saved search for a project (HZ-06 FR-7)', () => {
+  it("offers the member's own projects only, sends the one chosen, and shows it on the search", async () => {
+    const project = (n: number, name: string, role: string) => ({
+      id: id(n),
+      name,
+      role,
+      invite_id: null,
+    });
+    mockRequest.mockImplementation((path, o) =>
+      Promise.resolve(
+        path === '/me/projects'
+          ? { data: [project(20, 'Our flat', 'owner'), project(21, 'Shared home', 'editor')] }
+          : o?.method === 'POST'
+            ? {
+                id: id(9),
+                name: 'Near me',
+                query: {},
+                created_at: '2026-12-22T00:00:00.000Z',
+                home_project: { id: id(20), name: 'Our flat' },
+              }
+            : { searches: [], limit: 10 },
+      ),
+    );
+    filters();
+    await flush();
+    expect(mockRequest.mock.calls.map(([p]) => p)).toContain('/me/saved-searches?include=project');
+    expect(screen.queryByText('Shared home')).toBeNull();
+    fireEvent.press(screen.getByText('Our flat'));
+    fireEvent.changeText(screen.getByLabelText('Name this search'), 'Near me');
+    fireEvent.press(screen.getByText('Save this search'));
+    await flush();
+    const post = mockRequest.mock.calls.find(([, o]) => o?.method === 'POST')!;
+    expect(post[1]!.body).toMatchObject({ name: 'Near me', home_project_id: id(20) });
+    expect(screen.getByText('For Our flat')).toBeTruthy();
+    expect(screen.getByLabelText('Use saved search Near me, for Our flat')).toBeTruthy();
+  });
+});
+
 describe('the look on a message', () => {
   it('shows what will be sent and can be taken off', async () => {
     mockIdea.mockRejectedValue(new Error('gone'));

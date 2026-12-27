@@ -1,6 +1,5 @@
 import {
   DIRECTORY_BUDGET_LABEL,
-  type DirectoryFilterKey,
   DIRECTORY_LANGUAGE_LABEL,
   normaliseSearchText,
   type CategoryRef,
@@ -35,6 +34,7 @@ import {
   fieldState,
   FILTER_WORDS,
   filterGroups,
+  lastResultsFilters,
   takeHandedFilters,
   withoutFilter,
   NO_FILTERS,
@@ -69,7 +69,9 @@ function filtersFrom(params: { category?: string; locality?: string; years?: str
 /**
  * H-31 results and filters (DISCOVERY-002, 003, 008; P8 phase 3.6). Text search runs on the
  * search key through `POST /professionals/search`; there is no type-ahead. The text lives only in
- * this screen's state: never in the route, a chip, a heading or the offline cache. Filters apply
+ * this screen's state: never in the route, a chip, a heading or the offline cache. A list without
+ * text is kept on the phone: opened again with no connection, the last one shows as "Saved results",
+ * without verification marks, which may no longer stand (D-P9-71). Filters apply
  * from the sheet with the live count; each applied filter is a removable chip.
  */
 export default function ResultsScreen() {
@@ -112,7 +114,25 @@ export default function ResultsScreen() {
   const [sheet, setSheet] = useState<'filters' | 'ordering' | null>(null);
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
   const [cleared, setCleared] = useState(false);
-  const r = useResults(ran ? { text: submitted, filters } : null, { screenId: SCREEN });
+  const r = useResults(ran ? { text: submitted, filters } : null, {
+    screenId: SCREEN,
+    cache: true,
+    last: true,
+  });
+  // Nothing asked for yet and no connection: the last results come back, if the phone kept any.
+  const asked = ran || text !== '';
+  useEffect(() => {
+    if (!offline || asked) return;
+    let live = true;
+    void lastResultsFilters().then((kept) => {
+      if (!live || !kept) return;
+      setFilters(kept);
+      setRan(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [offline, asked]);
   const count = useLiveCount(sheet === 'filters', draft, submitted, offline);
   const field = fieldState(text);
 
@@ -254,6 +274,20 @@ export default function ResultsScreen() {
   const items = r.items ?? [];
   const meta = r.meta;
   const total = meta?.result_count ?? items.length;
+  // What each filter hides (HZ-06 FR-7), beside the chips that clear them and when nothing matches.
+  const relax =
+    r.searching || r.fromCache || locked
+      ? []
+      : (directoryExtras(meta)?.relax ?? []).map((x) => (
+          <Button
+            key={x.filter}
+            label={RESULTS.relax(FILTER_WORDS[x.filter], x.count - total)}
+            variant={items.length === 0 ? 'secondary' : 'tertiary'}
+            size={items.length === 0 ? undefined : 'sm'}
+            fullWidth={items.length === 0}
+            onPress={() => run(withoutFilter(filters, x.filter), submitted)}
+          />
+        ));
 
   let body: React.ReactNode = null;
   if (!ran) {
@@ -305,16 +339,7 @@ export default function ResultsScreen() {
       ) : (
         <View style={styles.zero}>
           <Text variant="body">{RESULTS.noFilters}</Text>
-          {(directoryExtras(meta)?.relax ?? []).map(
-            (x: { filter: DirectoryFilterKey; count: number }) => (
-              <Button
-                key={x.filter}
-                label={`Remove ${FILTER_WORDS[x.filter]} to see ${x.count} more`}
-                variant="secondary"
-                onPress={() => run(withoutFilter(filters, x.filter), submitted)}
-              />
-            ),
-          )}
+          {relax}
           <RelatedTrades trades={related} onPick={pickTrade} />
           {filters.localityIds.length > 0 && all && all.count > 0 ? (
             <Button
@@ -350,13 +375,14 @@ export default function ResultsScreen() {
         <CardList
           shortlist={signedIn}
           items={items}
+          saved={r.fromCache}
           more={r.more}
           hasMore={!!r.nextCursor}
           onLoadMore={r.loadMore}
           disabled={locked}
           from={SCREEN}
         />
-        {!r.nextCursor ? (
+        {!r.nextCursor && !r.fromCache ? (
           <OrderingFooter
             line={total === 1 ? RESULTS.seenOne : RESULTS.seenAll(total)}
             onOrdering={() => setSheet('ordering')}
@@ -393,7 +419,7 @@ export default function ResultsScreen() {
           <Bone width="45%" height={space[16]} />
         ) : showCount ? (
           <Text variant="label" accessibilityLiveRegion="polite" numberOfLines={1}>
-            {RESULTS.count(total)}
+            {r.fromCache ? RESULTS.saved : RESULTS.count(total)}
           </Text>
         ) : null}
         {chips.length > 0 ? (
@@ -417,6 +443,16 @@ export default function ResultsScreen() {
               disabled={locked}
               onPress={() => changeFilters(NO_FILTERS)}
             />
+          </ScrollView>
+        ) : null}
+        {relax.length > 0 && items.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+            testID="results-relax"
+          >
+            {relax}
           </ScrollView>
         ) : null}
       </View>

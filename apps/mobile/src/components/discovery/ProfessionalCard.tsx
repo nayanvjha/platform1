@@ -37,7 +37,10 @@ export function ProfessionalCard({
   card: Card;
   variant?: Variant;
   onPress?: () => void;
-  /** HZ-02 preview of a profile Tatva has not verified yet: no Verified mark. */
+  /**
+   * No Verified mark: an HZ-02 preview Tatva has not verified yet, or a card from a saved copy,
+   * where the check may no longer stand.
+   */
   unverified?: boolean;
   /** HZ-11: up to three badge names, when the card list read them. */
   badges?: string;

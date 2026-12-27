@@ -7,8 +7,14 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
-import { SavedSearchCreate, type SavedSearch, type SavedSearchList } from '@tatva/contracts';
+import {
+  SavedSearchCreate,
+  SavedSearchListQuery,
+  type SavedSearch,
+  type SavedSearchList,
+} from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { MEMBER_READ, MEMBER_WRITE } from '../../common/access/policies';
@@ -30,8 +36,11 @@ export class SavedSearchesController {
   @Get()
   @Access(MEMBER_READ)
   @RateLimit(L_READ)
-  list(@CurrentUser() actor: UserActor): Promise<SavedSearchList> {
-    return this.searches.list(actor);
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(SavedSearchListQuery)) query: SavedSearchListQuery,
+  ): Promise<SavedSearchList> {
+    return this.searches.list(actor, query.include === 'project');
   }
 
   @Post()

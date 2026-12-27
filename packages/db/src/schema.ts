@@ -2560,6 +2560,8 @@ export const savedDirectorySearches = pgTable('saved_directory_searches', {
   userId: uuid('user_id').notNull(),
   name: text('name').notNull(),
   query: jsonb('query').notNull(),
+  /** 0413: one of the member's own home projects; null once that project is deleted. */
+  homeProjectId: uuid('home_project_id'),
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 

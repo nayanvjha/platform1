@@ -336,6 +336,8 @@ describe('migrations', () => {
       '0406',
       // PT-08: a Tatva AI concept can be published.
       '0407',
+      // HZ-06: a saved search can belong to a home project.
+      '0413',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

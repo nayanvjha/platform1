@@ -260,6 +260,22 @@ describe('HZ-06 directory v2', () => {
     );
   });
 
+  it('counts what each filter hides while something still matches, on the first page only', async () => {
+    const all = DirectoryList.parse((await dir(base).expect(200)).body).meta!.result_count;
+    const some = DirectoryList.parse(
+      (await dir({ ...base, pincode: '560034' }).expect(200)).body,
+    ).meta!;
+    expect(some.result_count).toBeGreaterThan(0);
+    expect(some.result_count).toBeLessThan(all);
+    // The count is everyone shown without that filter, so always more than are shown now.
+    expect(some.relax).toContainEqual({ filter: 'pincode', count: all });
+    expect(some.relax.every((r) => r.count > some.result_count)).toBe(true);
+    // A filter that hides no one is not offered.
+    await h.db.sql`UPDATE professionals SET years_experience = 12`;
+    const loose = DirectoryList.parse((await dir({ ...base, years_min: 10 }).expect(200)).body);
+    expect(loose.meta).toMatchObject({ result_count: all, relax: [] });
+  });
+
   it('never lists a blocked pair, or anyone suspended, deleted or short of the published minimum', async () => {
     const make = memberFactory(h, '92361');
     members.viewer = await make('TEST Directory Viewer');

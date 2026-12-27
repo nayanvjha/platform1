@@ -609,7 +609,10 @@ export const DirectoryMeta = z
     /** One plain line per active filter ("Budget: 5 to 15 lakh rupees"). */
     filter_lines: z.array(z.string()),
     result_count: z.number().int().min(0),
-    /** Only when nothing matches: how many would show with that one filter removed. */
+    /**
+     * For each active filter that hides anyone: how many would show with that one removed. Always
+     * more than `result_count`; before HZ-06 FR-7 it was filled only when nothing matched.
+     */
     relax: z.array(
       z.object({ filter: DirectoryFilterKey, count: z.number().int().min(1) }).strict(),
     ),
@@ -667,7 +670,12 @@ export const SavedSearchQuery = DirectoryQuery.omit({
 export type SavedSearchQuery = z.infer<typeof SavedSearchQuery>;
 
 export const SavedSearchCreate = z
-  .object({ name: z.string().trim().min(1).max(SAVED_SEARCH_NAME_MAX), query: SavedSearchQuery })
+  .object({
+    name: z.string().trim().min(1).max(SAVED_SEARCH_NAME_MAX),
+    query: SavedSearchQuery,
+    /** HZ-06 FR-7: one of the member's own home projects; 404 for any other. */
+    home_project_id: z.uuid().nullable().optional(),
+  })
   .strict();
 export type SavedSearchCreate = z.infer<typeof SavedSearchCreate>;
 
@@ -677,6 +685,11 @@ export const SavedSearch = z
     name: z.string(),
     query: SavedSearchQuery,
     created_at: z.iso.datetime({ offset: false }),
+    /**
+     * The home project it was saved for. Sent only when asked (`?include=project`, or a save that
+     * names `home_project_id`): this object is strict, so an installed app never receives the key.
+     */
+    home_project: z.object({ id: z.uuid(), name: z.string() }).strict().nullable().optional(),
   })
   .strict();
 export type SavedSearch = z.infer<typeof SavedSearch>;
@@ -685,3 +698,7 @@ export const SavedSearchList = z
   .object({ searches: z.array(SavedSearch), limit: z.literal(SAVED_SEARCH_LIMIT) })
   .strict();
 export type SavedSearchList = z.infer<typeof SavedSearchList>;
+
+/** `GET /me/saved-searches`: what a newer client asks for on top of the searches. */
+export const SavedSearchListQuery = z.object({ include: z.literal('project').optional() });
+export type SavedSearchListQuery = z.infer<typeof SavedSearchListQuery>;

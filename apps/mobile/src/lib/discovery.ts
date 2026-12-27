@@ -23,7 +23,7 @@ import {
   type Locality,
   type ProBudgetBand,
   type ProfessionalCard,
-  type SavedSearchQuery,
+  SavedSearchQuery,
   type WorkLanguage,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -430,7 +430,13 @@ function sourceOf(key: string): Source | null {
   return { text, filters };
 }
 
-const cacheKey = (f: Filters) => `list:${JSON.stringify(f)}`;
+/** By what is asked for, so the same filters written another way find the same copy. */
+const cacheKey = (f: Filters) => `list:${JSON.stringify(directoryBody(null, f))}`;
+
+const LAST_RESULTS = 'last-results';
+/** The filters of the last results this phone kept, for H-31 opened again with no connection. */
+export const lastResultsFilters = (): Promise<Filters | null> =>
+  readCache(LAST_RESULTS, SavedSearchQuery).then((c) => (c ? fromSavedQuery(c.value) : null));
 
 let lastOrdering: string | null = null;
 /** The ordering text from the last list (H-33's "How results are ordered" opens it). */
@@ -477,9 +483,10 @@ interface Page {
  */
 export function useResults(
   source: Source | null,
-  opts: { screenId: string; cache?: boolean },
+  /** `cache` keeps an offline copy of a list; `last` also remembers it as the last results. */
+  opts: { screenId: string; cache?: boolean; last?: boolean },
 ): Results {
-  const { screenId, cache = false } = opts;
+  const { screenId, cache = false, last = false } = opts;
   const key = sourceKey(source);
   const [attempt, setAttempt] = useState(0);
   const token = `${attempt}#${key}`;
@@ -564,7 +571,10 @@ export function useResults(
         });
         setSettled({ token: here, problem: null });
         if (res.meta?.ordering_explained) lastOrdering = res.meta.ordering_explained;
-        if (cache && !s.text) writeCache(cacheKey(s.filters), res);
+        if (cache && !s.text) {
+          writeCache(cacheKey(s.filters), res);
+          if (last) writeCache(LAST_RESULTS, directoryBody(null, s.filters));
+        }
       })
       .catch(async (err: unknown) => {
         if (my !== seq.current) return;
@@ -588,7 +598,7 @@ export function useResults(
         }
         setSettled({ token: here, problem: p });
       });
-  }, [key, attempt, cache, fetchPage, limited, markRead]);
+  }, [key, attempt, cache, last, fetchPage, limited, markRead]);
 
   // The rate-limit wait counts down once a second.
   useEffect(() => {

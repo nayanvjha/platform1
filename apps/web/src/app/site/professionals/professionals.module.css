@@ -120,6 +120,12 @@ section + .page {
   gap: var(--tv-space-16);
 }
 
+.relax {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--tv-space-16);
+}
+
 .apply {
   min-height: var(--tv-target-min);
   padding: 0 var(--tv-space-24);
