@@ -89,11 +89,20 @@ const create = (token: string, body: object) =>
   request(server()).post('/api/v1/professionals/me').set(bearer(token)).send(body);
 
 describe('taxonomy (08 §2.4)', () => {
-  it('lists the 16 active seeded categories, never an inactive one or target counts', async () => {
+  it('lists the 20 active seeded categories, never an inactive one or target counts', async () => {
     const res = await request(server()).get('/api/v1/taxonomy/categories').expect(200);
     categories = CategoryList.parse(res.body).data;
-    expect(categories).toHaveLength(16);
+    expect(categories).toHaveLength(20);
     expect(categories.map((c) => c.slug)).toContain('furniture');
+    // HZ-01 FR-1: the four trades of seed 227, opened by seed 494.
+    expect(categories.map((c) => c.slug)).toEqual(
+      expect.arrayContaining([
+        'full-home-interiors',
+        'waterproofing',
+        'landscape',
+        'vastu-consultants',
+      ]),
+    );
     expect(categories.map((c) => c.slug)).not.toContain('retired-trade');
     expect(category('architects').requires_registration).toBe('coa');
     expect(JSON.stringify(res.body)).not.toContain('target_count');

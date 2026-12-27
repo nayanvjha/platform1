@@ -400,6 +400,22 @@ describe('seeds', () => {
     await temp.sql`UPDATE categories SET status = 'active' WHERE slug = 'furniture'`;
   });
 
+  it('494 opens the four trades of seed 227 once, and never undoes a staff decision (HZ-01)', async () => {
+    const four = ['full-home-interiors', 'landscape', 'vastu-consultants', 'waterproofing'];
+    const status = async () =>
+      (
+        await temp.sql<{ slug: string; status: string }[]>`
+          SELECT slug::text AS slug, status::text AS status FROM categories
+           WHERE slug::text = ANY(${four}) AND published_at IS NOT NULL ORDER BY slug`
+      ).map((c) => `${c.slug} ${c.status}`);
+    await seed(temp.sql);
+    expect(await status()).toEqual(four.map((t) => `${t} active`));
+    await temp.sql`UPDATE categories SET status = 'draft' WHERE slug = 'landscape'`;
+    await seed(temp.sql);
+    expect(await status()).toContain('landscape draft');
+    await temp.sql`UPDATE categories SET status = 'active' WHERE slug = 'landscape'`;
+  });
+
   it('are idempotent', async () => {
     const settingsCount = async () =>
       (await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM settings`)[0]?.n ?? 0;
@@ -421,8 +437,8 @@ describe('seeds', () => {
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
-    // Seed 200 opens Furniture (D-PM-11). Seed 227 (HZ-01) adds four draft trades, none active.
-    expect(categories).toEqual({ active: 16, total: 20 });
+    // Seed 200 opens Furniture (D-PM-11). Seeds 227 and 494 (HZ-01) add four more and open them.
+    expect(categories).toEqual({ active: 20, total: 20 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
   });

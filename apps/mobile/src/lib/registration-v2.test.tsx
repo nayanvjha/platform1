@@ -4,7 +4,7 @@ import PreferencesStep from '@/app/onboarding/pro/preferences';
 import ReachStep from '@/app/onboarding/pro/reach';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
-import { pincodeProblem, toggled } from '@/lib/pro-registration';
+import { pincodeProblem, resumeRoute, toggled } from '@/lib/pro-registration';
 
 // HZ-01: the two registration v2 steps on the phone (tests live outside src/app so expo-router
 // never treats them as routes). Step order Reach -> Your work -> P-04 services, kept values.
@@ -216,5 +216,33 @@ describe('Your work step (budgets, languages, styles)', () => {
     await checked('Above 40 lakh rupees');
     await checked('Tamil');
     await checked('Style 2');
+  });
+});
+
+describe('where Continue goes (FR-5)', () => {
+  const on = { mvx_pro_registration_v2: { state: 'on' } } as never;
+  const at = (over: Record<string, unknown>) =>
+    serve({ '/professionals/me/registration': () => Promise.resolve(state(over)) });
+
+  it.each([
+    ['a draft begun on the website', { next_step: 'areas', locality_ids: [] }, 'area'],
+    [
+      'left on reach',
+      { next_step: 'budget', pincodes: [], travel_limit_km: null, remote_ok: false },
+      'reach',
+    ],
+    ['left on the budgets', { next_step: 'budget' }, 'preferences'],
+    ['left on the languages', { next_step: 'languages' }, 'preferences'],
+    ['all four answered on the website', { next_step: 'styles' }, 'services'],
+  ])('%s', async (_name, over, screenName) => {
+    at(over);
+    await expect(resumeRoute('P-02', on)).resolves.toBe(`/onboarding/pro/${screenName}`);
+  });
+
+  it('past the services step, or with the switch off, the saved step decides', async () => {
+    at({});
+    await expect(resumeRoute('P-06', on)).resolves.toBe('/onboarding/pro/verification');
+    await expect(resumeRoute('P-03', {})).resolves.toBe('/onboarding/pro/area');
+    expect(mockRequest).not.toHaveBeenCalled();
   });
 });

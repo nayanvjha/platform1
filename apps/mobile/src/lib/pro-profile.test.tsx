@@ -196,7 +196,7 @@ describe('P-07 profile preview', () => {
     expect(screen.getByText('Only you can see this')).toBeTruthy();
     expect(
       screen.getByText(
-        'Homeowners see only verified professionals. Submit your documents to start the check.',
+        'Tatva lists only verified professionals with a complete profile. No one pays to appear higher. Submit your documents to start the check.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Still to add')).toBeTruthy();

@@ -57,6 +57,27 @@ describe('HZ-01 registration with the web cookie', () => {
     expect(res.status).not.toBe(401);
   });
 
+  it('registers an architect with the cookie, and gives back the number they typed (FR-9)', async () => {
+    const a = await webSignIn(h, '9782100002');
+    await h.db
+      .sql`INSERT INTO user_roles (user_id, role) VALUES (${a.userId}, 'professional') ON CONFLICT DO NOTHING`;
+    await h.db.sql`UPDATE users SET active_role = 'professional', name = 'TEST Architect'
+                    WHERE id = ${a.userId}`;
+    const [architects] = await h.db.sql<
+      { id: string }[]
+    >`SELECT id FROM categories WHERE slug = 'architects'`;
+    const make = (body: object) =>
+      webWrite(h, a, 'post', '/api/v1/professionals/me')
+        .set('Idempotency-Key', randomUUID())
+        .send({ primary_category_id: architects!.id, ...body });
+    const refused = await make({});
+    expect((refused.body as { error: { code: string } }).error.code).toBe('COA_REQUIRED');
+    expect((await make({ coa_registration_no: 'CA/2019/12345' })).status).toBe(201);
+    const mine = await webGet(h, a, '/api/v1/professionals/me');
+    expect(mine.status).toBe(200);
+    expect(mine.body).toMatchObject({ coa_registration_no: 'CA/2019/12345', business_name: null });
+  });
+
   it('refuses a cookie write without the CSRF token (403), never 401', async () => {
     const res = await request(h.app.getHttpServer())
       .put('/api/v1/professionals/me/areas')

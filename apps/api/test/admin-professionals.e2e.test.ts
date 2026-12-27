@@ -222,12 +222,12 @@ describe('approval puts a professional in the marketplace', () => {
     expect(await listed(p.proId)).toBe(false);
   });
 
-  it('works for all 16 active categories, Furniture included, the architect with a COA check', async () => {
+  it('works for all 20 active categories, Furniture included, the architect with a COA check', async () => {
     const slugs = (
       await h.db.sql<{ slug: string }[]>`
         SELECT slug FROM categories WHERE status = 'active' ORDER BY sort_order`
     ).map((c) => c.slug);
-    expect(slugs).toHaveLength(16);
+    expect(slugs).toHaveLength(20);
     expect(slugs).toContain('furniture');
     expect(slugs).toContain('architects');
     const missing: string[] = [];
