@@ -76,6 +76,7 @@ describe('PT-08 public publication page', () => {
     expect(host.querySelector('[data-testid="publication-label"]')?.textContent).toBe(
       'Made with Tatva AI',
     );
+    expect(host.textContent).toContain('Level 1: Visual idea only');
     expect(host.textContent).toContain(C.concept_note);
     expect(host.textContent).not.toContain(C.items_heading);
     expect(host.textContent).toContain('Report this page');

@@ -1,4 +1,4 @@
-import type { PublicPublication } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL, type PublicPublication } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { publicationsApi } from '@/lib/publications';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { color, space } from '@/theme';
+import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
 import { PushedScreen } from '../PushedScreen';
@@ -95,6 +96,7 @@ export function PublishedConceptScreen({ id }: { id: string }) {
         <Text variant="label" testID="published-concept-label">
           {picture.label}
         </Text>
+        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
         <Text tone="secondary">{C.statement}</Text>
         <Text>{C.by(page.display_name)}</Text>
         <SharePublished
