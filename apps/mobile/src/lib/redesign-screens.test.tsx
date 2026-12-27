@@ -281,7 +281,8 @@ describe('EC-R-06 and EC-R-07 generating and results (EC-009)', () => {
     const sent = calls('POST', '/reports');
     expect(sent).toHaveLength(1);
     const body = sent[0]![1]!.body as Record<string, unknown>;
-    expect(body).toMatchObject({ target_type: 'ai_output', target_id: OUT[1] });
+    // The design itself is named, not its picture file: that is what the server looks up.
+    expect(body).toMatchObject({ target_type: 'ai_output', target_id: run().outputs[1]!.id });
     expect(body.reason).toBeTruthy();
     expect(body).not.toHaveProperty('source_screen_id');
   });
