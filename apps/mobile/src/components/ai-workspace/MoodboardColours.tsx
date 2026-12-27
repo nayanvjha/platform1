@@ -12,11 +12,13 @@ import {
 } from '@tatva/contracts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ApiError } from '@/lib/api';
 import { canvasDocsApi } from '@/lib/canvas/api';
 import { space } from '@/theme';
 import { WsButton, WsNote, WsText } from './ws-kit';
 
-type Load<T> = { of: string; data: T | null };
+/** `gone`: the server has no such moodboard for this member any more. */
+type Load<T> = { of: string; data: T | null; gone?: boolean };
 
 export function MoodboardColours({
   boardId,
@@ -34,7 +36,10 @@ export function MoodboardColours({
   const [attempt, setAttempt] = useState(0);
   const [boards, setBoards] = useState<Load<CanvasDocument[]> | null>(null);
   const [board, setBoard] = useState<Load<CanvasDocumentFull> | null>(null);
-  const id = picked ?? boardId;
+  // The design's own moodboard may have been deleted since: then it is not offered, and no error is
+  // shown for something that cannot come back.
+  const lost = picked === null && board?.gone === true && board.of.startsWith(`${boardId}|`);
+  const id = picked ?? (lost ? null : boardId);
 
   useEffect(() => {
     if (!choosing || !online) return;
@@ -54,7 +59,8 @@ export function MoodboardColours({
     const of = `${id}|${attempt}`;
     canvasDocsApi.read(id).then(
       (r) => live && setBoard({ of, data: r }),
-      () => live && setBoard({ of, data: null }),
+      (e: unknown) =>
+        live && setBoard({ of, data: null, gone: e instanceof ApiError && e.status === 404 }),
     );
     return () => {
       live = false;

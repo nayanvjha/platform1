@@ -381,7 +381,6 @@ function ProjectSteps({
   const [chosenJob, setChosenJob] = useState<DesignerJob>(initial.job);
   // AI-04 FR-1: a draft kept from the job step on already says which job, so it stays.
   const [jobPicked, setJobPicked] = useState(initial.step !== 'room' || initial.job !== 'redesign');
-  // AI-04: an extra job kept from a draft counts as Redesign while the job cards are off.
   const [presetRoom, setPresetRoom] = useState<WorkspaceRoomType | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -389,7 +388,8 @@ function ProjectSteps({
   const lostGo = useRef<{ key: string; sent: string } | null>(null);
   const p = ws.project;
   const draft = ws.draft;
-  // AI-04 FR-1: an empty room starts on Furnish, until the person says otherwise.
+  // AI-04 FR-1: an empty room starts on Furnish, until the person says otherwise. An extra job kept
+  // from a draft counts as Redesign while the job cards are off.
   const looksEmpty = modes && jobSuggestion(p?.reading ?? null) === 'furnish';
   const job: DesignerJob =
     looksEmpty && !jobPicked && !draft.job && !draft.room_state

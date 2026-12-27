@@ -335,6 +335,19 @@ describe('AI-06 FR-2 a moodboard gives the colours on the web', () => {
     ]);
   });
 
+  it('offers a choice, and no error, when the moodboard of the design was deleted since', async () => {
+    board.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND', details: {} });
+    await start(
+      project({
+        references: [
+          { id: ID(71), role: 'style', analysis: null, source: { document_id: ID(70) } },
+        ] as unknown as WorkspaceProject['references'],
+      }),
+    );
+    expect(host.textContent).not.toContain(C.moodboardColoursFailed);
+    expect(host.textContent).toContain(C.moodboard);
+  });
+
   it('lets the member choose a moodboard after a failed list, and says when it has no colours', async () => {
     boards
       .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK', details: {} })
