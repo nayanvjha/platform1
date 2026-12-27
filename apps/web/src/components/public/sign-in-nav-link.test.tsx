@@ -17,10 +17,11 @@ afterEach(() => document.body.replaceChildren());
 function links(token: string | null, to: typeof account | null) {
   session.token = token;
   const host = document.body.appendChild(document.createElement('div'));
-  act(() =>
-    createRoot(host).render(<SignInNavLink signIn={signIn} account={to} placement="header" />),
-  );
-  return [...host.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+  const root = createRoot(host);
+  act(() => root.render(<SignInNavLink signIn={signIn} account={to} placement="header" />));
+  const found = [...host.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+  act(() => root.unmount());
+  return found;
 }
 
 it('a visitor is offered Sign in, a signed-in member their Account', () => {
