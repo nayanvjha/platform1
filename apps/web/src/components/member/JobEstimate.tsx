@@ -8,6 +8,7 @@ import {
   type Project,
 } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
+import { professionalName } from '@/lib/job-decisions';
 import {
   dayText,
   ESTIMATE_COPY as C,
@@ -48,7 +49,7 @@ export function JobEstimate({
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [picked, setPicked] = useState<number | null>(null);
   const current = project.current_estimate;
-  const first = project.professional_name?.trim().split(/\s+/)[0] || 'The professional';
+  const first = professionalName(project.professional_name);
 
   useEffect(() => {
     let live = true;
