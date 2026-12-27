@@ -166,6 +166,7 @@ describe('the web leads board', () => {
     expect(host.querySelector('textarea')!.readOnly).toBe(true);
     const save = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Save note')!;
     expect(save.disabled).toBe(true);
+    expect(save.getAttribute('aria-disabled')).toBe('true');
     // Reconnecting reads again; a read that fails leaves the leads on screen.
     const before = memberFetch.mock.calls.length;
     memberFetch.mockResolvedValue({ ok: false, status: 0, code: 'NETWORK' });

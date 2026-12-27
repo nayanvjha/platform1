@@ -344,6 +344,8 @@ function Lead({
         type="button"
         className={buttonClass('secondary')}
         disabled={readOnly}
+        // The kit draws a disabled button from this attribute.
+        aria-disabled={readOnly || undefined}
         aria-describedby={readOnlyWhy}
         onClick={() => void write(lead.conversation_id, 'note', { body: note.trim() || null })}
       >

@@ -177,6 +177,33 @@ describe('Share palette (MB-05 FR-7)', () => {
     expect(box.textContent).toContain(SHARE_PALETTE_COPY.limit);
   });
 
+  it('is in the palette dialog, for the colours the board holds', async () => {
+    await act(async () => {
+      root.render(
+        <PaletteDialog
+          docId="d"
+          one={undefined}
+          share={{ ids: ['s1'], saved: true }}
+          onAdd={() => {}}
+          onFinish={() => {}}
+          onRecolour={() => {}}
+          onClose={() => {}}
+        />,
+      );
+      await Promise.resolve();
+    });
+    await act(async () => {
+      [...box.querySelectorAll('button')]
+        .find((b) => b.textContent === SHARE_PALETTE_COPY.share)!
+        .click();
+      await Promise.resolve();
+    });
+    expect(client.startExport).toHaveBeenCalledWith(
+      'd',
+      expect.objectContaining({ scope: { kind: 'selection', ids: ['s1'] } }),
+    );
+  });
+
   it('is absent with no colour, and waits for the save and for a connection', async () => {
     await draw({ ids: [] });
     expect(box.textContent).toBe('');
