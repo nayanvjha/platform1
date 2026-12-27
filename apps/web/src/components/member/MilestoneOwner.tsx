@@ -17,6 +17,9 @@ import styles from './quote.module.css';
 /** QA-05: the API adds `owner` to a milestone only for a client that says it reads it. */
 export const READS_OWNER = { [HEADER.clientFeatures]: CLIENT_FEATURE.milestoneOwner };
 
+/** The choice that stands for an owner this reader may not know: never sent, it keeps who is there. */
+const KEEP = 'keep';
+
 /**
  * QA-05: who looks after a milestone. Either person of the job may say so until it is confirmed. The
  * list is read when "Change" is pressed, so somebody who has left since is not offered.
@@ -49,13 +52,15 @@ export function MilestoneOwner({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
 
+  const hidden = owner !== null && owner.ref === null;
+
   const read = async () => {
     setBusy(true);
     const r = await memberFetch(`${base}/milestone-owners`, MilestoneOwnerChoices);
     setBusy(false);
     if (!r.ok) return setSaid({ text: H.ownersFailed, bad: true });
     setChoices(r.data.data);
-    setChosen(r.data.data.find((c) => c.ref === owner?.ref)?.ref ?? '');
+    setChosen(hidden ? KEEP : (r.data.data.find((c) => c.ref === owner?.ref)?.ref ?? ''));
   };
   const close = () => {
     setChoices(null);
@@ -63,8 +68,9 @@ export function MilestoneOwner({
     window.setTimeout(() => change.current?.focus(), 0);
   };
   const save = async () => {
-    setBusy(true);
     setSaid(null);
+    if (chosen === KEEP) return close();
+    setBusy(true);
     const r = await memberFetch(
       `${base}/milestones/${encodeURIComponent(id)}/owner`,
       MilestoneDetail,
@@ -119,6 +125,7 @@ export function MilestoneOwner({
               aria-describedby={`${field}-help`}
               onChange={(e) => setChosen(e.target.value)}
             >
+              {hidden ? <option value={KEEP}>{H.ownerHidden}</option> : null}
               <option value="">{H.ownerNone}</option>
               {choices.map((c) => (
                 <option key={c.ref} value={c.ref}>

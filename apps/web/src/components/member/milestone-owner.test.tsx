@@ -126,6 +126,21 @@ it('says so when the person has left, and when the milestone changed meanwhile',
   expect(onStale).toHaveBeenCalledTimes(1);
 });
 
+it('an owner the reader may not know stays chosen, and saving as it is clears nobody', async () => {
+  await draw({ ref: null, name: null });
+  await press(HUB.ownerChange);
+  const select = host.querySelector('select')!;
+  expect(select.selectedOptions[0]!.textContent).toBe(HUB.ownerHidden);
+  await press(HUB.ownerSave);
+  expect(memberFetch.mock.calls.some(([, , i]) => i?.method === 'PUT')).toBe(false);
+  expect(host.querySelector('select')).toBeNull();
+  // Nobody can still be chosen on purpose.
+  await press(HUB.ownerChange);
+  choose('');
+  await press(HUB.ownerSave);
+  expect(memberFetch.mock.calls.at(-1)![2]!.body).toEqual({ owner: null });
+});
+
 it('is only read once the milestone is confirmed, and never names a person the reader may not know', async () => {
   await draw({ ref: null, name: null }, false);
   expect(host.textContent).toBe(`${HUB.owner}: ${HUB.ownerHidden}`);
