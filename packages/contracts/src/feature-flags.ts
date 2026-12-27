@@ -2105,7 +2105,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     built: true,
     backing: [feature('mvx_look_search')],
     testingDefault: false,
-    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. With fewer than 3 people in the chosen city, people in nearby cities follow them and the answer names those cities. Nothing is sent to anyone and nothing is stored. Seeded off (seed 422); on in staging and production since the phone walk. No legal gate.',
+    note: 'INT-03: POST /professionals/for-look turns a board or a public photo into plain filters (trade, city, styles, budget band) and lists public professionals with counted reasons. City and trade filter; style and budget only order; nobody pays to rank. With fewer than 3 people in the chosen city, people in nearby cities follow them and the answer names those cities. Nothing is sent to any professional. With no match a homeowner may send Tatva staff what they need (POST /discovery/look-requests, FR-8), kept in look_requests until the account is deleted; nothing else is stored. Seeded off (seed 422); on in staging and production since the phone walk. No legal gate.',
   },
   {
     id: 'mvx_project_context',

@@ -128,6 +128,7 @@ describe('Console shell', () => {
     const labels = navFor('support').flatMap((g) => g.items.map((i) => i.label));
     expect(labels).toEqual([
       'Today',
+      'Look requests',
       'Image review',
       'Ideas',
       'Removal requests',

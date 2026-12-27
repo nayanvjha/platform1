@@ -50,6 +50,7 @@ const mockOnMessage = jest.fn();
 jest.mock('@/components/discovery/MessageAction', () => ({
   useMessageAction: () => ({ onMessage: () => mockOnMessage() as void, dialogs: null }),
 }));
+jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: 'signed_in' } }) }));
 let mockContext: 'on' | 'off' = 'off';
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
@@ -117,10 +118,14 @@ it('shows the reasons, refetches without a removed style, and says when nobody f
     expect.objectContaining({ method: 'POST', body: { board_id: mockBoard } }),
   ]);
   expect(screen.getByText(/Portfolio has 1 project tagged TEST Modern/)).toBeTruthy();
+  expect(screen.queryByText('Tell us what you need')).toBeNull();
   fireEvent.press(screen.getByLabelText('Remove filter: TEST Modern'));
   await settle();
   expect(mockRequest.mock.calls[1]![1]!.body).toEqual({ board_id: mockBoard, style_ids: [] });
   expect(screen.getByText('No one fits this look yet')).toBeTruthy();
+  // FR-8: only with nobody to show.
+  fireEvent.press(screen.getByText('Tell us what you need'));
+  expect(screen.getByText('What we will send')).toBeTruthy();
 });
 
 it('AI-12 FR-9: a concept goes along with the request, where sharing with an enquiry is on', async () => {

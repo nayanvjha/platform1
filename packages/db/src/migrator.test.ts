@@ -356,6 +356,8 @@ describe('migrations', () => {
       // One bedroom, kept in a project, and shown to a professional.
       '0460',
       '0461',
+      // INT-03 FR-8: a homeowner asks staff to look for someone.
+      '0462',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

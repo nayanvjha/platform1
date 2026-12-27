@@ -565,6 +565,8 @@ async function seedEverything(): Promise<void> {
             VALUES (${spineProject!.id}, ${thirdPro}, ${other}, 'My brother knows them', ${erased}),
                    (${spineProject!.id}, ${myPro}, ${other}, 'Ask for two quotes', ${other})`;
   // HZ-06 (0331): the person's saved directory search goes; another member's stays.
+  // INT-03 (0462): a request to staff when nobody fitted a look.
+  await sql`INSERT INTO look_requests (user_id, city, note) VALUES (${erased}, 'gurugram', 'A calm bedroom')`;
   await sql`INSERT INTO saved_directory_searches (user_id, name, query)
             VALUES (${erased}, 'My area', '{"pincode":"560034"}'::jsonb),
                    (${other}, 'Theirs', '{}'::jsonb)`;

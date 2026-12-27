@@ -431,6 +431,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM conversation_looks WHERE conversation_id IN
              (SELECT id FROM conversations WHERE homeowner_user_id = ${userId}
                  OR professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId}))`;
+  // INT-03 (0462): what they asked staff to look for, with the note.
+  await tx`DELETE FROM look_requests WHERE user_id = ${userId}`;
   // HZ-09 (0271): the structured facts of the consultation requests the person sent (area, budget,
   // pincode, note). The first message stays with the conversation as any message does (KEEP).
   await tx`DELETE FROM consultation_requests WHERE requested_by_user_id = ${userId}`;

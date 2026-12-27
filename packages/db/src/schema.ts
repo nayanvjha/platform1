@@ -2588,6 +2588,22 @@ export const conversationLooks = pgTable('conversation_looks', {
   createdAt: tstz('created_at').notNull().defaultNow(),
 });
 
+/** 0462 (INT-03 FR-8): what a homeowner asked staff to look for when nobody fitted a look. */
+export const INT_03_REQUEST_TABLES = ['look_requests'] as const;
+
+export const lookRequests = pgTable('look_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  styleIds: uuid('style_ids').array().notNull(),
+  budgetBand: text('budget_band'),
+  city: text('city'),
+  note: text('note'),
+  status: text('status').notNull().default('new'),
+  handledBy: uuid('handled_by'),
+  handledAt: tstz('handled_at'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 /** 0334 (HZ-08): professionals kept by a member who has no project for them yet. */
 export const HZ_08_SAVED_PRO_TABLES = ['saved_professionals'] as const;
 
@@ -2787,6 +2803,7 @@ export const ALL_TABLES = [
   ...PT_08_PROOF_TABLES,
   ...HZ_06_SAVED_SEARCH_TABLES,
   ...INT_03_LOOK_TABLES,
+  ...INT_03_REQUEST_TABLES,
   ...HZ_08_SAVED_PRO_TABLES,
   ...HZ_09_CONSULTATION_TABLES,
   ...HZ_10_PIPELINE_TABLES,

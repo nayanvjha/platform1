@@ -15,6 +15,8 @@ vi.mock('@/app/site/professionals/actions', () => ({
   forgetPincode: (q: string) => forget(q),
 }));
 import { AddToShortlist } from './AddToShortlist';
+import { LookRequest } from './LookRequest';
+import { LookView } from './LookView';
 import { MemberDirectory } from './MemberDirectory';
 import { MemberLook } from './MemberLook';
 import { MemberShortlist } from './MemberShortlist';
@@ -281,6 +283,129 @@ describe('MemberLook', () => {
       portfolio_image_id: PRO,
       city: 'indore',
     });
+  });
+});
+
+describe('Tell us what you need (INT-03 FR-8)', () => {
+  const none = {
+    results: [],
+    total: 0,
+    next_offset: null,
+    cities: [],
+    look_image: null,
+    applied: {
+      trade: { slug: 'interior-designers', name: 'Interior designers' },
+      city: { slug: 'indore', name: 'Indore' },
+      styles: [{ id: HOME, name: 'Warm' }],
+      budget_band: '5_to_15l' as const,
+    },
+    unmatched: [],
+    sorted_by: 'Sorted by: style match.',
+    ranking_version: 1 as const,
+  };
+  const sends = () => mockFetch.mock.calls.filter((c) => c[0] === '/discovery/look-requests');
+  const type = (words: string) =>
+    settle(() => {
+      const area = box.querySelector('textarea')!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        area,
+        words,
+      );
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+  });
+
+  it('shows what is sent, keeps the note when refused, retries with one key, then thanks', async () => {
+    let answers: unknown[] = [refused('BLOCKED_TEXT', 422), refused('X', 500), ok({ id: PRO })];
+    answer({
+      '/professionals/for-look': () => ok(none),
+      '/discovery/look-requests': () => {
+        const [next, ...rest] = answers;
+        answers = rest;
+        return next;
+      },
+    });
+    await show(
+      <MemberLook
+        query={{ portfolio_image_id: PRO }}
+        source="idea"
+        shortlistOn={false}
+        consultationOn={false}
+      />,
+    );
+    await click('Tell us what you need');
+    expect(box.querySelector('dialog')!.open).toBe(true);
+    for (const words of [
+      'No professional is contacted',
+      'Looks: Warm',
+      'Budget: 5 to 15 lakh rupees',
+      'City: Indore',
+    ])
+      expect(box.textContent).toContain(words);
+    await type('Call 98100 12345');
+    await click('Send');
+    expect(box.textContent).toContain('Remove phone numbers, emails and links from your note.');
+    await type('A calm bedroom');
+    await click('Send');
+    expect(box.textContent).toContain('We could not send this. Try again.');
+    expect(box.querySelector('textarea')!.value).toBe('A calm bedroom');
+    await click('Send');
+    const keys = sends().map(
+      (c) => (c[2] as unknown as { headers: Record<string, string> }).headers['idempotency-key'],
+    );
+    expect(keys).toHaveLength(3);
+    // The same words are the same request; changed words are a new one.
+    expect(keys[1]).toBe(keys[2]);
+    expect(keys[0]).not.toBe(keys[1]);
+    expect(sends().at(-1)![2]!.body).toEqual({
+      style_ids: [HOME],
+      budget_band: '5_to_15l',
+      city: 'indore',
+      note: 'A calm bedroom',
+    });
+    expect(box.querySelector('[role="status"]')!.textContent).toBe(
+      'Sent. Tatva staff will look for someone who fits. This is not a booking.',
+    );
+    expect(button('Tell us what you need')).toBeUndefined();
+  });
+
+  it('sends nothing offline, or when there is nothing to say', async () => {
+    answer({});
+    const applied = { ...none.applied, city: null, styles: [], budget_band: null };
+    await show(<LookRequest applied={applied} />);
+    await click('Tell us what you need');
+    await click('Send');
+    expect(box.textContent).toContain('Write a short note first');
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await settle(() => window.dispatchEvent(new Event('offline')));
+    expect(box.textContent).toContain('You are offline. Connect to send this.');
+    await type('A calm bedroom');
+    await click('Send');
+    expect(sends()).toHaveLength(0);
+    online.mockRestore();
+  });
+
+  it('is offered only when nobody fits', async () => {
+    const view = (results: object[]) => (
+      <LookView
+        data={{ ...none, total: results.length }}
+        results={results as never}
+        cityPicker={null}
+        more={null}
+        need={<p>NEED</p>}
+      />
+    );
+    await show(view([{ card, reasons: ['Works in Indore'], photos: [] }]));
+    expect(box.textContent).not.toContain('NEED');
+    await settle(() => root!.render(view([])));
+    expect(box.textContent).toContain('NEED');
   });
 });
 

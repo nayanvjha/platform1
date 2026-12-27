@@ -168,6 +168,11 @@ test('a homeowner walks the website signed in', async ({ page }) => {
     await page.getByRole('button', { name: 'Colours' }).click();
     await expect.soft(page.getByRole('button', { name: 'Share palette' })).toBeVisible();
     await shot(page, '14-palette');
+    await page.getByRole('button', { name: 'Share palette' }).click();
+    await expect
+      .soft(page.getByRole('link', { name: 'Download palette (PNG)' }))
+      .toBeVisible({ timeout: 45_000 });
+    await shot(page, '14b-palette-ready');
     await page.keyboard.press('Escape');
     await page.getByTestId('canvas-notes').click();
     await expect.soft(page.getByTestId('moodboard-notes')).toContainText('Keep the window seat');
@@ -443,6 +448,68 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
       await see(path, name);
     await see(`/boards/${boardId}`, '77-board');
     await expect(page.getByText('My home').first()).toBeVisible();
+  });
+
+  await part("Ideas in the member's own order (PT-02 FR-1)", async () => {
+    const first = () => page.locator('main a[href*="/ideas/"]').first().getAttribute('href');
+    await see('/ideas', '78b-ideas-before-picks');
+    const last = ideas.find((i) => i.id !== ideas[0]!.id)!;
+    await query(`UPDATE portfolio_images SET room_type = 'kitchen' WHERE id = $1`, [last.id]);
+    await query(
+      `INSERT INTO user_interests (user_id, axis, key, source)
+       SELECT owner_user_id, 'room', 'kitchen', 'chosen' FROM boards WHERE id = $1`,
+      [boardId],
+    );
+    await see('/ideas', '78c-ideas-own-order');
+    expect(await first()).toContain(last.id);
+  });
+
+  await part('How soon a professional replies (HZ-06 FR-5, HZ-07 FR-2)', async () => {
+    await query(
+      `UPDATE professionals SET first_reply_sample_size = 12, first_reply_median_s = 10800
+        WHERE verification_status = 'verified'`,
+    );
+    await see('/professionals', '89-directory-reply-time');
+    await expect(page.getByText('Usually replies in 3 hours').first()).toBeVisible();
+    await page
+      .getByRole('link', { name: /Ravi Builder/ })
+      .first()
+      .click();
+    await page.waitForURL(/professionals\/[a-z0-9-]+/);
+    await expect(page.getByText('Usually replies in 3 hours').first()).toBeVisible();
+    await shot(page, '89b-profile-reply-time');
+  });
+
+  await part('Nobody fits the look: tell Tatva what you need (INT-03 FR-8)', async () => {
+    await see(
+      `/professionals/look?portfolio_image_id=${ideas[0]!.id}&trade=plumbers`,
+      '90-look-none',
+    );
+    await page.getByRole('button', { name: 'Tell us what you need' }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByLabel(/Add a note/).fill('A calm bathroom, starting in March');
+    await shot(page, '91-look-request');
+    await sheet.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText('Tatva staff will look for someone')).toBeVisible();
+    await shot(page, '92-look-request-sent');
+    const kept = await query<{ note: string; status: string }>(
+      `SELECT note, status FROM look_requests`,
+    );
+    expect(kept).toEqual([{ note: 'A calm bathroom, starting in March', status: 'new' }]);
+  });
+
+  await part('Search in each scope (PT-06)', async () => {
+    await see('/search?q=warm+family', '84-search-all');
+    await expect(page.locator('[data-group=ideas]')).toContainText('Warm family home');
+    await see('/search?q=carpenter+in+Gurugram&scope=professionals', '85-search-professionals');
+    await expect(page.locator('[data-group=professionals]')).toContainText('Ravi Builder');
+    await see('/search?q=zzqx&scope=professionals', '86-search-none');
+    await expect(page.getByTestId('search-empty')).toBeVisible();
+    await see('/search?scope=boards', '87-search-boards');
+    await page.getByRole('searchbox').first().fill('window seat');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('link', { name: /My first board/ }).first()).toBeVisible();
+    await shot(page, '88-search-board-found');
   });
 
   await part('A job sits inside its project', async () => {
