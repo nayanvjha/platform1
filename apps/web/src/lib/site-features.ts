@@ -60,6 +60,8 @@ export interface SiteFeatures {
   consultationPrefill?: true;
   /** INT-01: member tools name the project they save into (`mvx_project_context`, in the member shell). Present only while on. */
   projectContext?: true;
+  /** MB-01: "Moodboards" with its start sheet (`mvx_moodboard_entry` and `canvas_web`, in the member shell). Present only while on. */
+  moodboards?: true;
   /** PT-04 FR-8: "Save to a board" on the web idea page (`mvx_save_v2`, with web sign-in). Present only while on. */
   saveV2?: true;
   /** PT-04: the web save files into the room's section (`smc_board_sections` too). */
@@ -167,6 +169,11 @@ export function siteFeaturesFrom(
               }
             : {}),
         }
+      : {}),
+    ...(memberShell &&
+    flags?.flags.mvx_moodboard_entry?.state === 'on' &&
+    flags.flags.canvas_web?.state === 'on'
+      ? { moodboards: true as const }
       : {}),
     ...(memberShell && flags?.flags.mvx_project_context?.state === 'on'
       ? { projectContext: true as const }
