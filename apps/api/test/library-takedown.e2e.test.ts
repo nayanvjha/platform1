@@ -489,6 +489,28 @@ describe('takedown through removal requests (D-TC-53)', () => {
     expect(fps).toHaveLength(0);
   });
 
+  it('a photo held on a valid rights notice is published again when the case is rejected (PT-10 FR-6)', async () => {
+    await h.db.sql`
+      INSERT INTO settings (key, value)
+      VALUES ('features.flags', '{"overrides":{"mvx_rights_notice":true}}'::jsonb)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    await h.valkey.flushdb();
+    const a = await publishedAsset(editorialLicence, 'Held corner');
+    const req = await openRemoval(a.fileId);
+    await send('ops', 'post', `${ADMIN}/removal-requests/${req.id}/hold`).expect(200);
+    expect(await designStatus(a.designId)).toBe('hidden');
+    await resolve(req.id, {
+      resolution: 'rejected_with_reason',
+      note: 'The sender holds no rights in this photo.',
+    }).expect(200);
+    expect((await assetOf(a.id)).status).toBe('published');
+    expect(await designStatus(a.designId)).toBe('published');
+    // A library photo has no member who published it, so nobody is told.
+    const told = await h.db.sql`
+      SELECT 1 FROM notifications WHERE dedupe_key LIKE ${`rights-hold:${req.id}:%`}`;
+    expect(told).toHaveLength(0);
+  });
+
   it('a rejection leaves it waiting when a publish rule no longer holds', async () => {
     const shortLicence = await licence(editorial.id, { starts_at: later(-30) });
     const a = await publishedAsset(shortLicence, 'Lapsed licence corner');

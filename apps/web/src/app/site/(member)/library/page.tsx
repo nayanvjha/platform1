@@ -20,6 +20,7 @@ export default async function MemberSaved() {
       files={f.projectSpine}
       professionals={professionals}
       toProject={f.journey && f.projectSpine}
+      ideasOn={f.ideas && f.saveV2 === true}
     />
   );
 }

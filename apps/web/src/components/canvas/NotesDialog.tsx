@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { enquireHref } from '@/lib/enquiry-look';
 import { memberFetch } from '@/lib/member-api';
 import { readNotesSummary } from './canvas-client';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 
 /**
@@ -39,14 +40,7 @@ export function NotesDialog({
     }
   };
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="mb-notes-title"
-      className={styles.dialog}
-      data-testid="moodboard-notes-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="mb-notes-title" testId="moodboard-notes-dialog" onClose={onClose}>
       <h2 id="mb-notes-title">Notes for the professional</h2>
       {data === null ? <p className={styles.muted}>Loading notes.</p> : null}
       {data === 'error' ? (
@@ -89,7 +83,7 @@ export function NotesDialog({
           Close
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }
 

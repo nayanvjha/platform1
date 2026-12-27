@@ -1,3 +1,4 @@
+import { EvalTabs } from '@/components/admin/ai/eval/EvalTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { DataTable } from '@/components/ui/DataTable';
 import { EVAL_COPY, evalColumns } from './columns';
@@ -7,6 +8,7 @@ export default function AiEvalLoading() {
   return (
     <>
       <PageHeader eyebrow="Waiting on us" title={EVAL_COPY.title} />
+      <EvalTabs current="runs" />
       <DataTable
         caption="Eval runs, loading"
         columns={evalColumns()}

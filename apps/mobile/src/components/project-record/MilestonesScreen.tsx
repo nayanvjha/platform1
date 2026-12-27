@@ -27,6 +27,7 @@ import { FIXED_LINE } from './copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JOB } from './job-copy';
+import { ownerText } from './MilestoneOwnerSection';
 import { MilestonePill } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
 import { jobHref } from '@/lib/project-routes';
@@ -222,6 +223,7 @@ export function MilestonesScreen({ id }: { id: string }) {
                 m={m}
                 last={i === list.length - 1}
                 status={statusText(m, p.my_side, first)}
+                owner={m.owner ? MILESTONE.ownerLine(ownerText(m.owner, p.my_side)) : null}
                 act={home && !readOnly && m.status === 'submitted'}
                 lead={i === list.findIndex((x) => x.status === 'submitted')}
                 offline={offline}
@@ -257,6 +259,7 @@ export function MilestonesScreen({ id }: { id: string }) {
 function MilestoneRow({
   m,
   status,
+  owner,
   last,
   act,
   lead,
@@ -265,6 +268,8 @@ function MilestoneRow({
 }: {
   m: Milestone;
   status: string;
+  /** QA-05: who looks after it, or null for nobody. */
+  owner: string | null;
   last: boolean;
   act: boolean;
   /** Only the first milestone that waits has the filled Confirm. */
@@ -287,6 +292,7 @@ function MilestoneRow({
       : MILESTONE.planned(m.due_date),
     moved ? JOB.movedFrom(m.planned_date, m.due_date, m.last_move_reason) : null,
     moved ? JOB.movedTimes(Math.max(m.slip.moves, 1), m.slip.days) : null,
+    owner,
     status,
   ].filter((t): t is string => !!t);
   return (
@@ -326,6 +332,11 @@ function MilestoneRow({
           ) : (
             <Text variant="body">{MILESTONE.planned(m.due_date)}</Text>
           )}
+          {owner ? (
+            <Text variant="caption" tone="secondary" testID={`milestone-owner-${m.seq}`}>
+              {owner}
+            </Text>
+          ) : null}
           {moved ? (
             <View style={styles.moved} testID={`milestone-moved-${m.seq}`}>
               <Icon name="schedule" size={size.iconSm} color={color.textSecondary} />

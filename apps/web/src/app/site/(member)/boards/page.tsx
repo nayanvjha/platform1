@@ -9,5 +9,7 @@ export const metadata: Metadata = { title: { absolute: 'Boards | Tatva' } };
 export default async function MemberBoards() {
   const f = await siteFeatures();
   if (!f.boardCollab) notFound();
-  return <BoardsHome toProject={f.journey && f.projectSpine} />;
+  return (
+    <BoardsHome toProject={f.journey && f.projectSpine} ideasOn={f.ideas && f.saveV2 === true} />
+  );
 }

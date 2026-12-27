@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { designerMoodboardPath } from '@/components/ai-workspace/paths';
 import { webEvent } from '@/lib/web-events';
 import { createShare, listShares, revokeShare } from './canvas-client';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
@@ -72,14 +73,7 @@ export function ShareDialog({
   }, [docId, tick]);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="share-title"
-      className={styles.dialog}
-      data-testid="share-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="share-title" testId="share-dialog" onClose={onClose}>
       <h2 id="share-title">{share ? 'Share moodboard' : 'Share this moodboard'}</h2>
       {projectId ? (
         <p>
@@ -219,6 +213,6 @@ export function ShareDialog({
           Done
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }

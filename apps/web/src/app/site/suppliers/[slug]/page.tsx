@@ -12,7 +12,7 @@ import { publicRead } from '@/lib/public-api';
 import { productsOn } from '@/lib/web-products';
 
 export const metadata: Metadata = {
-  title: 'Supplier | Tatva',
+  title: { absolute: 'Supplier | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

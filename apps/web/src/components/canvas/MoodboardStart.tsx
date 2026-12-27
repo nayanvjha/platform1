@@ -27,6 +27,8 @@ export const START = {
   templateLine: 'Start from a laid-out page for your room and look.',
   board: 'From a board',
   boardLine: 'Lay out the ideas you saved on a board.',
+  withAi: 'With Tatva AI',
+  withAiLine: 'Tell Tatva AI the room and pick some saves. It suggests, you choose.',
   helper: 'You can change everything later.',
   making: 'Making your moodboard',
   preparing: 'Preparing your moodboard',
@@ -71,7 +73,7 @@ export function LeftBehind({ skipped, onOpen }: { skipped: Skipped; onOpen: () =
 
 /**
  * MB-01 SCR-20 on the web: where the moodboard will be saved, then Blank, From a template (only when
- * templates are on) and From a board. A member with no home project names one here first (W0.03). The
+ * templates are on), From a board and With Tatva AI (MB-08, only while it is on). A member with no home project names one here first (W0.03). The
  * browser's own dialog keeps the focus inside, closes on Escape and gives the focus back.
  */
 export function MoodboardStart({
@@ -80,6 +82,7 @@ export function MoodboardStart({
   setChosen,
   boards,
   templates,
+  assist = false,
   onClose,
 }: {
   projects: SpineProject[] | null;
@@ -87,6 +90,8 @@ export function MoodboardStart({
   setChosen: (id: string) => void;
   boards: readonly MoodboardBoardStub[];
   templates: boolean;
+  /** MB-08: `mvx_moodboard_assist` is on. */
+  assist?: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -104,13 +109,14 @@ export function MoodboardStart({
   const target = chosen ?? home;
   const go = (id: string) => router.push(`/canvas/${id}`);
 
-  const blank = async () => {
+  /** `ai`: the same new page, opened on the Tatva AI brief. Nothing is asked of Tatva AI yet. */
+  const blank = async (ai = false) => {
     if (!target || busy) return;
-    setBusy('blank');
+    setBusy(ai ? 'assist' : 'blank');
     setProblem(null);
     const r = await createDocument('Untitled moodboard', target);
     setBusy(null);
-    if (r.ok) go(r.data.id);
+    if (r.ok) router.push(`/canvas/${r.data.id}${ai ? '?do=assist' : ''}`);
     else setProblem(START.failed);
   };
   const fromBoard = async (id: string) => {
@@ -248,6 +254,15 @@ export function MoodboardStart({
           )}
           {/* A board's moodboard needs no project: it goes where its board is. */}
           {row('dashboard', START.board, START.boardLine, () => setStep('board'), busy !== null)}
+          {assist && target
+            ? row(
+                'ai',
+                busy === 'assist' ? START.making : START.withAi,
+                START.withAiLine,
+                () => void blank(true),
+                busy !== null,
+              )
+            : null}
           <p className={styles.line}>{START.helper}</p>
           <details>
             <summary>{START.kindsTitle}</summary>

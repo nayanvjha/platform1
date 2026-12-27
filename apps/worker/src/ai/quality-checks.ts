@@ -1,14 +1,18 @@
 import {
   ADAPTER_FEATURES,
   METRIC_WORK_WIDTH,
+  compareOpenings,
   factFailures,
   methodVersions,
+  openingsFromReading,
   qualityMetrics,
   type GreyRaster,
+  type StoredOpenings,
 } from '@tatva/ai';
 import {
   AiChecksSetting,
   OutsideMaskChecks,
+  RoomReadingV3,
   type OutputQualityChecks,
   type QualityMetrics,
 } from '@tatva/contracts';
@@ -28,6 +32,9 @@ import { jsonValue, readSetting } from './settings';
  *
  * Segmentation IoU (`seg_v1`) is never called here today: the only segmenter (`fal`) trains on
  * inputs, so member photos never go to it (D-ARD-09); the result records why it was skipped.
+ *
+ * AI-11 (FR-3): the window and door check compares the room readings already stored for the two
+ * pictures. It starts no reading, so a new picture that nobody read stays `not_checked`.
  */
 
 export const QUALITY_CAPABILITIES = new Set(['room_redesign', 'room_edit']);
@@ -79,6 +86,29 @@ interface Row {
   base_key: string | null;
   base_width: number | null;
   base_height: number | null;
+  ref_file_id: string | null;
+  out_file_id: string | null;
+  user_id: string | null;
+}
+
+/**
+ * The windows and doors stored for one picture: the newest finished room reading of that picture
+ * alone, by its owner. A reading of several photos is left out, since it lists the whole room's.
+ */
+async function storedOpenings(
+  sql: Sql,
+  userId: string | null,
+  fileId: string | null,
+): Promise<StoredOpenings | null> {
+  if (!userId || !fileId) return null;
+  const [found] = await sql<{ analysis: unknown }[]>`
+    SELECT f.analysis FROM room_findings f JOIN ai_runs r ON r.id = f.run_id
+     WHERE r.user_id = ${userId} AND r.capability = 'room_analysis' AND r.status = 'done'
+       AND r.deleted_at IS NULL AND r.input_file_ids = ARRAY[${fileId}::uuid]
+       AND f.analysis IS NOT NULL
+     ORDER BY r.created_at DESC LIMIT 1`;
+  const reading = RoomReadingV3.safeParse(jsonValue(found?.analysis ?? null));
+  return reading.success ? openingsFromReading(reading.data) : null;
 }
 
 async function raster(bytes: Buffer, width: number, height: number): Promise<GreyRaster> {
@@ -114,7 +144,10 @@ export async function runQualityCheck(
            coalesce(mf.width, of.width) AS out_width, coalesce(mf.height, of.height) AS out_height,
            coalesce(imf.storage_key, inf.variants->>'display', inf.storage_key) AS in_key,
            coalesce(imf.width, inf.width) AS in_width, coalesce(imf.height, inf.height) AS in_height,
-           bm.storage_key AS base_key, bm.width AS base_width, bm.height AS base_height
+           bm.storage_key AS base_key, bm.width AS base_width, bm.height AS base_height,
+           CASE WHEN r.capability::text = 'room_edit' AND bm.storage_key IS NOT NULL
+                THEN bv.file_id ELSE r.input_file_ids[1] END AS ref_file_id,
+           o.file_id AS out_file_id, r.user_id
       FROM ai_run_outputs o
       JOIN ai_runs r ON r.id = o.run_id
       LEFT JOIN files mf ON mf.id = o.master_file_id AND mf.deleted_at IS NULL
@@ -182,6 +215,10 @@ export async function runQualityCheck(
           }
         : null,
     });
+    const [before, after] = await Promise.all([
+      storedOpenings(sql, row.user_id, row.ref_file_id),
+      storedOpenings(sql, row.user_id, row.out_file_id),
+    ]);
     const quality: OutputQualityChecks = {
       metrics,
       method_versions: methodVersions(metrics),
@@ -189,6 +226,7 @@ export async function runQualityCheck(
       compared_with: isEdit && row.base_key ? 'base_master' : 'input',
       failures: factFailures(metrics),
       segmentation: segmentationState(deps.adapters ?? []),
+      openings: compareOpenings(before, after),
     };
     // One update; a member payload drops `quality` before parsing (withoutQuality).
     await sql`

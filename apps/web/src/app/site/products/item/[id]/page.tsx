@@ -27,7 +27,7 @@ import { PROVENANCE_LABEL } from '@/lib/catalogue-model';
 import { productsOn, readItem } from '@/lib/web-products';
 
 export const metadata: Metadata = {
-  title: 'Product | Tatva',
+  title: { absolute: 'Product | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

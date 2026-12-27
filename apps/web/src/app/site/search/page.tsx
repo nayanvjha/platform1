@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
-import { BOARDS_FIELD, BoardsSearch } from '@/components/site/BoardsSearch';
+import { BoardsSearch } from '@/components/site/BoardsSearch';
 import { DescribeSearch } from '@/components/site/DescribeSearch';
 import { ScopeLinks } from '@/components/site/ScopeLinks';
 import { SearchCards } from '@/components/site/SearchCards';
@@ -9,7 +9,7 @@ import scopeStyles from '@/components/site/search-scope.module.css';
 import { SiteSearchBox } from '@/components/site/SiteSearchBox';
 import { SiteSection } from '@/components/site/SiteSection';
 import styles from '@/components/site/site.module.css';
-import { SEARCH_COPY as C } from '@/content/site/search';
+import { BOARDS_FIELD, SEARCH_COPY as C } from '@/content/site/search';
 import { scopeFrom, searchHref, type SiteScope } from '@/lib/search-scope';
 import { signedIn } from '@/lib/signed-in';
 import { requireEditorial } from '@/lib/site-editorial';
@@ -157,7 +157,10 @@ export default async function SearchPage({
                         <Link href={h.href} className={styles.textLink} prefetch={false}>
                           {h.title}
                         </Link>{' '}
-                        <span className={styles.muted}>{h.meta}</span>
+                        <span className={styles.muted}>
+                          {h.meta}
+                          {h.sample ? ` · ${C.sample}` : ''}
+                        </span>
                       </li>
                     ))}
                   </ul>

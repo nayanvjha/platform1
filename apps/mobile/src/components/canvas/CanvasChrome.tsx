@@ -7,6 +7,7 @@ import { useSteady } from '@/lib/use-steady';
 import { color, radius, space, typography } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
+import { SuggestHere } from './board/SuggestHere';
 import { CanvasSheet } from './CanvasSheet';
 import { POLISH_WORDS } from './phone-polish-copy';
 
@@ -156,7 +157,16 @@ const MiniFace = memo(function MiniShown({
 });
 
 /** An empty canvas offers its first step. The space around the buttons stays the canvas's. */
-export function FirstSteps({ onPhoto, onText }: { onPhoto?: () => void; onText: () => void }) {
+export function FirstSteps({
+  onPhoto,
+  onText,
+  onSuggest,
+}: {
+  onPhoto?: () => void;
+  onText: () => void;
+  /** MB-08: undefined while Tatva AI suggestions are off. */
+  onSuggest?: () => void;
+}) {
   return (
     <View style={styles.first} pointerEvents="box-none" testID="canvas-first">
       <Text variant="title3" accessibilityRole="header">
@@ -181,6 +191,7 @@ export function FirstSteps({ onPhoto, onText }: { onPhoto?: () => void; onText: 
           onPress={onText}
         />
       </View>
+      {onSuggest ? <SuggestHere onPress={onSuggest} /> : null}
     </View>
   );
 }

@@ -279,9 +279,9 @@ export function BoardPage({
               boardId={boardId}
               isOwner={isOwner}
               ideasOn={ideasOn}
-              onDone={(m) => {
+              onDone={(m, read) => {
                 setSaid(m);
-                reload();
+                if (read) reload();
               }}
             />
           ) : canComment ? null : (
@@ -496,7 +496,8 @@ function AddToBoard({
   boardId: string;
   isOwner: boolean;
   ideasOn: boolean;
-  onDone: (said: string) => void;
+  /** `read`: the board changed, so it is read again. */
+  onDone: (said: string, read: boolean) => void;
 }) {
   const [text, setText] = useState('');
   const [hex, setHex] = useState<string>(tokens.color.brand);
@@ -518,6 +519,8 @@ function AddToBoard({
           : r.code === 'BOARD_ITEM_LIMIT_REACHED' || r.code === 'BOARD_NOTE_LIMIT_REACHED'
             ? 'This board is full. Remove some items first.'
             : failed,
+      // A failed add leaves the page alone: reading again offline would take away what was typed.
+      r.ok || r.status === 403 || r.status === 404,
     );
     return r.ok;
   }

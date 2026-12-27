@@ -42,6 +42,7 @@ import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
 import { AssistDialog } from './AssistDialog';
 import { colourRowOps, PaletteDialog, RecolourBar, recoloured } from './PaletteDialog';
+import { ModalBox } from './ModalBox';
 import { MoodboardListDialog } from './MoodboardListDialog';
 import { NoteOnItemDialog } from './NoteOnItemDialog';
 import { NotesDialog } from './NotesDialog';
@@ -266,12 +267,15 @@ export function CanvasEditor({
   id,
   interior = false,
   openBrief = false,
+  openAssist = false,
   features = {},
 }: {
   id: string;
   interior?: boolean;
   /** SMC-26: a link asked for the board brief. Opening it this way changes nothing. */
   openBrief?: boolean;
+  /** MB-08: started "With Tatva AI", so its brief is open first. */
+  openAssist?: boolean;
   features?: CanvasFeatures;
 }) {
   const router = useRouter();
@@ -327,7 +331,7 @@ export function CanvasEditor({
   const [productAt, setProductAt] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
     'export' | 'share' | 'list' | 'notes' | 'palette' | 'assist' | null
-  >(null);
+  >(openAssist && features.assist ? 'assist' : null);
   /** MB-05: a recolour being looked at; drawn over the document, never saved until Apply. */
   const [tint, setTint] = useState<{ name: string; colours: scene.PaletteColour[] } | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
@@ -2733,7 +2737,7 @@ export function CanvasEditor({
           }}
         />
       ) : null}
-      {dialog === 'assist' && doc ? (
+      {dialog === 'assist' && doc && canEdit ? (
         <AssistDialog
           docId={id}
           version={doc.version}
@@ -2816,13 +2820,7 @@ export function CanvasEditor({
         />
       ) : null}
       {offer ? (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="restore-title"
-          className={styles.dialog}
-          data-testid="canvas-restore"
-        >
+        <ModalBox role="alertdialog" labelledBy="restore-title" testId="canvas-restore">
           <h2 id="restore-title">Changes on this device were not saved</h2>
           <p>
             {offer.ops.length} change{offer.ops.length === 1 ? '' : 's'} from{' '}
@@ -2861,15 +2859,10 @@ export function CanvasEditor({
               Restore unsaved changes
             </button>
           </div>
-        </div>
+        </ModalBox>
       ) : null}
       {doc?.status === 'conflict' && doc.conflict ? (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="conflict-title"
-          className={styles.dialog}
-        >
+        <ModalBox role="alertdialog" labelledBy="conflict-title">
           <h2 id="conflict-title">Someone else changed this at the same time</h2>
           <p>
             {doc.conflict.fields.length} change{doc.conflict.fields.length === 1 ? '' : 's'}{' '}
@@ -2883,7 +2876,7 @@ export function CanvasEditor({
               Keep mine
             </button>
           </div>
-        </div>
+        </ModalBox>
       ) : null}
       {doc?.status === 'offline' ? (
         <div role="status" className={styles.banner}>
@@ -2898,13 +2891,7 @@ export function CanvasEditor({
         </div>
       ) : null}
       {sheet ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sheet-title"
-          className={styles.dialog}
-          onKeyDown={(e) => e.key === 'Escape' && setSheet(false)}
-        >
+        <ModalBox labelledBy="sheet-title" onClose={() => setSheet(false)}>
           <h2 id="sheet-title">Keyboard shortcuts</h2>
           <table className={styles.sheet}>
             <thead>
@@ -2932,7 +2919,7 @@ export function CanvasEditor({
           >
             Close
           </button>
-        </div>
+        </ModalBox>
       ) : null}
     </div>
   );

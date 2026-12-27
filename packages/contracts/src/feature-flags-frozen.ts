@@ -1,13 +1,14 @@
 /**
- * The switches `GET /app/features` names to a client that did not say it can read unknown ones
- * (`open_flags` in `x-tatva-client-features`). Website and phone builds before release B (17 Dec
- * 2026) read that answer with a closed list: one name they do not know makes them refuse the whole
- * list, and every feature then counts as off.
+ * The switches installed app 0.4.0 knows: TestFlight build 15 and the Android APK of 14 Dec 2026, both
+ * made from commit d0418726, and build 14 (d92409a1), whose list is the same. It is what a new install
+ * runs until its first update arrives. It reads `GET /app/features` with a closed list, so one name
+ * outside this one makes it refuse the whole answer and keep only the four `GET /app/flags` areas. It
+ * sends no `x-tatva-client-features` header, which is how the server knows it.
  *
- * FROZEN: never add a name here. A new switch is left out for those builds, which cannot use it
- * anyway, and a missing name already counts as off. `app-features.test.ts` keeps the count.
+ * FROZEN: copied from `FeatureFlagId` at that commit. Never add a name; `app-features.test.ts` keeps
+ * the count and the hash.
  */
-export const FLAGS_OLD_BUILDS_READ: ReadonlySet<string> = new Set([
+export const FLAGS_BUILD_0_4_0_READS: ReadonlySet<string> = new Set([
   'room_upload',
   'photo_analysis',
   'ai_redesign',
@@ -110,6 +111,19 @@ export const FLAGS_OLD_BUILDS_READ: ReadonlySet<string> = new Set([
   'phone_3d',
   'plan_app_review',
   'plan_site_visit',
+]);
+
+/**
+ * The switches `GET /app/features` names to a client that sends `x-tatva-client-features` without
+ * `open_flags`: the updates and websites from 17 Dec 2026 until release B, later the same day. They
+ * read that answer with a closed list too: one name they do not know makes them refuse the whole
+ * list, and every feature then counts as off.
+ *
+ * FROZEN: never add a name here. A new switch is left out for those builds, which cannot use it
+ * anyway, and a missing name already counts as off. `app-features.test.ts` keeps the count.
+ */
+export const FLAGS_OLD_BUILDS_READ: ReadonlySet<string> = new Set([
+  ...FLAGS_BUILD_0_4_0_READS,
   'smc_canvas_edit',
   'smc_board_sections',
   'smc_board_discovery',

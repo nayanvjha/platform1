@@ -4,6 +4,7 @@ import {
   type CanvasImport,
   type CanvasImportCandidate,
   type CanvasImportTab,
+  type RoomType,
 } from '@tatva/contracts';
 import { cropToAspect, scene } from '@tatva/core';
 import { api } from '../api';
@@ -25,9 +26,10 @@ const GAP = 16;
 const COLUMNS = 3;
 
 export const importsApi = {
-  candidates: (docId: string, tab: CanvasImportTab, words = '') =>
+  /** `room` (MB-08): on the saved tab, that room's saves in this project first, newest first. */
+  candidates: (docId: string, tab: CanvasImportTab, words = '', room?: RoomType) =>
     api.request(
-      `/canvas/documents/${enc(docId)}/import-candidates?tab=${enc(tab)}${words ? `&q=${enc(words)}` : ''}`,
+      `/canvas/documents/${enc(docId)}/import-candidates?tab=${enc(tab)}${words ? `&q=${enc(words)}` : ''}${room ? `&room=${enc(room)}` : ''}`,
       {
         schema: CanvasImportList,
         screenId: S,

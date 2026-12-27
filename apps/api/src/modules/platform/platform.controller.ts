@@ -1,6 +1,8 @@
 import { Controller, Get, Header, HttpStatus, Inject, Res } from '@nestjs/common';
 import {
   CLIENT_FEATURE,
+  FLAGS_BUILD_0_4_0_READS,
+  FLAGS_OLD_BUILDS_READ,
   HEADER,
   type AppFeatures,
   type AppFlags,
@@ -16,7 +18,7 @@ import type { Response } from 'express';
 import type { Redis } from 'ioredis';
 import { MaintenanceExempt, Public } from '../../common/access/access.decorator';
 import { RateLimit, SkipRateLimit } from '../../common/rate-limit/rate-limit.decorator';
-import { clientHasFeature } from '../../common/request-context';
+import { clientHasFeature, clientNamesFeatures } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB, VALKEY } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
@@ -140,14 +142,17 @@ export class PlatformController {
    * EC-003: every feature of the central registry, the one route new app builds read flags from.
    * `on`, `off` or `not_set_up` (on, but an AI key or a data source is missing, D-EC-02), plus what
    * is missing. `/app/flags` stays for installed builds, which parse it strictly. Cacheable 30 s, per
-   * what the caller can read (`open_flags`).
+   * what the caller can read: every name (`open_flags`), or the names its build knows.
    */
   @Get('app/features')
   @Public()
   @Header('Cache-Control', 'public, max-age=30')
   @Header('Vary', HEADER.clientFeatures)
   appFeatures(): Promise<AppFeatures> {
-    return this.features.forApp(clientHasFeature(CLIENT_FEATURE.openFlags));
+    return this.features.forApp(
+      clientHasFeature(CLIENT_FEATURE.openFlags),
+      clientNamesFeatures() ? FLAGS_OLD_BUILDS_READ : FLAGS_BUILD_0_4_0_READS,
+    );
   }
 
   /**

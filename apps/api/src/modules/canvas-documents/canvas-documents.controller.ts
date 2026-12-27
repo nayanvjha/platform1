@@ -18,6 +18,7 @@ import {
   CanvasDocumentPatch,
   CanvasImport,
   CanvasFileVariant,
+  CanvasImportRoom,
   CanvasImportSearch,
   CanvasImportTab,
   CanvasOpBatch,
@@ -37,6 +38,7 @@ import {
   type CanvasDocumentList,
   type CanvasOpResult,
   type CanvasPasteResult,
+  type RoomType,
 } from '@tatva/contracts';
 import type { Response } from 'express';
 import { Access, WebSession } from '../../common/access/access.decorator';
@@ -251,8 +253,9 @@ export class CanvasDocumentsController {
     @Param('id', uuid) id: string,
     @Query('tab', new ZodPipe(CanvasImportTab)) tab: CanvasImportTab,
     @Query('q', new ZodPipe(CanvasImportSearch)) q: string | undefined,
+    @Query('room', new ZodPipe(CanvasImportRoom)) room: RoomType | undefined,
   ): Promise<CanvasImportList> {
-    return this.docs.importCandidates(actor, id, tab, q);
+    return this.docs.importCandidates(actor, id, tab, q, room);
   }
 
   /** MB-03: the small picture of one candidate, under the rights an import of it would need. */

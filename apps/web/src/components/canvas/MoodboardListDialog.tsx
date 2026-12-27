@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { itemPath } from '../products/paths';
 import { readMoodboardProducts } from './canvas-client';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 import { PRODUCT_SHEET as W } from './product-sheet-copy';
 
@@ -59,14 +60,7 @@ export function MoodboardListDialog({
     void readMoodboardProducts(docId).then((r) => setList(r.ok ? r.data : 'error'));
   }, [docId]);
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="mb-list-title"
-      className={styles.dialog}
-      data-testid="moodboard-list-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="mb-list-title" testId="moodboard-list-dialog" onClose={onClose}>
       <section aria-labelledby="mb-list-title">
         <h2 id="mb-list-title">What is on this moodboard</h2>
         {list === null ? <p className={styles.muted}>Loading products.</p> : null}
@@ -122,6 +116,6 @@ export function MoodboardListDialog({
           Close
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }

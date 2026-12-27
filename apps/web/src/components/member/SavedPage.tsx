@@ -33,6 +33,7 @@ export function SavedPage({
   files,
   professionals = false,
   toProject = false,
+  ideasOn = false,
 }: {
   boards: boolean;
   /** Whether the public Ideas and Products pages are on. Saved ideas show either way, as on the phone. */
@@ -41,6 +42,8 @@ export function SavedPage({
   files: boolean;
   professionals?: boolean;
   toProject?: boolean;
+  /** Ideas are on the web and can be saved to a board from there. */
+  ideasOn?: boolean;
 }) {
   const params = useSearchParams();
   const q = new URLSearchParams(params.toString());
@@ -55,7 +58,7 @@ export function SavedPage({
   const segment = shown.find((s) => s === asked) ?? shown[0];
   const body =
     segment === 'boards' ? (
-      <BoardsHome embedded toProject={toProject} />
+      <BoardsHome embedded toProject={toProject} ideasOn={ideasOn} />
     ) : segment === 'ideas' || segment === 'products' ? (
       <SavedItemsList
         key={segment}

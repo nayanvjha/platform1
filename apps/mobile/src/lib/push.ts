@@ -79,6 +79,7 @@ function toPermission(p: Notifications.NotificationPermissionsStatus): OsPermiss
  */
 export async function permission(): Promise<{ status: OsPermission; canAskAgain: boolean }> {
   const p = await Notifications.getPermissionsAsync();
+  await allowBadgeIfNeverAsked(p);
   const status = toPermission(p);
   const unsettled = Platform.OS === 'android' && status === 'denied' && p.canAskAgain;
   return { status: unsettled ? 'undetermined' : status, canAskAgain: p.canAskAgain };
@@ -135,10 +136,24 @@ export async function registerDevice(tokenOverride?: string | null): Promise<Dev
   }
 }
 
+/** Alerts, sounds and the number on the icon (INT-08 FR-9). */
+const IOS_OPTIONS = { allowAlert: true, allowBadge: true, allowSound: true };
+
+/**
+ * Someone who allowed notifications before the app had an icon number was never asked for badges.
+ * iPhone shows no second question to a person who already said yes, so it is asked for once more.
+ * A person who turned badges off in Settings reads as `false`, not null, and is left alone.
+ */
+async function allowBadgeIfNeverAsked(p: Notifications.NotificationPermissionsStatus) {
+  if (Platform.OS !== 'ios' || p.ios?.allowsBadge !== null) return;
+  if (p.ios.status !== Notifications.IosAuthorizationStatus.AUTHORIZED) return;
+  await Notifications.requestPermissionsAsync({ ios: IOS_OPTIONS }).catch(() => undefined);
+}
+
 /** Asks the phone (the system dialog), then registers whatever the person chose. */
 export async function requestPermission(): Promise<OsPermission> {
   const r = await Notifications.requestPermissionsAsync({
-    ios: { allowAlert: true, allowBadge: false, allowSound: true },
+    ios: IOS_OPTIONS,
   });
   const status = toPermission(r);
   await registerDevice();
@@ -232,7 +247,8 @@ export function installHandler(): void {
         shouldShowBanner: show,
         shouldShowList: show,
         shouldPlaySound: show,
-        shouldSetBadge: false,
+        // The payload's number is the bell's own count (INT-08 FR-9).
+        shouldSetBadge: true,
       });
     },
   });

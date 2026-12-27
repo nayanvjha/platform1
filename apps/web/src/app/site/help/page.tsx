@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import styles from './help.module.css';
 
 export const metadata: Metadata = {
-  title: 'Help: how Tatva AI works and what the labels mean | Tatva',
+  title: { absolute: 'Help: how Tatva AI works and what the labels mean | Tatva' },
   description: 'How Tatva AI works, and what each label on designs, products and estimates means.',
 };
 

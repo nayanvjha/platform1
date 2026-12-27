@@ -194,14 +194,17 @@ export class FeatureFlagsService {
 
   /**
    * `GET /app/features`: state and missing needs per flag; nothing staff-only. Unless the caller said
-   * it can read names it does not know (`openFlags`), only the names and needs builds before release
-   * B read: one more would make them refuse the whole list.
+   * it can read names it does not know (`openFlags`), only the names its build knows (`names`) and
+   * the needs builds before release B read: one more would make them refuse the whole list.
    */
-  async forApp(openFlags: boolean): Promise<AppFeatures> {
+  async forApp(
+    openFlags: boolean,
+    names: ReadonlySet<string> = FLAGS_OLD_BUILDS_READ,
+  ): Promise<AppFeatures> {
     const all = await this.resolve();
     return {
       flags: Object.fromEntries(
-        FEATURE_FLAGS.filter((f) => openFlags || FLAGS_OLD_BUILDS_READ.has(f.id)).map((f) => [
+        FEATURE_FLAGS.filter((f) => openFlags || names.has(f.id)).map((f) => [
           f.id,
           {
             state: all[f.id].state,

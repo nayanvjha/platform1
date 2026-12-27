@@ -101,3 +101,6 @@ export const SEARCH_COPY = {
     failedResults: "We couldn't load ideas. Try again.",
   },
 } as const;
+
+/** The id of the box that searches My boards: read by the page on the server and by the box itself. */
+export const BOARDS_FIELD = 'boards-q';

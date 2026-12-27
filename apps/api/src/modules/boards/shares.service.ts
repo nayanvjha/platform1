@@ -21,6 +21,7 @@ import { LibraryReader } from '../library/library-reader';
 import { isoSql } from '../discovery/cards';
 import { loadConversation, type Runner } from '../conversations/conversation-views';
 import { ConversationsService } from '../conversations/conversations.service';
+import { refuseHeldBoard } from '../safety/removal-sql';
 import { BoardAccess } from './board-access';
 import {
   BOARD_COLUMNS,
@@ -98,6 +99,7 @@ export class SharesService {
         { userId: me, scope: 'POST /boards/:id/shares', key, body: { board: boardId, ...body } },
         async () => {
           const board = await this.access.owned(tx, me, boardId, true);
+          await refuseHeldBoard(tx, boardId);
           const { row, side } = await this.conversations.shareTarget(
             tx,
             actor,

@@ -399,8 +399,6 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason,
                                                         changed_by_user_id)
             VALUES (${closedMilestone!.id}, '2026-11-12', '2026-11-20', 'Tiles arrived late', ${erased})`;
-  await sql`UPDATE projects SET status = 'closed', closed_at = now(), cancelled_at = NULL
-             WHERE id = ${closedJob!.id}`;
 
   await sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${erased}, ${other}), (${other}, ${erased})`;
   await sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason, note)
@@ -537,8 +535,14 @@ async function seedEverything(): Promise<void> {
   // board there; their own project has a member and a plan asset. J-10 removes every one of these.
   const [spineProject] = await sql<{ id: string }[]>`
     INSERT INTO home_projects (owner_user_id, name) VALUES (${other}, 'Their spine flat') RETURNING id`;
-  await sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
-            VALUES (${spineProject!.id}, ${erased}, 'editor', 'active', ${other})`;
+  const [place] = await sql<{ id: string }[]>`
+    INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+    VALUES (${spineProject!.id}, ${erased}, 'editor', 'active', ${other}) RETURNING id`;
+  // QA-05 (0416): as that member they looked after a milestone of a job that closed since.
+  await sql`UPDATE project_milestones SET owner_member_id = ${place!.id}
+             WHERE id = ${closedMilestone!.id}`;
+  await sql`UPDATE projects SET status = 'closed', closed_at = now(), cancelled_at = NULL
+             WHERE id = ${closedJob!.id}`;
   await sql`INSERT INTO project_members (project_id, user_id, role, invited_by)
             VALUES (${homeProject!.id}, ${other}, 'viewer', ${erased})`;
   await sql`INSERT INTO project_assets (project_id, kind, file_id, source_kind, added_by)
@@ -1315,6 +1319,11 @@ describe('the deletion diff (D-TC-111)', () => {
                   JOIN project_milestones m ON m.id = c.milestone_id
                   JOIN projects p ON p.id = m.project_id WHERE p.title = 'Bathroom'`,
     ).toEqual([{ changed_by_user_id: null }]);
+    // QA-05: and nobody looks after that milestone any more.
+    expect(
+      await sql`SELECT m.owner_member_id FROM project_milestones m
+                  JOIN projects p ON p.id = m.project_id WHERE p.title = 'Bathroom'`,
+    ).toEqual([{ owner_member_id: null }]);
     expect(
       await sql`SELECT 1 FROM project_evidence e JOIN projects p ON p.id = e.project_id
                  WHERE p.title = 'Bathroom'`,

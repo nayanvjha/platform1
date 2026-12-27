@@ -90,7 +90,10 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // HZ-11 adds GET /admin/professionals/{id}/badges (row 126, support refused) and
     // POST /admin/professionals/{id}/badges/{badge}/revoke (row 125, support refused).
     // PT-10 part 3 adds the appeals list, one appeal, its decision and the one moderation queue.
-    expect(staffRoutes().length).toBe(237);
+    // AI-11 adds the eval picture queue, its ratings and the model comparison, and AI-09 the two
+    // suggested product review routes (ops and super admin; support refused).
+    // PT-10 FR-6 adds the rights hold and the list of held cases (ops and super admin; all may read).
+    expect(staffRoutes().length).toBe(244);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

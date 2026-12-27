@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
+import { keepBoardPeople, keptBoardPeople } from '@/lib/board-people';
 import { boardsApi } from '@/lib/boards';
 import { formatDay } from '@/lib/dates';
 import { featureOn, useFeatures } from '@/lib/features';
@@ -37,14 +38,18 @@ export function BoardPrivacyControl({
   const features = useFeatures();
   const publishOn =
     featureOn(features, 'mvx_publish_v2') && featureOn(features, 'mvx_member_publish');
-  const [state, setState] = useState<BoardPrivacyState | null>(null);
+  const [state, setState] = useState<BoardPrivacyState | null>(
+    () => keptBoardPeople(boardId)?.privacy ?? null,
+  );
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let active = true;
     boardsApi.privacy(boardId).then(
       (v) => {
-        if (active) setState(v);
+        if (!active) return;
+        keepBoardPeople(boardId, { privacy: v });
+        setState(v);
       },
       () => {
         if (active) setFailed(true);
@@ -68,6 +73,7 @@ export function BoardPrivacyControl({
     }
     try {
       const saved = await boardsApi.setPrivacy(boardId, next);
+      keepBoardPeople(boardId, { privacy: saved });
       setState(saved);
       toast(
         next === 'private' && saved.privacy !== 'private'

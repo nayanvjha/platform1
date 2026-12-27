@@ -59,7 +59,7 @@ export class TrustBadgesService {
   }
 
   private get run() {
-    return runnerOf(this.handle.db as unknown as Parameters<typeof runnerOf>[0]);
+    return runnerOf(this.handle.db);
   }
 
   private async grants(ids: readonly string[]): Promise<GrantRow[]> {

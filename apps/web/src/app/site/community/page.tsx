@@ -28,7 +28,7 @@ import { siteFeatures } from '@/lib/site-features';
 import styles from './community.module.css';
 
 export const metadata: Metadata = {
-  title: 'Community: verified professionals and their homes | Tatva',
+  title: { absolute: 'Community: verified professionals and their homes | Tatva' },
   description: 'Real homes by verified professionals in Gurugram, and the people who made them.',
 };
 

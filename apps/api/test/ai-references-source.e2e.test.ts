@@ -364,8 +364,15 @@ describe('AI-07 from a moodboard', () => {
         .send({ settings: { preservation: 'flexible' }, concepts: 1 })
         .expect(202);
       const [run] = await h.db.sql<
-        { params: { controls: { references: { reference_id: string; file_id: string }[] } } }[]
+        {
+          params: {
+            moodboard_document_ids?: string[];
+            controls: { references: { reference_id: string; file_id: string }[] };
+          };
+        }[]
       >`SELECT params FROM ai_runs WHERE id = ${WorkspaceRun.parse(res.body).run_id}`;
+      // QA-03 FR-2: the run says which moodboard the design came from.
+      expect(run!.params.moodboard_document_ids).toEqual([doc.id]);
       const sent = run!.params.controls.references;
       expect(sent.map((r) => r.reference_id).sort()).toEqual(
         taken.references.map((r) => r.id).sort(),
@@ -376,6 +383,22 @@ describe('AI-07 from a moodboard', () => {
       await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
       await h.valkey.flushdb();
     }
+  });
+
+  it('a design with no moodboard behind it names none (QA-03 FR-2)', async () => {
+    const p = await newProject(ho);
+    await add(ho.token, p.id, await file(ho.userId)).expect(201);
+    await h.db.sql`UPDATE workspace_references SET analysis_status = 'ready',
+                   analysis = ${JSON.stringify(reading)}::text::jsonb WHERE project_id = ${p.id}`;
+    const res = await api('post', `/workspace/projects/${p.id}/generations`, ho.token)
+      .send({ settings: { preservation: 'flexible' }, concepts: 1 })
+      .expect(202);
+    const [run] = await h.db.sql<{ params: { controls: { references: object[] } } }[]>`
+      SELECT params FROM ai_runs WHERE id = ${WorkspaceRun.parse(res.body).run_id}`;
+    expect(run!.params.controls.references).toHaveLength(1);
+    expect(run!.params).not.toHaveProperty('moodboard_document_ids');
+    await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
+    await h.valkey.flushdb();
   });
 
   it("is refused for somebody else's moodboard and for one with nothing usable", async () => {

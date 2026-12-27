@@ -28,6 +28,7 @@ import { NTF, type InAppCopy } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import type { PushInput } from '@tatva/core';
 import { holdPublication, publicationHeld, releasePublication } from '../publications/held';
+import { rightsHoldStandsSql } from '../safety/removal-sql';
 import { AccountActionsService } from './account-actions.service';
 import { refundRunAfterTakedown } from '../credits/refund';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
@@ -504,10 +505,12 @@ export class ModerationService {
           file_status: string;
           professional_id: string;
           owner: string;
+          rights_held: boolean;
         }>(
           tx,
           sql`SELECT pp.id AS project_id, pi.file_id, pi.moderation_hidden_at,
-                     f.moderation_status::text AS file_status, pp.professional_id, pr.user_id AS owner
+                     f.moderation_status::text AS file_status, pp.professional_id, pr.user_id AS owner,
+                     ${rightsHoldStandsSql('file', sql`pi.file_id`)} AS rights_held
                 FROM portfolio_images pi
                 JOIN portfolio_projects pp ON pp.id = pi.project_id
                 JOIN professionals pr ON pr.id = pp.professional_id
@@ -523,9 +526,12 @@ export class ModerationService {
         await tx.execute(sql`
           UPDATE portfolio_images SET moderation_hidden_at = NULL WHERE id = ${id}`);
         // Restoring an automatically flagged photo approves it (REQ-SAFE-007 acceptance).
-        const fileStatus = ['flagged', 'removed'].includes(i.file_status)
-          ? 'approved'
-          : i.file_status;
+        // PT-10 FR-6: an open rights case still holds it; resolving the case lets it go.
+        const fileStatus = !['flagged', 'removed'].includes(i.file_status)
+          ? i.file_status
+          : i.rights_held
+            ? 'flagged'
+            : 'approved';
         if (fileStatus !== i.file_status) {
           await tx.execute(sql`
             UPDATE files SET moderation_status = ${fileStatus}::moderation_status
@@ -543,7 +549,7 @@ export class ModerationService {
           after: {
             moderation_hidden_at: null,
             file_moderation_status: fileStatus,
-            status: 'visible',
+            status: i.rights_held ? 'held_for_review' : 'visible',
           },
           notice: null,
         };
@@ -582,12 +588,20 @@ export class ModerationService {
       case 'publication': {
         const p = await this.lockPublication(tx, id);
         if (!p.held) throw new ApiError('INVALID_STATE', { hidden: false });
-        await tx.execute(releasePublication(id));
+        // PT-10 FR-6: an open rights case still holds its board; resolving the case lets the page go.
+        const rights = await one<{ held: boolean }>(
+          tx,
+          sql`SELECT p.item_kind::text = 'board'
+                     AND ${rightsHoldStandsSql('board', sql`p.item_id`)} AS held
+                FROM publications p WHERE p.id = ${id}`,
+        );
+        const rightsHeld = rights?.held === true;
+        if (!rightsHeld) await tx.execute(releasePublication(id));
         await this.clearAutoHide(tx, type, id);
         change = {
           subjectUserId: p.subject,
           before: { held: true },
-          after: { held: false },
+          after: { held: rightsHeld, ...(rightsHeld ? { status: 'held_for_review' } : {}) },
           notice: null,
         };
         break;

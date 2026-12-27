@@ -53,6 +53,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.likeAspects,
   CLIENT_FEATURE.boardActivity,
   CLIENT_FEATURE.lookNearby,
+  CLIENT_FEATURE.milestoneOwner,
 ].join(',');
 
 /**

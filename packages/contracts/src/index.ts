@@ -143,6 +143,8 @@ export * from './supplier-portal';
 export * from './sharing';
 export * from './redesign-people';
 export * from './ai-eval';
+export * from './ai-acceptance';
+export * from './ai-match-review';
 export * from './preservation-checks';
 export * from './approvals';
 export * from './approval-inbox';

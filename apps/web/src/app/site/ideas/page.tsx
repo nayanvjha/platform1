@@ -30,7 +30,7 @@ import {
 
 /** Not indexed until the founder signs off production (spec EC-I-10). */
 export const metadata: Metadata = {
-  title: 'Ideas | Tatva',
+  title: { absolute: 'Ideas | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

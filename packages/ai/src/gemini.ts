@@ -105,6 +105,18 @@ const IMAGE_PRICES: Readonly<
   'gemini-3.1-flash-lite-image': { k1: 0.0336, k2: 0.0336, k4: 0.0336, inputPerM: 0.25 },
   'gemini-2.5-flash-image': { k1: 0.039, k2: 0.039, k4: 0.039, inputPerM: 0.3 },
 };
+/** The size lines the pricing page lists; the other figures above only repeat a model's 1K line. */
+const PRICED_SIZES: Readonly<Record<string, readonly ReturnType<typeof sizeLine>[]>> = {
+  'gemini-nano-banana-2.1': ['1K', '2K', '4K'],
+  'gemini-3.1-flash-lite-image': ['1K'],
+  'gemini-2.5-flash-image': ['1K'],
+};
+
+/** AI-11 (FR-2): whether a price was read for this model at this size, so an estimate is not a guess. */
+export function geminiPriceRecorded(modelId: string, longEdge: number): boolean {
+  return PRICED_SIZES[modelId]?.includes(sizeLine(longEdge)) ?? false;
+}
+
 /** Input tokens counted per input image (upper estimate: the size of one 1K output image). */
 const TOKENS_PER_INPUT_IMAGE = 1290;
 

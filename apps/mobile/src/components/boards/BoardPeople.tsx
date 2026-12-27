@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '@/lib/api';
+import { keepBoardPeople, keptBoardPeople } from '@/lib/board-people';
 import { boardsApi } from '@/lib/boards';
 import { publicUrl, shareLink } from '@/lib/share';
 import { space } from '@/theme';
@@ -84,7 +85,9 @@ export function BoardPeople({
   const toast = useToast();
   // At large text the remove button goes under the choices, so the person's role is not squeezed.
   const under = useWindowDimensions().fontScale >= 1.2;
-  const [data, setData] = useState<BoardMembers | null>(null);
+  const [data, setData] = useState<BoardMembers | null>(
+    () => keptBoardPeople(boardId)?.people ?? null,
+  );
   const [failed, setFailed] = useState(false);
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<BoardMemberRole>('editor');
@@ -101,9 +104,21 @@ export function BoardPeople({
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let active = true;
+    // Opened without its board page: who can see it is asked for at the same time, and both are
+    // drawn together, so the choices do not push the invitation form down when they arrive.
+    const privacy = keptBoardPeople(boardId)?.privacy
+      ? null
+      : boardsApi.privacy(boardId).then(
+          (p) => {
+            if (active) keepBoardPeople(boardId, { privacy: p });
+          },
+          () => undefined,
+        );
     boardsApi.members(boardId).then(
-      (value) => {
+      async (value) => {
+        if (value.viewer_role === 'owner') await privacy;
         if (!active) return;
+        keepBoardPeople(boardId, { people: value });
         setData(value);
         setFailed(false);
       },
