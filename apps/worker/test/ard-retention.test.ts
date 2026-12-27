@@ -163,7 +163,7 @@ describe('J-31 by reference (D-ARD-04)', () => {
     expect([await gone(live.master), await gone(old.master)]).toEqual([false, true]);
     expect(await gone(photo)).toBe(false);
 
-    await runFilePurge(temp.sql, storage);
+    await runFilePurge(temp.sql, storage.asStorage());
     const files = await temp.sql<{ id: string }[]>`
       SELECT id FROM files WHERE id IN (${old.file}, ${old.master}, ${fresh.file}, ${live.file})`;
     expect(files.map((f) => f.id).sort()).toEqual([fresh.file, live.file].sort());

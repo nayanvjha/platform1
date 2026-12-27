@@ -128,11 +128,6 @@ export function ConsultationForm({
     }
     setRestored(true);
   }, [draftKey]);
-  useEffect(() => {
-    if (!restored) return;
-    writeDraft(draftKey, { ...typed, mode, windows, message });
-  }, [restored, draftKey, typed, mode, windows, message]);
-
   // AI-12 FR-9: the picture that came along carries its own line in the message, and takes it away again.
   const attached = conceptId !== null && !!project.concept_version_ids?.includes(conceptId);
   const [noted, setNoted] = useState(false);
@@ -140,6 +135,12 @@ export function ConsultationForm({
     setNoted(attached);
     setMessage(withConceptNote(message, attached));
   }
+  useEffect(() => {
+    if (!restored) return;
+    // The line belongs to the picture that came along, which is not kept with the answers.
+    const own = noted ? withConceptNote(message, false) : message;
+    writeDraft(draftKey, { ...typed, mode, windows, message: own });
+  }, [restored, draftKey, typed, mode, windows, message, noted]);
 
   // FR-2: the project behind the request, read once it is chosen. No answer, or a refusal, fills nothing.
   const projectId = project.home_project_id ?? null;

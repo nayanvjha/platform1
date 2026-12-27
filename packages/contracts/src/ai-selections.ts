@@ -191,7 +191,6 @@ export const AI_SELECTION_COPY = {
   product: 'Product',
   choose: 'Choose for this room',
   details: 'How it was made',
-  hideDetails: 'Hide how it was made',
   style: 'Style',
   settings: 'Settings',
   changed: 'What changed',

@@ -120,6 +120,8 @@ describe('Use in my project on the web', () => {
         method: 'POST',
         path: `/home-projects/${P.id}/ai-selections`,
         body: { redesign_version_id: ID(9), replace: false },
+        // AI-12 FR-3: every read and write asks for how the picture was made.
+        headers: { 'x-tatva-client-features': 'selection_facts' },
       },
     ]);
     expect(host.textContent).toContain('In My home');

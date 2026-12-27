@@ -23,7 +23,7 @@ export const SAVE_SHARE_COPY = {
   removeSays: 'Takes it off this design and your home project, and stops its links.',
   removeTitle: 'Delete this picture?',
   removeBody:
-    'It leaves this design, its results and your home project, and every link and send of it stops. Copies already sent are not removed, and a moodboard you put it on keeps it. This cannot be undone.',
+    'It leaves this design, its results and your home project, and every link and send of it stops. Copies already sent are not removed. A moodboard you put it on keeps it. This cannot be undone.',
   removeYes: 'Delete picture',
   removeNo: 'Keep it',
   removed: 'Picture deleted.',

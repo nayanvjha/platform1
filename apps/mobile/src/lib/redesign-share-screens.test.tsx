@@ -393,7 +393,7 @@ describe('AI-12 FR-5: opening a design somebody sent', () => {
     await open();
     expect(screen.getByText('This design is no longer shared.')).toBeTruthy();
     screen.unmount();
-    mockRequest.mockRejectedValueOnce(new ApiError('INTERNAL', 500, 'x', {}));
+    mockRequest.mockRejectedValueOnce(new ApiError('INTERNAL_ERROR', 500, 'x', {}));
     mockRequest.mockResolvedValue({ ...received, from_first_name: null, note: null });
     await open();
     expect(screen.getByText(RECEIVED.failed)).toBeTruthy();

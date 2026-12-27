@@ -146,14 +146,15 @@ describe('the consultation form', () => {
           slug="rohit-bansal"
           replies={null}
           prefill
-          shareProject
-          shareConcepts
+          share
+          concepts
           conceptId={CONCEPT}
         />,
       );
       await settle();
-      await settle();
     });
+    // The projects, then where the picture is, then what that project can share.
+    for (let i = 0; i < 4; i += 1) await act(settle);
     const message = () => host.querySelector('textarea')!.value;
     expect(message()).toBe('This is a concept picture, not a plan.');
     await submit();
@@ -170,6 +171,7 @@ describe('the consultation form', () => {
       await settle();
     });
     expect(message()).toBe('');
+    expect(sessionStorage.getItem('tatva-consultation-rohit-bansal')).not.toContain('concept');
   });
 
   it('reads no context while its switch is off', async () => {

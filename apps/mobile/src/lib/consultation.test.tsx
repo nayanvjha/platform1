@@ -752,7 +752,8 @@ describe('the project behind the request', () => {
       fireEvent.press(screen.getAllByText('Remove').at(-1)!);
       await press('consultation-send');
       expect(sent()[0]![1]!.body).not.toHaveProperty('concept_version_ids');
-      expect(sent()[0]![1]!.body).not.toHaveProperty('message');
+      // Only the note goes: the member's own words stay as they were.
+      expect(sent()[0]![1]!.body).toMatchObject({ message: FILLED.message });
     });
 
     it('is saved to the project only when pressed, then attached', async () => {

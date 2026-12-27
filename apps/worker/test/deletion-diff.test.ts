@@ -791,8 +791,9 @@ async function seedEverything(): Promise<void> {
   // AI-12 FR-5 (0412): another person's design sent to them, with a note, goes too.
   await sql`
     WITH f AS (
-      INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes)
-      VALUES (${other}, 'ai_output', 'files/diff-sent.jpg', 'image/jpeg', 10) RETURNING id),
+      INSERT INTO files (owner_user_id, purpose, source_kind, storage_key, mime, size_bytes)
+      VALUES (${other}, 'ai_output', 'ai_output', 'files/diff-sent.jpg', 'image/jpeg', 10)
+      RETURNING id),
     p AS (
       INSERT INTO design_projects (owner_user_id, title, room_type)
       VALUES (${other}, 'Study', 'bedroom') RETURNING id),

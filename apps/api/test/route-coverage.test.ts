@@ -520,6 +520,7 @@ describe('route coverage', () => {
       'GET /api/v1/rooms/redesigns/shortlist session',
       'GET /api/v1/rooms/sent-to-me/:shareId session',
       'GET /api/v1/rooms/shared/:token optional',
+      'GET /api/v1/rooms/versions/:versionId/people session',
       'GET /api/v1/seo/sitemap/:kind none',
       'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId session',
       'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId/canvas session',

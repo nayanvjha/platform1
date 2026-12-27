@@ -368,6 +368,7 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ntf28LeadWaiting: [core.ntf28LeadWaiting(id)],
     ntf33PortfolioPhotoHidden: [core.ntf33PortfolioPhotoHidden(id)],
     ntf33MessageUnderReview: [core.ntf33MessageUnderReview(id)],
+    ntf33PublicationUnderReview: [core.ntf33PublicationUnderReview()],
     ntf33PhotoUnderReview: [core.ntf33PhotoUnderReview(job, id)],
     ntf33PhotoQuestionUnderReview: (['question', 'answer'] as const).map((half) =>
       core.ntf33PhotoQuestionUnderReview(half),

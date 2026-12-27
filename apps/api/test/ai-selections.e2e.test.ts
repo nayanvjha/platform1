@@ -232,7 +232,9 @@ describe('choosing', () => {
     expect((await list()).selections.every((s) => s.facts === undefined)).toBe(true);
     const off = AiSelectionList.parse((await read(owner)).body);
     expect(off.selections.every((s) => s.facts === undefined)).toBe(true);
-    await setFlag('features.mvx_ai_save_share', true);
+    // The switch, with the ones it needs.
+    const flags = ['ai', 'room_upload', 'ai_workspace', 'mvx_ai_save_share'];
+    for (const f of flags) await setFlag(`features.${f}`, true);
     try {
       const body: unknown = (await read(viewer)).body;
       expect(JSON.stringify(body)).not.toContain(PRIVATE_WORDS);
@@ -261,7 +263,7 @@ describe('choosing', () => {
       await api('get', photo, pro).expect(404);
       await api('get', photo, outsider).expect(404);
     } finally {
-      await setFlag('features.mvx_ai_save_share', false);
+      for (const f of flags) await setFlag(`features.${f}`, false);
     }
   });
 

@@ -421,7 +421,7 @@ describe('deleting one version (AI-12 FR-10, FR-11)', () => {
     await keep(ho.token, d.runId, d.outputs[1]!);
     const [photoV, first, second] = (await versions(ho.token, d.projectId)).items;
     await h.db.sql`UPDATE files SET moderation_status = 'approved', exif_stripped = true
-                    WHERE id IN ${h.db.sql([...d.outputs, d.photo])}`;
+                    WHERE id = ANY(${[...d.outputs, d.photo]}::uuid[])`;
     const link = (
       await api('post', `/rooms/versions/${second!.id}/shares`, ho.token)
         .send({ expires_in_days: 7 })
