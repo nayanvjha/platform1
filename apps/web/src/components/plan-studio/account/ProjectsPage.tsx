@@ -316,7 +316,10 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
                     onClick={() =>
                       void act(PROJECTS_COPY.delete, () =>
                         memberFetch(`/home-projects/${p.id}`, null, { method: 'DELETE' }),
-                      ).then(() => setDeleting(null))
+                      ).then((ok) => {
+                        if (ok) forgetProjectContext(p.id);
+                        setDeleting(null);
+                      })
                     }
                   >
                     {PROJECTS_COPY.yes_delete}

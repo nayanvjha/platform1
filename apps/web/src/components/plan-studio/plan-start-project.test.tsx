@@ -60,6 +60,13 @@ describe('PlanStartProject', () => {
     expect(window.sessionStorage.getItem(UPLOAD_PROJECT_KEY)).toBe(A);
   });
 
+  it('does not promise a project that is gone, and lets another be chosen', async () => {
+    window.sessionStorage.setItem(UPLOAD_PROJECT_KEY, A);
+    api.memberFetch.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND', details: {} });
+    await show();
+    expect(host.textContent).toBe('Project unavailableChoose a project');
+  });
+
   it('an upload with no project does not show one chosen earlier', async () => {
     window.sessionStorage.setItem(UPLOAD_PROJECT_KEY, A);
     window.history.replaceState(null, '', '/studio/plan?upload=1');

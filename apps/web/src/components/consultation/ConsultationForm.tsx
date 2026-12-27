@@ -24,7 +24,7 @@ import { signInHref } from '../sharing/return-path';
 import { enquireHref } from '@/lib/enquiry-look';
 import { BUDGET_BANDS } from '@/lib/pro-registration';
 import { memberFetch } from '@/lib/member-api';
-import { useProjectRead } from '@/lib/project-context';
+import { forgetProjectContext, useProjectRead } from '@/lib/project-context';
 import { ProjectContextChip } from '../member/ProjectContextChip';
 import { LookCard, type ShownLook } from './LookCard';
 import { type FormDraft, readDraft, writeDraft } from './consultation-draft';
@@ -249,6 +249,8 @@ export function ConsultationForm({
     if (r.ok) {
       setRestored(false);
       writeDraft(draftKey, null);
+      // "Update my project too" changed what the next request starts with.
+      if (project.update_project && projectId) forgetProjectContext(projectId);
       router.push(`/messages/${r.data.conversation.id}`);
       return;
     }
