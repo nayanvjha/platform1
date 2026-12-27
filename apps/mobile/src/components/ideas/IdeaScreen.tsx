@@ -2,7 +2,6 @@ import {
   IdeaDetail,
   PortfolioProjectPublic,
   ProfessionalProfile,
-  ProfessionalReviewPage,
   type PublicProjectImage,
 } from '@tatva/contracts';
 import { istMonth, ROOM_LABEL } from '@tatva/core';
@@ -43,7 +42,7 @@ import { clampAspect } from '../canvas/masonry-layout';
 import { decodeThumbhashToDataUri } from '../canvas/placeholder';
 import { JOURNEY_BOARD } from '../boards/journey-copy';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
-import { CONTACT, repliesIn } from '../discovery/copy';
+import { CONTACT } from '../discovery/copy';
 import { FactsSheet } from '../discovery/FactsSheet';
 import { useMessageAction } from '../discovery/MessageAction';
 import { OrderingSheet } from '../discovery/OrderingSheet';
@@ -66,13 +65,13 @@ import { IdeaStrip, type StripItem } from './IdeaStrips';
 import { MakerCard } from './MakerCard';
 import { RelatedRail } from './RelatedRail';
 import { useIdeaToProject } from './useIdeaToProject';
+import { useMakerFacts } from './useMakerFacts';
 import { DESIGNER_COPY, designerOn } from '@/components/ai-workspace/designer-model';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
 import { useFailedPhoto } from '@/lib/failed-photo';
 import { publicUrl, shareLink } from '@/lib/share';
 import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
-import { REVIEW_COPY, reviewsApi, reviewsOn } from '@/lib/reviews';
 import { MEMBER } from '../community/copy';
 
 const SCREEN = 'C-02';
@@ -149,12 +148,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
     ProfessionalProfile,
   );
   const proj = project.data;
-  // PT-03 FR-4: the rating with its count, from the reviews' own read (HZ-05); nothing while off.
-  const reviews = usePublicRead(
-    pro && reviewsOn(features) ? `reviews:${pro.slug}` : null,
-    () => reviewsApi.page(pro!.slug),
-    ProfessionalReviewPage,
-  );
+  const makerFacts = useMakerFacts(pro?.slug ?? null, profile.data);
 
   // Save reads "Saved" from the start for a photo already on a board: one saved-in read for this
   // idea. Once the sheet has been opened the saver knows (it reads saved-in itself), so it wins.
@@ -474,17 +468,6 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         onPress: () => setViewerAt(i),
       };
     });
-  const areas = DETAIL.areas((prof?.localities ?? []).map((l) => l.name));
-  const summary = reviews.data?.summary;
-  const makerFacts = [
-    areas,
-    summary
-      ? summary.rating_avg !== null
-        ? REVIEW_COPY.ratingLine(summary.rating_avg, summary.review_count)
-        : REVIEW_COPY.newOnTatva
-      : null,
-    prof ? repliesIn(prof.first_reply_median_s) : null,
-  ].filter((v): v is string => !!v);
   const makerStrip: StripItem[] = (prof?.projects ?? [])
     .filter((p) => p.id !== idea.project_id)
     .map((p) => ({

@@ -385,6 +385,8 @@ function Builder({
               ? 'Milestone'
               : null;
 
+  /** A refused save: the line under the bar says why and stays in view, so the page does not repeat it. */
+  const refused = state === 'failed' ? error : null;
   return (
     <PushedScreen
       title={B.title}
@@ -393,11 +395,11 @@ function Builder({
       topOn={top}
       banner={
         <View style={styles.state} accessibilityLiveRegion="polite" testID="save-state">
-          <Text variant="small" tone="secondary">
+          <Text variant="small" tone={refused && !missing ? 'danger' : 'secondary'}>
             {missing
               ? B.notSavedMissing(missing.text)
-              : state === 'failed' && error
-                ? B.notSavedMissing(error)
+              : refused
+                ? B.notSavedMissing(refused)
                 : state === 'saving' && !offline
                   ? B.saving
                   : unsaved
@@ -456,7 +458,7 @@ function Builder({
           ))}
         </View>
       ) : null}
-      {error ? (
+      {error && !(refused && !missing) ? (
         <Text variant="body" tone="danger" accessibilityRole="alert">
           {error}
         </Text>

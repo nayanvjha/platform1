@@ -33,6 +33,7 @@ import {
   hasPicks,
   interleave,
   notNegativeSql,
+  PICK_ABOVE,
   scoreSql,
   whyReasons,
   type TasteSignals,
@@ -89,7 +90,7 @@ interface StreamPos {
  * with picks, on the plain (unfiltered) Canvas feed, while `features.mvx_feed_personalise` is on.
  *
  * Two disjoint streams over the same `ideas` view, conditions, blocks and hides as the default
- * feed: tiles that match a pick (score above 0, in tier, score, then published order) and the rest,
+ * feed: tiles that match a pick (`PICK_ABOVE`, in tier, score, then published order) and the rest,
  * what is trending first (the Trending rail's own rule), then published order. Every 5th tile comes
  * from the rest (FR-2). Tiles with a room or style the
  * member said "See fewer" to are left out of both. The cursor holds both streams' positions and is
@@ -381,6 +382,8 @@ const ORDER_OTHER = sql.raw(
   'ORDER BY i.reach DESC, i.is_main DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC',
 );
 
+const PICK = sql.raw(String(PICK_ABOVE));
+
 type StreamRow = ScoredRow & { matched: boolean };
 
 /**
@@ -413,12 +416,12 @@ function pageQuery(
       SELECT * FROM (
         SELECT s.*, coalesce(r.people, 0)::int AS reach
           FROM scored s LEFT JOIN reach r ON r.idea_id = s.idea_id
-         WHERE s.score <= 0
+         WHERE s.score <= ${PICK}
       ) i WHERE TRUE ${afterOther}
        ${ORDER_OTHER}
        LIMIT ${limit + 1}`;
   const matched = sql`
-      SELECT i.*, 0 AS reach FROM scored i WHERE i.score > 0 ${afterMatched}
+      SELECT i.*, 0 AS reach FROM scored i WHERE i.score > ${PICK} ${afterMatched}
        ${ORDER_MATCHED}
        LIMIT ${limit + 1}`;
   return sql`
@@ -428,11 +431,11 @@ function pageQuery(
     ), page AS (
       ${after.done ? sql`${other}` : sql`(${matched}) UNION ALL (${other})`}
     )
-    SELECT ${IDEA_COLUMNS}, (i.score > 0) AS matched,
-           CASE WHEN i.score > 0 THEN i.score ELSE i.reach END AS score, 0 AS total
+    SELECT ${IDEA_COLUMNS}, (i.score > ${PICK}) AS matched,
+           CASE WHEN i.score > ${PICK} THEN i.score ELSE i.reach END AS score, 0 AS total
       FROM page i ${IDEA_JOINS}
-     ORDER BY (i.score > 0) DESC, i.reach DESC, i.is_main DESC,
-              CASE WHEN i.score > 0 THEN i.score ELSE 0 END DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
+     ORDER BY (i.score > ${PICK}) DESC, i.reach DESC, i.is_main DESC,
+              CASE WHEN i.score > ${PICK} THEN i.score ELSE 0 END DESC, i.pro_newest DESC, i.published_at DESC, i.idea_id DESC`;
 }
 
 function toPos(r: ScoredRow): StreamPos {

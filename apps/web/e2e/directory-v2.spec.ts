@@ -13,8 +13,9 @@ const AT = '2026-12-10T05:00:00.000Z';
 const PINCODE = '560034';
 const trade = { id: id(90), slug: 'interior-designers', name: 'Interior designers' };
 const people = [
-  { id: id(1), slug: 'test-asha', display_name: 'TEST Asha' },
-  { id: id(2), slug: 'test-ravi', display_name: 'TEST Ravi' },
+  // Asha has a measured first reply; Ravi has too few replies for one (HZ-06 FR-5).
+  { id: id(1), slug: 'test-asha', display_name: 'TEST Asha', first_reply_median_s: 3 * 3600 },
+  { id: id(2), slug: 'test-ravi', display_name: 'TEST Ravi', first_reply_median_s: null },
 ];
 const card = (p: (typeof people)[number]) => ({
   ...p,
@@ -25,7 +26,6 @@ const card = (p: (typeof people)[number]) => ({
   years_experience: 8,
   cover: null,
   verified_at: AT,
-  first_reply_median_s: null,
   is_sample: false,
   why: ['Speaks Hindi'],
   price_from_paise: null,
@@ -177,7 +177,12 @@ test('filters, a saved search, the shortlist with undo, and compare', async ({ p
 
   // Nothing matches: one filter is offered to drop, and dropping it shows people.
   await page.getByRole('button', { name: 'Remove reply time to see 2 more' }).click();
-  await expect(page.getByTestId('professionals-list').getByText('TEST Asha')).toBeVisible();
+  const list = page.getByTestId('professionals-list');
+  await expect(list.getByText('TEST Asha')).toBeVisible();
+  // The reply time is on the card that has one, and nothing stands in for it on the other.
+  await expect(list.getByText('TEST Ravi')).toBeVisible();
+  await expect(list.getByText('Usually replies in 3 hours')).toHaveCount(1);
+  await expect(list.getByText(/replies in/)).toHaveCount(1);
   expect(page.url()).toContain('budget=5_to_15l');
   expect(page.url()).not.toContain('replies');
 

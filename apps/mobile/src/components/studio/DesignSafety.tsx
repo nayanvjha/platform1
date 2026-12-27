@@ -2,9 +2,13 @@ import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useAuth } from '@/lib/auth';
 import { signInFlow } from '@/lib/sign-in-flow';
+import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
+import { MEMBER } from '../community/copy';
+import { useToast } from '../Overlays';
 import { AFTER } from '../safety/copy';
 import { OverflowButton, OverflowMenu, type MenuItem } from '../safety/OverflowMenu';
 import { useBlockReport } from '../safety/useBlockReport';
+import { useOffline } from '../States';
 import { STUDIO } from './copy';
 import { dropCache } from '@/lib/offline-cache';
 
@@ -40,6 +44,9 @@ export function useDesignSafety(
   const signedIn = state.kind === 'signed_in';
   const safety = useBlockReport('ST-02');
   const [menu, setMenu] = useState(false);
+  const canHide = useCanHide(signedIn);
+  const offline = useOffline();
+  const toast = useToast();
   // PT-10 FR-3: a reported design is left at once, and its saved copy goes with it.
   const reported = (result: 'reported' | 'blocked') => {
     if (result !== 'reported' || !target) return onDone();
@@ -62,8 +69,32 @@ export function useDesignSafety(
     fn();
   };
 
+  /** PT-03 FR-7: hides this design from the feeds and goes back; Undo puts it back. */
+  const hide = (id: string) => {
+    void hideItem({
+      kind: 'design',
+      id,
+      from: 'detail',
+      screenId: 'ST-02',
+      remove: () => () => undefined,
+      onFailed: () => toast(MEMBER.couldNotHide),
+    }).then((done) => {
+      if (!done) return;
+      if (router.canGoBack()) router.back();
+      else router.replace('/studio');
+      toast(MEMBER.hidden, { label: MEMBER.undo, onPress: () => void done.undo() }, HIDE_TOAST_MS);
+    });
+  };
+
   const items: MenuItem[] = [];
   if (target && !(target.kind === 'idea' && target.own)) {
+    if (canHide)
+      items.push({
+        label: MEMBER.notForMe,
+        icon: 'hide',
+        disabled: offline,
+        onPress: () => hide(target.designId),
+      });
     items.push({
       label: STUDIO.reportDesign,
       icon: 'report',
