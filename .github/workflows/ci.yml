@@ -994,3 +994,10 @@ jobs:
           name: real-api-e2e-report
           path: real-api-report
           if-no-files-found: ignore
+      - name: Keep the pictures of the signed-in walk, to look at
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-api-shots
+          path: real-api-report/shots
+          if-no-files-found: ignore
