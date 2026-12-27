@@ -666,7 +666,8 @@ export function HomeProjectScreen({
       >
         <ProjectRooms
           projectId={me?.role === 'owner' ? id : undefined}
-          uploadTo={labels && me && !viewOnly ? id : undefined}
+          // An archived project takes no new plan (the server refuses it).
+          uploadTo={labels && me && !viewOnly && detail.data?.archived === false ? id : undefined}
           projectName={projectName ?? TEAM_APP.title}
           plans={detail.data?.plans ?? null}
           plansFailed={!!detail.error && !detail.data}
