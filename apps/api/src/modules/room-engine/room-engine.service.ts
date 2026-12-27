@@ -57,12 +57,13 @@ export class RoomEngineService {
   }
 
   private async ask<T>(what: string, body: object, shape: z.ZodType<T>): Promise<T> {
-    await this.flags.assertOn('lab_room_page');
+    // A person's own room, or a client's room in a firm's job.
+    if (!(await this.flags.isOn('lab_client_rooms'))) await this.flags.assertOn('lab_room_page');
     return this.send(what, body, shape);
   }
 
   /** Asks with the key. Whoever calls has checked the person and the switches. */
-  private async send<T>(what: string, body: object, shape: z.ZodType<T>): Promise<T> {
+  async send<T>(what: string, body: object, shape: z.ZodType<T>): Promise<T> {
     const { ROOM_ENGINE_URL: url, ROOM_ENGINE_KEY: key } = this.env;
     if (!url || !key) throw away();
     let answer: unknown;

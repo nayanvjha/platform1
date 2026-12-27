@@ -36,9 +36,17 @@ export function pathOnly(url: string): string {
   return url.split(/[?#]/)[0] ?? '';
 }
 
+/**
+ * A failed query of the query builder says "Failed query: … params: …" with every value that
+ * was sent: names, rates, prompts. The statement stays, the values go.
+ */
+export function cutQueryValues(text: string): string {
+  return text.replace(/^(Failed query: [\s\S]*?\nparams: )[\s\S]*$/, '$1[left out]');
+}
+
 /** Free text with personal data cut out. */
 export function scrubReportText(text: string): string {
-  return text
+  return cutQueryValues(text)
     .replace(/(https?:\/\/[^\s"'<>)?#]+)[?#][^\s"'<>)]*/gi, '$1')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
     .replace(/[A-Za-z0-9_-]{40,}/g, '[token]')

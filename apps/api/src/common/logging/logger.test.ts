@@ -19,6 +19,24 @@ describe('serializeError', () => {
     expect(JSON.stringify(out)).not.toContain('9812345670');
     expect(out).not.toHaveProperty('query');
   });
+
+  it('drops the values the query builder writes into its message, and keeps why it failed', () => {
+    const query = 'INSERT INTO firm_clients (name, note) VALUES ($1, $2)';
+    const err = new Error(
+      `Failed query: ${query}\nparams: Canary Client,line one\n    at line two`,
+      {
+        cause: Object.assign(new Error('deadlock detected'), { code: '40P01' }),
+      },
+    );
+    const out = serializeError(err);
+    expect(out).toMatchObject({
+      message: `Failed query: ${query}\nparams: [left out]`,
+      cause: { message: 'deadlock detected', code: '40P01' },
+    });
+    expect(out.stack).toContain('logger.test.ts');
+    for (const value of ['Canary', 'line one', 'line two'])
+      expect(JSON.stringify(out)).not.toContain(value);
+  });
 });
 
 describe('request logs (08 §1.17 P-3)', () => {

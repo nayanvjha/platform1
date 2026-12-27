@@ -79,6 +79,13 @@ const REASONS = {
     'No payment terms were written.',
     'Fix the payment terms to send',
     'payment_instructions',
+    'Payment',
+    'How to pay',
+    'Optional. In your own words, for example what is paid before you begin.',
+  ],
+  "a firm's own costs on a job, and what its quotation file is not": [
+    'What is left pays for everything that is on no bill here, such as your office and your profit.',
+    'This is a quotation, not a tax invoice.',
   ],
   'the warning against typing payment details into a record': [
     'Remove links, phone numbers and payment IDs. Agree how to pay directly with',

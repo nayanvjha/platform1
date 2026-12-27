@@ -102,6 +102,9 @@ export const QUOTE_BUILDER_WORDS = Object.freeze({
   ratesHelp: 'Your own rooms, items and rates. Only you can see them.',
   rooms: 'Items by room',
   addLine: 'Add an item',
+  rateNeeded: 'Rate needed',
+  /** Beside a total that leaves lines with no rate out. */
+  soFar: (n: number) => `so far. ${n === 1 ? 'One item needs' : `${n} items need`} a rate`,
   addFromRates: 'Add from your rates',
   removeLine: (name: string) => `Remove ${name}`,
   noLines: 'Add at least one item.',

@@ -10,7 +10,10 @@ import { REAL_API, TEST_CODE, TEST_PHONES } from './stack-config';
 export const WEB = 'http://localhost:3000';
 export const API = `${REAL_API}/api/v1`;
 
-/** The test number for one flow at one width (see TEST_PHONES; at most ten). */
+/**
+ * The test number for one flow at one width (see TEST_PHONES; at most ten). A person may start five
+ * firms, so the walks that start one are spread over four numbers, at most three on each.
+ */
 export const PHONES = {
   signIn: TEST_PHONES[0]!,
   signInPhone: TEST_PHONES[1]!,
@@ -38,7 +41,11 @@ export async function routeToRealApi(page: Page) {
   await page.route(`${WEB}/api/v1/**`, async (route) => {
     const u = new URL(route.request().url());
     try {
-      const res = await route.fetch({ url: `${REAL_API}${u.pathname}${u.search}` });
+      // A kept-alive connection the server has just closed is reset; a browser asks again, so does this.
+      const res = await route.fetch({
+        url: `${REAL_API}${u.pathname}${u.search}`,
+        maxRetries: 2,
+      });
       await route.fulfill({ response: res });
     } catch (e) {
       // A call still in flight when the test ends has nobody left to answer (CI, 18 Dec 2026:

@@ -355,6 +355,8 @@ export const GeomEvalData = z
       .min(1)
       .max(3),
     limits: ExecutorLimits,
+    /** The firm whose plan it is (`firmStamped`). */
+    firm_id: z.string().uuid().optional(),
   })
   .strict();
 export type GeomEvalData = z.infer<typeof GeomEvalData>;
@@ -378,8 +380,12 @@ export const GEOM_CACHE_SWEEP_JOB = 'geom-cache-sweep';
 export const geomArtefactKey = (specHash: string, executorId: string, executorVersion: string) =>
   createHash('sha256').update(`${specHash}\n${executorId}\n${executorVersion}`).digest('hex');
 
-/** One BullMQ job per artefact (doc 25 section 5). */
-export const geomEvalJobId = (artefactKey: string) => `geom-${artefactKey.slice(0, 24)}`;
+/**
+ * One BullMQ job per artefact (doc 25 section 5). And per firm, because a worker opens the
+ * waiting rows of one firm at a time.
+ */
+export const geomEvalJobId = (artefactKey: string, firmId?: string | null) =>
+  `geom-${artefactKey.slice(0, 24)}${firmId ? `-${firmId}` : ''}`;
 
 /** An executor version as one storage key segment (only `A-Z a-z 0-9 . _ + @ -`). */
 export const geomKeySegment = (v: string) => v.replace(/[^A-Za-z0-9._+@-]+/g, '-').slice(0, 64);
@@ -390,7 +396,10 @@ export const geomStorageKey = (
   executorVersion: string,
   specHash: string,
   name: 'model.glb' | `model-${string}.glb` | 'inspection.json' | `view-${string}.png`,
-) => `geom/${executorId}/${geomKeySegment(executorVersion)}/${specHash}/${name}`;
+  /** A firm's files stand in a folder of their own. */
+  firmId?: string | null,
+) =>
+  `geom/${firmId ? `firms/${firmId}/` : ''}${executorId}/${geomKeySegment(executorVersion)}/${specHash}/${name}`;
 
 /**
  * AHS-P03.5: one piece export (`plan_exports` kind `part_glb` or `step_draft`) on the existing
@@ -407,8 +416,21 @@ export const GeomExportData = z
     plan_version: z.number().int().min(1),
     object_id: z.string().regex(/^[a-z0-9_-]{1,40}$/),
     format: z.enum(['part_glb', 'step_draft']),
+    /** The firm whose plan it is (`firmStamped`). */
+    firm_id: z.string().uuid().optional(),
   })
   .strict();
 export type GeomExportData = z.infer<typeof GeomExportData>;
 /** One BullMQ job per export row. */
 export const geomExportJobId = (exportId: string) => `geomx-${exportId}`;
+
+/** One copy of a firm's data for its owner, on the exports queue. jobId `firm-data-{id}`. */
+export const FIRM_EXPORT_JOB = 'firm-data-export';
+export interface FirmExportData {
+  export_id: string;
+}
+export const FIRM_EXPORT_ATTEMPTS = 2;
+/** Every copy lies under here, so the sweep finds one whose row went with its firm. */
+export const FIRM_EXPORT_PREFIX = 'exports/firm-data/';
+/** One empty object per deleted firm. After a backup is restored it says which firms to delete again. */
+export const FIRM_ERASED_PREFIX = 'erased/firms/';

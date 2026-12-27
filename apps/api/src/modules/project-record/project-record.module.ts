@@ -45,6 +45,7 @@ import { QuotationStudioController } from '../quotation-studio/quotation-studio.
     ProjectHomeLinksAdminService,
     ApprovalInboxService,
   ],
-  exports: [ApprovalInboxService],
+  // A firm's outside jobs use the same estimates and quotes.
+  exports: [ApprovalInboxService, ProjectRecordService, QuoteLibraryService, QuoteService],
 })
 export class ProjectRecordModule {}

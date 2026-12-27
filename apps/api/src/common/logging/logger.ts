@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { releaseName } from '@tatva/core';
+import { cutQueryValues, releaseName } from '@tatva/core';
 import type { Params } from 'nestjs-pino';
 import type { Env } from '../../config/env';
 
@@ -42,7 +42,8 @@ export function loggerParams(env: Env): Params {
 
 /**
  * Keeps the error type, message, stack and database error code. Drops postgres.js `query`,
- * `parameters` and `detail`, which can contain submitted values and personal data.
+ * `parameters` and `detail`, which can contain submitted values and personal data, and the values
+ * the query builder writes into its message.
  */
 export function serializeError(err: unknown): Record<string, unknown> {
   if (!(err instanceof Error)) {
@@ -56,11 +57,15 @@ export function serializeError(err: unknown): Record<string, unknown> {
     };
   }
   const e = err as Error & { code?: unknown; constraint_name?: unknown };
+  const message = cutQueryValues(e.message);
+  // A failed query of the query builder keeps what the database said as its cause.
+  const cause = e.cause instanceof Error ? serializeError(e.cause) : undefined;
   return {
     type: e.name,
-    message: e.message,
+    message,
     code: typeof e.code === 'string' ? e.code : undefined,
     constraint: typeof e.constraint_name === 'string' ? e.constraint_name : undefined,
-    stack: e.stack,
+    stack: e.stack?.replace(e.message, () => message),
+    ...(cause ? { cause } : {}),
   };
 }

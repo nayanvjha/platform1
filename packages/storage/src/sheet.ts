@@ -91,18 +91,17 @@ function zipEntries(buf: Buffer): ZipEntry[] {
   return out;
 }
 
-function zipRead(buf: Buffer, e: ZipEntry): string {
+function zipRead(buf: Buffer, e: ZipEntry, max = MAX_INFLATED_BYTES): string {
   if (e.offset + 30 > buf.length || buf.readUInt32LE(e.offset) !== 0x04034b50)
     throw new SheetError('unreadable', 'This Excel file is damaged.');
-  if (e.size > MAX_INFLATED_BYTES)
-    throw new SheetError('too_many_rows', 'This Excel file is too large to read.');
+  if (e.size > max) throw new SheetError('too_many_rows', 'This Excel file is too large to read.');
   const start = e.offset + 30 + buf.readUInt16LE(e.offset + 26) + buf.readUInt16LE(e.offset + 28);
   const data = buf.subarray(start, start + e.compressedSize);
   if (e.method === 0) return data.toString('utf8');
   if (e.method !== 8)
     throw new SheetError('unreadable', 'This Excel file uses an unknown packing.');
   try {
-    return inflateRawSync(data, { maxOutputLength: MAX_INFLATED_BYTES }).toString('utf8');
+    return inflateRawSync(data, { maxOutputLength: Math.max(1, max) }).toString('utf8');
   } catch {
     throw new SheetError('unreadable', 'This Excel file could not be unpacked.');
   }
@@ -143,6 +142,296 @@ function columnIndex(ref: string): number {
   let n = 0;
   for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
   return n - 1;
+}
+
+/** A cell with what a reader of prices must know about it, beside its text. */
+export interface MarkedCell {
+  text: string;
+  number?: boolean;
+  formula?: boolean;
+  error?: boolean;
+  date?: boolean;
+  percent?: boolean;
+  struck?: boolean;
+  /** Shown with a currency that is not the rupee. */
+  foreign?: boolean;
+  /** What the number format shows beside or in place of the number. */
+  shown_as?: string;
+  /** Written in the colour of its background, so nobody sees it. */
+  unseen?: boolean;
+  /** A comment someone wrote on the cell. */
+  comment?: string;
+  merged?: string;
+}
+export interface MarkedSheet {
+  sheets: { name: string; hidden: boolean }[];
+  rows: { line: number; hidden: boolean; cells: MarkedCell[] }[];
+  hidden_columns: number[];
+}
+/** What a price file may unpack to: far more than 2,000 rows need. */
+const MAX_MARKED_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Every element of one name, in one pass: an element that is never closed is a damaged file, so a
+ * file made to be slow is refused at its first one.
+ */
+function* elements(xml: string, name: string): Generator<{ tag: string; inner: string }> {
+  const open = `<${name}`;
+  const close = `</${name}>`;
+  for (let at = xml.indexOf(open); at >= 0;) {
+    const after = xml[at + open.length];
+    if (after !== '>' && after !== '/' && after !== undefined && !/\s/.test(after)) {
+      at = xml.indexOf(open, at + open.length);
+      continue;
+    }
+    const end = xml.indexOf('>', at);
+    const shut = xml[end - 1] === '/';
+    const stop = shut || end < 0 ? end : xml.indexOf(close, end);
+    if (end < 0 || stop < 0) throw new SheetError('unreadable', 'This Excel file is damaged.');
+    yield { tag: xml.slice(at, end + 1), inner: shut ? '' : xml.slice(end + 1, stop) };
+    at = xml.indexOf(open, shut ? end : stop);
+  }
+}
+const inside = (xml: string, name: string) => {
+  for (const e of elements(xml, name)) return e.inner;
+  return '';
+};
+function plainText(fragment: string): string {
+  let out = '';
+  const spoken = [...elements(fragment, 'rPh')].map((e) => e.inner);
+  const kept = spoken.reduce((s, x) => (x ? s.replace(x, '') : s), fragment);
+  for (const t of elements(kept, 't')) out += t.inner;
+  return unescapeXml(out);
+}
+
+type CellStyle = Pick<
+  MarkedCell,
+  'date' | 'percent' | 'struck' | 'foreign' | 'shown_as' | 'unseen'
+>;
+
+/** A colour as six letters, or null when the file names one that is not plain white or a value. */
+function colour(tag: string | undefined): string | null {
+  if (!tag) return null;
+  const rgb = attr(tag, 'rgb');
+  if (rgb) return rgb.slice(-6).toUpperCase();
+  const white = attr(tag, 'theme') === '0' || /^(?:1|9)$/.test(attr(tag, 'indexed') ?? '');
+  return white && !attr(tag, 'tint') ? 'FFFFFF' : null;
+}
+
+/**
+ * What a number format shows beside or in place of the number, for a price of zero or more: words
+ * ("per dozen"), a smaller scale (a trailing comma shows thousands) or nothing at all. Null when it
+ * shows the number and at most a rupee sign.
+ */
+function formatSays(raw: string): string | null {
+  if (!raw) return null;
+  const conditional = /\[[<>=]/.test(raw);
+  // Cut at each semicolon that is not inside quotes, after a backslash or in brackets.
+  const parts = raw.replace(/"[^"]*"|\\.|\[[^\]]*\]|;/g, (m) => (m === ';' ? '\0' : m)).split('\0');
+  // Without conditions the second section is for amounts below zero, the third for zero.
+  for (const part of conditional ? parts.slice(0, 3) : parts.slice(0, 1)) {
+    const bare = part.replace(/"[^"]*"|\\.|\[[^\]]*\]|[_*]./g, '');
+    if (/^general$/i.test(bare.trim()) || /[dmyhs]/i.test(bare.replace(/general/i, ''))) {
+      if (!/general/i.test(bare)) continue;
+    } else if (!/[0#?@]/.test(bare)) return 'nothing';
+    if (/[0#?],+(?![0#?])/.test(bare)) return 'thousands';
+    const words = part
+      .replace(
+        /"([^"]*)"|\\(.)|\[[^\]]*\]|[_*].|general|[0#?@]/gi,
+        (_, said?: string, one?: string) => said ?? one ?? '',
+      )
+      .replace(/₹|\brs\b\.?|\binr\b|\brupees\b/gi, '')
+      .replace(/[\s.,%/=()+-]+/g, ' ')
+      .trim();
+    if (words) return words.slice(0, 60);
+  }
+  return null;
+}
+
+function cellStyles(xml: string | null): CellStyle[] {
+  if (!xml) return [];
+  const formats = new Map(
+    [...xml.matchAll(/<numFmt\b[^>]*>/g)].map((m) => [
+      attr(m[0], 'numFmtId'),
+      attr(m[0], 'formatCode') ?? '',
+    ]),
+  );
+  const fonts = [...elements(inside(xml, 'fonts'), 'font')].map((f) => ({
+    struck: /<strike\b(?![^>]*val="(?:0|false)")[^>]*>/.test(f.inner),
+    ink: colour(/<color\b[^>]*>/.exec(f.inner)?.[0]),
+  }));
+  const fills = [...elements(inside(xml, 'fills'), 'fill')].map((f) =>
+    /patternType="solid"/.test(f.inner) ? colour(/<fgColor\b[^>]*>/.exec(f.inner)?.[0]) : 'FFFFFF',
+  );
+  const xfs = inside(xml, 'cellXfs');
+  return [...xfs.matchAll(/<xf\b[^>]*>/g)].map((m) => {
+    const id = attr(m[0], 'numFmtId') ?? '0';
+    // Words in quotes, brackets and escapes of a format are not part of what it shows.
+    const raw = formats.get(id) ?? '';
+    const money = raw.replace(/\[\$([^\]-]*)[^\]]*\]/g, (_, sign: string) =>
+      /^(?:₹|rs\.?|inr)?$/i.test(sign.trim()) ? '' : '$',
+    );
+    const code = raw.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
+    const n = Number(id);
+    const says = formatSays(raw);
+    const font = fonts[Number(attr(m[0], 'fontId') ?? 0)];
+    return {
+      date: (n >= 14 && n <= 22) || (n >= 45 && n <= 47) || /[dmyhs]/i.test(code),
+      percent: n === 9 || n === 10 || code.includes('%'),
+      foreign: /[$€£¥]/.test(money),
+      ...(says === null ? {} : { shown_as: says }),
+      struck: font?.struck ?? false,
+      // Written in the colour it stands on.
+      unseen:
+        !!font?.ink &&
+        font.ink === (fills.length ? fills[Number(attr(m[0], 'fillId') ?? 0)] : 'FFFFFF'),
+    };
+  });
+}
+
+/**
+ * One sheet of an .xlsx file with its marks. The value saved in the file is read; no formula, macro
+ * or link is run. More rows or columns than allowed is an error, never a shorter list.
+ */
+export function readMarkedSheet(
+  bytes: Uint8Array,
+  opts: { sheet?: number | undefined; maxRows: number; maxColumns: number },
+): MarkedSheet {
+  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const byName = new Map(zipEntries(buf).map((e) => [e.name, e]));
+  let left = MAX_MARKED_BYTES;
+  const read = (name: string) => {
+    const e = byName.get(name);
+    if (!e) return null;
+    const text = zipRead(buf, e, left);
+    left -= text.length;
+    if (/<!DOCTYPE|<!ENTITY/i.test(text))
+      throw new SheetError('unreadable', 'This Excel file could not be read.');
+    return text;
+  };
+  const rels = [
+    ...(read('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\b[^>]*>/g),
+  ].map((m) => m[0]);
+  const all = [...(read('xl/workbook.xml') ?? '').matchAll(/<sheet\b[^>]*>/g)].flatMap((m) => {
+    const rel = rels.find((x) => attr(x, 'Id') === attr(m[0], 'r:id'));
+    const target = rel ? attr(rel, 'Target') : null;
+    if (!target || !/worksheets\//.test(target)) return [];
+    return {
+      name: (attr(m[0], 'name') ?? 'Sheet').slice(0, 100),
+      hidden: /^(?:hidden|veryHidden)$/.test(attr(m[0], 'state') ?? ''),
+      path: target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`,
+    };
+  });
+  if (all.length > 50)
+    throw new SheetError('too_many_rows', 'This Excel file has more than 50 sheets.');
+  const open = all.findIndex((s) => !s.hidden);
+  const chosen = all[opts.sheet ?? Math.max(0, open)];
+  const xml = chosen ? read(chosen.path) : null;
+  if (!xml) throw new SheetError('unreadable', 'This Excel file has no such sheet.');
+  const styles = cellStyles(read('xl/styles.xml'));
+  const shared = [...elements(read('xl/sharedStrings.xml') ?? '', 'si')].map((e) =>
+    plainText(e.inner),
+  );
+
+  // What people wrote on single cells. The sheet names the file that holds it.
+  const comments = new Map<string, string>();
+  const folder = chosen!.path.replace(/[^/]*$/, '');
+  const links = read(`${folder}_rels/${chosen!.path.slice(folder.length)}.rels`) ?? '';
+  for (const m of links.matchAll(/<Relationship\b[^>]*>/g)) {
+    const target = attr(m[0], 'Target') ?? '';
+    if (!/\/comments$/.test(attr(m[0], 'Type') ?? '')) continue;
+    const path = target.startsWith('/')
+      ? target.slice(1)
+      : `${folder}${target}`.replace(/[^/]+\/\.\.\//g, '');
+    for (const c of elements(read(path) ?? '', 'comment'))
+      comments.set(attr(c.tag, 'ref') ?? '', plainText(c.inner).trim().slice(0, 200) || '…');
+  }
+
+  /** A row or column drawn with no size cannot be seen, the same as a hidden one. */
+  const none = (size: string | null) => size !== null && Number(size) === 0;
+  const hidden_columns: number[] = [];
+  for (const m of xml.matchAll(/<col\b[^>]*>/g))
+    if (/^(?:1|true)$/.test(attr(m[0], 'hidden') ?? '') || none(attr(m[0], 'width')))
+      for (
+        let c = Number(attr(m[0], 'min'));
+        c <= Math.min(opts.maxColumns, Number(attr(m[0], 'max')));
+        c++
+      )
+        hidden_columns.push(c - 1);
+
+  const rows: MarkedSheet['rows'] = [];
+  let next = 1;
+  for (const { tag, inner: row } of elements(xml, 'row')) {
+    const line = Number(attr(tag, 'r') ?? next);
+    next = line + 1;
+    const cells: MarkedCell[] = [];
+    for (const { tag: head, inner } of elements(row, 'c')) {
+      const ref = attr(head, 'r');
+      const i = ref ? columnIndex(ref) : cells.length;
+      const type = attr(head, 't');
+      const v = inside(inner, 'v');
+      const text =
+        type === 's'
+          ? (shared[Number(v)] ?? '')
+          : type === 'inlineStr'
+            ? plainText(inner)
+            : type === 'b'
+              ? v === '1'
+                ? 'yes'
+                : 'no'
+              : unescapeXml(v);
+      if (!text.trim()) continue;
+      if (i >= opts.maxColumns)
+        throw new SheetError(
+          'too_many_rows',
+          `This sheet has more than ${opts.maxColumns} columns.`,
+        );
+      while (cells.length <= i) cells.push({ text: '' });
+      const style = styles[Number(attr(head, 's') ?? 0)];
+      const number = type === null || type === 'n';
+      cells[i] = {
+        text: text.slice(0, MAX_CELL),
+        ...(number ? { number } : {}),
+        ...(/<f\b/.test(inner) ? { formula: true } : {}),
+        ...(type === 'e' ? { error: true } : {}),
+        ...(type === 'd' || (number && style?.date) ? { date: true } : {}),
+        ...(number && style?.percent ? { percent: true } : {}),
+        ...(number && style?.foreign ? { foreign: true } : {}),
+        ...(number && style?.shown_as ? { shown_as: style.shown_as } : {}),
+        ...(style?.struck ? { struck: true } : {}),
+        ...(style?.unseen ? { unseen: true } : {}),
+        ...(ref && comments.has(ref) ? { comment: comments.get(ref)! } : {}),
+      };
+    }
+    if (!cells.length) continue;
+    if (rows.length >= opts.maxRows)
+      throw new SheetError('too_many_rows', `This sheet has more than ${opts.maxRows} rows.`);
+    rows.push({
+      line,
+      hidden: /^(?:1|true)$/.test(attr(tag, 'hidden') ?? '') || none(attr(tag, 'ht')),
+      cells,
+    });
+  }
+  const byLine = new Map(rows.map((r) => [r.line, r]));
+  for (const m of xml.matchAll(/<mergeCell\b[^>]*>/g)) {
+    const ref = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(attr(m[0], 'ref') ?? '');
+    if (!ref) continue;
+    const [c0, r0, c1, r1] = [columnIndex(ref[1]!), +ref[2]!, columnIndex(ref[3]!), +ref[4]!];
+    const first = byLine.get(r0)?.cells[c0]?.text ?? '';
+    // Only blocks over several rows can hide whose value it is.
+    if (r1 > r0 && first)
+      for (const r of rows)
+        if (r.line >= r0 && r.line <= r1)
+          for (let c = c0; c <= Math.min(c1, opts.maxColumns - 1); c++) {
+            while (r.cells.length <= c) r.cells.push({ text: '' });
+            r.cells[c]!.merged = first;
+          }
+  }
+  return {
+    sheets: all.map(({ name, hidden }) => ({ name, hidden })),
+    rows,
+    hidden_columns: [...new Set(hidden_columns)],
+  };
 }
 
 /** The first sheet of an .xlsx file as rows of cell text. */

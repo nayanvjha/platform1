@@ -93,7 +93,7 @@ export class QuoteLibraryService {
 
   async profile(actor: UserActor): Promise<QuoteProfile> {
     const pro = await this.professionalId(this.db.db, actor);
-    return { profile: await loadProfileRow(this.db.db, pro) };
+    return { profile: await loadProfileRow(this.db.db, { professional_id: pro }) };
   }
 
   async putProfile(actor: UserActor, body: QuoteProfilePut): Promise<QuoteProfile> {
@@ -124,50 +124,55 @@ export class QuoteLibraryService {
         email = EXCLUDED.email, logo_file_id = EXCLUDED.logo_file_id,
         number_prefix = EXCLUDED.number_prefix, default_terms = EXCLUDED.default_terms,
         payment_instructions = EXCLUDED.payment_instructions`);
-    return { profile: await loadProfileRow(this.db.db, pro) };
+    return { profile: await loadProfileRow(this.db.db, { professional_id: pro }) };
   }
 
   async library(actor: UserActor): Promise<RateLibrary> {
     return this.db.db.transaction(async (tx) => {
       const pro = await this.professionalId(tx, actor);
       await this.starter(tx, pro);
-      const types = await this.rows<NodeRow>(
-        tx,
-        sql`SELECT id, name, sort_order, archived_at IS NOT NULL AS archived
+      return this.libraryOf(tx, pro);
+    });
+  }
+
+  /** One professional's library as it is stored. The caller has checked who may read it. */
+  async libraryOf(run: Runner, pro: string): Promise<RateLibrary> {
+    const types = await this.rows<NodeRow>(
+      run,
+      sql`SELECT id, name, sort_order, archived_at IS NOT NULL AS archived
               FROM pro_rate_project_types WHERE professional_id = ${pro}
              ORDER BY sort_order, name`,
-      );
-      const rooms = await this.rows<NodeRow & { project_type_id: string }>(
-        tx,
-        sql`SELECT id, project_type_id, name, sort_order, archived_at IS NOT NULL AS archived
+    );
+    const rooms = await this.rows<NodeRow & { project_type_id: string }>(
+      run,
+      sql`SELECT id, project_type_id, name, sort_order, archived_at IS NOT NULL AS archived
               FROM pro_rate_rooms WHERE professional_id = ${pro} ORDER BY sort_order, name`,
-      );
-      const items = await this.rows<ItemRow>(
-        tx,
-        sql`SELECT id, room_id, category, name, description, pricing_method, unit, rate_paise,
+    );
+    const items = await this.rows<ItemRow>(
+      run,
+      sql`SELECT id, room_id, category, name, description, pricing_method, unit, rate_paise,
                    tax_treatment, tax_rate_percent, material_spec, labour_spec, sort_order,
                    archived_at IS NOT NULL AS archived
               FROM pro_rate_items WHERE professional_id = ${pro} ORDER BY sort_order, name`,
-      );
-      return {
-        project_types: types.map((t) => ({
-          ...t,
-          rooms: rooms
-            .filter((r) => r.project_type_id === t.id)
-            .map(({ project_type_id: _type, ...r }) => ({
-              ...r,
-              items: items
-                .filter((i) => i.room_id === r.id)
-                .map(({ room_id: _room, rate_paise, tax_rate_percent, ...i }) => ({
-                  ...i,
-                  rate_paise: Number(rate_paise),
-                  rate: money(rate_paise),
-                  tax_rate_percent: tax_rate_percent === null ? null : Number(tax_rate_percent),
-                })),
-            })),
-        })),
-      };
-    });
+    );
+    return {
+      project_types: types.map((t) => ({
+        ...t,
+        rooms: rooms
+          .filter((r) => r.project_type_id === t.id)
+          .map(({ project_type_id: _type, ...r }) => ({
+            ...r,
+            items: items
+              .filter((i) => i.room_id === r.id)
+              .map(({ room_id: _room, rate_paise, tax_rate_percent, ...i }) => ({
+                ...i,
+                rate_paise: Number(rate_paise),
+                rate: money(rate_paise),
+                tax_rate_percent: tax_rate_percent === null ? null : Number(tax_rate_percent),
+              })),
+          })),
+      })),
+    };
   }
 
   private async starter(run: Runner, pro: string): Promise<void> {

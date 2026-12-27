@@ -98,4 +98,9 @@ export const STATES = defineCopy({
     hi: 'वास्तु जाँच अभी तीन बुनियादी पसंद के आधार पर होती है।',
     review: 'draft',
   },
+  'states.not_set_up.row_rules': {
+    en: "Firm accounts aren't set up yet.",
+    hi: 'फ़र्म के खाते अभी सेट अप नहीं हुए हैं।',
+    review: 'draft',
+  },
 });

@@ -5,8 +5,10 @@ import { createDb, type DbHandle } from '../client';
 import { migrate, seed } from '../migrator';
 import * as schema from '../schema';
 
-/** Group roles the migrations create with `IF NOT EXISTS` (0001, 0013). */
-const GROUP_ROLES = ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai'];
+/** Group roles the migrations create with `IF NOT EXISTS` (0001, 0013, 0464). */
+const GROUP_ROLES = ['tatva_app', 'tatva_admin', 'tatva_worker', 'tatva_ai', 'tatva_rules'];
+/** Stands for the API's own login (`tatva_api` in `roles.ts`): its two groups and nothing more. */
+export const TEST_API_ROLE = 'tatva_test_api';
 /** Any fixed number; every test process takes the same advisory lock on the admin database. */
 const ROLE_LOCK = 742_011;
 const CREATE_DB_LOCK = 742_012;
@@ -24,6 +26,9 @@ async function ensureGroupRoles(admin: postgres.Sql): Promise<void> {
       const [found] = await admin`SELECT 1 FROM pg_roles WHERE rolname = ${role}`;
       if (!found) await admin.unsafe(`CREATE ROLE ${role} NOLOGIN`);
     }
+    const [api] = await admin`SELECT 1 FROM pg_roles WHERE rolname = ${TEST_API_ROLE}`;
+    if (!api)
+      await admin.unsafe(`CREATE ROLE ${TEST_API_ROLE} NOLOGIN IN ROLE tatva_app, tatva_admin`);
   } finally {
     await admin`SELECT pg_advisory_unlock(${ROLE_LOCK})`;
   }

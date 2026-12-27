@@ -50,9 +50,20 @@ export function isVisualSearch(method: string, path: string): boolean {
   return method === 'POST' && /^\/api\/v1\/ideas\/visual-search\/?$/.test(path);
 }
 
+/**
+ * A firm's rate file comes as base64 (at most 1 MiB, so 1.4 MB of text) with an answer for
+ * up to 2,000 rows, both when it is checked and when it is confirmed.
+ */
+export const FIRM_RATE_FILE_BODY_LIMIT_BYTES = 2_200_000;
+
+export function isFirmRateFile(method: string, path: string): boolean {
+  return method === 'POST' && /^\/api\/v1\/firms\/[^/]+\/rate-books(\/check)?\/?$/.test(path);
+}
+
 const parseJson = express.json({ limit: JSON_BODY_LIMIT_BYTES, strict: true });
 const parsePlanJson = express.json({ limit: PLAN_JSON_BODY_LIMIT_BYTES, strict: true });
 const parseImportJson = express.json({ limit: CATALOGUE_IMPORT_BODY_LIMIT_BYTES, strict: true });
+const parseRateJson = express.json({ limit: FIRM_RATE_FILE_BODY_LIMIT_BYTES, strict: true });
 const parseVisualJson = express.json({ limit: VISUAL_SEARCH_BODY_LIMIT_BYTES, strict: true });
 
 /**
@@ -71,11 +82,16 @@ export function isCatalogueImport(method: string, path: string): boolean {
   );
 }
 
-/** `POST /api/v1/plans` and `PUT /api/v1/plans/:id` only (not `/plans/generate`, a brief),
- * and a step on a room and a kept room, which carry the plan of each version. */
+/**
+ * `POST /api/v1/plans` and `PUT /api/v1/plans/:id` only (not `/plans/generate`, a brief), a step on a
+ * room, and a kept room of a member or a firm, which carry the plan of each version.
+ */
 export function isPlanWrite(method: string, path: string): boolean {
   if (method === 'POST') return /^\/api\/v1\/(plans|room\/(step|drawing))\/?$/.test(path);
-  if (method === 'PUT') return /^\/api\/v1\/(plans|home-rooms)\/[^/]+\/?$/.test(path);
+  if (method === 'PUT')
+    return /^\/api\/v1\/((plans|home-rooms)\/[^/]+|firms\/[^/]+\/intelligence\/projects\/[^/]+)\/?$/.test(
+      path,
+    );
   return false;
 }
 
@@ -84,13 +100,16 @@ export function jsonBodyParser(req: Request, res: Response, next: NextFunction):
   const plan = isPlanWrite(req.method, req.path);
   const importing = isCatalogueImport(req.method, req.path);
   const visual = isVisualSearch(req.method, req.path);
+  const rates = isFirmRateFile(req.method, req.path);
   const parse = plan
     ? parsePlanJson
     : importing
       ? parseImportJson
       : visual
         ? parseVisualJson
-        : parseJson;
+        : rates
+          ? parseRateJson
+          : parseJson;
   parse(req, res, (err?: unknown) => {
     if (!err) return next();
     const type = (err as { type?: string }).type;
@@ -103,7 +122,9 @@ export function jsonBodyParser(req: Request, res: Response, next: NextFunction):
               ? CATALOGUE_IMPORT_BODY_LIMIT_BYTES
               : visual
                 ? VISUAL_SEARCH_BODY_LIMIT_BYTES
-                : JSON_BODY_LIMIT_BYTES,
+                : rates
+                  ? FIRM_RATE_FILE_BODY_LIMIT_BYTES
+                  : JSON_BODY_LIMIT_BYTES,
         },
       });
     } else if (type === 'entity.parse.failed') {

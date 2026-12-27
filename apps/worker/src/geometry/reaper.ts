@@ -37,6 +37,7 @@ interface Reaped extends EndedRow {
   executor_id: string;
   executor_version: string;
   compiler_version: string;
+  firm_id: string | null;
 }
 
 export async function runGeomReaper(
@@ -47,7 +48,8 @@ export async function runGeomReaper(
   // Per row: twice the longer of the job timeout and the row's own wall clock (in seconds).
   const bound = sql`make_interval(secs => 2 * greatest(${timeoutMs}::int,
     coalesce((limits->>'wall_ms')::int, 0)) / 1000.0)`;
-  const cols = sql`id, run_id, spec_hash, plan_version, executor_id, executor_version, compiler_version`;
+  const cols = sql`id, run_id, spec_hash, plan_version, executor_id, executor_version, compiler_version,
+    (SELECT firm_id FROM home_plans p WHERE p.id = plan_id) AS firm_id`;
   const timedOut = await sql<Reaped[]>`
     UPDATE geometry_jobs SET status = 'failed', error_code = 'TIMED_OUT', finished_at = now()
      WHERE id IN (SELECT id FROM geometry_jobs
@@ -99,13 +101,17 @@ export async function runGeomReaper(
   if (options.queue) {
     const byJob = new Map<string, Reaped>();
     for (const r of [...timedOut, ...cancelled, ...lost])
-      byJob.set(geomEvalJobId(geomArtefactKey(r.spec_hash, r.executor_id, r.executor_version)), r);
+      byJob.set(
+        geomEvalJobId(geomArtefactKey(r.spec_hash, r.executor_id, r.executor_version), r.firm_id),
+        r,
+      );
     for (const [jobId, r] of byJob) {
       const [live] = await sql<{ n: number }[]>`
         SELECT count(*)::int AS n FROM geometry_jobs
          WHERE spec_hash = ${r.spec_hash} AND executor_id = ${r.executor_id}
            AND executor_version = ${r.executor_version} AND compiler_version = ${r.compiler_version}
-           AND status = 'queued' AND cancel_requested_at IS NULL`;
+           AND status = 'queued' AND cancel_requested_at IS NULL
+           AND (SELECT firm_id FROM home_plans p WHERE p.id = plan_id) IS NOT DISTINCT FROM ${r.firm_id}::uuid`;
       if (live?.n) continue;
       const job = await options.queue.getJob(jobId);
       if (!job || (await job.getState()) === 'active') continue;

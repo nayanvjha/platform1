@@ -1,13 +1,69 @@
 import { BedroomLookId } from './bedroom-looks';
+import { HingeStep } from './counting-rules';
 import { PlanScene } from './plan';
 import { z } from './zod';
 
-const revision = z.number().int().min(1);
+const rate = z.number().positive().lt(1_000_000);
+const clear = z.number().int().min(300).max(2_000).optional();
 /**
- * A room as Tatva's room service hands it over. The body is that service's own plain JSON: here only
- * what the server relies on is named, and every new version is checked and priced again before it is
- * kept.
+ * Tatva Intelligence projects kept by a firm, and the firm's rate book. Behind `lab_firms`. The body
+ * of a project is the room service's own plain JSON: here only what the server
+ * relies on is named, and the server prices every new version again before it keeps it.
  */
+export const IntelligenceRateBook = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    front_per_sq_ft: z
+      .object({
+        hinged: z.number().positive().lt(100_000),
+        sliding: z.number().positive().lt(100_000),
+        loft: z.number().positive().lt(100_000),
+      })
+      .strict(),
+    /** Rupees for a running foot of the table's width. */
+    table_per_running_ft: rate.optional(),
+    /** Rupees for a square foot of the storage unit's front. */
+    storage_per_sq_ft: rate.optional(),
+    /** Rupees for a new bed, by size. */
+    bed: z
+      .object({
+        single: rate.optional(),
+        double: rate.optional(),
+        queen: rate.optional(),
+        king: rate.optional(),
+      })
+      .strict()
+      .optional(),
+    gst_percent: z.number().min(0).max(40),
+    round_area_to: z.number().int().min(0).max(4).optional(),
+    round_length_to: z.number().int().min(0).max(4).optional(),
+    hinges: z.array(HingeStep).min(1).max(8).optional(),
+    wardrobe_height_mm: z.number().int().min(1_800).max(2_400).optional(),
+    section_mm: z
+      .object({
+        from: z.number().int().min(300).max(1_200),
+        to: z.number().int().min(300).max(1_200),
+      })
+      .strict()
+      .refine((x) => x.from <= x.to)
+      .optional(),
+    clear_mm: z
+      .object({ door: clear, wardrobe: clear, table: clear, storage: clear, bed_side: clear })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type IntelligenceRateBook = z.infer<typeof IntelligenceRateBook>;
+
+const revision = z.number().int().min(1);
+export const IntelligenceRates = z
+  .object({ book: IntelligenceRateBook.nullable(), revision: revision.nullable() })
+  .strict();
+export type IntelligenceRates = z.infer<typeof IntelligenceRates>;
+/** `revision` is the one last read, or null when there was no book. */
+export const IntelligenceRatesPut = IntelligenceRates;
+export type IntelligenceRatesPut = IntelligenceRates;
+
 export const IntelligenceVersion = z.looseObject({
   n: z.number().int().min(1).max(500),
   title: z.string().max(400),
@@ -18,6 +74,7 @@ export const IntelligenceVersion = z.looseObject({
       bed_keep: z.boolean(),
       paint: z.boolean(),
       finish: z.string().max(40),
+      rates: IntelligenceRateBook.optional(),
     })
     .strict(),
 });
@@ -30,6 +87,7 @@ export const IntelligenceProject = z.looseObject({
   facts: z.array(z.looseObject({ field: z.string().max(40) })).max(3_000),
   versions: z.array(IntelligenceVersion).max(500),
   current: z.number().int().nullable(),
+  rates: IntelligenceRateBook.optional(),
 });
 export type IntelligenceProject = z.infer<typeof IntelligenceProject>;
 
@@ -41,7 +99,83 @@ export function budgetSaid(p: Pick<IntelligenceProject, 'facts'>): number | null
   const rupees = lastSaid(p, 'budget');
   return typeof rupees === 'number' && rupees > 0 ? Math.round(rupees * 100) : null;
 }
+/** The name of a room. One made from the size follows the size when the room is measured again. */
+export function roomTitle(p: Pick<IntelligenceProject, 'facts' | 'title'>): string {
+  if (p.title !== 'New bedroom' && !/^Bedroom, [\d.]+ by [\d.]+ feet$/.test(p.title))
+    return p.title;
+  const [w, d] = [lastSaid(p, 'room_width'), lastSaid(p, 'room_depth')];
+  const ft = (mm: number) => Math.round((mm / 304.8) * 2) / 2;
+  return typeof w === 'number' && w && typeof d === 'number' && d
+    ? `Bedroom, ${ft(w)} by ${ft(d)} feet`
+    : p.title;
+}
+
+export const IntelligenceProjectPut = z
+  .object({
+    project: IntelligenceProject,
+    revision: revision.nullable(),
+    /** The firm's job this room is for. Said at the first save; later it must be the same. */
+    job_id: z.uuid().optional(),
+  })
+  .strict();
+export type IntelligenceProjectPut = z.infer<typeof IntelligenceProjectPut>;
+export const IntelligenceProjectSaved = z.object({ revision, saved_at: z.string() }).strict();
+export type IntelligenceProjectSaved = z.infer<typeof IntelligenceProjectSaved>;
+export const IntelligenceProjectRead = IntelligenceProjectSaved.extend({
+  project: z.looseObject({ id: z.uuid() }),
+  job_id: z.uuid().nullable(),
+}).strict();
+export type IntelligenceProjectRead = z.infer<typeof IntelligenceProjectRead>;
+export const IntelligenceProjectQuery = z.object({ job: z.uuid().optional() }).strict();
+export type IntelligenceProjectQuery = z.infer<typeof IntelligenceProjectQuery>;
+export const IntelligenceProjectList = z
+  .object({
+    data: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          title: z.string(),
+          total_paise: z.number().int().nullable(),
+          versions: z.number().int(),
+          rates: z.string().nullable(),
+          job_id: z.uuid().nullable(),
+          saved_at: z.string(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type IntelligenceProjectList = z.infer<typeof IntelligenceProjectList>;
+
 const roomWords = z.string().trim().min(1).max(2_000);
+const few = z.array(z.string().max(80)).max(40).nullable().optional();
+/** What a designer may put right in a client's brief. Null: the client did not say it. */
+const BriefChange = z
+  .object({
+    room_width: z.number().int().min(500).max(30_000).nullable(),
+    room_depth: z.number().int().min(500).max(30_000).nullable(),
+    room_height: z.number().int().min(500).max(10_000).nullable(),
+    bed: z.enum(['none', 'single', 'double', 'queen', 'king']).nullable(),
+    bed_keep: z.boolean().nullable(),
+    budget: z.number().int().min(0).max(1_000_000_000).nullable(),
+    doors: z.enum(['hinged', 'sliding']).nullable(),
+    vastu: z.enum(['follow', 'practical', 'off']).nullable(),
+    wardrobe_width: z.number().int().min(0).max(10_000).nullable(),
+    drawers: z.number().int().min(0).max(30).nullable(),
+  })
+  .partial()
+  .extend({
+    pieces: few,
+    holds: few,
+    style: few,
+    colours: few,
+    people: few,
+    keep: few,
+    avoid: few,
+  }) // prettier-ignore
+  .strict();
+const Wall = z.enum(['top', 'right', 'bottom', 'left']).nullable();
+
 /** One step on a room: what they did, and the room it was done to. */
 export const RoomStep = z
   .object({
@@ -55,16 +189,34 @@ export const RoomStep = z
       z.object({ do: z.literal('open'), n: z.number().int().min(1).max(500) }).strict(),
       // Only with `lab_room_looks` too.
       z.object({ do: z.literal('look'), look: BedroomLookId }).strict(),
+      z
+        .object({
+          do: z.literal('take'),
+          words: z.string().trim().min(1).max(4_000),
+          rates: IntelligenceRateBook.nullable().optional(),
+        })
+        .strict(),
+      z
+        .object({
+          do: z.literal('correct'),
+          change: BriefChange,
+          walls: z.object({ door: Wall, window: Wall }).strict().optional(),
+        })
+        .strict(),
+      z.object({ do: z.literal('design') }).strict(),
+      z.object({ do: z.literal('read') }).strict(),
     ]),
   })
   .strict()
-  .refine((b) => b.job.do === 'start' || b.project !== null, 'no_project');
+  .refine((b) => ['start', 'take'].includes(b.job.do) || b.project !== null, 'no_project');
 export type RoomStep = z.infer<typeof RoomStep>;
 /** The room after the step. The page reads the rest of it; the API only passes it on. */
 export const RoomStepDone = z
   .object({
     project: z.looseObject({ schema: z.literal('tatva-intelligence-project-1'), id: z.uuid() }),
     reply: z.looseObject({ kind: z.string().max(40), text: z.string() }),
+    /** A client's room only: its brief, line by line. */
+    brief: z.looseObject({ rows: z.array(z.looseObject({ id: z.string() })) }).optional(),
   })
   .strict();
 export type RoomStepDone = z.infer<typeof RoomStepDone>;
@@ -93,6 +245,8 @@ export type RoomDrawingDone = z.infer<typeof RoomDrawingDone>;
 export const RoomCheck = z
   .object({
     versions: z.array(IntelligenceVersion).max(500),
+    /** A firm's rate book, to be told whether it can price a room. */
+    book: IntelligenceRateBook.optional(),
   })
   .strict();
 export type RoomCheck = z.infer<typeof RoomCheck>;
@@ -104,6 +258,8 @@ export const RoomCheckDone = z
         .object({ n: z.number().int(), why: z.enum(['price', 'does_not_fit', 'not_readable']) })
         .strict(),
     ),
+    /** Only when a book was sent. */
+    book_usable: z.boolean().optional(),
   })
   .strict();
 export type RoomCheckDone = z.infer<typeof RoomCheckDone>;

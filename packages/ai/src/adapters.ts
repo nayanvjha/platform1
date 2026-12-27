@@ -9,6 +9,7 @@ import {
 import { AnthropicAdapter, ANTHROPIC_ADAPTER, ANTHROPIC_FEATURES } from './anthropic';
 import { FakeAdapter, FAKE_FEATURES } from './fake';
 import { FalAdapter, FAL_ADAPTER, FAL_FEATURES } from './fal';
+import type { FirmGuard } from './firm-guard';
 import { GeminiAdapter, GEMINI_ADAPTER, GEMINI_FEATURES } from './gemini';
 import { OpenAiImageAdapter, OPENAI_IMAGE_ADAPTER, OPENAI_IMAGE_FEATURES } from './openai-image';
 import { AiRegistry, featuresAllow } from './registry';
@@ -103,7 +104,8 @@ export function createAiRegistry(
   appEnv: FlagEnv,
   keys: AiKeys = {},
   adapters = aiAdapters(appEnv, keys),
+  guard?: Omit<FirmGuard, 'offline'>,
 ): AiRegistry {
   if (adapters.some((a) => a.name === FAKE_ADAPTER)) assertFakeAllowed(appEnv);
-  return new AiRegistry(adapters);
+  return new AiRegistry(adapters, guard && { ...guard, offline: FAKE_ADAPTER });
 }

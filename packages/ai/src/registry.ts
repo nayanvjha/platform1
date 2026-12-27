@@ -6,6 +6,13 @@ import {
   type AiRoute,
   type AiRoutesSetting,
 } from '@tatva/contracts';
+import {
+  FirmAiRefused,
+  guardedForFirm,
+  mayStandIn,
+  termsStopFirm,
+  type FirmGuard,
+} from './firm-guard';
 
 /**
  * LIVE-02 (F-5): the route that can actually run. When the primary adapter cannot run here (no key,
@@ -69,7 +76,11 @@ export function featuresAllow(
 export class AiRegistry {
   private readonly adapters = new Map<string, AiProvider>();
 
-  constructor(adapters: AiProvider[]) {
+  constructor(
+    adapters: AiProvider[],
+    /** Absent only where no firm's work can come (scripts and unit tests). */
+    private readonly guard?: FirmGuard,
+  ) {
     for (const a of adapters) this.adapters.set(a.name, a);
   }
 
@@ -94,15 +105,23 @@ export class AiRegistry {
   ): ResolvedRoute {
     const route = routes[capability];
     if (!route) throw new AiProviderError('refused', 'no_route');
+    const { guard } = this;
+    const firm = guard?.firm() ?? null;
+    if (firm && PHOTO_CAPABILITIES.has(capability)) throw new FirmAiRefused('firm_photo');
     const pick = (name: string | undefined): AiProvider | undefined => {
       if (!name) return undefined;
       if (!providers[name]?.enabled) return undefined;
       const a = this.adapters.get(name);
       // ARD 03B: an adapter that may train on inputs never receives member photos.
-      return a && featuresAllow(a.features, capability) ? a : undefined;
+      if (!a || !featuresAllow(a.features, capability)) return undefined;
+      if (!guard || !firm) return a;
+      return termsStopFirm(a, guard.offline) ? undefined : guardedForFirm(a, guard, firm);
     };
     const primary = pick(route.primary);
-    const fallback = pick(route.fallback);
+    let fallback = pick(route.fallback);
+    // A firm's work never falls back to a provider with weaker data terms.
+    if (guard && firm && primary && fallback)
+      if (!mayStandIn(primary.name, fallback.name, guard.offline)) fallback = undefined;
     // LIVE-02: a set-up fallback serves when the primary cannot run (with the fallback's model).
     if (!primary) {
       if (!fallback) throw new AiProviderError('refused', 'no_adapter');

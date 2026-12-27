@@ -12,6 +12,8 @@ export * from './pii';
 export * from './png';
 export * from './redact';
 export * from './registry';
+export * from './firm-guard';
+export * from './provider-terms';
 export * from './fx';
 export * from './validate';
 export * from './licence';
