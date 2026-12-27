@@ -19,7 +19,11 @@ vi.mock('@/lib/member-api', () => ({
   memberFetch: (path: string, schema: unknown, init?: { method?: string; body?: unknown }) =>
     memberFetch(path, schema, init),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const nav = vi.hoisted(() => ({ query: '' }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.query),
+}));
 
 const lib = await import('@/lib/project-spine');
 const { SpineProjects } = await import('./SpineProjects');
@@ -194,6 +198,30 @@ describe('helpers', () => {
 });
 
 describe('/projects', () => {
+  it('"Start a project" opens the sheet each time it is asked for, on this page too', async () => {
+    memberFetch.mockResolvedValue(ok({ data: [] }));
+    const sheet = () => document.querySelector('[role="dialog"]');
+    const go = async (query: string) => {
+      nav.query = query;
+      window.history.replaceState(null, '', `/projects${query}`);
+      await render(<SpineProjects />);
+    };
+    await go('');
+    expect(sheet()).toBeNull();
+    for (let time = 0; time < 2; time += 1) {
+      await go('?new=1');
+      expect(sheet()).not.toBeNull();
+      // Taken out of the address, so the next press changes it again.
+      expect(window.location.search).toBe('');
+      await go('');
+      expect(sheet()).not.toBeNull();
+      act(() =>
+        [...document.querySelectorAll('button')].find((b) => b.textContent === 'Close')!.click(),
+      );
+      expect(sheet()).toBeNull();
+    }
+  });
+
   it('loading, then the list with last activity; an invitation shows Accept and no project name', async () => {
     memberFetch.mockResolvedValueOnce(
       ok({
