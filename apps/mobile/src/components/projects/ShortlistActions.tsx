@@ -151,12 +151,11 @@ export function AddToShortlist({
       else await shortlistApi.save(professionalId);
       const target = project?.id ?? '';
       setDone(target);
-      // The toast lies over this button, so it carries the Undo; the way to the list stays below.
-      const takeBack = { label: C.undo, onPress: () => void undo(target) };
-      toast(
-        project ? C.addedTo(project.name) : C.noProject,
-        compact ? [takeBack, { label: C.viewList, onPress: () => openList(target) }] : takeBack,
-      );
+      // FR-1: the toast lies over this button, so it carries the Undo and the way to the list.
+      toast(project ? C.addedTo(project.name) : C.noProject, [
+        { label: C.undo, onPress: () => void undo(target) },
+        { label: C.viewList, onPress: () => openList(target) },
+      ]);
     } catch (e) {
       toast(
         e instanceof ApiError && e.status === 409

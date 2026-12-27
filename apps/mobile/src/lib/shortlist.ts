@@ -1,6 +1,7 @@
 import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 import {
   ShortlistCompare,
+  ShortlistFaces,
   ShortlistList,
   SHORTLIST_COMPARE_MAX,
   SHORTLIST_COMPARE_MIN,
@@ -35,6 +36,14 @@ export const shortlistApi = {
       method: 'DELETE',
       schema: NoContent,
     }),
+  /** The photos and ratings beside the list; '' for the saved list. */
+  faces: (projectId: string) =>
+    api.request(
+      projectId
+        ? `/home-projects/${enc(projectId)}/shortlist/faces`
+        : '/me/saved-professionals/faces',
+      { schema: ShortlistFaces },
+    ),
   saved: () => api.request('/me/saved-professionals', { schema: ShortlistList }),
   save: (professionalId: string) =>
     api.request(`/me/saved-professionals/${enc(professionalId)}`, {
