@@ -25,6 +25,7 @@ import { CONTINUE_WORKSPACE, RESULT, STAGES } from './copy';
 import { WALL_START_PATH, fileSrc, wallDesignPath, wallResultPath } from './paths';
 import { WallFrame } from './WallFrame';
 import { readRedesign, readRedesignProducts, reviseRedesign, saveRedesign } from './wall-client';
+import { SaveWallToProject, useWallHref, wallProjectsOn } from './WallProject';
 import {
   WALL_POLL_MS,
   WALL_TEXT_MAX,
@@ -40,7 +41,7 @@ import styles from './wall.module.css';
 
 export function WallResultPage({ runId }: { runId: string }) {
   return (
-    <WallFrame title={RESULT.title} here={wallResultPath(runId)}>
+    <WallFrame title={RESULT.title} here={wallResultPath(runId)} choose={false}>
       {(ctx) => <WallResult ctx={ctx} runId={runId} />}
     </WallFrame>
   );
@@ -81,6 +82,7 @@ export function useRedesign(runId: string) {
  */
 export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
   const { load, reload, setRedesign } = useRedesign(runId);
+  const href = useWallHref();
 
   if (load.k === 'loading') return <p role="status">{RESULT.loading}</p>;
   if (load.k === 'failed')
@@ -90,7 +92,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
         title={load.gone ? RESULT.gone : RESULT.loadFailed}
         action={
           load.gone ? (
-            <Link href={WALL_START_PATH}>{RESULT.another}</Link>
+            <Link href={href(WALL_START_PATH)}>{RESULT.another}</Link>
           ) : (
             <div className={styles.actions}>
               <Button variant="secondary" size="sm" onClick={reload}>
@@ -104,7 +106,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
 
   const r = load.redesign;
   const outcome = wallOutcome(r);
-  const again = r.set_id ? wallDesignPath(r.set_id) : WALL_START_PATH;
+  const again = href(r.set_id ? wallDesignPath(r.set_id) : WALL_START_PATH);
   if (outcome === 'working') return <Waiting redesign={r} />;
   if (outcome === 'blocked')
     return (
@@ -112,7 +114,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
         tone="neutral"
         title={RESULT.blockedTitle}
         message={RESULT.blockedBody}
-        action={<Link href={WALL_START_PATH}>{RESULT.another}</Link>}
+        action={<Link href={href(WALL_START_PATH)}>{RESULT.another}</Link>}
       />
     );
   if (outcome === 'failed' || outcome === 'empty')
@@ -136,7 +138,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
         action={
           <div className={styles.actions}>
             <Link href={again}>{RESULT.tryAgain}</Link>
-            <Link href={WALL_START_PATH}>{RESULT.another}</Link>
+            <Link href={href(WALL_START_PATH)}>{RESULT.another}</Link>
           </div>
         }
       />
@@ -149,7 +151,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
           guided={featureState(ctx.features, 'mvx_ai_designer_entry') === 'on'}
         />
       ) : null}
-      <Done redesign={r} onSaved={setRedesign} />
+      <Done redesign={r} onSaved={setRedesign} projects={wallProjectsOn(ctx)} />
     </>
   );
 }
@@ -228,11 +230,14 @@ function Waiting({ redesign }: { redesign: RoomRedesign }) {
 function Done({
   redesign,
   onSaved,
+  projects,
 }: {
   redesign: RoomRedesign;
   onSaved: (r: RoomRedesign) => void;
+  projects: boolean;
 }) {
   const router = useRouter();
+  const href = useWallHref();
   const ids = useId();
   const files = variationFiles(redesign);
   const runId = redesign.run.id;
@@ -274,7 +279,7 @@ function Done({
       setRefining(false);
       return setRefineError(wallError(r));
     }
-    router.push(wallResultPath(r.data.run.id));
+    router.push(href(wallResultPath(r.data.run.id)));
   }
 
   return (
@@ -327,6 +332,7 @@ function Done({
         </Button>
       )}
       {keepError ? <Banner tone="danger" urgent title={keepError} /> : null}
+      {projects ? <SaveWallToProject fileId={current} /> : null}
 
       <section className={styles.card} aria-labelledby={`${ids}-refine`}>
         <h2 id={`${ids}-refine`} className="t-title-3">

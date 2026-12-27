@@ -63,6 +63,24 @@ describe('welcome: intent', () => {
     expect(host.querySelector<HTMLElement>('[data-testid=welcome]')!.dataset.step).toBe(step);
   });
 
+  it.each([
+    ['/professionals/register', '/professionals/register', 'Start registration'],
+    [null, '/home', 'Continue'],
+  ])('a new professional goes on to %s', async (registerHref, href, label) => {
+    const pro = {
+      ...me,
+      onboarding: { ...me.onboarding, professional_done: false },
+      roles: ['professional'],
+    };
+    fetchMock.mockImplementation(() => Promise.resolve({ ok: true, data: pro }));
+    await act(() =>
+      Promise.resolve(root.render(<WelcomeFlow doneHref="/home" registerHref={registerHref} />)),
+    );
+    await act(() => Promise.resolve());
+    const link = host.querySelector('[data-step=pro] a')!;
+    expect([link.getAttribute('href'), link.textContent]).toEqual([href, label]);
+  });
+
   it('needs one choice, sends it alone and keeps it after a failure', async () => {
     // Taste off (404): no interests screen, the answers go at once.
     fetchMock.mockImplementation((path: string) =>

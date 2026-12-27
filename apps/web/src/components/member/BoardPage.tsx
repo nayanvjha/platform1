@@ -8,6 +8,8 @@ import {
   BoardPrivacyState,
   boardRoleAtLeast,
   BoardSections,
+  CLIENT_FEATURE,
+  HEADER,
   InvitationSent,
   Me,
   type AddBoardItem,
@@ -27,6 +29,7 @@ import { SiteImage } from '@/components/images/SiteImage';
 import {
   activityLine,
   groupBySection,
+  MANAGE_WORDS,
   PRIVACY_WORDS,
   ROLE_WORDS,
   roleLine,
@@ -37,6 +40,7 @@ import { signInFor } from '@/lib/member-shell';
 import extra from './board-collab.module.css';
 import { BoardComments, boardItemName } from './BoardComments';
 import { BoardProject } from './BoardProject';
+import { ManageSections } from './ManageSections';
 import styles from './spine.module.css';
 
 type Tab = 'board' | 'comments' | 'recent' | 'people';
@@ -73,7 +77,8 @@ const key = () => crypto.randomUUID();
  * an idea from Ideas), and moves and removes what they added; the owner does so with any item, and
  * also changes roles, removes people, invites by phone number and sets who can see the
  * board (a view-only link is made in the Tatva app). A member below the needed role sees no
- * control. A removed member reads a neutral line with no board name. TODO(UX-03).
+ * control. The owner and an editor add, rename, order and remove
+ * sections (FR-7). A removed member reads a neutral line with no board name. TODO(UX-03).
  */
 export function BoardPage({
   boardId,
@@ -98,6 +103,7 @@ export function BoardPage({
   const [said, setSaid] = useState('');
   const [tick, setTick] = useState(0);
   const reload = () => setTick((t) => t + 1);
+  const [managing, setManaging] = useState(false);
   const [moving, setMoving] = useState<BoardItem | null>(null);
   const [moved, setMoved] = useState<{ name: string; key: number; undo: Moved } | null>(null);
 
@@ -274,6 +280,17 @@ export function BoardPage({
       </ul>
       {tab === 'board' ? (
         <>
+          {canEdit && sections ? (
+            <div>
+              <button
+                type="button"
+                className={buttonClass('tertiary')}
+                onClick={() => setManaging(true)}
+              >
+                {MANAGE_WORDS.manage}
+              </button>
+            </div>
+          ) : null}
           {canEdit ? (
             <AddToBoard
               boardId={boardId}
@@ -341,6 +358,21 @@ export function BoardPage({
           testId="board-move-toast"
         />
       </div>
+      {managing && canEdit && sections ? (
+        <ManageSections
+          boardId={boardId}
+          sections={sections}
+          onChange={(next) =>
+            setLoad((cur) => (cur.kind === 'ready' ? { ...cur, sections: next } : cur))
+          }
+          onStale={() => {
+            setManaging(false);
+            setSaid(S.changed);
+            reload();
+          }}
+          onClose={() => setManaging(false)}
+        />
+      ) : null}
       {moving && sections ? (
         <MoveSheet
           sections={sections}
@@ -606,7 +638,10 @@ function Recent({ boardId }: { boardId: string }) {
   const [data, setData] = useState<BoardActivity | 'failed' | null>(null);
   useEffect(() => {
     let active = true;
-    void memberFetch(`/boards/${boardId}/activity`, BoardActivity).then((r) => {
+    // FR-8: the server names the section only for a page that says it can read it.
+    void memberFetch(`/boards/${boardId}/activity`, BoardActivity, {
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.boardActivity },
+    }).then((r) => {
       if (active) setData(r.ok ? r.data : 'failed');
     });
     return () => {

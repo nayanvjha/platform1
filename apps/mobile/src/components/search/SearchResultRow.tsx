@@ -45,7 +45,7 @@ export function SearchResultRow({
     line,
     hit.note,
     hit.level,
-    hit.verified ? 'Verified' : null,
+    hit.verified ? (hit.verifiedSince ? `Verified ${hit.verifiedSince}` : 'Verified') : null,
     hit.sample ? 'Sample' : null,
   ];
   const under = [hit.sample ? 'Sample' : null, line].filter(Boolean).join(' · ');
@@ -101,7 +101,7 @@ export function SearchResultRow({
           </Text>
         ) : null}
       </View>
-      {hit.verified ? <VerifiedBadge compact /> : null}
+      {hit.verified ? <VerifiedBadge compact since={hit.verifiedSince} /> : null}
     </Pressable>
   );
 }

@@ -10,6 +10,7 @@ import {
   MemberConceptsGrid,
   ideasHref,
   WEB_IDEAS_COPY as C,
+  projectAsked,
 } from '@/components/ideas/IdeasGrid';
 import styles from '@/components/ideas/ideas.module.css';
 import { LOOKS_PATH } from '@/components/ai-workspace/paths';
@@ -64,6 +65,7 @@ export default async function IdeasPage({
   }
   const [cities, looks] = await Promise.all([readCities(), looksOpen()]);
   const bands = bandsFrom(sp, cities);
+  const project = projectAsked(sp.project);
   const filtered = Object.keys(bands).length > 0;
   // A cursor belongs to the feed that made it, so a later page says which one that was.
   const inOwnOrder = !filtered && cursor !== undefined && sp.order === 'yours';
@@ -88,13 +90,13 @@ export default async function IdeasPage({
           </p>
         ) : null}
       </header>
-      <BandLinks bands={bands} cities={cities} />
+      <BandLinks bands={bands} cities={cities} project={project} />
       {concepts ? <ConceptsLink on={false} /> : null}
       {res.kind !== 'ok' ? (
         <p role="status" className={styles.status}>
           {C.failed}
           {/* The same address again: a plain link, so it works without script. */}
-          <a href={ideasHref(bands, cursor, yours)} className={styles.link}>
+          <a href={ideasHref(bands, cursor, yours, project)} className={styles.link}>
             {C.retry}
           </a>
         </p>
@@ -102,16 +104,19 @@ export default async function IdeasPage({
         <p role="status" className={styles.status}>
           {C.empty}{' '}
           {filtered ? (
-            <Link href="/ideas" className={styles.link}>
+            <Link href={ideasHref({}, null, false, project)} className={styles.link}>
               {C.clear}
             </Link>
           ) : null}
         </p>
       ) : (
         <>
-          <IdeasGrid ideas={res.data.data} />
+          <IdeasGrid ideas={res.data.data} project={project} />
           {res.data.next_cursor ? (
-            <Link href={ideasHref(bands, res.data.next_cursor, yours)} className={styles.link}>
+            <Link
+              href={ideasHref(bands, res.data.next_cursor, yours, project)}
+              className={styles.link}
+            >
               {C.more}
             </Link>
           ) : null}

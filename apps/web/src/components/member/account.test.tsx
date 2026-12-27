@@ -14,7 +14,7 @@ vi.mock('@/components/plan-studio/account/member-client', () => ({
   readMember: () =>
     Promise.resolve({
       kind: 'signed_in',
-      me: { name: 'Asha Rao', phone_last2: '01', active_role: 'homeowner', roles },
+      me: { name: 'Asha Rao', phone_last2: '01', active_role: roles[0], roles },
     }),
   listSessions: () => Promise.resolve({ ok: true, data: { items: [] } }),
   revokeSession: vi.fn(),
@@ -186,6 +186,14 @@ describe('interests, goals and taste', () => {
       'Change my interests and goals',
     );
     expect(hrefs()).toContain('/account/taste');
+  });
+
+  it('a professional sees All jobs (UX-07 FR-8), a homeowner does not', async () => {
+    await render(<MemberAccount jobs />);
+    expect(hrefs()).not.toContain('/account/jobs');
+    roles = ['professional'];
+    await render(<MemberAccount key="pro" jobs />);
+    expect(hrefs()).toContain('/account/jobs');
   });
 
   it('a professional has a taste but no home goals', async () => {

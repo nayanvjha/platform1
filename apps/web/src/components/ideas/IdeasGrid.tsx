@@ -1,5 +1,6 @@
 import {
   INSPIRATION_LABEL,
+  UUID_PATTERN,
   type CityItem,
   type Idea,
   type InspirationBudgetBand,
@@ -69,9 +70,15 @@ export interface WebBands {
 
 /**
  * The query string for the web feed: tag filters and a cursor only (no free text). `yours` marks a
- * cursor of the member's own order (PT-02 FR-1), which only that feed can continue.
+ * cursor of the member's own order (PT-02 FR-1), which only that feed can continue. `project` is the
+ * home project the member came from, so a save there proposes its board (PT-04 FR-1).
  */
-export function ideasHref(bands: WebBands, cursor?: string | null, yours = false): string {
+export function ideasHref(
+  bands: WebBands,
+  cursor?: string | null,
+  yours = false,
+  project: string | null = null,
+): string {
   const p = new URLSearchParams();
   if (bands.home_type) p.set('home_type', bands.home_type);
   if (bands.budget) p.set('budget', bands.budget);
@@ -79,9 +86,18 @@ export function ideasHref(bands: WebBands, cursor?: string | null, yours = false
   if (bands.city) p.set('city', bands.city);
   if (cursor && yours) p.set('order', 'yours');
   if (cursor) p.set('cursor', cursor);
+  if (project) p.set('project', project);
   const q = p.toString();
   return q ? `/ideas?${q}` : '/ideas';
 }
+
+/** One idea's page, opened for a project when there is one. */
+export const ideaHref = (id: string, project: string | null = null) =>
+  `/ideas/${encodeURIComponent(id)}${project ? `?project=${encodeURIComponent(project)}` : ''}`;
+
+/** The `?project=` of a page's address, or null when it is not an id. */
+export const projectAsked = (v: string | string[] | undefined): string | null =>
+  typeof v === 'string' && UUID_PATTERN.test(v) ? v : null;
 
 /** Kept to itself: the tag filters mean "tagged by a professional", which no concept is. */
 export function conceptsHref(cursor?: string | null, from?: 'members'): string {
@@ -166,10 +182,10 @@ export function MemberConceptsGrid({ concepts }: { concepts: PublishedConceptLis
   );
 }
 
-export function IdeaCard({ idea }: { idea: Idea }) {
+export function IdeaCard({ idea, project = null }: { idea: Idea; project?: string | null }) {
   return (
     <li className={styles.card}>
-      <Link href={`/ideas/${idea.id}`} className={styles.cardLink}>
+      <Link href={ideaHref(idea.id, project)} className={styles.cardLink}>
         {/* eslint-disable-next-line @next/next/no-img-element -- immutable public image route */}
         <img
           src={idea.image.w400 ?? idea.image.display}
@@ -208,11 +224,17 @@ export function IdeaCard({ idea }: { idea: Idea }) {
   );
 }
 
-export function IdeasGrid({ ideas }: { ideas: readonly Idea[] }) {
+export function IdeasGrid({
+  ideas,
+  project = null,
+}: {
+  ideas: readonly Idea[];
+  project?: string | null;
+}) {
   return (
     <ul className={styles.grid}>
       {ideas.map((i) => (
-        <IdeaCard key={i.id} idea={i} />
+        <IdeaCard key={i.id} idea={i} project={project} />
       ))}
     </ul>
   );
@@ -225,9 +247,11 @@ export function IdeasGrid({ ideas }: { ideas: readonly Idea[] }) {
 export function BandLinks({
   bands,
   cities = [],
+  project = null,
 }: {
   bands: WebBands;
   cities?: readonly CityItem[];
+  project?: string | null;
 }) {
   const groups: readonly (readonly [keyof WebBands, string, Record<string, string>])[] = [
     ...(cities.length > 1
@@ -257,7 +281,7 @@ export function BandLinks({
             return (
               <Link
                 key={value}
-                href={ideasHref({ ...bands, [key]: on ? undefined : value })}
+                href={ideasHref({ ...bands, [key]: on ? undefined : value }, null, false, project)}
                 className={on ? `${styles.option} ${styles.optionOn}` : styles.option}
                 aria-current={on ? 'true' : undefined}
               >

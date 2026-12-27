@@ -175,6 +175,7 @@ import {
   stableJson,
   versionKind,
   conceptOfVersion,
+  feedbackTarget,
   versionKept,
   versionName,
   type ConceptWhy,
@@ -1328,6 +1329,11 @@ export function ProjectWorkspace({
     outputId: conceptSelected?.outputId ?? null,
     versionId: shownVersion?.id ?? null,
   });
+  // AI-11 FR-1: what the thumbs are about, on every made picture the phone asks about.
+  const feedbackOn = feedbackTarget(p, {
+    outputId: conceptSelected?.outputId ?? null,
+    version: shownVersion,
+  });
   const resultBar = (
     <div className={styles.resultBar}>
       {review === 'checking' ? (
@@ -1820,15 +1826,15 @@ export function ProjectWorkspace({
                     }}
                   />
                 ) : null}
-                {conceptRun ? (
-                  <ResultFeedback
-                    key={`feedback-${conceptSelected.outputId}`}
-                    runId={conceptRun.run_id}
-                    outputId={conceptSelected.outputId}
-                    disabled={!online}
-                  />
-                ) : null}
               </>
+            ) : null}
+            {feedbackOn ? (
+              <ResultFeedback
+                key={`feedback-${feedbackOn.outputId}`}
+                runId={feedbackOn.runId}
+                outputId={feedbackOn.outputId}
+                disabled={!online}
+              />
             ) : null}
             <ConceptStrip
               looks={resultsOn}

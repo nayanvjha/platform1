@@ -3,7 +3,10 @@
 import type { ReactNode } from 'react';
 import { AiFrame, type AiContext } from '@/components/ai-helpers/AiFrame';
 import { StatePanel } from '@/components/ai-helpers/parts';
+import { PageProjectChip, ProjectContextChip } from '@/components/member/ProjectContextChip';
+import { ProjectContextProvider, useProjectContext } from '@/lib/project-context';
 import { WALL } from './copy';
+import { wallProjectsOn } from './WallProject';
 import styles from './wall.module.css';
 
 /**
@@ -14,16 +17,23 @@ import styles from './wall.module.css';
 export function WallFrame({
   title,
   here,
+  choose = true,
   children,
 }: {
   title: string;
   here: string;
+  /** False where the page has its own way to choose a project (the result, with Save). */
+  choose?: boolean;
   children: (ctx: AiContext) => ReactNode;
 }) {
   return (
     <div className={styles.column}>
       <AiFrame title={title} here={here}>
-        {(ctx) => <WallGate ctx={ctx}>{children}</WallGate>}
+        {(ctx) => (
+          <WallGate ctx={ctx} choose={choose}>
+            {children}
+          </WallGate>
+        )}
       </AiFrame>
     </div>
   );
@@ -31,9 +41,11 @@ export function WallFrame({
 
 export function WallGate({
   ctx,
+  choose = true,
   children,
 }: {
   ctx: AiContext;
+  choose?: boolean;
   children: (ctx: AiContext) => ReactNode;
 }) {
   if (ctx.suspended) return <StatePanel state="account_restricted" />;
@@ -46,5 +58,15 @@ export function WallGate({
         <p className={styles.lede}>{WALL.forHomeownersBody}</p>
       </section>
     );
-  return <>{children(ctx)}</>;
+  if (!wallProjectsOn(ctx)) return <>{children(ctx)}</>;
+  return (
+    <ProjectContextProvider>
+      {choose ? <PageProjectChip /> : <Named />}
+      {children(ctx)}
+    </ProjectContextProvider>
+  );
+}
+
+function Named() {
+  return <ProjectContextChip projectId={useProjectContext().projectId} />;
 }

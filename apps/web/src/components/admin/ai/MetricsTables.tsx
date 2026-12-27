@@ -109,10 +109,11 @@ export function MetricsTables({ m }: { m: AdminAiMetrics }) {
 const FEEDBACK_WORDS: Record<AiFeedback, string> = {
   liked: 'Liked',
   wrong_room: 'It is not my room',
-  changed_structure: 'The shape or windows moved',
-  wrong_style: 'Not the style I asked for',
-  low_quality: 'Not good enough',
-  other: 'Something else',
+  changed_structure: 'Layout changed',
+  wrong_style: 'Style not right',
+  // Older apps sent this value as "Not good enough".
+  low_quality: 'Looks fake or not good enough',
+  other: 'Other',
 };
 
 /**

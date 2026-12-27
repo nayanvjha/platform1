@@ -197,8 +197,10 @@ export async function bearerMember(
     consents: notices.data.map((n) => ({ notice_id: n.id, purposes: n.purposes })),
   });
   await ok(200, 'PATCH', '/me', v.session.token, { name });
-  const added = await ok<Signed>(200, 'PATCH', '/me/roles', v.session.token, { add: role });
-  const token = added.session.token;
+  // A member who already has the role (they joined on the website) keeps the session they have.
+  const added = await call('PATCH', '/me/roles', v.session.token, { add: role });
+  if (added.status !== 409) expect(added.status, JSON.stringify(added.body)).toBe(200);
+  const token = added.status === 409 ? v.session.token : (added.body as Signed).session.token;
   return {
     userId: v.user.id,
     token,
