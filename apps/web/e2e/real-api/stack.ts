@@ -97,6 +97,8 @@ for (const key of [
   'features.project_spine',
   'features.canvas_web',
   'features.canvas_sharing',
+  // MB-07: a comment on an item from a comment link (share-link.spec.ts).
+  'features.canvas_comments',
   // SMC-29: the settings page lives in the member shell.
   'features.web_member_shell',
   'features.smc_accessibility_settings',

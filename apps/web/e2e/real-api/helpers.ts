@@ -132,6 +132,9 @@ export async function signInBrowser(page: Page, phone: string, name: string) {
   await must(page, 200, 'POST', '/auth/web/verify', { phone, code: TEST_CODE });
   await consent(page);
   await must(page, 200, 'PATCH', '/me', { name });
+  const me = await must<{ id: string; roles: string[] }>(page, 200, 'GET', '/me');
+  // A member who has been here before (a retry, a second browser) already has the role.
+  if (me.roles.includes('homeowner')) return me;
   await must(page, 200, 'PATCH', '/me/roles', { add: 'homeowner' });
   return must<{ id: string }>(page, 200, 'GET', '/me');
 }
