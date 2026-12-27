@@ -346,6 +346,9 @@ describe('migrations', () => {
       '0412',
       // HZ-06: a saved search can belong to a home project.
       '0413',
+      // AI-11: single-picture eval ratings, and the staff review of suggested products.
+      '0414',
+      '0415',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
