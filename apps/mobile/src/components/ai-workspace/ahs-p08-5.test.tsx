@@ -390,11 +390,17 @@ describe('AI-08 FR-2: before and after works with pinch zoom', () => {
         accessibilityValue: { now: number };
       }
     ).accessibilityValue.now;
-  const compare = () => {
+  // The gestures of a new render are taken up just after it, as on the phone.
+  const settle = () =>
+    act(async () => {
+      for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    });
+  const compare = async () => {
     wrap(<DesignCanvas image={image} beforeFileId={ID} compare />);
     fireEvent(screen.getByTestId('before-after-frame'), 'layout', {
       nativeEvent: { layout: { width: 400, height: 300 } },
     });
+    await settle();
   };
   const pinch = (from: number, to: number, scale: number) =>
     act(() => {
@@ -406,8 +412,8 @@ describe('AI-08 FR-2: before and after works with pinch zoom', () => {
       ]);
     });
 
-  it('two fingers zoom both pictures as one and leave the divider where it was', () => {
-    compare();
+  it('two fingers zoom both pictures as one and leave the divider where it was', async () => {
+    await compare();
     pinch(200, 250, 2);
     // What was in the middle of the two fingers is still there: 50 to the right.
     expect(zoomOf('before-after-under')).toEqual({ translateX: 50, translateY: 0, scale: 2 });
@@ -415,8 +421,8 @@ describe('AI-08 FR-2: before and after works with pinch zoom', () => {
     expect(divider()).toBe(50);
   });
 
-  it('zoomed, a finger beside the divider moves the pictures and one on it moves the divider', () => {
-    compare();
+  it('zoomed, a finger beside the divider moves the pictures and one on it moves the divider', async () => {
+    await compare();
     act(() => {
       fireEvent(screen.getByTestId('before-after-divider'), 'accessibilityAction', {
         nativeEvent: { actionName: 'zoom_in' },
@@ -428,6 +434,7 @@ describe('AI-08 FR-2: before and after works with pinch zoom', () => {
       });
     });
     expect(zoomOf('before-after-under')).toEqual({ translateX: 0, translateY: 0, scale: 2 });
+    await settle();
     act(() => {
       fireGestureHandler(getByGestureTestId('before-after-pan'), [
         { state: State.BEGAN, x: 60, translationX: 0, translationY: 0 },
@@ -438,6 +445,7 @@ describe('AI-08 FR-2: before and after works with pinch zoom', () => {
     });
     expect(zoomOf('before-after-under')).toEqual({ translateX: 40, translateY: 10, scale: 2 });
     expect(divider()).toBe(50);
+    await settle();
     act(() => {
       fireGestureHandler(getByGestureTestId('before-after-pan'), [
         { state: State.BEGAN, x: 205, translationX: 0, translationY: 0 },
