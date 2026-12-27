@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { MEMBER_SEEN_TTL_S, memberSeenKey } from '@tatva/core';
 import { type DbHandle, schema } from '@tatva/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
@@ -160,6 +161,16 @@ export class SessionService {
       .from(schema.sessions)
       .where(eq(schema.sessions.userId, userId));
     await this.cacheDelete(rows.map((r) => r.tokenHash));
+  }
+
+  /**
+   * INT-08 FR-5: when the member last asked for anything, so a finished Tatva AI run is announced only
+   * to someone who had left. A time and nothing else, gone after ten minutes. It never delays a request.
+   */
+  markSeen(userId: string): void {
+    void this.valkey
+      .set(memberSeenKey(userId), String(Date.now()), 'EX', MEMBER_SEEN_TTL_S)
+      .catch(() => undefined);
   }
 
   private async cacheGet(hash: string): Promise<ResolvedSession | null> {

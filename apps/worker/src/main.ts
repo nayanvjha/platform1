@@ -48,6 +48,7 @@ import {
 import { runA3Set } from './jobs/a3-set';
 import { runCabinetSchedule } from './jobs/cabinet-schedule';
 import { runWeeklyJobUpdates, WEEKLY_JOB_UPDATE_JOB } from './jobs/weekly-job-update';
+import { AI_READY_JOB, enqueueAiReady, runAiReady, type AiReadyData } from './jobs/ai-ready';
 import { MILESTONE_DUE_JOB, runMilestoneDue } from './jobs/milestone-due';
 import { LEAD_NUDGE_JOB, runLeadNudges, runStageRecords } from './jobs/lead-nudge';
 import {
@@ -663,6 +664,11 @@ async function main(): Promise<void> {
         log.info({ job: job.name, ...result }, 'weekly job updates written');
         return result;
       }
+      if (job.name === AI_READY_JOB) {
+        const result = await runAiReady(db.sql, connection, job.data as AiReadyData);
+        log.info({ job: job.name, ...result }, 'ai ready notice checked');
+        return result;
+      }
       if (job.name === MILESTONE_DUE_JOB) {
         const result = await runMilestoneDue(db.sql);
         log.info({ job: job.name, ...result }, 'milestone due notices written');
@@ -826,8 +832,12 @@ async function main(): Promise<void> {
             },
             runId,
           );
-          if (outcome.status === 'done' || outcome.status === 'partial')
+          if (outcome.status === 'done' || outcome.status === 'partial') {
             await enqueueQualityChecks(runId, requestId);
+            await enqueueAiReady(db.sql, maintenance, runId).catch((err: unknown) =>
+              jobLog.warn({ err: { type: (err as Error).name } }, 'ai ready notice not queued'),
+            );
+          }
           return outcome;
         });
       }
