@@ -3,10 +3,13 @@ import {
   SITE_VISIT_STEP_PREFIX,
   type IssueStatus,
   type Milestone,
+  type MilestoneOwner,
+  type MilestoneOwnerRef,
   type MilestoneStatus,
   type ProjectActivityItem,
   type ProjectEventKind,
   type ProjectRef,
+  type ProjectSide,
 } from '@tatva/contracts';
 import { WORKSPACE_PATH } from '@/components/ai-workspace/paths';
 
@@ -42,6 +45,21 @@ export const HUB = {
   submitNote: 'Note for your client (optional)',
   more: 'Show more',
   moved: (from: string, to: string, why: string) => `Moved from ${from} to ${to}: ${why}`,
+  // QA-05: who looks after a milestone; it is not part of what was agreed.
+  owner: 'Who looks after it',
+  ownerHelp: 'You can both see this and change it. It does not change what you agreed.',
+  ownerNone: 'Nobody yet',
+  ownerYou: 'You',
+  ownerHidden: 'Someone on the home project',
+  ownerChoose: 'Choose a person',
+  ownerChange: 'Change the person',
+  ownerSave: 'Save',
+  ownerCancel: 'Keep as it is',
+  ownerSaved: 'Saved.',
+  ownerLeft: 'That person is no longer on this project. Choose someone else.',
+  ownerStale: 'This milestone changed meanwhile. It now shows what is current.',
+  ownerFailed: 'That did not go through. Try again.',
+  ownersFailed: 'The list of people did not load. Try again.',
   phoneOnly: 'Reminders are for your phone. Turn them on in the Tatva app.',
 } as const;
 
@@ -55,6 +73,19 @@ export const MILESTONE_WORD: Record<MilestoneStatus, string> = {
 };
 export const milestoneWord = (m: Pick<Milestone, 'status'>, mine: boolean) =>
   m.status === 'submitted' && !mine ? 'Submitted' : MILESTONE_WORD[m.status];
+
+/** Who looks after it, from the reader's side. */
+export function ownerWord(owner: MilestoneOwner | null, mine: ProjectSide): string {
+  if (owner === null) return HUB.ownerNone;
+  if (owner.ref === mine) return HUB.ownerYou;
+  return owner.name ?? HUB.ownerHidden;
+}
+export const ownerRole = (ref: MilestoneOwnerRef) =>
+  ref === 'homeowner'
+    ? 'Homeowner'
+    : ref === 'professional'
+      ? 'Professional on this job'
+      : 'On the home project';
 
 export const ISSUE_WORD: Record<IssueStatus, string> = {
   open: 'Open',

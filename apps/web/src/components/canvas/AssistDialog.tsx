@@ -24,6 +24,7 @@ import {
   readAssist,
   startAssist,
 } from './canvas-client';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 
 const LOOK_MS = 2000;
@@ -67,6 +68,8 @@ export function AssistDialog({
   const [busy, setBusy] = useState(false);
   const [looks, setLooks] = useState(0);
   const key = useRef<string | null>(null);
+  /** The person chose for themselves: from then on the room no longer changes what is chosen. */
+  const touched = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -76,15 +79,25 @@ export function AssistDialog({
       setRun(r.data.run);
       setBrief(r.data.run.brief);
     });
-    void importCandidates(docId, 'boards').then((r) => {
-      if (!live || !r.ok) return;
+    return () => {
+      live = false;
+    };
+  }, [docId]);
+
+  // FR-1: the newest saves of the project's room are chosen first, so another room asks again.
+  const { room } = brief;
+  useEffect(() => {
+    if (touched.current) return;
+    let live = true;
+    void importCandidates(docId, 'boards', room).then((r) => {
+      if (!live || !r.ok || touched.current) return;
       setSaves(r.data.data.slice(0, 24));
       setChosen(r.data.data.slice(0, 6).map((c) => c.id));
     });
     return () => {
       live = false;
     };
-  }, [docId]);
+  }, [docId, room]);
 
   const working = run?.status === 'working';
   const runId = run?.run_id;
@@ -166,14 +179,7 @@ export function AssistDialog({
   const w = Math.max(1, ...items.map((i) => i.x + i.w));
   const h = Math.max(1, ...items.map((i) => i.y + i.h));
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="assist-title"
-      className={styles.dialog}
-      data-testid="assist-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="assist-title" testId="assist-dialog" onClose={onClose}>
       <h2 id="assist-title">Suggest with Tatva AI</h2>
       <p className={styles.muted}>
         Suggestions only. Colours and picks come from your saves and the Tatva catalogue.
@@ -341,9 +347,10 @@ export function AssistDialog({
                     type="checkbox"
                     checked={on}
                     disabled={!on && chosen.length >= 12}
-                    onChange={() =>
-                      setChosen(on ? chosen.filter((x) => x !== c.id) : [...chosen, c.id])
-                    }
+                    onChange={() => {
+                      touched.current = true;
+                      setChosen(on ? chosen.filter((x) => x !== c.id) : [...chosen, c.id]);
+                    }}
                   />
                   {c.title}
                 </label>
@@ -379,6 +386,6 @@ export function AssistDialog({
           Close
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }

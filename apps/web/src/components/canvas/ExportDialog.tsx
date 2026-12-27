@@ -4,7 +4,7 @@ import type { CanvasExport, CanvasExportCreate, CanvasExportFormat } from '@tatv
 import { useEffect, useState } from 'react';
 import { webEvent } from '@/lib/web-events';
 import { cancelExport, readExport, startExport } from './canvas-client';
-import { useFocusOnOpen } from './CanvasPolish';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 import polished from './polish.module.css';
 
@@ -149,18 +149,8 @@ export function ExportDialog({
     setJob(r.data);
   };
 
-  const box = useFocusOnOpen(polish);
   return (
-    <div
-      ref={box}
-      tabIndex={polish ? -1 : undefined}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="export-title"
-      className={styles.dialog}
-      data-testid="export-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="export-title" testId="export-dialog" onClose={onClose}>
       <h2 id="export-title">Export</h2>
       <fieldset className={styles.fields}>
         <legend>What</legend>
@@ -329,6 +319,6 @@ export function ExportDialog({
           {job?.status === 'failed' ? 'Try again' : 'Export'}
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }

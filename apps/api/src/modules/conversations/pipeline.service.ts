@@ -260,7 +260,7 @@ export class PipelineService {
 
   async metrics(actor: UserActor): Promise<ProMetrics> {
     const proId = await this.pro(actor);
-    const run = runnerOf(this.handle.db as unknown as Parameters<typeof runnerOf>[0]);
+    const run = runnerOf(this.handle.db);
     const first = await replyFigures(run, proId, true);
     const req = await requestFigures(run, proId);
     return {

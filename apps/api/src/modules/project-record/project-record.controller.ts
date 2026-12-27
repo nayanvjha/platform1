@@ -39,10 +39,12 @@ import {
   ConfirmMilestoneBody,
   MoveMilestoneBody,
   NudgeProjectBody,
+  SetMilestoneOwnerBody,
   StartMilestoneBody,
   SubmitMilestoneBody,
   type MilestoneDetail,
   type MilestoneList,
+  type MilestoneOwnerChoices,
   type ProjectEvidence,
   CheckHandoverLineBody,
   CreateProjectExportBody,
@@ -288,6 +290,29 @@ export class ProjectRecordController {
     @Body(new ZodPipe(ConfirmMilestoneBody)) body: ConfirmMilestoneBody,
   ): Promise<MilestoneDetail> {
     return this.milestones.confirm(actor, id, mid, body);
+  }
+
+  /** QA-05: who can look after a milestone of this job, as far as the reader may see. */
+  @Get('projects/:id/milestone-owners')
+  @WebSession()
+  @Access(READ)
+  milestoneOwners(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<MilestoneOwnerChoices> {
+    return this.milestones.ownerChoices(actor, id);
+  }
+
+  @Put('projects/:id/milestones/:mid/owner')
+  @WebSession()
+  @Access(WRITE)
+  setMilestoneOwner(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Param('mid', uuid) mid: string,
+    @Body(new ZodPipe(SetMilestoneOwnerBody)) body: SetMilestoneOwnerBody,
+  ): Promise<MilestoneDetail> {
+    return this.milestones.setOwner(actor, id, mid, body);
   }
 
   @Post('projects/:id/evidence')

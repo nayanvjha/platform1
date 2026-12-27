@@ -7,7 +7,7 @@ import styles from '@/components/plan-studio/studio.module.css';
 
 /** BF-141 item 8: the reviewing professional's approval screen (their own session only). */
 export const metadata: Metadata = {
-  title: 'Approve for execution | Tatva',
+  title: { absolute: 'Approve for execution | Tatva' },
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

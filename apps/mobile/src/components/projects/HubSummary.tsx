@@ -85,7 +85,8 @@ export function HubSummary({
   onBudget,
   onProfessional,
 }: {
-  detail: HomeProjectDetail;
+  /** Null while it is read: only the picture and the name show, and nothing is called missing. */
+  detail: HomeProjectDetail | null;
   /** Rooms on the current plan; null while unknown. */
   rooms: number | null;
   professional: string | null;
@@ -115,8 +116,8 @@ export function HubSummary({
   useLocale();
   // At larger text three cells would break a word in two, so they stand one under another.
   const stacked = useWindowDimensions().fontScale > 1.2;
-  const chosen = budgetChoiceOf(projectBudget(detail));
-  const city = detail.requirements?.city ?? null;
+  const chosen = detail ? budgetChoiceOf(projectBudget(detail)) : 'not_chosen';
+  const city = detail?.requirements?.city ?? null;
   const active = activeWhen(activeAt);
   const status = [active.charAt(0).toUpperCase() + active.slice(1), role]
     .filter(Boolean)
@@ -156,37 +157,39 @@ export function HubSummary({
       <Text variant="title1" accessibilityRole="header" testID="hub-name">
         {name}
       </Text>
-      <View style={styles.header}>
-        <View
-          style={styles.headerWords}
-          accessible
-          accessibilityLabel={[
-            city ? HUB.place(city) : null,
-            status,
-            jobs > 0 ? HUB.jobs(jobs) : null,
-          ]
-            .filter(Boolean)
-            .join(HUB.sep)}
-          testID="hub-header"
-        >
-          {city ? (
-            <View style={styles.place}>
-              <Icon name="location" size={size.iconSm} color={color.textTertiary} />
-              <Text variant="small" tone="secondary">
-                {city}
-              </Text>
-            </View>
-          ) : null}
-          <Text variant="small" tone="tertiary">
-            {status}
-          </Text>
-          {jobs > 0 ? (
-            <Text variant="small" tone="tertiary" testID="hub-job-count">
-              {HUB.jobs(jobs)}
+      {detail ? (
+        <View style={styles.header}>
+          <View
+            style={styles.headerWords}
+            accessible
+            accessibilityLabel={[
+              city ? HUB.place(city) : null,
+              status,
+              jobs > 0 ? HUB.jobs(jobs) : null,
+            ]
+              .filter(Boolean)
+              .join(HUB.sep)}
+            testID="hub-header"
+          >
+            {city ? (
+              <View style={styles.place}>
+                <Icon name="location" size={size.iconSm} color={color.textTertiary} />
+                <Text variant="small" tone="secondary">
+                  {city}
+                </Text>
+              </View>
+            ) : null}
+            <Text variant="small" tone="tertiary">
+              {status}
             </Text>
-          ) : null}
+            {jobs > 0 ? (
+              <Text variant="small" tone="tertiary" testID="hub-job-count">
+                {HUB.jobs(jobs)}
+              </Text>
+            ) : null}
+          </View>
         </View>
-      </View>
+      ) : null}
       {stages}
       {next}
       {facts ? (

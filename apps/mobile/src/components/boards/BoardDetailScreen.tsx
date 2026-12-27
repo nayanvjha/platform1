@@ -21,6 +21,7 @@ import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { keepBoardPeople } from '@/lib/board-people';
 import {
   BOARD_LIST_CACHE,
   boardProblemOf,
@@ -274,7 +275,9 @@ export function BoardDetailScreen({
     if (collab)
       boardsApi.privacy(id).then(
         (p) => {
-          if (mine === seq.current) setPrivacy(p.privacy);
+          if (mine !== seq.current) return;
+          keepBoardPeople(id, { privacy: p });
+          setPrivacy(p.privacy);
         },
         () => undefined,
       );

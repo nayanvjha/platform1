@@ -26,7 +26,7 @@ import {
  * sent to a server. Switched off, the link shows "Not available" (spec 7.6) instead of a 404.
  */
 export const metadata: Metadata = {
-  title: 'Plan Studio (preview) | Tatva',
+  title: { absolute: 'Plan Studio (preview) | Tatva' },
   robots: { index: false, follow: false },
 };
 

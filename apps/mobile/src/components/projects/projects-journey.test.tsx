@@ -11,6 +11,7 @@ import { RefreshControl, StyleSheet } from 'react-native';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import { nextStepHref } from '@/lib/home-next-step';
+import { forgetKnownProjects, noteOwnProjects } from '@/lib/known-projects';
 import { testIdOrder } from '@/lib/testing/fixtures';
 import { color } from '@/theme';
 import { HomeProjectScreen } from '../plans/HomeProjectScreen';
@@ -89,6 +90,7 @@ const filled = (id: string) =>
   );
 
 beforeEach(() => {
+  forgetKnownProjects();
   mockLoaded = true;
   mockOffline = false;
   mockOn = ['project_spine', 'mvx_home_next_step'];
@@ -299,6 +301,45 @@ describe('Project page', () => {
     expect(at('hub-stages')).toBeLessThan(at('project-next'));
     expect(at('project-next')).toBeLessThan(at('hub-budget'));
     expect(at('hub-budget')).toBeLessThan(at('project-start'));
+  });
+
+  it('asks first for the five things the top of the page waits for (UX-06)', async () => {
+    mockOn = ['project_spine', 'mvx_home_next_step', 'mvx_brain_panel'];
+    await page();
+    const first = mockRequest.mock.calls.slice(0, 5).map(([p]) => p.replace(/\?.*$/, ''));
+    expect(first.sort()).toEqual(
+      [
+        `/home-projects/${A}`,
+        `/home-projects/${A}/journey`,
+        `/home-projects/${A}/next-step`,
+        `/home-projects/${A}/people`,
+        `/home-projects/${A}/jobs`,
+      ].sort(),
+    );
+  });
+
+  it('opens with the name the Projects list gave, before the page itself is read (UX-06)', async () => {
+    noteOwnProjects(projects);
+    const answer = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, ...rest) =>
+      path.startsWith(`/home-projects/${A}`) ? new Promise(() => {}) : answer(path, ...rest),
+    );
+    await page();
+    expect(screen.getByTestId('hub-name')).toHaveTextContent('TEST Sector 56 flat');
+    expect(screen.queryByTestId('hub-header')).toBeNull();
+    expect(screen.queryByTestId('hub-budget')).toBeNull();
+    expect(screen.getByTestId('journey-loading')).toBeTruthy();
+  });
+
+  it('waits for the page itself when someone only looks: a strip stands above the name', async () => {
+    projects = [project({ role: 'viewer' })];
+    noteOwnProjects(projects);
+    const answer = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, ...rest) =>
+      path.startsWith(`/home-projects/${A}`) ? new Promise(() => {}) : answer(path, ...rest),
+    );
+    await page();
+    expect(screen.queryByTestId('hub-name')).toBeNull();
   });
 
   it('never draws the shorter row before the switches say which layout is on (fault 6)', async () => {

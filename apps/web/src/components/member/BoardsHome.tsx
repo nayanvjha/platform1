@@ -34,8 +34,11 @@ type Data = { mine: BoardCard[]; inv: BoardInvitations['data']; shared: SharedWi
 export function BoardsHome({
   embedded = false,
   toProject = false,
+  ideasOn = false,
 }: {
   embedded?: boolean;
+  /** Ideas are on the web and can be saved to a board from there. */
+  ideasOn?: boolean;
   /** `smc_journey` and the project record are both on. */
   toProject?: boolean;
 } = {}) {
@@ -165,7 +168,15 @@ export function BoardsHome({
             <h2 className="t-title-2">Your boards</h2>
             {project.card}
             {data.mine.length === 0 ? (
-              <p className={styles.muted}>Save ideas in the Tatva app to start a board.</p>
+              <p className={styles.muted}>
+                {ideasOn ? (
+                  <>
+                    <Link href="/ideas">Open Ideas</Link> and save one to start a board.
+                  </>
+                ) : (
+                  'Save ideas in the Tatva app to start a board.'
+                )}
+              </p>
             ) : (
               <ul className={cards.grid} data-testid="board-tiles">
                 {data.mine.map((b) => (

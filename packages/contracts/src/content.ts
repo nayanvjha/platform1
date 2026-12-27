@@ -312,6 +312,17 @@ export const RemovalRequestList = z
   .strict();
 export type RemovalRequestList = z.infer<typeof RemovalRequestList>;
 
+/**
+ * `POST /admin/removal-requests/{id}/hold` (PT-10 FR-6, behind `mvx_rights_notice`): staff found the
+ * rights notice valid, so the content is hidden, not deleted, until the case is resolved.
+ */
+export const RemovalHold = z.object({ removal_id: id, held_at: isoInstant }).strict();
+export type RemovalHold = z.infer<typeof RemovalHold>;
+
+/** `GET /admin/removal-requests/holds`: the open cases whose content is held, longest first. */
+export const RemovalHoldList = z.object({ data: z.array(RemovalHold) }).strict();
+export type RemovalHoldList = z.infer<typeof RemovalHoldList>;
+
 // ---------------------------------------------------------------------------------------------
 // Staff tag removal (prompt 07 section 5.7, OD-11 default)
 // ---------------------------------------------------------------------------------------------

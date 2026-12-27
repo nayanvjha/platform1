@@ -10,6 +10,7 @@ import {
   saveVersion,
 } from './canvas-client';
 import { RevisionReasonPicker } from './RevisionReasonPicker';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
@@ -138,12 +139,7 @@ export function VersionsPanel({
         {note}
       </p>
       {confirm ? (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="restore-title"
-          className={styles.dialog}
-        >
+        <ModalBox role="alertdialog" labelledBy="restore-title" onClose={() => setConfirm(null)}>
           <h2 id="restore-title">Restore {confirm.label ?? `version ${confirm.number}`}?</h2>
           <p>{RESTORE_WORDS}</p>
           <div className={styles.dialogActions}>
@@ -171,7 +167,7 @@ export function VersionsPanel({
               Restore
             </button>
           </div>
-        </div>
+        </ModalBox>
       ) : null}
     </aside>
   );

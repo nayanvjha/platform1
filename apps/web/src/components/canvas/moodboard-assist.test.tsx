@@ -98,8 +98,41 @@ afterEach(() => {
   box.remove();
 });
 
+it("another room starts from that room's saves, until the person has chosen for themselves", async () => {
+  const saves = (from: string) =>
+    ok({ data: [1, 2].map((n) => ({ id: from + n, title: from + n })) });
+  client.importCandidates.mockImplementation((_d: string, _t: string, room: string) =>
+    Promise.resolve(saves(room)),
+  );
+  const room = async (value: string) => {
+    const select = box.querySelector('select')!;
+    act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
+  };
+  const chosen = () =>
+    [...box.querySelectorAll('label')]
+      .filter((l) => /\d$/.test(l.textContent ?? '') && l.querySelector('input')?.checked)
+      .map((l) => l.textContent);
+  await render();
+  expect(chosen()).toEqual(['living1', 'living2']);
+  await room('kitchen');
+  expect(chosen()).toEqual(['kitchen1', 'kitchen2']);
+  act(() =>
+    [...box.querySelectorAll('label')]
+      .find((l) => l.textContent === 'kitchen1')!
+      .querySelector('input')!
+      .click(),
+  );
+  await room('bedroom');
+  expect(chosen()).toEqual(['kitchen2']);
+});
+
 it('asks, previews without writing, and applies only on Apply', async () => {
   await render();
+  expect(client.importCandidates).toHaveBeenCalledWith('d', 'boards', 'living');
   expect(await seriousViolations(box)).toEqual([]);
   await press(/^Suggest \(/);
   expect(client.startAssist.mock.calls[0]![1]).toEqual({

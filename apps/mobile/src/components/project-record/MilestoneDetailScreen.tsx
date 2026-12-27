@@ -33,6 +33,7 @@ import {
   statusText,
 } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
+import { MilestoneOwnerSection } from './MilestoneOwnerSection';
 import { MilestonePill } from './MilestoneParts';
 import { readOnlyOf } from './MilestonesScreen';
 import { MilestoneUpdatePanel, openForUpdates, PhotoAdder } from './MilestoneUpdateScreen';
@@ -293,6 +294,22 @@ export function MilestoneDetailScreen({
             </View>
           ) : null}
         </Section>
+
+        {/* QA-05: absent from an older server, which leaves the section out. */}
+        {m.owner === undefined ? null : (
+          <Section title={MILESTONE.ownerTitle}>
+            <MilestoneOwnerSection
+              projectId={id}
+              milestoneId={m.id}
+              owner={m.owner}
+              mySide={p.my_side}
+              canChange={!readOnly && openForUpdates(m)}
+              offline={offline}
+              onSaved={(next) => outcome(next)}
+              onStale={(message) => outcome(null, message, true)}
+            />
+          </Section>
+        )}
 
         <Section title={MILESTONE.photosTitle}>
           {m.evidence.length === 0 ? (

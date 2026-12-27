@@ -248,7 +248,9 @@ export function saveRefusal(code: string, details: Record<string, unknown> = {})
     : [];
   if (code === 'BLOCKED_TEXT')
     return 'Remove phone numbers and links from the names and descriptions.';
-  if (rules.includes('amounts_over_total')) return 'The milestones come to more than the total.';
+  // The first is a job's own rule, the others the pricing engine's: they mean the same to a person.
+  if (['amounts_over_total', 'sum_over_payable', 'percent_over_100'].some((r) => rules.includes(r)))
+    return 'The milestones come to more than the total. A confirmed one counts at its agreed amount.';
   if (rules.includes('dates_out_of_order'))
     return 'A milestone has a date before the one above it.';
   return 'Tatva could not save this. Check the last thing you changed.';

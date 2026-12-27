@@ -6,7 +6,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
 import { AdminAiEvalController } from './admin-ai-eval.controller';
+import { AdminAiEvalImagesService } from './admin-ai-eval-images.service';
 import { AdminAiEvalService } from './admin-ai-eval.service';
+import { AdminAiMatchReviewController } from './admin-ai-match-review.controller';
+import { AdminAiMatchReviewService } from './admin-ai-match-review.service';
 import { ScorecardController } from './scorecard.controller';
 import { ScorecardService } from './scorecard.service';
 import { AdminAiReadService } from './admin-ai-read.service';
@@ -56,6 +59,7 @@ import { RoomPhotosService } from './rooms.service';
     AiController,
     AdminAiController,
     AdminAiEvalController,
+    AdminAiMatchReviewController,
     ScorecardController,
     RoomsController,
     RoomRedesignController,
@@ -66,6 +70,8 @@ import { RoomPhotosService } from './rooms.service';
   providers: [
     AiGatewayService,
     AdminAiEvalService,
+    AdminAiEvalImagesService,
+    AdminAiMatchReviewService,
     ScorecardService,
     AdminAiReadService,
     AiMetricsService,

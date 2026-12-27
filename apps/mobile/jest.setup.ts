@@ -55,6 +55,7 @@ jest.mock('expo-notifications', () => ({
   getPresentedNotificationsAsync: jest.fn(() => Promise.resolve([])),
   dismissNotificationAsync: jest.fn(() => Promise.resolve()),
   dismissAllNotificationsAsync: jest.fn(() => Promise.resolve()),
+  setBadgeCountAsync: jest.fn(() => Promise.resolve(true)),
 }));
 jest.mock('expo-device', () => ({ isDevice: true, osVersion: '17.5' }));
 jest.mock('expo-application', () => ({

@@ -195,6 +195,25 @@ describe('the search page', () => {
     expect(html.split(C.sample)).toHaveLength(2);
   });
 
+  it('a professional who is a sample is found, and says so', async () => {
+    const pro = (n: number, sample: boolean) => ({
+      id: id(n),
+      slug: `pro-${n}`,
+      display_name: `Teak Studio ${n}`,
+      business_name: null,
+      primary_category: { slug: 'carpenter', name: 'Carpenter' },
+      is_sample: sample,
+    });
+    h.post.mockResolvedValue({
+      ...nothing(),
+      data: { ...nothing().data, data: [pro(1, true), pro(2, false)] },
+    });
+    const html = await page({ q: 'teak', scope: 'professionals' });
+    expect(html).toContain('Teak Studio 1');
+    expect(html).toContain('Teak Studio 2');
+    expect(html.split(C.sample)).toHaveLength(2);
+  });
+
   it('a product keeps its photo credit, and one without a photo says so', () => {
     const hit = { id: id(1), title: 'Oak chair', meta: 'Maker', href: '/products/1' };
     draw(

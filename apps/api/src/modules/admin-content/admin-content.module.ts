@@ -5,6 +5,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { ProfessionalsModule } from '../professionals/professionals.module';
 import { AdminContentController } from './admin-content.controller';
 import { ContentOpsService } from './content-ops.service';
+import { RightsHoldService } from './rights-hold.service';
 import { StudioAdminController } from './studio-admin.controller';
 import { StudioAdminService } from './studio-admin.service';
 import { StylesAdminService } from './styles-admin.service';
@@ -16,6 +17,12 @@ import { StylesAdminService } from './styles-admin.service';
 @Module({
   imports: [ProfessionalsModule, NotificationsModule, LibraryModule],
   controllers: [AdminContentController, StudioAdminController],
-  providers: [StylesAdminService, ContentOpsService, StudioAdminService, FeedOrderRefresh],
+  providers: [
+    StylesAdminService,
+    ContentOpsService,
+    RightsHoldService,
+    StudioAdminService,
+    FeedOrderRefresh,
+  ],
 })
 export class AdminContentModule {}

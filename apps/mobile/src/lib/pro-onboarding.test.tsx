@@ -247,8 +247,25 @@ describe('P-01 professional intro', () => {
     show(<ProfessionalIntro />);
     expect(await screen.findByText('Continue your profile')).toBeTruthy();
     expect(screen.getByText('You stopped at: Service area.')).toBeTruthy();
+    // HZ-01: the step opens at the press, from what the page has just read.
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area');
+    expect(mockRequest.mock.calls.filter(([p]) => p === '/professionals/me')).toHaveLength(1);
+  });
+
+  it('left open for more than a minute: Continue reads the place again first', async () => {
+    let now = PRO;
+    serve({
+      '/professionals/requirements': ok(REQUIREMENTS),
+      '/professionals/me': () => ok(now)(),
+    });
+    show(<ProfessionalIntro />);
+    await screen.findByText('You stopped at: Service area.');
+    now = { ...PRO, onboarding_step: 'P-05' };
+    const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
     await press('Continue');
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/portfolio'));
+    later.mockRestore();
   });
 
   it('loading: Start waits for the account with its reason', () => {
@@ -276,7 +293,9 @@ describe('P-01 professional intro', () => {
     });
     show(<ProfessionalIntro />);
     await screen.findByText('Set up your professional profile');
+    const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
     await press('Start');
+    later.mockRestore();
     expect(
       await screen.findByText(
         "We couldn't reach Tatva. Check your connection and tap Start again.",

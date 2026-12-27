@@ -383,6 +383,13 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ),
     ntf33BoardCommentUnderReview: [core.ntf33BoardCommentUnderReview()],
     ntf33CanvasCommentUnderReview: [core.ntf33CanvasCommentUnderReview()],
+    ntf33RightsHeld: (['photo', 'project', 'board'] as const).flatMap((c) => [
+      core.ntf33RightsHeld(c, job, false),
+      core.ntf33RightsHeld(c, null, true),
+    ]),
+    ntf66RightsHoldEnded: [true, false].map((back) =>
+      core.ntf66RightsHoldEnded('board', job, back),
+    ),
     ntf40HandoverPackReady: [core.ntf40HandoverPackReady(job, id)],
     ntf49ChangeApproved: Object.keys(core.PROPOSED_FIELD_LABEL).map((f) =>
       core.ntf49ChangeApproved(f),

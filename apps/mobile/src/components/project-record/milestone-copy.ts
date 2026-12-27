@@ -87,6 +87,23 @@ export const MILESTONE = {
   agreedAmount: 'Agreed amount',
   agreedAmountNote: 'A figure you both agreed. Tatva does not collect or hold money.',
   stage: (n: number) => `Stage ${n}`,
+  // QA-05: who looks after a milestone. It is not part of what was agreed.
+  ownerTitle: 'Who looks after it',
+  ownerHelp: 'You can both see this and change it. It does not change what you agreed.',
+  ownerNone: 'Nobody yet',
+  ownerYou: 'You',
+  ownerHidden: 'Someone on the home project',
+  ownerHomeowner: 'Homeowner',
+  ownerPro: 'Professional on this job',
+  ownerOnProject: 'On the home project',
+  ownerChoose: 'Choose a person',
+  ownerChange: 'Change the person',
+  ownerSaved: 'Saved',
+  ownerLeft: 'That person is no longer on this project. Choose someone else.',
+  ownersFailed: 'The list of people did not load',
+  ownersFailedBody: 'Check your connection and try again.',
+  ownerLine: (who: string) =>
+    `Looked after by ${/^(You|Someone on the home project)$/.test(who) ? who.toLowerCase() : who}`,
   // PR-04a
   photosTitle: 'Photos',
   photoChecking: 'Photo being checked',

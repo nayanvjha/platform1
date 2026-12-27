@@ -98,6 +98,12 @@ const PRICE = {
   square: { low: 0.006, medium: 0.053, high: 0.211 },
   wide: { low: 0.005, medium: 0.041, high: 0.165 },
 } as const;
+
+/** AI-11 (FR-2): the price table above is this model's; any other model is only estimated by it. */
+export function openAiImagePriceRecorded(modelId: string): boolean {
+  return modelId === OPENAI_IMAGE_DEFAULT_MODEL;
+}
+
 const IMAGE_TOKENS_USD_PER_M = 8;
 const TOKENS_PER_INPUT_IMAGE = 1600;
 

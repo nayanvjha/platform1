@@ -25,7 +25,11 @@ export function useProfessional() {
       .request('/professionals/me', { schema: ProfessionalSelf })
       .then((p) => {
         cached = { pro: p, at: Date.now() };
-        if (active) setPro(p);
+        if (!active) return;
+        setPro(p);
+        // An earlier refusal, such as the wrong side of the account, is over.
+        setError(null);
+        setErrorCode(null);
       })
       .catch((err: unknown) => {
         if (!active) return;

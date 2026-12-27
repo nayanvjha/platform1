@@ -43,6 +43,7 @@ import { publicImage } from '../discovery/images';
 import { andNotReported } from '../safety/reported-sql';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { canonicalContent, checkTicked, type BoardItemRow } from './eligibility';
+import { rightsHoldStandsSql } from '../safety/removal-sql';
 import { publicationHeld } from './held';
 
 interface PublicationRow {
@@ -382,6 +383,12 @@ export class PublicationsService {
       SELECT 1 FROM publications p
        WHERE p.item_kind = ${kind} AND p.item_id = ${itemId} AND ${publicationHeld(sql`p.id`)}`)) as unknown as unknown[];
     if (held.length > 0) throw new ApiError('CANNOT_PUBLISH', { reason: 'under_review' });
+    if (kind !== 'board') return;
+    // PT-10 FR-6: nor is publishing it while a rights case holds the board itself.
+    const [rights] = (await tx.execute(
+      sql`SELECT ${rightsHoldStandsSql('board', sql`${itemId}::uuid`)} AS held`,
+    )) as unknown as { held: boolean }[];
+    if (rights?.held) throw new ApiError('CANNOT_PUBLISH', { reason: 'under_review' });
   }
 
   /** The frozen items with their proof: the content, title, name and statement in one hash (FR-4). */

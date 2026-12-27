@@ -9,14 +9,18 @@ import {
   ROOM_CHECK_SYSTEM_J1,
   aiAdapters,
   boxMask,
+  candidateProblems,
+  compareOpenings,
   certificationIssues,
   compile,
   compileEdit,
   compositeOutside,
   drawSyntheticRoom,
   encodePng,
+  estimateCandidate,
   factFailures,
   methodVersions,
+  openingsFromSynthetic,
   outsideMaskChange,
   parseJudgement,
   parseSyntheticRef,
@@ -29,7 +33,9 @@ import {
   syntheticPng,
   type GreyRaster,
   type RegionMask,
+  type CandidateEstimate,
   type RgbRaster,
+  type StoredOpenings,
 } from '@tatva/ai';
 import {
   Ai3AcceptanceManifest,
@@ -39,8 +45,11 @@ import {
   MemberCheckItem,
   PRESERVATION_PLACEHOLDER,
   ROOM_CHECK_JSON_SCHEMA,
+  RoomEvalCandidateMatrix,
   RoomEvalManifest,
+  STYLE_SPECS,
   certificationClaims,
+  requestedStyle,
   type Ai3AcceptanceCase,
   type Ai3AcceptanceCaseResult,
   type FurnitureGivenValue,
@@ -56,6 +65,7 @@ import {
   type ImageEditRequest,
   type ProviderFeatures,
   type RoomCheckJudgement,
+  type RoomEvalCandidate,
   type RoomEvalCase,
   type RoomEvalCaseResult,
   type RoomEvalSummary,
@@ -82,6 +92,10 @@ import {
  * cap, no private case for a provider that trains on inputs, and the estimate plus the month's AI
  * spend stays within `ai.envelope_paise_month`. Exit codes: 0 done, 1 gate refused, 2 manifest
  * invalid, 3 no adapter registered, 4 every case failed. No pass threshold lives here.
+ *
+ * AI-11 (FR-2): `--dry-run` prints what each candidate of the matrix would cost and calls nothing.
+ * `--candidate <id>` runs one candidate through the same gate, and `--group <round>` puts several
+ * runs in one comparison round, so raters see their pictures side by side.
  */
 
 export const SET_VERSION = 'room-image/v1';
@@ -101,6 +115,7 @@ export const CANDIDATE_MODELS: Readonly<Record<string, string>> = {
   'openai-image': 'gpt-image-2',
 };
 export const JUDGE_MODEL = 'claude-sonnet-5-5';
+export const CANDIDATES_FILE = 'room-image-candidates-v1.json';
 
 // ---------------------------------------------------------------------------------------------
 // Manifest
@@ -333,6 +348,13 @@ export interface RoomEvalDeps {
   put?(key: string, bytes: Uint8Array, mime: string): Promise<string>;
   group: string;
   now?: () => number;
+  /** AI-11 (FR-2): the matrix candidate this run is, with its size and quality. */
+  candidate?: RoomEvalCandidate | undefined;
+  /**
+   * AI-11 (FR-3): the windows and doors stored for a finished picture, when something has them. No
+   * free reader exists, so the command line gives none and the check says `not_checked`.
+   */
+  outputOpenings?: (sha256: string) => Promise<StoredOpenings | null>;
 }
 
 interface Picture {
@@ -396,13 +418,26 @@ function portMask(region: RegionMask): Uint8Array {
   return encodePng(region.width, region.height, 4, rgba);
 }
 
+/** AI-11 (FR-3): what is known of the photo's windows and doors: drawn, marked by hand, or nothing. */
+function inputOpenings(c: RoomEvalCase): StoredOpenings | null {
+  if (c.openings) return { openings: c.openings, sure: true };
+  const p = c.input.source === 'synthetic' ? parseSyntheticRef(c.input.ref) : null;
+  return p ? openingsFromSynthetic(drawSyntheticRoom(p.scene, p.seed)) : null;
+}
+
+/** A case with its own style asks for it by name, so a rater can be asked to recognise it. */
+function promptText(c: RoomEvalCase): string {
+  const spec = c.style ? STYLE_SPECS.find((s) => s.slug === c.style) : undefined;
+  return spec ? `${spec.display_name} style. ${c.brief}` : c.brief;
+}
+
 function baseSpec(c: RoomEvalCase): GenerationSpec {
   const spec: GenerationSpec = {
     spec_version: 1,
     room_type: c.room_type as GenerationSpec['room_type'],
     style_id: null,
     preservation: c.preservation,
-    prompt_text: c.brief,
+    prompt_text: promptText(c),
     lighting: { time_of_day: 'auto', fixtures: 'auto' },
     colour_mood: 'auto',
     furnishing: 'auto',
@@ -437,9 +472,10 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
   const now = deps.now ?? Date.now;
   const started = now();
   const urls = new Map<string, Uint8Array>();
-  // Opaque: a signed link names the key, so the key never names the provider (blind review).
+  // Opaque: a signed link names the key, so the key never names the provider (blind review). Two
+  // candidates of one provider in one round must not write over each other's pictures.
   const slot = createHash('sha256')
-    .update(`${deps.group}:${deps.adapter.name}:${c.id}`)
+    .update(`${deps.group}:${deps.candidate?.id ?? deps.adapter.name}:${c.id}`)
     .digest('hex');
   const prefix = `eval/${SET_VERSION}/${deps.group}/${slot.slice(0, 24)}`;
   const failures: { code: FailureCode; source: FailureSource }[] = [];
@@ -536,6 +572,11 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
     instructionHash = compiled.instruction_hash;
   }
 
+  if (deps.candidate) {
+    req.output = { ...req.output, long_edge: deps.candidate.long_edge };
+    if (deps.candidate.quality) req.options = { quality: deps.candidate.quality };
+  }
+
   let cost = adapter.estimate('editImage', req).paise;
   let retries = 0;
   const base = {
@@ -548,6 +589,7 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
     instruction_hash: instructionHash,
     seed: req.seed ?? null,
     input_ref: input.key ?? null,
+    style: requestedStyle(c),
   };
   let result;
   for (;;) {
@@ -571,11 +613,16 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
         failures,
         latency_ms: Math.max(0, now() - started),
         cost_paise: cost,
+        image_latency_ms: Math.max(0, now() - started),
+        image_cost_paise: cost,
         retries,
         output_refs: [],
       };
     }
   }
+  // The route's own time and cost: the checks and the judge below are the evaluation's.
+  const imageMs = Math.max(0, now() - started);
+  const imagePaise = cost;
   const concept = result.concepts[0]!;
   let outBytes = concept.bytes;
   const outInfo = await deps.imaging.info(outBytes);
@@ -628,6 +675,15 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
   }
   urls.set(outUrl, outBytes);
 
+  const outSha = createHash('sha256').update(outBytes).digest('hex');
+  const openings = compareOpenings(inputOpenings(c), (await deps.outputOpenings?.(outSha)) ?? null);
+  if (openings.result === 'changed') {
+    if (openings.windows.before !== openings.windows.after)
+      failures.push({ code: 'missing_window', source: 'segmentation' });
+    if (openings.doors.before !== openings.doors.after)
+      failures.push({ code: 'changed_door', source: 'segmentation' });
+  }
+
   // The blind judge: the photo, the output and the references; never the provider or model.
   let judge: RoomCheckJudgement | null = null;
   let judgeStatus: RoomEvalCaseResult['judge_status'] = 'skipped';
@@ -637,7 +693,7 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
       width: region ? input.width : outInfo.width,
       height: region ? input.height : outInfo.height,
       mime: region ? 'image/png' : outInfo.mime,
-      sha256: createHash('sha256').update(outBytes).digest('hex'),
+      sha256: outSha,
       url: outUrl,
     };
     const images = [input, outPic, ...refs.map((r) => r.pic)].slice(0, 4).map((p) => {
@@ -682,6 +738,9 @@ export async function runCase(deps: RoomEvalDeps, c: RoomEvalCase): Promise<Room
     failures,
     latency_ms: Math.max(0, now() - started),
     cost_paise: cost,
+    image_latency_ms: imageMs,
+    image_cost_paise: imagePaise,
+    openings,
     retries,
     output_refs: outputRefs,
   };
@@ -723,6 +782,7 @@ export function summarise(
     group: string;
     real: boolean;
     judgeProvider: string | null;
+    candidate?: RoomEvalCandidate | undefined;
   },
 ): RoomEvalSummary {
   const done = results.filter((r) => r.status === 'done');
@@ -766,6 +826,10 @@ export function summarise(
     if (r.preservation_checks)
       for (const k of ['i01', 'i02', 'i03'] as const) versions.add(r.preservation_checks.method[k]);
   if (judged.length) versions.add('judge_v1');
+  // Named only when it compared something: "not checked" is not a measurement.
+  for (const r of done)
+    if (r.openings && r.openings.result !== 'not_checked') versions.add(r.openings.method_version);
+  const run = extra.candidate;
   return {
     case_count: results.length,
     done_count: done.length,
@@ -793,6 +857,17 @@ export function summarise(
     group: extra.group,
     method_versions: [...versions].sort(),
     real: extra.real,
+    ...(run
+      ? {
+          candidate: {
+            id: run.id,
+            label: run.label,
+            long_edge: run.long_edge,
+            ...(run.quality ? { quality: run.quality } : {}),
+            orchestration_model: run.orchestration_model,
+          },
+        }
+      : {}),
   };
 }
 
@@ -857,6 +932,7 @@ export async function runRoomEval(
         group: deps.group,
         real: meta.real,
         judgeProvider: deps.judge?.name ?? null,
+        candidate: deps.candidate,
       }),
       run_by: meta.runBy,
     });
@@ -882,6 +958,44 @@ export function summaryTable(rows: readonly EvalRunRow[]): string {
 // ---------------------------------------------------------------------------------------------
 // CLI
 
+/** The candidate matrix, or why it cannot be used. */
+export function parseCandidates(text: string): RoomEvalCandidateMatrix | { issues: string[] } {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { issues: ['not JSON'] };
+  }
+  const p = RoomEvalCandidateMatrix.safeParse(json);
+  return p.success
+    ? p.data
+    : { issues: p.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`) };
+}
+
+const rs = (paise: number | null) =>
+  paise === null ? 'unknown' : `Rs ${(paise / 100).toFixed(2)}`;
+
+/** The dry run as text: what each candidate would cost, and why one cannot run. */
+export function dryRunText(rows: readonly CandidateEstimate[]): string {
+  const lines = [
+    'Tatva AI evaluation, estimated cost only. Nothing was called and nothing was spent.',
+    '',
+  ];
+  for (const r of rows) {
+    const c = r.candidate;
+    const each = r.images_paise === null || r.cases === 0 ? null : r.images_paise / r.cases;
+    lines.push(
+      `${c.id}: ${c.label}`,
+      `  model ${c.model_id ?? 'unknown'}, ${c.long_edge} px${c.quality ? `, ${c.quality} quality` : ''}, ${r.cases} cases`,
+      `  per picture ${rs(each)}, all pictures ${rs(r.images_paise)}, judge ${rs(r.judge_paise)}, at most ${rs(r.most_paise)} with one retry each`,
+      `  ${r.basis ?? 'no recorded price line'}`,
+      `  ${r.problems.length ? `cannot run: ${r.problems.join('; ')}` : 'can run, once the key and the spend are approved'}`,
+      '',
+    );
+  }
+  return lines.join('\n').trimEnd();
+}
+
 function arg(argv: readonly string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -893,6 +1007,8 @@ export interface MainIo {
   cwd: string;
   /** Month spend and envelope (paise) for the gate; read from the database in a real run. */
   spend?: () => Promise<{ month: number; envelope: number | undefined }>;
+  /** AI-11: whether a candidate (or a provider run without one) is already in a named round. */
+  inRound?: (group: string, name: string) => Promise<boolean>;
   /** Writes rows (tests and `--write-db`). */
   write?: (row: EvalRunRow) => Promise<string>;
   imaging?: Imaging;
@@ -901,7 +1017,31 @@ export interface MainIo {
 }
 
 export async function main(argv: readonly string[], io: MainIo): Promise<number> {
-  const provider = arg(argv, 'provider') ?? 'fake';
+  const wanted = arg(argv, 'candidate');
+  const dryRun = argv.includes('--dry-run');
+  let matrix: RoomEvalCandidateMatrix | null = null;
+  if (wanted !== undefined || dryRun) {
+    const path = resolve(io.cwd, arg(argv, 'candidates') ?? join('test/ai/eval', CANDIDATES_FILE));
+    const read = existsSync(path)
+      ? parseCandidates(readFileSync(path, 'utf8'))
+      : { issues: [`not found: ${path}`] };
+    if ('issues' in read) {
+      io.out(`Candidate matrix invalid:\n- ${read.issues.join('\n- ')}`);
+      return 2;
+    }
+    matrix = read;
+  }
+  const candidate = matrix?.candidates.find((c) => c.id === wanted);
+  if (wanted !== undefined && !candidate) {
+    io.out(`No candidate ${wanted} in the matrix.`);
+    return 2;
+  }
+  // `--provider fake` with a candidate rehearses that candidate on the fake adapter.
+  const provider = arg(argv, 'provider') ?? candidate?.provider ?? 'fake';
+  if (candidate && provider !== 'fake' && provider !== candidate.provider) {
+    io.out(`Candidate ${candidate.id} runs on ${candidate.provider}, not ${provider}.`);
+    return 2;
+  }
   const manifestPath = resolve(
     io.cwd,
     arg(argv, 'manifest') ?? join('test/ai/eval', MANIFEST_FILE),
@@ -918,6 +1058,24 @@ export async function main(argv: readonly string[], io: MainIo): Promise<number>
   }
   const maxRaw = arg(argv, 'max-cases');
   const maxCases = maxRaw === undefined ? undefined : Number(maxRaw);
+  if (dryRun) {
+    // Before any adapter is built from the environment, so no key is even looked at.
+    const cases = manifest.cases.slice(0, maxCases ?? manifest.cases.length);
+    const judgeLine = { model_id: JUDGE_MODEL, system: ROOM_CHECK_SYSTEM_J1 };
+    const list = candidate ? [candidate] : matrix!.candidates;
+    io.out(dryRunText(list.map((c) => estimateCandidate(c, cases, judgeLine))));
+    return 0;
+  }
+  const problems = candidate && provider !== 'fake' ? candidateProblems(candidate) : [];
+  if (problems.length) {
+    io.out(`Refused: ${candidate!.id} cannot run: ${problems.join('; ')}`);
+    return 1;
+  }
+  const round = arg(argv, 'group');
+  if (round !== undefined && !/^[a-z0-9][a-z0-9-]{2,79}$/.test(round)) {
+    io.out('--group is 3 to 80 small letters, digits and hyphens');
+    return 2;
+  }
   const appEnv = io.env.APP_ENV;
   const real = argv.includes('--real');
   const registered =
@@ -930,7 +1088,10 @@ export async function main(argv: readonly string[], io: MainIo): Promise<number>
     provider === 'fake'
       ? new FakeAdapter()
       : (aiAdapters('staging', io.env).find((a) => a.name === 'anthropic') ?? null);
-  const modelId = CANDIDATE_MODELS[provider] ?? 'unknown';
+  const modelId =
+    (provider === 'fake' ? undefined : candidate?.model_id) ??
+    CANDIDATE_MODELS[provider] ??
+    'unknown';
   // Estimate per case from the adapters (an image call plus a judge call), before anything runs.
   const probe: ImageEditRequest = {
     capability: 'room_redesign',
@@ -949,6 +1110,8 @@ export async function main(argv: readonly string[], io: MainIo): Promise<number>
       },
     ],
     concepts: 1,
+    ...(candidate ? { output: { long_edge: candidate.long_edge } } : {}),
+    ...(candidate?.quality ? { options: { quality: candidate.quality } } : {}),
   };
   const perCase =
     (adapter ? adapter.estimate('editImage', probe).paise * 2 : 0) +
@@ -999,9 +1162,15 @@ export async function main(argv: readonly string[], io: MainIo): Promise<number>
     );
     return 3;
   }
+  // A second run would write over the first one's pictures, which raters may already have judged.
+  if (round !== undefined && (await io.inRound?.(round, candidate?.id ?? provider))) {
+    io.out(`Refused: ${candidate?.id ?? provider} already ran in the round ${round}.`);
+    return 1;
+  }
   const imaging = io.imaging ?? (await sharpImaging());
   const samplesDir = resolve(io.cwd, arg(argv, 'samples') ?? '../web/public/wall-samples');
-  const group = `room-eval-${new Date().toISOString().slice(0, 10)}-${randomUUID().slice(0, 8)}`;
+  const group =
+    round ?? `room-eval-${new Date().toISOString().slice(0, 10)}-${randomUUID().slice(0, 8)}`;
   const outcome = await runRoomEval(
     {
       adapter: adapter!,
@@ -1011,6 +1180,7 @@ export async function main(argv: readonly string[], io: MainIo): Promise<number>
       imaging,
       readSample: (name) => Promise.resolve(new Uint8Array(readFileSync(join(samplesDir, name)))),
       group,
+      candidate,
       ...(provider === 'fake' ? {} : { put: io.put }),
     },
     gate.cases,
@@ -1032,6 +1202,7 @@ export async function main(argv: readonly string[], io: MainIo): Promise<number>
       `${row.capability}: ${row.summary.done_count} of ${row.summary.case_count} done${id ? `, ai_eval_runs ${id}` : ''}`,
     );
   }
+  io.out(`Comparison round: ${group}`);
   io.out(summaryTable(outcome.rows));
   const report = arg(argv, 'report');
   if (report) writeFileSync(resolve(io.cwd, report), `${summaryTable(outcome.rows)}\n`);
@@ -1046,7 +1217,9 @@ async function cliIo(argv: readonly string[]): Promise<MainIo & { close(): Promi
     cwd: process.cwd(),
     close: async () => {},
   };
-  const provider = arg(argv, 'provider') ?? 'fake';
+  // A dry run opens nothing. A candidate without --provider runs on its own provider.
+  if (argv.includes('--dry-run')) return io;
+  const provider = arg(argv, 'provider') ?? (arg(argv, 'candidate') ? 'candidate' : 'fake');
   const wantDb = provider !== 'fake' || argv.includes('--write-db');
   if (!wantDb || !process.env.DATABASE_URL) return io;
   const { createDb } = await import('@tatva/db');
@@ -1057,6 +1230,13 @@ async function cliIo(argv: readonly string[]): Promise<MainIo & { close(): Promi
   });
   const sql = db.sql as unknown as Sql;
   io.write = (row) => writeRoomEvalRun(sql, row);
+  io.inRound = async (group, name) => {
+    const rows = await sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM ai_eval_runs
+       WHERE jsonb_typeof(summary) = 'object' AND summary->>'group' = ${group}
+         AND coalesce(summary->'candidate'->>'id', provider) = ${name}`;
+    return rows[0]!.n > 0;
+  };
   io.spend = async () => {
     const start = new Date(
       Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),

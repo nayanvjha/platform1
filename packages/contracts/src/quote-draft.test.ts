@@ -70,9 +70,11 @@ describe('quote draft', () => {
 
   it('says why Tatva refused a save, from the rules it names', () => {
     const issues = (rule: string) => ({ issues: [{ path: '$.milestones', rule }] });
-    expect(saveRefusal('VALIDATION_FAILED', issues('amounts_over_total'))).toBe(
-      'The milestones come to more than the total.',
-    );
+    // The job's own rule, and the pricing engine's two for the same thing.
+    for (const rule of ['amounts_over_total', 'sum_over_payable', 'percent_over_100'])
+      expect(saveRefusal('VALIDATION_FAILED', issues(rule))).toMatch(
+        /^The milestones come to more than the total\./,
+      );
     expect(saveRefusal('VALIDATION_FAILED', issues('dates_out_of_order'))).toMatch(/date before/);
     expect(saveRefusal('BLOCKED_TEXT')).toMatch(/^Remove phone numbers/);
     expect(saveRefusal('PROJECT_STATE', { issues: [null] })).toMatch(/^Tatva could not save/);

@@ -10,6 +10,7 @@ import {
   FEATURE_FLAGS,
   FeatureFlagId,
   FeatureFlagsSetting,
+  FLAGS_BUILD_0_4_0_READS,
   FLAGS_OLD_BUILDS_READ,
   NEEDS_OLD_BUILDS_READ,
   readStoredSetting,
@@ -41,6 +42,22 @@ describe('the names older builds read (release A, main 27bd3529, 17 Dec 2026)', 
     });
     expect(released.safeParse({ flags: { collections: on } }).success).toBe(true);
     expect(released.safeParse({ flags: { collections: on, smc_journey: on } }).success).toBe(false);
+  });
+});
+
+describe('the names installed app 0.4.0 reads (build 15, commit d0418726, 14 Dec 2026)', () => {
+  it('is exactly the 102 names of that build, whatever is added later', () => {
+    // The hash was taken from FeatureFlagId at d0418726. Do not update it: leave the new name out.
+    const names = [...FLAGS_BUILD_0_4_0_READS].sort();
+    expect(names).toHaveLength(102);
+    expect(createHash('sha256').update(names.join()).digest('hex')).toBe(
+      'f440962c020ef316fa97b280a37f26203acd62bc922fdaec05129574aea84c28',
+    );
+  });
+
+  it('every one is still a switch today, so that build never loses an area it has', () => {
+    const today = new Set<string>(FeatureFlagId.options);
+    expect([...FLAGS_BUILD_0_4_0_READS].filter((id) => !today.has(id))).toEqual([]);
   });
 });
 

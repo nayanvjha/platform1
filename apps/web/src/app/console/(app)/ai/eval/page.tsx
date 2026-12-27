@@ -1,5 +1,6 @@
 import { AdminEvalRunList } from '@tatva/contracts';
 import type { Metadata } from 'next';
+import { EvalTabs } from '@/components/admin/ai/eval/EvalTabs';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
 import { DataTable, loadFailed } from '@/components/ui/DataTable';
@@ -33,6 +34,7 @@ export default async function AiEvalPage() {
   return (
     <>
       <PageHeader eyebrow="Waiting on us" title={EVAL_COPY.title} />
+      <EvalTabs current="runs" />
       <DataTable
         caption={EVAL_COPY.caption}
         columns={evalColumns()}

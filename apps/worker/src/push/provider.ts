@@ -15,6 +15,11 @@ export interface PushMessage {
   sound: 'default';
   ttl: number;
   priority: 'normal' | 'high';
+  /**
+   * The number for the app icon: the bell's unread count (INT-08 FR-9, D-MVX-INT08-01). iPhone draws
+   * it itself; on Android the app puts it on the alert it draws, for launchers that show a number.
+   */
+  badge: number;
   /** Android only (D-P11-23). */
   channelId?: 'messages' | 'account' | 'general';
   /**
