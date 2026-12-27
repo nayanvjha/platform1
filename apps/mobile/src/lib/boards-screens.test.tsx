@@ -15,7 +15,7 @@ import CanvasTab from '@/app/(tabs)/canvas';
 import TabsLayout from '@/app/(tabs)/_layout';
 import { AiPictureOwner, clearAiPictures } from '@/components/boards/AiPicture';
 import { BoardDetailScreen } from '@/components/boards/BoardDetailScreen';
-import { resetFeatures } from '@/lib/features';
+import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { BoardEditor } from '@/components/boards/BoardEditor';
 import { MyBoards } from '@/components/boards/MyBoards';
 import { ShareBoardScreen } from '@/components/boards/ShareBoardScreen';
@@ -615,6 +615,97 @@ describe('B-02 Board detail', () => {
     expect(screen.getByLabelText('Add a note')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Browse ideas'));
     expect(mockPush).toHaveBeenCalledWith('/');
+  });
+
+  it("the owner moves an item between sections, manages them, and sees who is on the board (PT-04 FR-4, PT-05 FR-7, FR-9)", async () => {
+    const kitchen = uuid(0x801);
+    const bath = uuid(0x802);
+    const item = ideaItem(0);
+    const sections = (inKitchen: string[], inBath: string[]) => ({
+      board_id: B1,
+      sections: [
+        { id: kitchen, name: 'Kitchen', room_type: 'kitchen', item_ids: inKitchen },
+        { id: bath, name: 'Bath', room_type: null, item_ids: inBath },
+      ],
+      unsorted_item_ids: [],
+      rooms_to_add: 0,
+      collage: [],
+    });
+    const keys = ['mvx_save_v2', 'smc_board_sections', 'mvx_board_collab'];
+    routes['GET /app/features'] = () => ({
+      flags: Object.fromEntries(keys.map((k) => [k, { state: 'on', missing: [] }])),
+    });
+    await refreshFeatures();
+    routes[`GET /boards/${B1}`] = () => detail({ items: [item], item_count: 1 });
+    routes[`GET /boards/${B1}/sections`] = () => sections([item.id], []);
+    const person = (n: number, name: string, role: string) => ({
+      user_id: uuid(n),
+      name,
+      role,
+      status: 'active',
+      is_professional: false,
+    });
+    routes[`GET /boards/${B1}/members`] = () => ({
+      board_id: B1,
+      viewer_role: 'owner',
+      members: [person(1, 'Priya Malhotra', 'owner'), person(2, 'Dev Malhotra', 'editor')],
+    });
+    const moved: unknown[] = [];
+    routes[`POST /boards/${B1}/items/move`] = (o) => {
+      moved.push(o?.body);
+      return sections([], [item.id]);
+    };
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.getByTestId(`board-section-${kitchen}`)).toBeTruthy();
+    fireEvent.press(screen.getAllByLabelText(/^Item actions/)[0]!);
+    fireEvent.press(screen.getByText('Move to a section'));
+    fireEvent.press(screen.getByTestId(`move-to-section-${bath}`));
+    await flush();
+    expect(moved).toEqual([{ item_ids: [item.id], section_id: bath }]);
+    // The board follows the answer: the item now sits under Bath.
+    expect(screen.queryByTestId(`board-section-${kitchen}`)).toBeNull();
+    expect(screen.getByTestId(`board-section-${bath}`)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('More actions'));
+    fireEvent.press(screen.getByText('Manage sections'));
+    expect(screen.getByTestId(`section-row-${kitchen}`)).toBeTruthy();
+    fireEvent.press(
+      screen.getByLabelText('On this board: Priya Malhotra, owner; Dev Malhotra, can edit'),
+    );
+    expect(mockPush).toHaveBeenLastCalledWith(`/boards/${B1}/share`);
+    resetFeatures();
+  });
+
+  it('empty board with save v2: Find ideas, Add my photo and Describe my room (PT-04 section 6)', async () => {
+    const on = async (...keys: string[]) => {
+      routes['GET /app/features'] = () => ({
+        flags: Object.fromEntries(keys.map((k) => [k, { state: 'on', missing: [] }])),
+      });
+      await refreshFeatures();
+      routes[`GET /boards/${B1}`] = () => detail({ items: [], item_count: 0, palette: [] });
+      return show(<BoardDetailScreen id={B1} />);
+    };
+    const all = await on(
+      'mvx_save_v2',
+      'canvas_phone',
+      'ai',
+      'ai_workspace',
+      'mvx_ai_designer_entry',
+    );
+    expect(screen.getByTestId('board-starters')).toBeTruthy();
+    expect(screen.getByLabelText('Add a note')).toBeTruthy();
+    fireEvent.press(screen.getByText('Find ideas'));
+    expect(mockPush).toHaveBeenLastCalledWith('/');
+    fireEvent.press(screen.getByText('Add my photo'));
+    expect(mockPush).toHaveBeenLastCalledWith(`/boards/${B1}/canvas`);
+    fireEvent.press(screen.getByText('Describe my room'));
+    expect(mockPush).toHaveBeenLastCalledWith('/ai/designer');
+    all.unmount();
+    // A way in that is switched off is not offered.
+    await on('mvx_save_v2');
+    expect(screen.getByText('Find ideas')).toBeTruthy();
+    expect(screen.queryByText('Add my photo')).toBeNull();
+    expect(screen.queryByText('Describe my room')).toBeNull();
+    resetFeatures();
   });
 
   it('deleted elsewhere, and a failed load', async () => {
