@@ -86,7 +86,9 @@ describe('requestText', () => {
     expect(t.length).toBeGreaterThan(40);
   });
   it('replies in words', () => {
-    expect(responseText('accept', base.windows[0]!)).toMatch(/I can do .*morning/);
+    expect(responseText('accept', base.windows[0]!)).toMatch(
+      /^I can do .*morning\. That time is agreed\.$/,
+    );
     expect(responseText('propose', base.windows[0]!)).toMatch(/Could we do/);
   });
 });
