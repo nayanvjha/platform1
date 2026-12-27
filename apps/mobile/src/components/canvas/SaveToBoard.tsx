@@ -552,8 +552,9 @@ export function useSaveToBoard(
         ]);
         setBoards(list.value.data);
         const nowhere = where.board_ids.length === 0;
+        // Only a list read now says there are none: a kept copy may be older than a board.
         const first =
-          v2 && !forProject && nowhere && list.value.data.length === 0
+          v2 && !forProject && nowhere && !list.fromCache && list.value.data.length === 0
             ? await makeFirstBoard(t)
             : null;
         // C-04 "Board limit": at the limit the sheet opens with the banner and "New board" off.
