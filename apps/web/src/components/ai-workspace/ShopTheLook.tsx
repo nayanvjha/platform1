@@ -279,10 +279,10 @@ function Product({
         : records
           ? await selectionsClient.choose(place.id, shopChoice(card.id, roomType))
           : await memberFetch(`/home-projects/${place.id}/assets`, ProjectAsset, {
-            method: 'POST',
-            headers,
-            body: { kind: 'product', catalogue_product_id: card.id },
-          });
+              method: 'POST',
+              headers,
+              body: { kind: 'product', catalogue_product_id: card.id },
+            });
     setBusy(false);
     if (r.ok) {
       setChoosing(null);

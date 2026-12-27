@@ -175,10 +175,7 @@ export class BrainPanelService {
   }
 
   private async selected(id: string): Promise<PanelSelection[]> {
-    const [held, chosen] = await Promise.all([
-      this.selections(id),
-      this.chosen.chosenProducts(id),
-    ]);
+    const [held, chosen] = await Promise.all([this.selections(id), this.chosen.chosenProducts(id)]);
     return held.map((s) => (chosen.has(s.id) ? { ...s, chosen: true } : s));
   }
 

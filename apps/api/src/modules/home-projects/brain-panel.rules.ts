@@ -330,7 +330,10 @@ export function buildPanel(input: PanelInput): BrainPanel {
   for (const c of chosenFacts(input.brain.chosen))
     put(
       'selections',
-      fact(c.key, c.text, c.detail, c.evidence, 'From your concepts', { kind: 'concepts', id: null }),
+      fact(c.key, c.text, c.detail, c.evidence, 'From your concepts', {
+        kind: 'concepts',
+        id: null,
+      }),
     );
   for (const s of input.selections.filter((x) => !chosenAssets.has(x.id)))
     put(

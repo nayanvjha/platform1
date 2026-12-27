@@ -591,18 +591,22 @@ describe('who may read and write (AC-5)', () => {
       evidence: 'generated',
     });
     expect(lines.filter((l) => l.text === 'Modern warm')).toHaveLength(
-      (await h.db.sql`SELECT 1 FROM project_assets a
+      (
+        await h.db.sql`SELECT 1 FROM project_assets a
          JOIN redesign_versions v ON v.id = a.redesign_version_id
-        WHERE a.project_id = ${projectId} AND a.deleted_at IS NULL AND v.id <> ${version}`).length,
+        WHERE a.project_id = ${projectId} AND a.deleted_at IS NULL AND v.id <> ${version}`
+      ).length,
     );
     expect((await selections(pro)).filter((l) => l.evidence === 'generated')).toEqual([]);
 
     // The same design approved as well is still one choice.
     await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = ${version},
+                          approved_by_user_id = owner_user_id, approved_at = now(),
                           home_project_id = ${projectId}
                     WHERE id = (SELECT project_id FROM redesign_versions WHERE id = ${version})`;
     expect((await concept()).counts).toContain('1 chosen');
-    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = NULL
+    await h.db.sql`UPDATE design_projects SET approved_redesign_version_id = NULL,
+                          approved_by_user_id = NULL, approved_at = NULL
                     WHERE home_project_id = ${projectId}`;
 
     // Off, or removed: no longer counted.

@@ -221,7 +221,9 @@ describe('From Tatva AI on the web project page', () => {
       ),
     };
     await show(<FromTatvaAi projectId={P.id} toDesigner />);
-    expect(calls[0]!.headers).toEqual({ 'x-tatva-client-features': 'selection_facts,selection_source' });
+    expect(calls[0]!.headers).toEqual({
+      'x-tatva-client-features': 'selection_facts,selection_source',
+    });
     expect(host.querySelectorAll('details')).toHaveLength(1);
     const facts = host.querySelector(`[data-testid="selection-facts-${ID(20)}"]`)!;
     for (const words of [
