@@ -9,7 +9,7 @@ export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
  * (the portfolio hold rule, D-P6-07) run inside the API's business transaction. Placeholders
  * `$1`, `$2`, ... become bound parameters; nothing is spliced into the text.
  */
-export function runnerOf(tx: Tx): SqlRunner {
+export function runnerOf(tx: Pick<Tx, 'execute'>): SqlRunner {
   return async (text, params) => {
     const parts = text.split(/\$(\d+)/);
     const chunks: SQL[] = parts.map((part, i) =>
