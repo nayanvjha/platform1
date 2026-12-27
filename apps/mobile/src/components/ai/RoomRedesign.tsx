@@ -32,6 +32,7 @@ import { ideasApi } from '@/lib/ideas';
 import { redesignApi } from '@/lib/redesign';
 import { color, radius, size, space } from '@/theme';
 import { useBlockReport } from '../safety/useBlockReport';
+import { reportAiOutput } from './report-output';
 import { AiFeedbackSheet } from './AiFeedbackSheet';
 import { BeforeAfter } from './BeforeAfter';
 import { ALLOWANCE, FEEDBACK } from './copy';

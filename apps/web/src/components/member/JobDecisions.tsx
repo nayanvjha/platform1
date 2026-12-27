@@ -106,7 +106,8 @@ function useProjectName(id: string | null): string | null {
     void memberFetch(`/home-projects/${encodeURIComponent(id)}/context?for=self`, ProjectContext, {
       signal: ctl.signal,
     }).then((r) => {
-      if (r.ok && !ctl.signal.aborted) setRead({ id, name: r.data.project.name });
+      const name = r.ok ? r.data.project.name : null;
+      if (name && !ctl.signal.aborted) setRead({ id, name });
     });
     return () => ctl.abort();
   }, [id]);

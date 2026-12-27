@@ -33,10 +33,10 @@ export function useShortlistFaces(
   useEffect(() => {
     if (!who) return;
     let live = true;
-    shortlistApi.faces(projectId).then(
-      (r) => live && setFaces(new Map(r.faces.map((f) => [f.professional_id, f]))),
-      () => undefined,
-    );
+    shortlistApi
+      .faces(projectId)
+      .then((r) => live && setFaces(new Map(r.faces.map((f) => [f.professional_id, f]))))
+      .catch(() => undefined);
     return () => {
       live = false;
     };

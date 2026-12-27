@@ -38,12 +38,9 @@ export const shortlistApi = {
     }),
   /** The photos and ratings beside the list; '' for the saved list. */
   faces: (projectId: string) =>
-    api.request(
-      projectId
-        ? `/home-projects/${enc(projectId)}/shortlist/faces`
-        : '/me/saved-professionals/faces',
-      { schema: ShortlistFaces },
-    ),
+    projectId
+      ? api.request(`/home-projects/${enc(projectId)}/shortlist/faces`, { schema: ShortlistFaces })
+      : api.request('/me/saved-professionals/faces', { schema: ShortlistFaces }),
   saved: () => api.request('/me/saved-professionals', { schema: ShortlistList }),
   save: (professionalId: string) =>
     api.request(`/me/saved-professionals/${enc(professionalId)}`, {
