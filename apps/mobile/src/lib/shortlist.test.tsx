@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native';
 import type React from 'react';
 import { Image } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CompareScreen, ShortlistScreen } from '@/components/projects/ShortlistScreens';
+import { useShortlistFaces } from '@/components/projects/ShortlistFace';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { canCompare, compareRows } from '@/lib/shortlist';
@@ -245,6 +246,23 @@ describe('ShortlistScreen', () => {
     await mount(<ShortlistScreen projectId="p-1" />);
     expect(screen.getByText('Architects, Asha Rao')).toBeTruthy();
     expect(screen.getByText('AR', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('someone no longer available loses their photo with their name, before any new answer', async () => {
+    const face = { professional_id: P1, photo: null, rating_avg: 4.25, review_count: 4 };
+    mockRequest.mockResolvedValue({ faces: [face] });
+    const { result, rerender } = renderHook(
+      ({ available }: { available: boolean }) =>
+        useShortlistFaces('p-1', [entry(P1, 'Asha Rao', { available })] as never),
+      { initialProps: { available: true } },
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.get(P1)).toMatchObject({ rating_avg: 4.25 });
+    rerender({ available: false });
+    expect(result.current.size).toBe(0);
   });
 
   it('hides the edit buttons from a viewer', async () => {
