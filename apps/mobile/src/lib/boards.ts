@@ -35,6 +35,8 @@ import {
   SharedBoardDetail,
   type AddBoardItem,
   type BoardCard,
+  type BoardItemsMove,
+  type BoardSectionPatch,
   type BoardLibraryItem,
   type CreateBoard,
   type CreateShare,
@@ -104,10 +106,16 @@ export const boardsApi = {
     }),
   removeItem: (id: string, itemId: string) =>
     api.request(`/boards/${enc(id)}/items/${enc(itemId)}`, { method: 'DELETE', schema: NoContent }),
-  suggestion: (roomType: RoomType | null) =>
-    api.request(roomType ? `/boards/suggestion?room_type=${enc(roomType)}` : '/boards/suggestion', {
+  /** `projectId`: the project the member is working on, whose board is suggested first (PT-04). */
+  suggestion: (roomType: RoomType | null, projectId: string | null = null) => {
+    const query = [
+      ...(roomType ? [`room_type=${enc(roomType)}`] : []),
+      ...(projectId ? [`project_id=${enc(projectId)}`] : []),
+    ].join('&');
+    return api.request(query ? `/boards/suggestion?${query}` : '/boards/suggestion', {
       schema: SaveSuggestion,
-    }),
+    });
+  },
   /** PT-05: the caller's unanswered invitations, and boards shared with them. */
   invitations: () =>
     api.request('/boards/invitations', { schema: BoardInvitations, screenId: 'B-08' }),
@@ -230,6 +238,34 @@ export const boardsApi = {
   /** PT-04 (SCR-15): the board's sections in order and its unsorted items (B-02 headers). */
   sections: (boardId: string) =>
     api.request(`/boards/${enc(boardId)}/sections`, { schema: BoardSections, screenId: 'B-02' }),
+  /** PT-04 FR-4, PT-05 FR-7: changes to sections; each answers the whole list as it now is. */
+  addSection: (boardId: string, name: string) =>
+    api.request(`/boards/${enc(boardId)}/sections`, {
+      method: 'POST',
+      body: { name },
+      schema: BoardSections,
+      screenId: 'B-02',
+    }),
+  updateSection: (boardId: string, sectionId: string, body: BoardSectionPatch) =>
+    api.request(`/boards/${enc(boardId)}/sections/${enc(sectionId)}`, {
+      method: 'PATCH',
+      body,
+      schema: BoardSections,
+      screenId: 'B-02',
+    }),
+  removeSection: (boardId: string, sectionId: string) =>
+    api.request(`/boards/${enc(boardId)}/sections/${enc(sectionId)}`, {
+      method: 'DELETE',
+      schema: BoardSections,
+      screenId: 'B-02',
+    }),
+  moveItems: (boardId: string, body: BoardItemsMove) =>
+    api.request(`/boards/${enc(boardId)}/items/move`, {
+      method: 'POST',
+      body,
+      schema: BoardSections,
+      screenId: 'B-02',
+    }),
   /** PT-04: files one item in the room's section, making it first when the board has none. */
   fileInRoom: (boardId: string, itemId: string, roomType: RoomType) =>
     api.request(`/boards/${enc(boardId)}/sections/file-item`, {

@@ -45,6 +45,8 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.quoteFees,
   CLIENT_FEATURE.compareAccepted,
   CLIENT_FEATURE.aiReferences,
+  CLIENT_FEATURE.likeAspects,
+  CLIENT_FEATURE.boardActivity,
 ].join(',');
 
 /**

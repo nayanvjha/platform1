@@ -274,10 +274,16 @@ export function Dialog({
   );
 }
 
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+}
+
 interface ToastMessage {
   id: number;
   text: string;
-  action?: { label: string; onPress: () => void };
+  /** One, or two ("Undo" and "See board", PT-04 FR-6), which then sit under the words. */
+  action?: ToastAction | readonly [ToastAction, ToastAction];
   /** How long it stays; the default is the 4 s token. "Hidden. Undo" keeps 6 s (TC-6a). */
   durationMs?: number;
 }
@@ -289,6 +295,55 @@ export function Toast({ text }: { text: string }) {
       <Text variant="small" tone="onInverse" style={styles.flex}>
         {text}
       </Text>
+    </View>
+  );
+}
+
+function ToastSurface({
+  text,
+  action,
+  onDone,
+}: {
+  text: string;
+  action: ToastMessage['action'];
+  onDone: () => void;
+}) {
+  const button = (a: ToastAction, onPress: () => void) => (
+    <Pressable
+      key={a.label}
+      accessibilityRole="button"
+      accessibilityLabel={a.label}
+      onPress={onPress}
+      style={styles.toastAction}
+    >
+      <Text variant="small" tone="onInverse" style={styles.toastActionText}>
+        {a.label}
+      </Text>
+    </Pressable>
+  );
+  const two = action && 'length' in action ? action : null;
+  return (
+    <View
+      style={[styles.toast, two && styles.toastTall]}
+      accessibilityRole="text"
+      accessibilityLiveRegion="polite"
+    >
+      <Text variant="small" tone="onInverse" style={two ? undefined : styles.flex}>
+        {text}
+      </Text>
+      {two ? (
+        // Either choice settles it, so the toast leaves with the press.
+        <View style={styles.toastActions}>
+          {two.map((a) =>
+            button(a, () => {
+              onDone();
+              a.onPress();
+            }),
+          )}
+        </View>
+      ) : action && !('length' in action) ? (
+        button(action, action.onPress)
+      ) : null}
     </View>
   );
 }
@@ -366,23 +421,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     () =>
       current ? (
         <Animated.View style={[styles.toastFade, { opacity }]} pointerEvents="box-none">
-          <View style={styles.toast} accessibilityRole="text" accessibilityLiveRegion="polite">
-            <Text variant="small" tone="onInverse" style={styles.flex}>
-              {current.text}
-            </Text>
-            {current.action ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={current.action.label}
-                onPress={current.action.onPress}
-                style={styles.toastAction}
-              >
-                <Text variant="small" tone="onInverse" style={styles.toastActionText}>
-                  {current.action.label}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
+          <ToastSurface
+            text={current.text}
+            action={current.action}
+            onDone={() => setQueue((q) => (q[0]?.id === current.id ? q.slice(1) : q))}
+          />
         </Animated.View>
       ) : null,
     [current, opacity],
@@ -489,6 +532,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginVertical: -space[12],
     marginRight: -space[8],
+  },
+  // Two actions: the words take the whole width and the actions sit under them.
+  toastTall: { flexDirection: 'column', alignItems: 'stretch', gap: space[4] },
+  toastActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: space[24],
+    paddingTop: space[12],
+    paddingRight: space[8],
   },
   toastActionText: { fontFamily: FONT.textMedium, textDecorationLine: 'underline' },
   toast: {
