@@ -94,6 +94,8 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
                 roomType={idea.room_type}
                 sections={features.saveSections === true}
                 boardsPage={features.boardCollab === true}
+                sharedBoards={features.boardCollab === true}
+                concept={features.memberShell && features.journey && features.projectSpine}
               />
             ) : null}
           </div>
