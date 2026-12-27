@@ -1,4 +1,5 @@
 import {
+  AI_PICTURE_LEVEL,
   displayNameProblem,
   PUBLICATION_CONCEPT_STATEMENT_VERSION,
   PUBLICATION_DISPLAY_NAME_MAX,
@@ -18,6 +19,7 @@ import {
 } from '@/lib/publications';
 import { versionsApi } from '@/lib/redesign';
 import { color, space } from '@/theme';
+import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { PrivateImage } from '../ai/PrivateImage';
 import { Button } from '../Button';
 import { Checkbox } from '../Choice';
@@ -177,6 +179,7 @@ export function PublishConceptScreen({ id, projectId }: { id: string; projectId:
         <Text variant="label" testID="publish-concept-label">
           {C.label}
         </Text>
+        <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
         <Text tone="secondary">{C.intro}</Text>
         <TextField
           label={C.title_label}

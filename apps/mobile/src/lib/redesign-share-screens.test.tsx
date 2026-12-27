@@ -379,6 +379,7 @@ describe('AI-12 FR-5: opening a design somebody sent', () => {
     expect(screen.getByTestId('received-design-label').props.children).toBe(
       'Tatva AI concept, not measured. Not to scale. 19 Dec 2026',
     );
+    expect(screen.getByTestId('output-level-1')).toBeTruthy();
     expect(screen.getByText('Style: Japandi')).toBeTruthy();
     expect(screen.getByText('Do you like it?')).toBeTruthy();
     expect(screen.getByTestId('before-after-frame')).toBeTruthy();

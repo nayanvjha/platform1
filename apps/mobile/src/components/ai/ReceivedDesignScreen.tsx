@@ -1,4 +1,5 @@
 import {
+  AI_PICTURE_LEVEL,
   SEND_TO_PEOPLE_COPY,
   SENT_DESIGN_COPY,
   aiConceptLabelLine,
@@ -16,6 +17,7 @@ import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { BeforeAfter } from './BeforeAfter';
+import { OutputLevelBadge } from './OutputLevelBadge';
 import { RECEIVED } from './redesign-copy';
 
 type Design = ReceivedRedesign | RedesignFromPerson;
@@ -136,6 +138,12 @@ function Ready({ design: d }: { design: Design }) {
           accessibilityLabel={picture}
         />
       )}
+      {d.made_with_ai ? (
+        <OutputLevelBadge
+          level={d.output_level ?? 1}
+          reason={d.output_level_reason ?? AI_PICTURE_LEVEL.output_level_reason}
+        />
+      ) : null}
       {d.made_with_ai ? (
         <Text variant="caption" tone="secondary" testID="received-design-label">
           {aiConceptLabelLine(d.created_at)}
