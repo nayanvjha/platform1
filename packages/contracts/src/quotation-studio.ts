@@ -246,6 +246,11 @@ export const QuoteDocument = z
     business_note: z.string().nullable(),
     /** INT-05: the professional is verified today (Tatva checked them). */
     professional_verified: z.boolean().optional(),
+    /**
+     * A firm's quote for a client outside Tatva. `sent_on` is then the day it was made
+     * final: nothing was sent, and an agreement is only what the firm recorded.
+     */
+    outside_client: z.literal(true).optional(),
     rooms: z.array(
       z
         .object({

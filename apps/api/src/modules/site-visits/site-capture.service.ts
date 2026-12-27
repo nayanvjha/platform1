@@ -276,7 +276,9 @@ export class SiteCaptureService {
     await this.assertOn();
     const me = actor.userId;
     await this.db.transaction(async (tx) => {
-      const { scene } = await this.load(tx, me, planId, 'write', true);
+      const { plan, scene } = await this.load(tx, me, planId, 'write', true);
+      // A photo is its adder's own file, so it cannot stay with a firm when they leave.
+      if (plan.firm_id) throw new ApiError('NOT_FOUND');
       this.sceneRoom(scene, roomId);
       const [file] = (await tx.execute(sql`
         SELECT id FROM files

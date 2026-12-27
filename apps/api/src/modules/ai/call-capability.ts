@@ -14,6 +14,15 @@ import type { AiGatewayService } from './gateway.service';
 import { pgArray } from './sql-values';
 
 /**
+ * The database refuses an AI request of a firm that has not allowed AI (migration 0470).
+ * Any other error is left to the caller.
+ */
+export function refusedByFirm(err: unknown): void {
+  if ((err as { message?: string }).message?.startsWith('firm_ai_not_allowed'))
+    throw new ApiError('AI_DISABLED', { reason: 'firm_permission' });
+}
+
+/**
  * W0.05 Part B (AD-S2-09, one Tatva AI call path): the only place in the API that calls an adapter
  * resolved from `ai.routes`. The five inline paths (photo intake, design assistant, plan Tatva AI,
  * prompt assist, workspace turn) go through it, so retry, fallback, validation, usage and the
@@ -293,19 +302,20 @@ export class CapabilityRun {
     const estimate = Math.max(0, Math.round(input.estimatePaise));
     // AI-10 (FR-5): the per-picture ceiling, before the reservation and any provider call.
     await deps.gateway.assertWithinCeiling(estimate, input.pictures ?? 1);
-    const id = await deps.sql.begin(async (tx) => {
-      await tx`SELECT pg_advisory_xact_lock(hashtext('ai_envelope'))`;
-      if (
-        envelope !== undefined &&
-        (await deps.gateway.monthSpend(
-          now,
-          tx as unknown as Parameters<AiGatewayService['monthSpend']>[1],
-        )) +
-          estimate >
-          envelope
-      )
-        throw new ApiError('AI_DISABLED', { reason: 'paused' });
-      const [row] = await tx<{ id: string }[]>`
+    const id = await deps.sql
+      .begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext('ai_envelope'))`;
+        if (
+          envelope !== undefined &&
+          (await deps.gateway.monthSpend(
+            now,
+            tx as unknown as Parameters<AiGatewayService['monthSpend']>[1],
+          )) +
+            estimate >
+            envelope
+        )
+          throw new ApiError('AI_DISABLED', { reason: 'paused' });
+        const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, status, provider, model_id, region, prompt_version, input_hash,
                              consent_version, data_left_india, cost_paise, progress, started_at,
                              input_file_ids, params)
@@ -315,8 +325,12 @@ export class CapabilityRun {
                 ${JSON.stringify({ stage: 'calling' })}::jsonb, ${now.toISOString()}::timestamptz,
                 ${pgArray(input.inputFileIds ?? [])}::uuid[], ${JSON.stringify(input.params ?? {})}::jsonb)
         RETURNING id`;
-      return row!.id;
-    });
+        return row!.id;
+      })
+      .catch((err: unknown) => {
+        refusedByFirm(err);
+        throw err;
+      });
     return new CapabilityRun(id, deps.sql);
   }
 

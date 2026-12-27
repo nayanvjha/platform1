@@ -22,14 +22,17 @@ import {
   aiAdapterNames,
   dataLeavesIndia,
   effectiveRoute,
+  FAKE_ADAPTER,
+  firmRefusal,
+  PHOTO_CAPABILITIES,
   stripPii,
   stripPiiDeep,
   type AiUse,
   setInrPerUsd,
 } from '@tatva/ai';
-import { type DbHandle } from '@tatva/db';
+import { firmOfScope, readFirmAiState, type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
-import { clientHasFeature, currentRequestId } from '../../common/request-context';
+import { clientHasFeature, currentFirmScope, currentRequestId } from '../../common/request-context';
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -39,6 +42,7 @@ import { LegalNoticesService } from '../me/legal-notices.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { CreditsService } from '../credits/credits.service';
+import { refusedByFirm } from './call-capability';
 import { libraryAiRefusals } from './library-guard';
 import { AI_REGISTRY } from './registry.token';
 import { iso, pgArray } from './sql-values';
@@ -257,6 +261,14 @@ export class AiGatewayService {
     // LIVE-02: a set-up, switched-on fallback serves when the primary has no key here.
     const route = this.runnableRoute(stored, capability, providers);
     if (!route) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    // A firm's work also needs the firm's own permission and a provider approved for firms.
+    const firmId = firmOfScope(currentFirmScope());
+    if (firmId) {
+      const reason = PHOTO_CAPABILITIES.has(capability)
+        ? 'firm_photo'
+        : firmRefusal(await readFirmAiState(this.db.sql, firmId), stored, providers, FAKE_ADAPTER);
+      if (reason) throw new ApiError('AI_DISABLED', { reason });
+    }
     const consent = await this.consent(actor.userId);
     if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
     return { route, consentVersion: consent.noticeVersion };
@@ -502,8 +514,7 @@ export class AiGatewayService {
       runId = await this.db.sql.begin(async (tx) => {
         await tx`SELECT pg_advisory_xact_lock(hashtext(${`ai_active:${actor.userId}`}))`;
         const [active] = await tx<{ n: number }[]>`
-          SELECT count(*)::int AS n FROM ai_runs
-           WHERE user_id = ${actor.userId} AND status IN ('queued', 'running', 'partial')`;
+          SELECT runs AS n FROM tatva_ai_waiting(${actor.userId})`;
         if ((active?.n ?? 0) >= maxActive) {
           throw new ApiError('AI_RUN_IN_PROGRESS', { reason: 'max_active', limit: maxActive });
         }
@@ -533,6 +544,7 @@ export class AiGatewayService {
         return row!.id;
       });
     } catch (err) {
+      refusedByFirm(err);
       if ((err as { code?: string }).code === '23505') {
         // RR-9: a double press of the same request (same hash) that lost the race replays the run
         // the first press just made, instead of answering 409.
@@ -657,9 +669,8 @@ export class AiGatewayService {
   ): Promise<number> {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const rows = await runner<{ s: string | null; r: string | null; e: string | null }[]>`
-      SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz)::text AS s,
-             (SELECT sum(reserved_paise) FROM ai_runs
-               WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r,
+      SELECT (SELECT cost_paise FROM tatva_ai_spend(${start.toISOString()}::timestamptz))::text AS s,
+             (SELECT reserved_paise FROM tatva_ai_spend(${start.toISOString()}::timestamptz))::text AS r,
              (SELECT ceil(sum((n.s->>'cost_paise')::numeric)) FROM (
                 SELECT e.capability, e.provider, jsonb_typeof(e.summary) = 'string' AS was_text,
                        CASE WHEN jsonb_typeof(e.summary) = 'string' AND left(e.summary #>> '{}', 1) = '{'

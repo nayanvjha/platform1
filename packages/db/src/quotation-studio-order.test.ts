@@ -12,7 +12,21 @@ import { createTempDatabase } from './testing/temp-database';
  */
 const FILE = '0142_quotation_studio.sql';
 /** Later files that change what 0142 made: they are only ever applied after it. */
-const BUILDS_ON_IT = ['0305_quote_profile_gstin.sql'];
+const BUILDS_ON_IT = [
+  '0305_quote_profile_gstin.sql',
+  '0462_firms.sql',
+  '0463_firm_projects.sql',
+  '0464_firm_row_rules.sql',
+  '0465_firm_support_access.sql',
+  '0466_firm_rates.sql',
+  '0467_client_rooms.sql',
+  '0468_firm_proposals.sql',
+  '0469_firm_cost_rates.sql',
+  '0470_firm_privacy.sql',
+  '0471_firm_files.sql',
+  '0472_firm_timings.sql',
+  '0473_firm_actuals.sql',
+];
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
 let fresh: Temp;
 let late: Temp;
@@ -89,9 +103,39 @@ afterAll(async () => {
 describe('migration 0142 after every later file', () => {
   it('is applied with the files that build on it, and leaves the database a fresh run leaves', async () => {
     const pending = (await status(late.sql)).filter((m) => !m.applied).map((m) => m.version);
-    expect(pending).toEqual(['0142', '0305']);
+    expect(pending).toEqual([
+      '0142',
+      '0305',
+      '0462',
+      '0463',
+      '0464',
+      '0465',
+      '0466',
+      '0467',
+      '0468',
+      '0469',
+      '0470',
+      '0471',
+      '0472',
+      '0473',
+    ]);
 
-    expect((await migrate(late.sql)).applied).toEqual(['0142', '0305']);
+    expect((await migrate(late.sql)).applied).toEqual([
+      '0142',
+      '0305',
+      '0462',
+      '0463',
+      '0464',
+      '0465',
+      '0466',
+      '0467',
+      '0468',
+      '0469',
+      '0470',
+      '0471',
+      '0472',
+      '0473',
+    ]);
     expect((await status(late.sql)).every((m) => m.applied)).toBe(true);
 
     const [a, b] = [await shape(late.sql), await shape(fresh.sql)];

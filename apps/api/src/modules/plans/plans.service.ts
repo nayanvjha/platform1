@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CLIENT_FEATURE,
   type CreatePlan,
+  type FirmJobPlanCreate,
   type GeneratePlanResult,
   type PlanBrief,
   type PlanGeneratorEngine,
@@ -672,6 +673,43 @@ export class PlansService {
       await alongside?.(tx, made);
       return made;
     });
+  }
+
+  /**
+   * A plan of a firm's outside job, in the caller's transaction and after the caller's own
+   * check of the job. It belongs to the firm: no person owns it. A copy is taken only from a plan the
+   * person owns, as it is now, without its reviews.
+   */
+  async createForFirmJob(
+    tx: Runner,
+    actor: UserActor,
+    job: { id: string; firm_id: string },
+    body: FirmJobPlanCreate,
+  ): Promise<string> {
+    const me = actor.userId;
+    const copied = 'copy_plan_id' in body;
+    let ready: ReturnType<typeof preparePlan>;
+    if (copied) {
+      const { plan } = await this.access(tx, me, body.copy_plan_id, 'owner');
+      ready = PlansService.prepare(PlansService.readStored(plan.id, plan.scene), 1, []);
+    } else {
+      const scene = carryPartSpecs(null, upgradePlan(body.scene));
+      ready = PlansService.prepare(scene, 1, [], await this.verified(body.scene));
+    }
+    const [row] = (await tx.execute(sql`
+      INSERT INTO home_plans (firm_id, firm_job_id, title, current_version)
+      VALUES (${job.firm_id}, ${job.id}, ${ready.scene.name}, 1) RETURNING id`)) as unknown as {
+      id: string;
+    }[];
+    await PlansService.insertVersionRow(
+      tx,
+      row!.id,
+      1,
+      ready,
+      me,
+      copied ? { kind: 'duplicate' } : {},
+    );
+    return row!.id;
   }
 
   static insertVersionRow = insertVersionRow;

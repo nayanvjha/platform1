@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { createAiRegistry } from '@tatva/ai';
+import { firmOfScope, readFirmAiState, type DbHandle } from '@tatva/db';
+import { currentFirmScope } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
+import { DB } from '../../infra/infra.module';
 import { MeModule } from '../me/me.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SafetyModule } from '../safety/safety.module';
@@ -94,8 +97,13 @@ import { RoomPhotosService } from './rooms.service';
     // production a route naming it answers "not set up", never a made-up result.
     {
       provide: AI_REGISTRY,
-      useFactory: (env: Env) => createAiRegistry(env.APP_ENV, env),
-      inject: [ENV],
+      // For a firm, permission, provider terms and names are checked before every call.
+      useFactory: (env: Env, db: DbHandle) =>
+        createAiRegistry(env.APP_ENV, env, undefined, {
+          firm: () => firmOfScope(currentFirmScope()),
+          state: (firmId) => readFirmAiState(db.sql, firmId),
+        }),
+      inject: [ENV, DB],
     },
   ],
   // AI_REGISTRY: the design assistant runs its turns inline through the same registry (TB-9, D-TB-70).

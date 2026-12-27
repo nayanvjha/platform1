@@ -137,6 +137,27 @@ const draw = async (node: React.ReactNode) => {
 };
 
 describe('the quote builder', () => {
+  it('a line with no rate says so, and the total says it is not the whole price', async () => {
+    const line = (key: string, rate_paise: number) => ({
+      ...blankDraftLine(key, 'Bedroom'),
+      label: 'Wardrobe',
+      rate_paise,
+    });
+    const other = '00000000-0000-4000-8000-00000000d0a2';
+    const lineOut = (line_id: string, n: number) => ({ line_id, amount: m(n) });
+    served = draft({
+      body: { ...draft().body, lines: [line(K, 0), line(other, 50_000)] },
+      document: doc([], { rooms: [{ lines: [lineOut(K, 0), lineOut(other, 500)] }] }) as never,
+    });
+    act(() => root.render(<QuoteBuilder jobId={JOB} />));
+    await settle();
+    expect(host.textContent).toContain('Rate needed');
+    expect(host.textContent).not.toMatch(/₹0(?!\d)/);
+    expect(host.querySelector('[data-testid="quote-send"] h2')!.textContent).toBe(
+      'Total ₹590, so far. One item needs a rate',
+    );
+  });
+
   it('saves what was typed as whole paise, and hides the total until it is saved', async () => {
     await draw(<QuoteBuilder jobId={JOB} />);
     expect(host.textContent).toContain('₹590');

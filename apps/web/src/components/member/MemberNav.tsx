@@ -1,6 +1,6 @@
 'use client';
 
-import { InboxSummary } from '@tatva/contracts';
+import { FIRM_WORDS, InboxSummary } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { Menu } from '@tatva/ui-web/kit/Menu';
 import Link from 'next/link';
@@ -210,7 +210,7 @@ export function InboxBell() {
 }
 
 /** Saved, Account, Help and Sign out, behind the account icon. */
-export function AccountMenu() {
+export function AccountMenu({ firms = false }: { firms?: boolean }) {
   const router = useRouter();
   const [failed, setFailed] = useState(false);
   const leave = async () => {
@@ -228,6 +228,9 @@ export function AccountMenu() {
         trigger={<Icon name="account" size={20} />}
         items={[
           { id: 'saved', label: 'Saved', onSelect: () => router.push('/library') },
+          ...(firms
+            ? [{ id: 'firm', label: FIRM_WORDS.title, onSelect: () => router.push('/firm') }]
+            : []),
           { id: 'account', label: 'Account', onSelect: () => router.push('/account') },
           { id: 'help', label: 'Help', onSelect: () => router.push('/help') },
           {

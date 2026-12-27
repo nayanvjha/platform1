@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  FIRM_FILE_MARK_TEXT,
+  FIRM_WORDS as F,
   quoteUnstagedLine,
   QUOTE_WORDS as Q,
   shoppingList,
@@ -8,6 +10,7 @@ import {
   agreedPreview,
   stageAmountsFor,
   stagesOpen,
+  unitWords,
   type QuoteDocument,
 } from '@tatva/contracts';
 import { Tabs, tabId, tabPanelId } from '@tatva/ui-web/ui/Tabs';
@@ -27,12 +30,15 @@ export function QuoteView({
   chosen,
   onChoose,
   compareHref,
+  mine = false,
 }: {
   doc: QuoteDocument;
   name: string;
   chosen: string | null;
   onChoose?: (id: string) => void;
   compareHref?: string | null;
+  /** The reader made this quote, so there is nobody to ask for a new version. */
+  mine?: boolean;
 }) {
   const [tab, setTab] = useState<'quote' | 'shopping'>('quote');
   const late = doc.expired && doc.status === 'sent';
@@ -49,7 +55,7 @@ export function QuoteView({
         </p>
         {settled ? <p className={styles.muted}>{settled.parts}</p> : null}
         {late ? (
-          <p role="status">{Q.expiredAsk(name)}</p>
+          <p role="status">{mine ? Q.expired : Q.expiredAsk(name)}</p>
         ) : doc.valid_until ? (
           <p>{Q.validUntil(dayText(doc.valid_until))}</p>
         ) : null}
@@ -108,7 +114,14 @@ export function QuoteView({
   );
 }
 
-function Rooms({ doc }: { doc: QuoteDocument }) {
+/** `marks` is what the reader must know of a line; a line that needs a rate shows no price. */
+export function Rooms({
+  doc,
+  marks,
+}: {
+  doc: QuoteDocument;
+  marks?: ReadonlyMap<string, readonly string[]>;
+}) {
   return doc.rooms.map((r, i) => {
     const room = r.room ?? Q.noRoom;
     return (
@@ -132,27 +145,32 @@ function Rooms({ doc }: { doc: QuoteDocument }) {
             </tr>
           </thead>
           <tbody>
-            {r.lines.map((l) => (
-              <tr key={l.line_id}>
-                <td>
-                  <span className={table.item}>{l.label}</span>
-                  <span className={table.caption}>
-                    {[
-                      l.description,
-                      l.discount.paise > 0 ? Q.lineDiscount(l.discount.display) : null,
-                      l.tax_rate_percent === null ? null : `${Q.gst} ${l.tax_rate_percent}%`,
-                    ]
-                      .filter(Boolean)
-                      .join('. ')}
-                  </span>
-                </td>
-                <td className={table.end}>
-                  {l.quantity} {l.unit}
-                </td>
-                <td className={table.end}>{l.rate.display}</td>
-                <td className={table.end}>{l.amount.display}</td>
-              </tr>
-            ))}
+            {r.lines.map((l) => {
+              const known = marks?.get(l.line_id) ?? [];
+              const needed = known.includes(FIRM_FILE_MARK_TEXT.rate_needed);
+              return (
+                <tr key={l.line_id}>
+                  <td>
+                    <span className={table.item}>{l.label}</span>
+                    <span className={table.caption}>
+                      {[
+                        l.description,
+                        l.discount.paise > 0 ? Q.lineDiscount(l.discount.display) : null,
+                        l.tax_rate_percent === null ? null : `${Q.gst} ${l.tax_rate_percent}%`,
+                        ...known,
+                      ]
+                        .filter(Boolean)
+                        .join('. ')}
+                    </span>
+                  </td>
+                  <td className={table.end}>
+                    {l.quantity} {unitWords(l.unit)}
+                  </td>
+                  <td className={table.end}>{needed ? '-' : l.rate.display}</td>
+                  <td className={table.end}>{needed ? '-' : l.amount.display}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -160,7 +178,7 @@ function Rooms({ doc }: { doc: QuoteDocument }) {
   });
 }
 
-function Totals({ doc }: { doc: QuoteDocument }) {
+export function Totals({ doc }: { doc: QuoteDocument }) {
   const t = doc.totals;
   const rows: [string, string, string?][] = [
     [Q.subtotal, t.subtotal.display],
@@ -228,7 +246,9 @@ function Options({
                 </span>
               ) : null,
             )}
-            {settled === o.fee_option_id ? <span>{Q.chosen}</span> : null}
+            {settled === o.fee_option_id ? (
+              <span>{doc.outside_client ? F.optionAgreed : Q.chosen}</span>
+            ) : null}
           </span>
         );
         return onChoose ? (

@@ -35,6 +35,7 @@ import { JobEstimate } from './JobEstimate';
 import { JobHub, JobStarted } from './JobHub';
 import { READS_OWNER } from './MilestoneOwner';
 import { QuotePdfButton } from './ProQuotes';
+import { jobQuote } from './quote-client';
 import { AgreedAmounts, QuoteView } from './QuoteView';
 import quoteStyles from './quote.module.css';
 import styles from './spine.module.css';
@@ -337,7 +338,9 @@ export function JobDecisions({
       {project.my_side === 'professional' ? (
         <Link href={`/pro/quotes/${encodeURIComponent(jobId)}`}>{QUOTE_BUILDER_WORDS.revise}</Link>
       ) : null}
-      {quote.status === 'draft' ? null : <QuotePdfButton jobId={jobId} version={quote.version} />}
+      {quote.status === 'draft' ? null : (
+        <QuotePdfButton api={jobQuote(jobId)} version={quote.version} />
+      )}
       {quote.version > 1 ? (
         <details className={quoteStyles.tight}>
           <summary>All versions of this quote</summary>

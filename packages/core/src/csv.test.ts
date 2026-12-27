@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CsvError, isFormulaCell, parseCsv } from './csv';
+import { CsvError, isFormulaCell, parseCsv, readCsvFile } from './csv';
 
 describe('parseCsv (DS-032)', () => {
   it('reads plain rows with LF and CRLF', () => {
@@ -51,5 +51,35 @@ describe('parseCsv (DS-032)', () => {
   it('spots formula cells', () => {
     for (const v of ['=SUM(A1)', '+1', '-2', '@x']) expect(isFormulaCell(v)).toBe(true);
     for (const v of ['Bed', '1200', '']) expect(isFormulaCell(v)).toBe(false);
+  });
+});
+
+describe('readCsvFile', () => {
+  const rows = [
+    ['Item', 'Rate'],
+    ['Shutter, "gloss"', '1,250'],
+    ['Loft', '55,50'],
+  ];
+  const text = (sep: string) =>
+    rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(sep)).join('\r\n');
+  it.each([',', ';', '\t'])('finds the separator %j', (sep) => {
+    expect(readCsvFile(new TextEncoder().encode(text(sep))).rows).toEqual(rows);
+  });
+  it('reads UTF-16, a byte-order mark and an old Windows file', () => {
+    const wide = new Uint8Array(Buffer.from(`\ufeff${text('\t')}`, 'utf16le'));
+    expect(readCsvFile(wide).rows).toEqual(rows);
+    expect(readCsvFile(new TextEncoder().encode(`\ufeff${text(',')}`)).rows).toEqual(rows);
+    expect(readCsvFile(new Uint8Array([0x46, 0x74, 0xb2, 0x2c, 0x31])).rows).toEqual([
+      ['Ft²', '1'],
+    ]);
+  });
+  it('is not misled by commas in names and amounts, or by a quote mark in a cell', () => {
+    const lines = ['Rates, 2026', 'Item\tRate', 'Loft, 12 mm, gloss\t1,25,000', '""""\t2,500'];
+    expect(readCsvFile(new TextEncoder().encode(lines.join('\n'))).rows).toEqual([
+      ['Rates, 2026'],
+      ['Item', 'Rate'],
+      ['Loft, 12 mm, gloss', '1,25,000'],
+      ['"', '2,500'],
+    ]);
   });
 });

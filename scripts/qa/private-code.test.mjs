@@ -19,6 +19,7 @@ test('it finds a private file, an import, a dependency, and a key in a page', ()
     file('apps/api/package.json', '{"dependencies":{"@tatva/engine":"workspace:*"}}'),
     file('apps/web/src/b.ts', 'process.env.ROOM_ENGINE_KEY'),
     file('apps/api/src/config/env.ts', 'ROOM_ENGINE_KEY'),
+    file('apps/web/e2e/real-api/stack.ts', 'ROOM_ENGINE_KEY'),
     file('apps/web/src/c.ts', "import { room } from '@tatva/contracts';"),
   ]);
   assert.equal(found.length, 5);

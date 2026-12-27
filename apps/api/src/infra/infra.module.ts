@@ -1,5 +1,5 @@
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
-import { createDb, type DbHandle } from '@tatva/db';
+import { createDb, firmStamped, type DbHandle } from '@tatva/db';
 import {
   AI_QUEUE,
   CANVAS_EXPORT_QUEUE,
@@ -12,6 +12,7 @@ import {
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { FIELD_CRYPTO, FieldCrypto } from '../common/field-crypto';
+import { currentFirmScope } from '../common/request-context';
 import { ENV, loadEnv, type Env } from '../config/env';
 
 export const DB = Symbol('DB');
@@ -88,6 +89,7 @@ class InfraShutdown implements OnApplicationShutdown {
           url: env.DATABASE_URL,
           max: mainPoolSize(env),
           applicationName: 'tatva-api',
+          scope: currentFirmScope,
         }),
     },
     {
@@ -124,30 +126,36 @@ class InfraShutdown implements OnApplicationShutdown {
       provide: MEDIA_JOBS,
       inject: [ENV],
       useFactory: (env: Env): Queue =>
-        new Queue(MEDIA_QUEUE, {
-          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
-          defaultJobOptions: {
-            attempts: 5,
-            backoff: { type: 'exponential', delay: 5_000 },
-            removeOnComplete: 1_000,
-            removeOnFail: 5_000,
-          },
-        }),
+        firmStamped(
+          new Queue(MEDIA_QUEUE, {
+            connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+            defaultJobOptions: {
+              attempts: 5,
+              backoff: { type: 'exponential', delay: 5_000 },
+              removeOnComplete: 1_000,
+              removeOnFail: 5_000,
+            },
+          }),
+          currentFirmScope,
+        ),
     },
     {
       // J-08 producer (D-P7-15): delayed SLA jobs on the worker's maintenance queue.
       provide: MAINTENANCE_JOBS,
       inject: [ENV],
       useFactory: (env: Env): Queue =>
-        new Queue(MAINTENANCE_QUEUE, {
-          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
-          defaultJobOptions: {
-            attempts: 5,
-            backoff: { type: 'exponential', delay: 5_000 },
-            removeOnComplete: 1_000,
-            removeOnFail: 5_000,
-          },
-        }),
+        firmStamped(
+          new Queue(MAINTENANCE_QUEUE, {
+            connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+            defaultJobOptions: {
+              attempts: 5,
+              backoff: { type: 'exponential', delay: 5_000 },
+              removeOnComplete: 1_000,
+              removeOnFail: 5_000,
+            },
+          }),
+          currentFirmScope,
+        ),
     },
     {
       // J-30 producer (MB-8). No BullMQ retries: J-30 runs its own retry ladder inside the run
@@ -155,20 +163,26 @@ class InfraShutdown implements OnApplicationShutdown {
       provide: AI_JOBS,
       inject: [ENV],
       useFactory: (env: Env): Queue =>
-        new Queue(AI_QUEUE, {
-          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
-          defaultJobOptions: { attempts: 1, removeOnComplete: 1_000, removeOnFail: 5_000 },
-        }),
+        firmStamped(
+          new Queue(AI_QUEUE, {
+            connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+            defaultJobOptions: { attempts: 1, removeOnComplete: 1_000, removeOnFail: 5_000 },
+          }),
+          currentFirmScope,
+        ),
     },
     {
       // J-25 producer (A4, D-A4-30): board PDF exports on their own queue.
       provide: EXPORT_JOBS,
       inject: [ENV],
       useFactory: (env: Env): Queue =>
-        new Queue(EXPORT_QUEUE, {
-          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
-          defaultJobOptions: { attempts: 2, removeOnComplete: 100, removeOnFail: 200 },
-        }),
+        firmStamped(
+          new Queue(EXPORT_QUEUE, {
+            connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+            defaultJobOptions: { attempts: 2, removeOnComplete: 100, removeOnFail: 200 },
+          }),
+          currentFirmScope,
+        ),
     },
     {
       // G-15: canvas exports on their own queue (concurrency 1 in the worker), so a long PDF never
@@ -176,10 +190,13 @@ class InfraShutdown implements OnApplicationShutdown {
       provide: CANVAS_EXPORT_JOBS,
       inject: [ENV],
       useFactory: (env: Env): Queue =>
-        new Queue(CANVAS_EXPORT_QUEUE, {
-          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
-          defaultJobOptions: { attempts: 2, removeOnComplete: 100, removeOnFail: 200 },
-        }),
+        firmStamped(
+          new Queue(CANVAS_EXPORT_QUEUE, {
+            connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+            defaultJobOptions: { attempts: 2, removeOnComplete: 100, removeOnFail: 200 },
+          }),
+          currentFirmScope,
+        ),
     },
     {
       // W4.05 producer: the email verification mail (one job per person, id only; the worker
@@ -187,15 +204,18 @@ class InfraShutdown implements OnApplicationShutdown {
       provide: NOTIFICATION_JOBS,
       inject: [ENV],
       useFactory: (env: Env): Queue =>
-        new Queue(NOTIFICATIONS_QUEUE, {
-          connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
-          defaultJobOptions: {
-            attempts: 4,
-            backoff: { type: 'exponential', delay: 30_000 },
-            removeOnComplete: { age: 3_600 },
-            removeOnFail: { age: 14 * 86_400 },
-          },
-        }),
+        firmStamped(
+          new Queue(NOTIFICATIONS_QUEUE, {
+            connection: { url: env.VALKEY_URL, maxRetriesPerRequest: null },
+            defaultJobOptions: {
+              attempts: 4,
+              backoff: { type: 'exponential', delay: 30_000 },
+              removeOnComplete: { age: 3_600 },
+              removeOnFail: { age: 14 * 86_400 },
+            },
+          }),
+          currentFirmScope,
+        ),
     },
     {
       // Verification field encryption and blind index (D-P7-02); keys from the environment.

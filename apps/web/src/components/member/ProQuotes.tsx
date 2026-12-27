@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { dayText } from '@/lib/job-estimate';
 import { signInFor } from '@/lib/member-shell';
-import { quoteClient, quotePdf } from './quote-client';
+import { quoteClient, type QuoteJobApi } from './quote-client';
 import styles from './quote.module.css';
 import spine from './spine.module.css';
 
@@ -121,13 +121,13 @@ export function ProQuotes() {
 
 /** FR-4: what can be done with a quote that was sent: its link, its words for WhatsApp, its PDF. */
 export function QuoteShareActions({
-  jobId,
+  api,
   version,
   quoteNumber,
   business,
   validUntil,
 }: {
-  jobId: string;
+  api: QuoteJobApi;
   version: number;
   quoteNumber: string | null;
   business: string;
@@ -139,7 +139,7 @@ export function QuoteShareActions({
   /** One link is made and used again on this page, however often it is copied or shared. */
   const linkOf = async () => {
     if (link) return link;
-    const r = await quoteClient.share(jobId, version);
+    const r = await api.share(version);
     if (!r.ok) return null;
     // The link opens on the site the professional is on now.
     const made = `${window.location.origin}/shared/quote/${encodeURIComponent(r.data.token)}`;
@@ -200,7 +200,7 @@ export function QuoteShareActions({
         >
           {B.whatsapp}
         </button>
-        <QuotePdfButton jobId={jobId} version={version} />
+        <QuotePdfButton api={api} version={version} />
       </div>
       {link ? <p className={styles.small}>{link}</p> : null}
       {said?.text ? <p role={said.bad ? 'alert' : 'status'}>{said.text}</p> : null}
@@ -209,7 +209,7 @@ export function QuoteShareActions({
 }
 
 /** The PDF is made in the background, so the button waits and then opens it. */
-export function QuotePdfButton({ jobId, version }: { jobId: string; version: number }) {
+export function QuotePdfButton({ api, version }: { api: QuoteJobApi; version: number }) {
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const [url, setUrl] = useState<string | null>(null);
   if (url)
@@ -226,7 +226,7 @@ export function QuotePdfButton({ jobId, version }: { jobId: string; version: num
         disabled={state === 'busy'}
         onClick={() => {
           setState('busy');
-          void quotePdf(jobId, version).then((u) => {
+          void api.pdf(version).then((u) => {
             setUrl(u);
             setState(u ? 'idle' : 'failed');
           });
