@@ -31,6 +31,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { projectAccess } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { OUTPUT_NOT_DELETED } from './deleted-output';
 import { AiGatewayService } from './gateway.service';
 import { assertAiOutputNotHeld } from './output-review';
 
@@ -210,6 +211,7 @@ export class ImageEngineService {
       SELECT o.file_id FROM ai_run_outputs o JOIN ai_runs r ON r.id = o.run_id
         JOIN files f ON f.id = o.file_id AND f.deleted_at IS NULL
        WHERE o.id = ${outputId} AND r.user_id = ${actor.userId} AND r.deleted_at IS NULL
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}
       UNION ALL
       SELECT v.file_id FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.owner_user_id = ${actor.userId} AND p.deleted_at IS NULL
@@ -460,7 +462,8 @@ export class ImageEngineService {
     const outputs = await this.db.sql<
       { id: string; file_id: string | null; variant_index: number; seed_used: number | null }[]
     >`
-      SELECT id, file_id, variant_index, seed_used FROM ai_run_outputs WHERE run_id = ${runId} ORDER BY variant_index`;
+      SELECT o.id, o.file_id, o.variant_index, o.seed_used FROM ai_run_outputs o
+       WHERE o.run_id = ${runId} AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)} ORDER BY o.variant_index`;
     const out = json<{ notes?: string[]; labels?: ImageResultLabel[] }>(r.output) ?? {};
     const params = json<Record<string, unknown>>(r.params) ?? {};
     const labels: ImageResultLabel[] =

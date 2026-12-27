@@ -389,7 +389,8 @@ export class AiRunsService {
     >`
       SELECT o.id, o.file_id, f.purpose::text AS purpose, f.moderation_status::text AS moderation
         FROM ai_run_outputs o LEFT JOIN files f ON f.id = o.file_id
-       WHERE o.id = ${body.output_id} AND o.run_id = ${id}`;
+       WHERE o.id = ${body.output_id} AND o.run_id = ${id}
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}`;
     if (!out[0]?.file_id) throw new ApiError('AI_RUN_NOT_FOUND');
     // ARD 13 (D-ARD-20): a board can be shared, so only an approved AI image goes on one.
     assertAiOutputReleasable(out[0].purpose, out[0].moderation);

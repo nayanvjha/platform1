@@ -838,6 +838,19 @@ describe('the day of a time', () => {
   });
 });
 
+describe('taking a time off while another date is being typed', () => {
+  it('keeps the date on the screen, so nothing unseen is added', async () => {
+    const day = consultationDays(todayHere())[2]!.date;
+    consultationDrafts.write('asha-rao', { ...FILLED, windows: [{ date: day, part: 'morning' }] });
+    await show(<ConsultationScreen slug="asha-rao" />);
+    fireEvent.press(await screen.findByTestId('day-other'));
+    fireEvent.changeText(screen.getByTestId('day-date-day'), '5');
+    fireEvent.press(screen.getByText('Remove'));
+    expect(screen.queryByText('Remove')).toBeNull();
+    expect(screen.getByTestId('day-date-day').props.value).toBe('5');
+  });
+});
+
 describe('the request on the conversation', () => {
   const day = dayOptions()[2]!.value;
   const request = {

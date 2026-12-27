@@ -597,6 +597,18 @@ describe('Ask the supplier (EC-P-06, D-EC-1707)', () => {
     await webGet(h, ownerA, PIC).expect(404);
     await h.db.sql`UPDATE files SET moderation_status = 'approved'
                     WHERE id = (SELECT file_id FROM ai_run_outputs WHERE id = ${mine})`;
+    await webGet(h, ownerA, PIC).expect(200);
+    // The member deletes the picture from the design: the link stops and it cannot be shared again.
+    const [gone] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id,
+                                     made_with_ai, run_id, deleted_at)
+      SELECT r.project_id, r.user_id, 1, 'ai_redesign', o.file_id, o.file_id, true, o.run_id, now()
+        FROM ai_run_outputs o JOIN room_redesigns r ON r.run_id = o.run_id
+       WHERE o.id = ${mine} RETURNING id`;
+    await webGet(h, ownerA, PIC).expect(404);
+    await ask(homeowner, share(mine)).expect(404);
+    await h.db.sql`DELETE FROM redesign_versions WHERE id = ${gone!.id}`;
+    await webGet(h, ownerA, PIC).expect(200);
     await h.db.sql`UPDATE supplier_enquiry_pictures
                       SET shared_at = now() - interval '8 days', expires_at = now() - interval '1 day'`;
     await webGet(h, ownerA, PIC).expect(404);

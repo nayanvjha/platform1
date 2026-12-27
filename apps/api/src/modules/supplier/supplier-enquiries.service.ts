@@ -16,6 +16,7 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { memberVisible, takesEnquiriesSql } from '../catalogue/catalogue-rules';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { assertAiOutputReleasable } from '../ai/output-review';
 import { FilesService } from '../files/files.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -210,7 +211,7 @@ export class SupplierEnquiriesService {
         JOIN ai_runs a ON a.id = o.run_id AND a.user_id = ${actor.userId} AND a.deleted_at IS NULL
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN files f ON f.id = o.file_id AND f.deleted_at IS NULL
-       WHERE o.id = ${outputId}`)) as unknown as {
+       WHERE o.id = ${outputId} AND ${sql.raw(OUTPUT_NOT_DELETED)}`)) as unknown as {
       file_id: string;
       purpose: string;
       moderation: string | null;
@@ -258,7 +259,12 @@ export class SupplierEnquiriesService {
         FROM supplier_enquiry_pictures p
         JOIN catalogue_supplier_enquiries e ON e.id = p.enquiry_id
        WHERE e.id = ${id} AND e.supplier_id = ${ctx.supplierId}
-         AND p.expires_at > now()`)) as unknown as { file_id: string; expires_at: Instant }[];
+         AND p.expires_at > now()
+         AND NOT EXISTS (SELECT 1 FROM ai_run_outputs o
+                          WHERE o.id = p.output_id AND NOT ${sql.raw(OUTPUT_NOT_DELETED)})`)) as unknown as {
+      file_id: string;
+      expires_at: Instant;
+    }[];
     if (!p) throw new ApiError('NOT_FOUND');
     return {
       url: await this.files.signedUrlForReader(ctx.userId, p.file_id, 'display', 300),
