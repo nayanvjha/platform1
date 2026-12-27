@@ -10,6 +10,8 @@
  * it came from.
  */
 
+import { takeAmounts } from '../search-parse';
+
 export type SearchScope = 'ideas' | 'professionals' | 'boards';
 
 /** The HZ-01 bands, low to high, with their upper limits in rupees (the last has none). */
@@ -82,6 +84,8 @@ export interface ScopeChip {
 export interface ScopeVocabulary {
   /** Active trades (categories) with the words that name them. */
   trades: readonly { slug: string; name: string; words?: readonly string[] }[];
+  /** The words that name each Ideas budget band (`search.budget_words`), so its chip can say them. */
+  budgetWords?: Partial<Record<string, readonly string[]>>;
 }
 
 export interface ScopeReading {
@@ -177,8 +181,36 @@ export function tradesFromText(text: string, vocab: ScopeVocabulary): ScopeChip[
   return out;
 }
 
+/** What a `ScopeChip` may filter by: a chip of another kind (an area, a lamp) is not offered here. */
+const SCOPE_KEYS: ReadonlySet<string> = new Set([
+  'room',
+  'style',
+  'colour_family',
+  'material',
+  'budget',
+  'city',
+  'trade',
+]);
+
 /**
- * The chips for one scope. Ideas: the reader's chips unchanged. Boards: rooms, styles, colours and
+ * FR-7: the words an Ideas budget band came from. An amount keeps its amount words ("under 8 lakh");
+ * a band named by a word keeps that word, longest first. Nothing when the band says its own name.
+ */
+function ideasBudgetWords(
+  chip: ReadChip,
+  sentence: string,
+  vocab: ScopeVocabulary,
+): string | undefined {
+  if (chip.source === 'amount_band')
+    return proBudgetFromText(sentence)?.words ?? takeAmounts(sentence).amounts[0];
+  const said = words(sentence);
+  return [...(vocab.budgetWords?.[chip.slug] ?? [])]
+    .sort((a, b) => b.length - a.length)
+    .find((w) => said.includes(words(w)) && w.toLowerCase() !== chip.label.toLowerCase());
+}
+
+/**
+ * The chips for one scope. Ideas: the reader's chips, a budget band with the words it came from. Boards: rooms, styles, colours and
  * materials (boards have no budget or city). Professionals: city and style from the reader, plus
  * trade, budget band and languages from the words; rooms, colours and materials are
  * listed as not used here.
@@ -194,7 +226,17 @@ export function scopeChips(
     value: c.slug,
     label: c.label,
   });
-  if (scope === 'ideas') return { chips: read.map(as), not_used_here: [] };
+  if (scope === 'ideas') {
+    return {
+      chips: read
+        .filter((c) => SCOPE_KEYS.has(c.kind))
+        .map((c) => {
+          const from = c.kind === 'budget' ? ideasBudgetWords(c, sentence, vocab) : undefined;
+          return { ...as(c), ...(from ? { words: from.slice(0, 100) } : {}) };
+        }),
+      not_used_here: [],
+    };
+  }
   if (scope === 'boards') {
     const keep = new Set(['room', 'style', 'colour_family', 'material']);
     return {

@@ -634,3 +634,42 @@ describe('GET /studio/categories/:slug (D-TC-68)', () => {
     }
   });
 });
+
+describe('PT-06 FR-5 counts of looser searches', () => {
+  const counts = (searches: object[]) =>
+    request(server()).post(`${FIND}/counts`).send({ searches });
+  const v2 = (enabled: boolean) => h.db.sql`
+    INSERT INTO settings (key, value) VALUES ('features.mvx_search_v2', ${JSON.stringify({ enabled })}::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+  it('answers the number each search itself gives, library designs included', async () => {
+    await v2(true);
+    const bodies = [
+      { q: 'beige' },
+      { chips: [{ kind: 'room', slug: 'living' }] },
+      { chips: [{ kind: 'room', slug: 'dining' }], q: 'brass' },
+    ];
+    const real: number[] = [];
+    for (const b of bodies) real.push((await designs(b)).meta.result_count);
+    const res = await counts(bodies);
+    expect([res.status, res.body]).toEqual([200, { counts: real }]);
+    expect(real[0]).toBeGreaterThan(0);
+  });
+
+  it('POST /studio/search answers the count alone when only that is asked', async () => {
+    const ask = async (body: object) =>
+      StudioSearchResult.parse(
+        (await request(server()).post(`${STUDIO}/search`).send(body).expect(200)).body,
+      );
+    const full = await ask({ q: 'beige' });
+    const only = await ask({ q: 'beige', count_only: true });
+    expect(full.data.length).toBeGreaterThan(0);
+    expect(only).toEqual({ data: [], next_cursor: null, meta: full.meta });
+  });
+
+  it('refuses the people scope and hides behind its switch', async () => {
+    await counts([{ q: 'beige', scope: 'people' }]).expect(400);
+    await v2(false);
+    await counts([{ q: 'beige' }]).expect(404);
+  });
+});
