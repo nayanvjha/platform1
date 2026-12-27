@@ -30,6 +30,7 @@ import { boardCacheKey, resetAppFlags, BOARD_LIST_CACHE } from './boards';
 import { writeCache } from './offline-cache';
 import { resetCommunityStatus } from './community';
 import { resetStudioStatus } from './studio';
+import { pendingSave } from './pending-save';
 
 // Tests live outside src/app so expo-router never treats them as routes.
 
@@ -235,6 +236,7 @@ type Handler = (opts?: RequestOpts) => unknown;
 let routes: Record<string, Handler> = {};
 let flags = { canvas: false, boards: true };
 beforeEach(() => {
+  pendingSave.drop();
   mockRequest.mockReset();
   mockPush.mockReset();
   mockReplace.mockReset();

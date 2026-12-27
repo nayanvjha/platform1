@@ -566,7 +566,7 @@ function Preview({
 }: {
   name: string;
   /** The page as it is now, under the preview while it fades in. */
-  before: scene.Scene;
+  before: Map<string, scene.SceneElement>;
   plan: NonNullable<ReturnType<typeof useRecolour>>;
   docId: string;
   canvas: ReturnType<typeof useCanvasDoc>;
@@ -600,7 +600,7 @@ function Preview({
     ],
     transformOrigin: 'top left',
   };
-  const drawn = (sc: scene.Scene) => (
+  const drawn = (sc: Map<string, scene.SceneElement>) => (
     <SceneView
       docId={docId}
       sc={sc}

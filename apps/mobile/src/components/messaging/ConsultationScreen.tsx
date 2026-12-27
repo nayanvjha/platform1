@@ -111,6 +111,8 @@ export function ConsultationScreen({
   /** Fields answered here, an emptied one included: the project never fills them again. */
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const [restored, setRestored] = useState(false);
+  /** The unsent answers have been looked for, and are in the form if there were any. */
+  const [draftRead, setDraftRead] = useState(false);
   const touched = useRef(false);
   const [day, setDay] = useState<string | null>(null);
   const [part, setPart] = useState<string | null>('morning');
@@ -148,7 +150,6 @@ export function ConsultationScreen({
   }, [slug, account]);
   // MB-07 FR-6: the notes of the moodboard this was opened from. They fill an empty message; a
   // message that is already there is the member's, so the notes only offer to take its place.
-  const [draftRead, setDraftRead] = useState(false);
   const [notes, setNotes] = useState<ReturnType<typeof notesAsMessage> | 'failed' | null>(null);
   const [notesTry, setNotesTry] = useState(0);
   useEffect(() => {

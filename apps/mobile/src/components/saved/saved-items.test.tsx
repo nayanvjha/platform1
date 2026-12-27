@@ -114,7 +114,7 @@ beforeEach(() => {
   resetAppFlags();
   mockFiles.clear();
   mockParams = {};
-  mockOn = ['boards', 'canvas', 'catalogue', 'project_spine'];
+  mockOn = ['collections', 'inspiration_feed', 'catalogue', 'project_spine'];
   pages = {};
   jest.mocked(router.push).mockClear();
   jest.mocked(router.navigate).mockClear();

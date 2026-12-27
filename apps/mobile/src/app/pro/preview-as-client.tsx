@@ -1,5 +1,6 @@
 import { ProfessionalPreview, ProfessionalPreviewFacts } from '@tatva/contracts';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
@@ -37,8 +38,11 @@ function PreviewAsClient() {
     fetchPreviewFacts,
     ProfessionalPreviewFacts,
   );
+  // Once the page is drawn, reading its facts again never takes it away.
+  const [settled, setSettled] = useState(false);
+  if (!settled && facts.status !== 'loading') setSettled(true);
   // As on the page itself: with its switch off, or no facts for it, the older order.
-  const v2 = profileV2On(features) && (facts.status === 'failed' || !!facts.data?.page);
+  const v2 = profileV2On(features) && (facts.status !== 'ready' || !!facts.data?.page);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/pro/completeness'));
   const p = read.data?.profile ?? null;
   const card = p ? cardOf(p) : null;
@@ -89,7 +93,7 @@ function PreviewAsClient() {
             onRetry={read.retry}
           />
         </View>
-      ) : !p || !card || facts.status === 'loading' ? (
+      ) : !p || !card || !settled ? (
         <View style={styles.column}>
           <Bones label="Loading your preview">
             <Bone height={space[48] * 4} />

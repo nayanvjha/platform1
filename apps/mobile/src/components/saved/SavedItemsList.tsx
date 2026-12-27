@@ -47,16 +47,17 @@ export function SavedItemsList({ kind }: { kind: Kind }) {
 
   const reload = useCallback(() => {
     const mine = ++seq.current;
-    setMore('idle');
     boardsApi.saved(kind).then(
       (page) => {
         if (mine !== seq.current) return;
         writeCache(key, page);
+        setMore('idle');
         setLoad({ kind: 'ready', items: page.data, cursor: page.next_cursor, copy: false });
       },
       async () => {
         const copy = await readCache(key, SavedItems);
         if (mine !== seq.current) return;
+        setMore('idle');
         setLoad((now) =>
           now.kind === 'ready'
             ? now
