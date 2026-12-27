@@ -57,6 +57,7 @@ import { SiteSetup } from './SiteSetup';
 import styles from './studio.module.css';
 import { useAccountFlag } from './account/account-flag';
 import { ACCOUNT_PLAN_MISSING, openAccountPlan } from './account/open-account-plan';
+import { PlanStartProject } from './account/PlanStartProject';
 import { rememberUploadProject } from './account/UploadToProject';
 import { storedUnderlayUrl } from './spatial-capture-client';
 import {
@@ -484,6 +485,7 @@ export default function PlanStudioApp({
 
   const notice = (
     <>
+      {spatial.projectContext === true ? <PlanStartProject /> : null}
       <StorageNotice problem={problem} />
       {accountMissing ? (
         <p className={styles.notice} role="alert" data-testid="account-plan-missing">

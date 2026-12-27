@@ -15,6 +15,7 @@ vi.mock('../canvas/templates/TemplateGallery', () => ({ TemplateGallery: () => n
 vi.mock('../canvas/templates/use-boards', () => ({ useBoards: () => [] }));
 import { CanvasList } from '../canvas/CanvasList';
 import { TemplatesPage } from '../canvas/templates/TemplatesPage';
+import { forgetProjectContext } from '@/lib/project-context';
 import { ProjectContextChip } from './ProjectContextChip';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,6 +29,7 @@ const context = (id: string, name: string) => ({
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  forgetProjectContext();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);

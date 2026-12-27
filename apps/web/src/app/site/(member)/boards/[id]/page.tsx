@@ -19,6 +19,7 @@ export default async function MemberBoard({ params }: { params: Promise<{ id: st
       lookOn={flags?.mvx_look_search?.state === 'on'}
       sectionsOn={flags?.smc_board_sections?.state === 'on'}
       ideasOn={f.ideas && f.saveV2 === true}
+      projectOn={f.projectContext === true && f.projectSpine}
     />
   );
 }

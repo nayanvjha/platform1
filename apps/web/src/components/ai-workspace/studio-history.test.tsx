@@ -3,6 +3,7 @@ import type { AiStatus, AppFeatures, Me, RedesignVersion, SpineProject } from '@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetProjectContext } from '@/lib/project-context';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -88,6 +89,7 @@ const json = (code: number, body: unknown) =>
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  forgetProjectContext();
   sessionStorage.clear();
   host = document.createElement('div');
   document.body.appendChild(host);
