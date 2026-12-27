@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type * as FeaturesModule from '@/lib/features';
+import { Modal } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BlockReportSheet } from './BlockReportSheet';
 
@@ -45,6 +46,11 @@ const labels = () =>
     .map((r) => (r.props as { accessibilityLabel?: string }).accessibilityLabel);
 
 describe('privacy report reason (PT-10)', () => {
+  it('opens with the quick slide, not the slower system one (300 ms)', () => {
+    open();
+    expect(screen.UNSAFE_getAllByType(Modal)[0]!.props).toMatchObject({ animationType: 'none' });
+  });
+
   it('is not offered while the switch is off', () => {
     mockFlags.on = false;
     open();

@@ -231,6 +231,7 @@ export function BlockReportSheet({
       title={title}
       dismissible={!busy}
       tabletPanel
+      quick
       footer={footer}
     >
       {notice}
