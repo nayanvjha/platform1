@@ -40,12 +40,16 @@ export function ShareIdea({ words, url }: { words: string; url: string }) {
   };
   return (
     <>
-      <button type="button" className={buttonClass('tertiary')} onClick={share}>
+      <button
+        type="button"
+        className={`${buttonClass('tertiary')} ${styles.action}`}
+        onClick={share}
+      >
         <Icon name="share" size={20} />
         {W.share}
       </button>
       <a
-        className={buttonClass('tertiary')}
+        className={`${buttonClass('tertiary')} ${styles.action}`}
         href={`https://wa.me/?text=${encodeURIComponent(`${words} ${url}`)}`}
         target="_blank"
         rel="noopener noreferrer"

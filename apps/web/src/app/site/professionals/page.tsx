@@ -244,10 +244,11 @@ export default async function ProfessionalsPage({
               />
             </label>
             <div className={styles.filterActions}>
-              {/* New filters in the address: the count starts again from what the page shows. */}
+              {/* New filters in the address: the count starts again from what the page shows. An
+                  empty list already says so below, so the button keeps its plain words. */}
               <ApplyFilters
                 key={directoryQuery(filters, null)}
-                initial={dirMeta?.result_count ?? null}
+                initial={dirMeta?.result_count || null}
               />
               {activeFilterCount(filters) > 0 ? (
                 <button

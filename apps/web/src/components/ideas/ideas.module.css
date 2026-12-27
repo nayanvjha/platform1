@@ -211,7 +211,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--tv-space-16);
+  column-gap: var(--tv-space-24);
+}
+/* In line with the words above, as the text links beside them are. */
+.actions .action {
+  padding-inline: 0;
 }
 .said {
   flex-basis: 100%;
