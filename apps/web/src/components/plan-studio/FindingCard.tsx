@@ -67,7 +67,14 @@ export function FindingCard({
   const status: CheckStatus = isFinding ? card.status : 'not_checked';
   const canShow = Boolean(onShowOnPlan) && card.element_ids.length > 0;
   return (
-    <section className={styles.findingCard} aria-labelledby={headingId} data-testid="finding-card">
+    <section
+      className={styles.findingCard}
+      aria-labelledby={headingId}
+      data-testid="finding-card"
+      // PS-05: a refused review step moves focus to the card of the element it names.
+      tabIndex={-1}
+      data-elements={card.element_ids.join(' ')}
+    >
       <StatusWord status={status} />
       <h4 id={headingId} className={styles.findingTitle}>
         {card.title}
