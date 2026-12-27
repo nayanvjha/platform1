@@ -137,4 +137,7 @@ it('offers a bedroom to plan only while that page is on', () => {
   const hrefs = (bedroom?: true) => createIntents({ ...features, bedroom }).map((i) => i.href);
   expect(hrefs()).not.toContain('/studio/room');
   expect(hrefs(true)).toContain('/studio/room');
+  // A home owner's page: a professional is not offered it, as on the phone.
+  const pro = createIntents({ ...features, bedroom: true }, 'professional');
+  expect(pro.map((i) => i.href)).not.toContain('/studio/room');
 });

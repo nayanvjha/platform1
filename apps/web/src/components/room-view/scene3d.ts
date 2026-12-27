@@ -4,12 +4,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 /** Light inside the drawn room. Not colours of the page, so they are not design tokens. */
 const LIGHT = {
-  sky: '#FFFFFF', // token-lint-ignore: light
-  ground: '#EADFCD', // token-lint-ignore: light
-  sun: '#FFF1DC', // token-lint-ignore: light
-  glass: '#DCE9F0', // token-lint-ignore: light
-  chosen: '#8A6A3C', // token-lint-ignore: light
-  none: '#000000', // token-lint-ignore: light
+  sky: '#FFFFFF', // token-lint-ignore, ux-allow-raw: light
+  ground: '#EADFCD', // token-lint-ignore, ux-allow-raw: light
+  sun: '#FFF1DC', // token-lint-ignore, ux-allow-raw: light
+  glass: '#DCE9F0', // token-lint-ignore, ux-allow-raw: light
+  chosen: '#8A6A3C', // token-lint-ignore, ux-allow-raw: light
+  none: '#000000', // token-lint-ignore, ux-allow-raw: light
 };
 
 /**

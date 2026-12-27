@@ -322,13 +322,14 @@ export function createIntents(f: SiteFeatures, role: MemberRole = 'homeowner'): 
         href: redesignHref(f),
         icon: 'ai',
       },
-    f.bedroom === true && {
-      key: 'bedroom',
-      label: C['create.bedroom.title'].en,
-      body: C['create.bedroom.body'].en,
-      href: '/studio/room',
-      icon: 'room-bedroom',
-    },
+    !pro &&
+      f.bedroom === true && {
+        key: 'bedroom',
+        label: C['create.bedroom.title'].en,
+        body: C['create.bedroom.body'].en,
+        href: '/studio/room',
+        icon: 'room-bedroom',
+      },
     !pro &&
       f.ideas && {
         key: 'ideas',
