@@ -131,3 +131,13 @@ it('labels a reading an older app took centre to centre, and never says none are
     ),
   ).toBeTruthy();
 });
+
+it('offline, says corrections wait and offers nothing to press', async () => {
+  await show();
+  screen.rerender(
+    <SiteCorrectionsBanner planId="plan" scene={plan} paused onApplied={jest.fn()} />,
+  );
+  expect(screen.getByText(C.ready(2))).toBeTruthy();
+  expect(screen.getByText(C.offline)).toBeTruthy();
+  expect(screen.queryAllByRole('button')).toHaveLength(0);
+});

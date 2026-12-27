@@ -38,6 +38,7 @@ export const SITE_CORRECTION_COPY = {
   failed: 'The correction was not applied. Check your connection and try again.',
   tryAgain: 'Try again',
   loading: 'Loading the site visit corrections',
+  offline: 'Connect to see them and apply them.',
   none: 'No corrections needed',
   noneBody: 'Every wall measured on site matches the plan.',
   older: (n: number) => `Site visit readings that differ (${n})`,
@@ -50,7 +51,7 @@ export const SITE_CORRECTION_COPY = {
  * PS-03 (FR-6, FR-7): on the plan, the owner sees the corrections a submitted site visit found.
  * Each "move one side" proposal has Apply, which first shows the warning that a review or approval
  * of the earlier version does not carry over and asks again; the rest say to redraw. Hidden while
- * either switch is off (the server answers 404), offline, and on a plan nobody has measured; a visit
+ * either switch is off (the server answers 404) and on a plan nobody has measured; a visit
  * with nothing to correct says so. Readings an older app took centre to centre are listed as read.
  * Restoring the earlier version from the history is the undo.
  */
@@ -126,7 +127,17 @@ export function SiteCorrectionsBanner({
     [planId, preview, onApplied],
   );
 
-  if (paused) return null;
+  if (paused) {
+    const waiting = preview?.proposals.length ?? 0;
+    // The plan screen says it is offline; this says what waits.
+    return waiting ? (
+      <Banner
+        tone="info"
+        title={SITE_CORRECTION_COPY.ready(waiting)}
+        message={SITE_CORRECTION_COPY.offline}
+      />
+    ) : null;
+  }
   if (failed)
     return (
       <Banner

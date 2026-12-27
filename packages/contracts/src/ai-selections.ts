@@ -98,7 +98,9 @@ export type AiSelectionFacts = z.infer<typeof AiSelectionFacts>;
  * INT-02 FR-4: where the picture was made, for the person who made it (nobody else can open it):
  * their design in the workspace, a room redesign run, or a run of pictures made from an idea.
  */
-export const AiSelectionSource = z.object({ kind: z.enum(['design', 'room', 'idea']), id }).strict();
+export const AiSelectionSource = z
+  .object({ kind: z.enum(['design', 'room', 'idea']), id })
+  .strict();
 export type AiSelectionSource = z.infer<typeof AiSelectionSource>;
 
 export const AiSelection = z
