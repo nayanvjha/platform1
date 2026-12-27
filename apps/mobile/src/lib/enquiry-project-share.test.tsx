@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { HomeRequirements, Me, Message } from '@tatva/contracts';
 import { applyRequirementPatch, emptyRequirements } from '@tatva/design';
 import type * as ReactModule from 'react';
@@ -21,6 +21,7 @@ import {
 } from '@/lib/enquiry-share';
 import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { homePlan } from '@/lib/plan-test-fixtures';
+import { fetchPrivateLink } from '@/lib/private-link-fetch';
 
 /**
  * P2.5 design parity (screens 083 to 087): sharing a home project with an enquiry. The checklist
@@ -429,10 +430,10 @@ describe('HZ-09 FR-3: a small picture beside each tick', () => {
     expect(inside(`preview-board-${BOARD}`).getByTestId('board-cover-image', HIDDEN)).toBeTruthy();
     expect(inside(`preview-plan-${PLAN}`).getByTestId(/^plan-thumb-/, HIDDEN)).toBeTruthy();
     // The concept is read through the project's own signed link.
-    await waitFor(() =>
-      expect(mockRequest.mock.calls.map(([p]) => p)).toContainEqual(
-        expect.stringMatching(new RegExp(`^/home-projects/${PROJECT}/assets/${id(41)}/link`)),
-      ),
+    expect(fetchPrivateLink).toHaveBeenCalledWith(
+      picture,
+      'thumb',
+      `/home-projects/${PROJECT}/assets/${id(41)}/link`,
     );
     expect(screen.queryByTestId(`preview-plan-${PLAN}`)).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Ground floor, version 7' })).toBeTruthy();
