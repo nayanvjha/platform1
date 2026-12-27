@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import type { Me } from '@tatva/contracts';
+import type { Idea, Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,11 +7,15 @@ import { HomeownerHome } from '@/components/home/HomeownerHome';
 import { RootBarContext } from '@/components/nav/RootBarContext';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { NetworkError } from '@/lib/api';
 import { resetAnalytics } from '@/lib/analytics';
 import { resetAppFlags } from '@/lib/boards';
 import { resetDiscoveryCache } from '@/lib/discovery';
 import type * as FeaturesModule from '@/lib/features';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
+import { unblockPerson } from '@/lib/safety';
 import { signInFlow } from '@/lib/sign-in-flow';
+import { resetStudioStatus } from '@/lib/studio';
 import { color } from '@/theme';
 
 type RequestOpts = { method?: string; body?: unknown };
@@ -146,6 +150,36 @@ const feed = (n: number, locality: typeof SECTOR56 | null = SECTOR56) => ({
   updates: [],
   is_first_run: true,
 });
+const idea = (n: number): Idea => ({
+  id: id(700 + n),
+  is_sample: false,
+  project_id: id(800),
+  project_title: 'Warm kitchen',
+  professional: { id: id(401), slug: 'pro-1', display_name: 'Kavya Rao', verified: true },
+  image: {
+    file_id: id(900 + n),
+    display: `https://img.test/${n}/display`,
+    thumb: `https://img.test/${n}/thumb`,
+    w400: `https://img.test/${n}/w400`,
+    w800: `https://img.test/${n}/w800`,
+    width: 800,
+    height: 600,
+    placeholder_hash: null,
+    alt: `Kitchen ${n}`,
+  },
+  room_type: 'kitchen',
+  styles: [],
+  caption: null,
+  is_main: true,
+  pair: null,
+  published_at: '2026-12-01T00:00:00.000Z',
+});
+const ideas = (n: number) => ({
+  data: Array.from({ length: n }, (_, i) => idea(i + 1)),
+  next_cursor: null,
+  meta: { thin_supply: false, styles_active: false, scope: null, widened: false },
+});
+let onIdeas: () => Promise<unknown>;
 let onHome: () => unknown;
 let flagsOn: { canvas: boolean; boards: boolean; canvas_prefs: boolean; ai: boolean };
 
@@ -163,6 +197,8 @@ beforeEach(() => {
   resetAppFlags();
   flagsOn = { canvas: false, boards: false, canvas_prefs: false, ai: false };
   onHome = () => feed(5);
+  resetStudioStatus();
+  onIdeas = () => Promise.reject(new Error('no ideas in this test'));
   mockRequest.mockImplementation((path) => {
     if (path === '/home') {
       const v = onHome();
@@ -182,6 +218,9 @@ beforeEach(() => {
     if (path.startsWith('/notifications')) return Promise.resolve({ unread: 0, data: [] });
     if (path.startsWith('/professionals'))
       return Promise.resolve({ data: [], next_cursor: null, meta: null });
+    if (path === '/studio/status') return Promise.resolve({ enabled: false });
+    if (path.startsWith('/ideas?')) return onIdeas();
+    if (path.startsWith('/blocks/')) return Promise.resolve(undefined);
     if (path === '/events') return Promise.resolve({ results: [] });
     return Promise.reject(new Error(`unexpected ${path}`));
   });
@@ -317,6 +356,89 @@ describe('Home with the photo lead (navigation V3)', () => {
     expect(
       screen.getByRole('button', { name: 'Find an architect or interior designer' }),
     ).toBeTruthy();
+  });
+
+  describe('"Saved for you" (UX-04 FR-1)', () => {
+    const tiles = () => screen.queryAllByRole('button', { name: /^Kitchen \d+\. Kavya Rao$/ });
+
+    it('shows at most eight ideas; a tile opens its idea and See all opens the feed', async () => {
+      onIdeas = () => Promise.resolve(ideas(12));
+      show(<HomeownerHome />);
+      await flush();
+      expect(screen.getByRole('header', { name: 'Saved for you' })).toBeTruthy();
+      expect(tiles()).toHaveLength(8);
+      await press('Kitchen 2. Kavya Rao');
+      expect(mockPush).toHaveBeenLastCalledWith(`/ideas/${id(702)}`);
+      await press('See all');
+      expect(mockNavigate).toHaveBeenCalledTimes(1);
+    });
+
+    it('has a skeleton while it loads, and is left out when there is nothing to show', async () => {
+      let answer: (v: unknown) => void = () => undefined;
+      onIdeas = () => new Promise((r) => (answer = r));
+      show(<HomeownerHome />);
+      await flush();
+      expect(screen.getByTestId('home-ideas')).toBeTruthy();
+      expect(tiles()).toHaveLength(0);
+      await act(async () => {
+        answer(ideas(0));
+        await Promise.resolve();
+      });
+      await flush();
+      expect(screen.queryByTestId('home-ideas')).toBeNull();
+    });
+
+    it('a failed read leaves the rest of Home working', async () => {
+      show(<HomeownerHome />);
+      await flush();
+      expect(screen.queryByTestId('home-ideas')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Find inspiration' })).toBeTruthy();
+    });
+
+    it('with no connection it shows the kept page and says when it was read', async () => {
+      onIdeas = () => Promise.resolve(ideas(3));
+      const first = show(<HomeownerHome />);
+      await flush();
+      first.unmount();
+      onIdeas = () => Promise.reject(new NetworkError('offline', false));
+      show(<HomeownerHome />);
+      await flush();
+      expect(tiles()).toHaveLength(3);
+      expect(screen.getAllByText(/^Last updated/).length).toBeGreaterThan(0);
+      expect(screen.queryByText('Ideas from professionals on Tatva')).toBeNull();
+    });
+
+    it('reads again after a block or a report anywhere (PT-10 FR-3)', async () => {
+      onIdeas = () => Promise.resolve(ideas(3));
+      show(<HomeownerHome />);
+      await flush();
+      onIdeas = () => Promise.resolve(ideas(2));
+      await act(async () => {
+        await unblockPerson(id(9));
+      });
+      await flush();
+      expect(tiles()).toHaveLength(2);
+    });
+
+    it('is in Hindi for a member who reads Hindi', async () => {
+      setLocaleOverride('hi');
+      try {
+        onIdeas = () => Promise.resolve(ideas(3));
+        show(<HomeownerHome />);
+        await flush();
+        expect(screen.getByRole('header', { name: 'आपके लिए चुने गए' })).toBeTruthy();
+      } finally {
+        act(() => resetLocale());
+      }
+    });
+
+    it('is not there while the Ideas feed is off', async () => {
+      mockFeatures = { smc_nav_v3: on, room_upload: on };
+      onIdeas = () => Promise.resolve(ideas(3));
+      show(<HomeownerHome />);
+      await flush();
+      expect(screen.queryByTestId('home-ideas')).toBeNull();
+    });
   });
 
   it('first arrival keeps the welcome above the lead', async () => {
