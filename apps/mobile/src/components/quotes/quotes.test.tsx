@@ -21,6 +21,7 @@ import { estimate, LATER, PID, project } from '../project-record/fixtures';
 import { MilestonesScreen } from '../project-record/MilestonesScreen';
 import { flush, isDisabled, wrap } from '../project-record/testing';
 import { CompareTable, QuoteCompareScreen } from './QuoteCompareScreen';
+import { readJobStartAhead } from './job-start-ahead';
 import { JobStartedScreen } from './JobStartedScreen';
 
 /** INT-05 and INT-06 on the phone. Every name and figure is a TEST FIXTURE. */
@@ -419,6 +420,38 @@ describe('Job started (INT-06 FR-3)', () => {
     fireEvent.press(screen.getByTestId('start-hide'));
     await flush();
     expect(screen.queryByTestId('start-checklist')).toBeNull();
+  });
+
+  it('is asked for as the quote is accepted, and each answer is used once', async () => {
+    const asked = (end: string) =>
+      mockRequest.mock.calls.filter(([path]) => path.endsWith(end)).length;
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(path.endsWith('/milestones') ? { data: [] } : checklist([0])),
+    );
+    readJobStartAhead(PID);
+    expect([asked('/start-checklist'), asked('/milestones')]).toEqual([1, 1]);
+    const first = wrap(<JobStartedScreen id={PID} />);
+    await flush();
+    expect(screen.getByText('1 of 4')).toBeTruthy();
+    expect([asked('/start-checklist'), asked('/milestones')]).toEqual([1, 1]);
+    first.unmount();
+    wrap(<JobStartedScreen id={PID} />);
+    await flush();
+    expect([asked('/start-checklist'), asked('/milestones')]).toEqual([2, 2]);
+  });
+
+  it('an early question that failed is asked again by the page', async () => {
+    let tries = 0;
+    mockRequest.mockImplementation((path) => {
+      if (path.endsWith('/milestones')) return Promise.resolve({ data: [] });
+      tries += 1;
+      return tries === 1 ? Promise.reject(new Error('lost')) : Promise.resolve(checklist([0]));
+    });
+    readJobStartAhead(PID);
+    await flush();
+    wrap(<JobStartedScreen id={PID} />);
+    await flush();
+    expect(screen.getByText('1 of 4')).toBeTruthy();
   });
 
   it('a job on no project asks for one, and never picks it (fault 28)', async () => {

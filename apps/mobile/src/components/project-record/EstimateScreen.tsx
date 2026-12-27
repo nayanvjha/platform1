@@ -40,6 +40,7 @@ import {
 } from '@/lib/project-record';
 import { quoteApi } from '@/lib/quotes';
 import { color, size, space } from '@/theme';
+import { readJobStartAhead } from '../quotes/job-start-ahead';
 import { ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { MilestoneTerms } from './MilestoneParts';
@@ -283,6 +284,9 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         RECORD_SCREEN.estimate,
         chosen?.fee_option_id,
       );
+      // INT-06: a first acceptance opens the page that says what happens now.
+      const opensStart = featureOn(features, 'mvx_job_start') && !p.accepted_estimate_version;
+      if (opensStart) readJobStartAhead(id);
       setSheet(null);
       setAccepted(true);
       toast(copy.ESTIMATE.acceptedToast);
@@ -292,9 +296,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         estimate: { ...e, status: 'accepted', decided_at: new Date().toISOString() },
       });
       reload();
-      // INT-06: a first acceptance opens the page that says what happens now.
-      if (featureOn(features, 'mvx_job_start') && !p.accepted_estimate_version)
-        router.push(jobHref(id, ['started']));
+      if (opensStart) router.push(jobHref(id, ['started']));
     } catch (err) {
       const problem = recordProblemOf(err);
       if (problem.kind === 'state' && problem.reason === 'professional_not_verified')

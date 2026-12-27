@@ -1792,7 +1792,11 @@ describe('PS-02: the scale of a traced plan', () => {
       await Promise.resolve();
     });
     expect(screen.getByText('You picked 500 px, you typed 4,000 mm.')).toBeTruthy();
-    await press(screen.getByTestId('plan-scale-set'));
+    // The keyboard covers the button, so its own Done key sets the scale too.
+    await act(async () => {
+      fireEvent(screen.getByTestId('plan-scale-length'), 'submitEditing');
+      await Promise.resolve();
+    });
     expect(screen.getByTestId('plan-scale-set-row')).toBeTruthy();
     expect(screen.queryByTestId(/^plan-pin-/)).toBeNull();
     await press(screen.getByTestId('plan-edit-save'));

@@ -22,13 +22,13 @@ import { Button } from '../Button';
 import { ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
 import { homeProjectApi, stepError, TEAM_APP } from '../plans/HomeProjectScreen';
-import { milestoneApi } from '../project-record/milestone-api';
 import { dateInWords, MILESTONE } from '../project-record/milestone-copy';
 import { MilestonePill } from '../project-record/MilestoneParts';
 import { PushedScreen } from '../PushedScreen';
 import { DeniedPanel, ErrorState, OfflineLine, Skeleton } from '../states/StateKit';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { readJobStages, readJobStart } from './job-start-ahead';
 import { DatesSheet, LinkProjectSheet } from './JobStartSheets';
 
 /** A project step's title holds 120 characters; the note is what is left after its first words. */
@@ -44,8 +44,8 @@ const statusOf = (m: Milestone) =>
  */
 export function JobStartedScreen({ id }: { id: string }) {
   const offline = useIsOffline();
-  const start = useLoad(() => quoteApi.checklist(id), `js:${id}`);
-  const stages = useLoad(() => milestoneApi.peek(id), `js-m:${id}`);
+  const start = useLoad(() => readJobStart(id), `js:${id}`);
+  const stages = useLoad(() => readJobStages(id), `js-m:${id}`);
   useReloadOnReturn(() => {
     start.reload();
     stages.reload();

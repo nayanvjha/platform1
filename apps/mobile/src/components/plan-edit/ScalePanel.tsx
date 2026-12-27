@@ -203,6 +203,12 @@ export function ScalePanel({
                   {PLAN_SCALE.basisHelp[basis]}
                 </Text>
               </View>
+              {/* Above the field: the keyboard and the Save bar cover what is below it. */}
+              {mm !== null ? (
+                <Text variant="body" accessibilityLiveRegion="polite" testID="plan-scale-readout">
+                  {PLAN_SCALE.readout(px, mm.toLocaleString('en-IN'))}
+                </Text>
+              ) : null}
               <TextField
                 label={PLAN_SCALE.length}
                 value={text}
@@ -212,6 +218,8 @@ export function ScalePanel({
                 }}
                 // Feet are often typed with inches, which the number pad cannot write.
                 keyboardType={unit === 'ft' ? 'default' : 'decimal-pad'}
+                returnKeyType="done"
+                onSubmitEditing={set}
                 helper={PLAN_SCALE.example[unit]}
                 error={error}
                 testID="plan-scale-length"
@@ -235,11 +243,6 @@ export function ScalePanel({
                   />
                 ))}
               </View>
-              {mm !== null ? (
-                <Text variant="body" accessibilityLiveRegion="polite" testID="plan-scale-readout">
-                  {PLAN_SCALE.readout(px, mm.toLocaleString('en-IN'))}
-                </Text>
-              ) : null}
               <Button label={PLAN_SCALE.set} onPress={set} testID="plan-scale-set" />
             </>
           ) : null}
