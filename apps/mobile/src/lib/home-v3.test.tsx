@@ -421,7 +421,7 @@ describe('Home with the photo lead (navigation V3)', () => {
     });
 
     it('is in Hindi for a member who reads Hindi', async () => {
-      setLocaleOverride('hi');
+      void setLocaleOverride('hi');
       try {
         onIdeas = () => Promise.resolve(ideas(3));
         show(<HomeownerHome />);
