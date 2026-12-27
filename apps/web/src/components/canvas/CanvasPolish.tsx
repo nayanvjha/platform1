@@ -2,7 +2,7 @@
 
 import { Icon } from '@tatva/icons/web';
 import type { IconName } from '@tatva/icons';
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { tabId, tabPanelId, Tabs } from '@tatva/ui-web/ui/Tabs';
 import styles from './polish.module.css';
@@ -15,15 +15,6 @@ import styles from './polish.module.css';
 /** "Mod" in the shortcut table, as this computer's keyboard names it. */
 export const keyWords = (keys: string, mac: boolean) =>
   keys.replaceAll('Mod', mac ? 'Cmd' : 'Ctrl');
-
-/** A dialog takes the focus when it opens, so Escape and Tab work inside it at once. */
-export function useFocusOnOpen(on: boolean) {
-  const box = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (on) box.current?.focus();
-  }, [on]);
-  return box;
-}
 
 export type RightTab = 'layers' | 'comments' | 'versions';
 const PREFIX = 'canvas-side';

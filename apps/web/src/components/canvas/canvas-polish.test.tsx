@@ -452,6 +452,44 @@ describe('with the switch on', () => {
   });
 });
 
+// QA-07 FR-9: each dialog says `aria-modal`, so the keyboard stays in it whatever the polish switch says.
+describe('a dialog by keyboard', () => {
+  const press = (key: string, shiftKey = false) => {
+    const e = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+    act(() => void document.activeElement!.dispatchEvent(e));
+    return e;
+  };
+  const start = async (button: string) => {
+    await open(false, [TEXT]);
+    const opener = byId(button)!;
+    act(() => opener.focus());
+    click(opener);
+    await tick(20);
+    return opener;
+  };
+  it.each([
+    ['canvas-export', 'export-dialog'],
+    ['canvas-share', 'share-dialog'],
+  ])('%s: the focus moves in, stays in, and goes back on Escape', async (button, id) => {
+    const opener = await start(button);
+    const dialog = byId(id)!;
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const stops = [...dialog.querySelectorAll<HTMLElement>('button, input')].filter(
+      (e) =>
+        !e.matches(':disabled') &&
+        !(e instanceof HTMLInputElement && e.type === 'radio' && !e.checked),
+    );
+    act(() => stops.at(-1)!.focus());
+    expect(press('Tab').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(stops[0]);
+    expect(press('Tab', true).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(stops.at(-1));
+    press('Escape');
+    expect(byId(id)).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+});
+
 describe('the export dialog', () => {
   it('shows the progress in figures, outlives a missed read, and a failure can be tried again', async () => {
     await open(true, [TEXT]);

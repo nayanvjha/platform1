@@ -24,6 +24,7 @@ import {
   readAssist,
   startAssist,
 } from './canvas-client';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 
 const LOOK_MS = 2000;
@@ -178,14 +179,7 @@ export function AssistDialog({
   const w = Math.max(1, ...items.map((i) => i.x + i.w));
   const h = Math.max(1, ...items.map((i) => i.y + i.h));
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="assist-title"
-      className={styles.dialog}
-      data-testid="assist-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="assist-title" testId="assist-dialog" onClose={onClose}>
       <h2 id="assist-title">Suggest with Tatva AI</h2>
       <p className={styles.muted}>
         Suggestions only. Colours and picks come from your saves and the Tatva catalogue.
@@ -392,6 +386,6 @@ export function AssistDialog({
           Close
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }
