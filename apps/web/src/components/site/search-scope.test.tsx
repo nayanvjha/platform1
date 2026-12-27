@@ -11,7 +11,7 @@ import { siteFeaturesFrom } from '@/lib/site-features';
 import { BoardsSearch } from './BoardsSearch';
 import { ScopeLinks } from './ScopeLinks';
 import { SearchLink } from './SearchLink';
-import { groupedSuggestions } from './SiteSearchBox';
+import { groupedSuggestions, SiteSearchBox } from './SiteSearchBox';
 
 /** PT-06 (`mvx_search_v2`): the website's one search page, with a scope. */
 
@@ -243,5 +243,27 @@ describe('suggestions with a scope', () => {
     ]);
     const pros = await groupedSuggestions('professionals')('po', signal);
     expect(pros.map((o) => o.label)).toEqual(['Pop', 'Painters']);
+  });
+
+  it('choosing a city opens its ideas instead of searching for its name', async () => {
+    call.mockImplementation(() => Promise.resolve(new Response(JSON.stringify(list))));
+    const sent = vi.fn((e: Event) => e.preventDefault());
+    draw(
+      <form>
+        <SiteSearchBox id="q" defaultValue="" maxLength={100} scope="ideas" />
+      </form>,
+    );
+    host.querySelector('form')!.addEventListener('submit', sent);
+    const box = host.querySelector('input')!;
+    act(() => {
+      Reflect.set(HTMLInputElement.prototype, 'value', 'pu', box);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(() => new Promise((r) => setTimeout(r, 260)));
+    const options = [...host.querySelectorAll<HTMLElement>('[role=option]')];
+    expect(options.at(-1)!.textContent).toBe('Pune');
+    act(() => options.at(-1)!.click());
+    expect(h.push).toHaveBeenCalledExactlyOnceWith('/ideas?city=pune');
+    expect(sent).not.toHaveBeenCalled();
   });
 });

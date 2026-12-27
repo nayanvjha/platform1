@@ -2,6 +2,7 @@
 
 import { StudioSuggestList, StudioSuggestQuery, type StudioSuggestion } from '@tatva/contracts';
 import { Combobox, type ComboboxOption } from '@tatva/ui-web';
+import { useRouter } from 'next/navigation';
 import { SEARCH_COPY as C } from '@/content/site/search';
 
 /**
@@ -74,12 +75,6 @@ const LOAD = {
   professionals: groupedSuggestions('professionals'),
 };
 
-function openCity(o: ComboboxOption): boolean {
-  if (!o.id.startsWith(CITY)) return false;
-  window.location.assign(`/ideas?city=${encodeURIComponent(o.id.slice(CITY.length))}`);
-  return true;
-}
-
 /** The search page's box with suggestions; its form and field name stay the page's own. */
 export function SiteSearchBox({
   id,
@@ -95,6 +90,13 @@ export function SiteSearchBox({
   /** PT-06: the page's scope, while the search has one. */
   scope?: 'ideas' | 'professionals';
 }) {
+  const router = useRouter();
+  /** A city opens its own ideas; any other option fills the box and searches. */
+  const openCity = (o: ComboboxOption) => {
+    if (!o.id.startsWith(CITY)) return false;
+    router.push(`/ideas?city=${encodeURIComponent(o.id.slice(CITY.length))}`);
+    return true;
+  };
   return (
     <Combobox
       id={id}
