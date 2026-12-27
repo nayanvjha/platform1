@@ -13,7 +13,7 @@ import {
   type AiCapability,
 } from '@tatva/contracts';
 import type { Sql } from 'postgres';
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 
 /** Reads one `settings` row and parses it; `undefined` when the key is absent (e.g. `ai.limits`, OD-08). */
 export async function readSetting<T>(
@@ -42,6 +42,9 @@ export const aiSettings = {
     ),
   runHistory: (sql: Sql) =>
     readSetting(sql, 'ai.run_history_days', AiRunHistorySetting).then((v) => v ?? 365),
+  /** The same setting a firm's owner reads on the privacy page. */
+  firmTextDays: (sql: Sql) =>
+    readSetting(sql, 'ai.firm_text_days', z.number().int().min(1).max(365)).then((v) => v ?? 30),
   concurrency: (sql: Sql) =>
     readSetting(sql, 'ai.concurrency', AiConcurrencySetting).then((v) => v ?? {}),
   tagging: (sql: Sql) =>

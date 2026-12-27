@@ -765,4 +765,21 @@ export const SETTING = {
   labRoomLooksFeatures: { key: 'features.lab_room_looks', schema: FeatureSwitchSetting },
   labSendRoomFeatures: { key: 'features.lab_send_room', schema: FeatureSwitchSetting },
   labQuoteCheckFeatures: { key: 'features.lab_quote_check', schema: FeatureSwitchSetting },
+  /** A firm, its people, clients and jobs (seed 531, all off). */
+  labFirmsFeatures: { key: 'features.lab_firms', schema: FeatureSwitchSetting },
+  labFirmSupportFeatures: { key: 'features.lab_firm_support', schema: FeatureSwitchSetting },
+  labFirmRatesFeatures: { key: 'features.lab_firm_rates', schema: FeatureSwitchSetting },
+  labClientRoomsFeatures: { key: 'features.lab_client_rooms', schema: FeatureSwitchSetting },
+  labFirmTodayFeatures: { key: 'features.lab_firm_today', schema: FeatureSwitchSetting },
+  labFirmSiteFeatures: { key: 'features.lab_firm_site', schema: FeatureSwitchSetting },
+  labFirmPrivacyFeatures: { key: 'features.lab_firm_privacy', schema: FeatureSwitchSetting },
+  labFirmExportsFeatures: { key: 'features.lab_firm_exports', schema: FeatureSwitchSetting },
+  labCostSheetFeatures: { key: 'features.lab_cost_sheet', schema: FeatureSwitchSetting },
+  labProposalFeatures: { key: 'features.lab_proposal', schema: FeatureSwitchSetting },
+  labPilotMeasureFeatures: { key: 'features.lab_pilot_measure', schema: FeatureSwitchSetting },
+  labActualsFeatures: { key: 'features.lab_actuals', schema: FeatureSwitchSetting },
+  /** Days after which the words of a firm's AI requests are emptied. */
+  aiFirmTextDays: { key: 'ai.firm_text_days', schema: z.number().int().min(1).max(365) },
+  /** No row until someone decides how long backups are kept; the page then says so. */
+  backupDays: { key: 'deletion.backup_days', schema: z.number().int().min(0).max(3650) },
 } as const;

@@ -1,7 +1,15 @@
 import { Logger } from '@nestjs/common';
-import type { PlanFinding, PlanRole, PlanStatusStep, ProjectRole } from '@tatva/contracts';
+import {
+  firmRoleCan,
+  type FirmRole,
+  type PlanFinding,
+  type PlanRole,
+  type PlanStatusStep,
+  type ProjectRole,
+} from '@tatva/contracts';
 import { sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
+import { enterFirm, enterFirmOf } from '../../common/firm-scope';
 import type { Runner } from '../conversations/conversation-views';
 
 /**
@@ -32,7 +40,10 @@ export function roleCan(role: PlanRole, need: PlanNeed): boolean {
 export interface PlanHead {
   id: string;
   title: string;
-  owner_user_id: string;
+  /** Null on a firm's plan. */
+  owner_user_id: string | null;
+  /** The firm whose outside job this plan belongs to. */
+  firm_id: string | null;
   project_id: string | null;
   project_archived: boolean | null;
   current_version: number;
@@ -61,6 +72,13 @@ const FROM_PROJECT: Record<ProjectRole, PlanRole> = {
   commenter: 'commenter',
   viewer: 'viewer',
 };
+/**
+ * A firm's plan. Whoever may draw for the firm saves versions; every other active member
+ * reads. Nobody is its `owner`, so what only an owner may do (delete, share, invite, send, issue)
+ * answers 404 on a firm's plan.
+ */
+const fromFirm = (role: FirmRole): PlanRole =>
+  firmRoleCan(role, 'plan.write') ? 'editor' : 'viewer';
 const PLAN_RANK: Record<PlanRole, number> = { owner: 4, editor: 3, commenter: 2, viewer: 1 };
 const log = new Logger('PlanAccess');
 
@@ -68,6 +86,7 @@ const log = new Logger('PlanAccess');
  * W0.03: the people who may open plan `p` (a SQL alias with `owner_user_id`, `id` and `project_id`)
  * besides its owner: an active member of the plan's live home project (or its owner), or, during the
  * migration, an active `plan_members` row. For the reads that pick plans outside `planAccess`.
+ * A firm's plan is never one of them: it stays out of personal canvases and libraries.
  */
 export const planReachable = (p: string, userId: string) => sql`
   (${sql.raw(p)}.owner_user_id = ${userId}
@@ -98,33 +117,45 @@ export async function planAccess(
   need: PlanNeed,
   lock = false,
 ): Promise<PlanAccess> {
-  const rows = (await runner.execute(sql`
-    SELECT p.id, p.title, p.owner_user_id, p.current_version, p.updated_at, p.project_id,
-           (hp.archived_at IS NOT NULL) AS project_archived,
+  const read = async () =>
+    (await runner.execute(sql`
+    SELECT p.id, p.title, p.owner_user_id, p.firm_id, p.current_version, p.updated_at, p.project_id,
+           (hp.archived_at IS NOT NULL OR fj.status IN ('closed', 'cancelled')) AS project_archived,
            v.scene, v.findings, v.errors, v.warnings, v.status,
-           m.role AS plan_role,
+           m.role AS plan_role, fm.role AS firm_role,
            CASE WHEN hp.id IS NULL THEN NULL
                 WHEN hp.owner_user_id = ${userId} THEN 'owner'
                 ELSE pm.role END AS project_role
       FROM home_plans p
       LEFT JOIN home_projects hp ON hp.id = p.project_id AND hp.deleted_at IS NULL
+      LEFT JOIN projects fj ON fj.id = p.firm_job_id
+      LEFT JOIN firm_members fm
+        ON fm.firm_id = p.firm_id AND fm.user_id = ${userId} AND fm.status = 'active'
       LEFT JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
       LEFT JOIN plan_members m ON m.plan_id = p.id AND m.user_id = ${userId} AND m.status = 'active'
       LEFT JOIN project_members pm
         ON pm.project_id = hp.id AND pm.user_id = ${userId} AND pm.status = 'active'
      WHERE p.id = ${planId} AND p.deleted_at IS NULL
        AND (p.owner_user_id = ${userId} OR m.id IS NOT NULL OR pm.id IS NOT NULL
-            OR hp.owner_user_id = ${userId})
+            OR hp.owner_user_id = ${userId} OR fm.id IS NOT NULL)
      ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as (PlanHead & {
-    plan_role: PlanRole | null;
-    project_role: ProjectRole | null;
-  })[];
-  const row = rows[0];
+      plan_role: PlanRole | null;
+      project_role: ProjectRole | null;
+      firm_role: FirmRole | null;
+    })[];
+  let row = (await read())[0];
+  // A firm's plan is hidden until the request says it works for that firm.
+  if (!row && (await enterFirmOf(runner, userId, 'plan', planId))) row = (await read())[0];
+  else if (row?.firm_id) await enterFirm(runner, userId, row.firm_id);
   if (!row || row.current_version < 1) throw new ApiError('NOT_FOUND');
-  const { plan_role: planRole, project_role: projectRole, ...plan } = row;
+  const { plan_role: planRole, project_role: projectRole, firm_role: firmRole, ...plan } = row;
   let role: PlanRole;
   if (plan.owner_user_id === userId) role = 'owner';
-  else {
+  // A firm's plan is opened by the firm's own roles only.
+  else if (plan.firm_id) {
+    if (!firmRole) throw new ApiError('NOT_FOUND');
+    role = fromFirm(firmRole);
+  } else {
     const fromProject = projectRole ? FROM_PROJECT[projectRole] : null;
     if (fromProject && (!planRole || PLAN_RANK[fromProject] >= PLAN_RANK[planRole]))
       role = fromProject;
@@ -170,122 +201,6 @@ export const PLAN_ROUTE_NEEDS: Record<
   string,
   PlanNeed | 'none' | 'token' | 'participant' | 'invitee' | 'owner_or_self'
 > = {
-  // EC-012 (DS-037): room links between a plan room and a room design. Owner only: the room links
-  // service reads `owner_user_id` itself, so a member of the plan gets 404.
-  'POST /plans/:id/rooms/:roomId/design-project': 'owner',
-  'GET /plans/:id/room-links': 'owner',
-  'GET /plans/:id/room-links/:linkId/differences': 'owner',
-  'POST /plans/:id/room-links/:linkId/reviewed': 'owner',
-  'POST /plans/:id/room-links/:linkId/apply-room-changes': 'owner',
-  'DELETE /plans/:id/room-links/:linkId': 'owner',
-  // BF-131 (DS-058): the estimate reads the plan through the quantities path, so it needs what the
-  // quantities need; vendor quote links are the owner's only (the quotes service reads
-  // `owner_user_id` itself, so a member of the plan gets 404).
-  'GET /plans/:id/estimate': 'read',
-  'GET /plans/:id/quotes': 'owner',
-  'GET /plans/:id/quotes/compare': 'owner',
-  'POST /plans/:id/quotes': 'owner',
-  'DELETE /plans/:id/quotes/:linkId': 'owner',
-  'POST /plans/:id/quotes/:linkId/accept': 'owner',
-  'POST /plans/:id/quotes/:linkId/withdraw-acceptance': 'owner',
-  'GET /plans/status': 'none',
-  'GET /plans/ai/status': 'none',
-  'POST /plans/brief/read': 'none',
-  'POST /plans/interpret': 'none',
-  'POST /plans/generate': 'none',
-  'GET /plans': 'none',
-  'POST /plans': 'none',
-  // PS-06 (FR-8): the owner's own deleted plans; restore reads owner_user_id itself, so a member gets 404.
-  'GET /plans/trash': 'none',
-  'POST /plans/:id/restore': 'owner',
-  'GET /plans/shared-with-me': 'none',
-  'GET /plans/shared/:token': 'token',
-  'GET /plans/by-conversation/:conversationId/:planId': 'participant',
-  'POST /plan-invites/:memberId/accept': 'invitee',
-  'POST /plan-invites/:memberId/decline': 'invitee',
-  'GET /plans/compare': 'owner',
-  'GET /plans/:id': 'read',
-  'GET /plans/:id/versions': 'read',
-  'GET /plans/:id/versions/:version': 'history',
-  'GET /plans/:id/compare': 'history',
-  'POST /plans/:id/versions/:version/restore': 'write',
-  'POST /plans/:id/alternatives': 'owner',
-  // A viewer reads the current version's quantities only; `?version=` needs `history`.
-  'GET /plans/:id/boq': 'read',
-  'GET /plans/:id/boq.csv': 'read',
-  // Scenario 2 W2.08: the finish schedule of a version; another version than the current needs
-  // `history` (checked in the service, as the BOQ's `?version=`).
-  'GET /plans/:id/versions/:version/finish-schedule': 'read',
-  // Scenario 2 W2.05: a wall elevation of a version, computed on read; another version than the
-  // current needs `history` (checked by the version read it uses).
-  'GET /plans/:id/versions/:version/views/elevation': 'read',
-  // Scenario 2 W2.06: a section of a version, computed on read (same rule as elevations).
-  'GET /plans/:id/versions/:version/views/section': 'read',
-  // Scenario 2 W2.07: the reflected ceiling plan of a level, computed on read (same rule).
-  'GET /plans/:id/versions/:version/views/rcp': 'read',
-  // BF-141 / DS-053: the validation report, as the plan; `?version=` needs `history`.
-  'GET /plans/:id/report': 'read',
-  // BF-141 / DS-054: review requests are the owner's; reviewers use `/plan-reviews` (their own grant).
-  'GET /plans/:id/review-candidates': 'owner',
-  'POST /plans/:id/reviews': 'owner',
-  'GET /plans/:id/reviews': 'owner',
-  'GET /plans/:id/reviews/:reviewId': 'owner',
-  'POST /plans/:id/reviews/:reviewId/withdraw': 'owner',
-  'POST /plans/:id/reviews/:reviewId/remove': 'owner',
-  // BF-141 / DS-055: site visits and the owner's half of execution approval.
-  // Design parity P2.10 (106 to 111): site capture over the plan's own rooms; members read, owners
-  // and editors write.
-  'GET /plans/:id/site-capture': 'read',
-  'GET /plans/:id/site-capture/rooms/:roomId': 'read',
-  'POST /plans/:id/site-capture/rooms/:roomId/measurements': 'write',
-  'POST /plans/:id/site-capture/rooms/:roomId/photos': 'write',
-  'PUT /plans/:id/site-capture/rooms/:roomId/note': 'write',
-  'POST /plans/:id/site-visits': 'owner',
-  'GET /plans/:id/site-visits': 'owner',
-  'POST /plans/:id/site-visits/:visitId/withdraw': 'owner',
-  'GET /plans/:id/execution-approval': 'owner',
-  'POST /plans/:id/execution-approval/approve': 'owner',
-  'POST /plans/:id/execution-approval/withdraw': 'owner',
-  // PS-03: the plan owner applies site corrections (a member who is not the owner gets 403).
-  'POST /plans/:id/site-corrections/apply': 'owner',
-  'POST /plans/:id/assistant/turn': 'write',
-  'POST /plans/:id/explain': 'read',
-  // SI-002, SI-003, SI-006, SI-008 (spatial intelligence): as their services check (W0.01 table fix).
-  // Scenario 2 W1.07: the plan's kept locks (the service checks the owner or the lock's author).
-  // Scenario 2 W1.09: drawing issues (the plan owner issues; readers read).
-  'POST /plans/:id/issues': 'owner',
-  'GET /plans/:id/issues': 'read',
-  'GET /plans/:id/issues/:issueId': 'read',
-  'POST /plans/:id/issues/:issueId/retry': 'owner',
-  // Scenario 2 W1.08: named checkpoints.
-  'POST /plans/:id/checkpoints': 'write',
-  'GET /plans/:id/checkpoints': 'history',
-  'GET /plans/:id/locks': 'read',
-  'POST /plans/:id/locks': 'write',
-  'DELETE /plans/:id/locks/:lockId': 'write',
-  'GET /plans/:id/spatial-index': 'read',
-  'POST /plans/:id/spatial-explain': 'read',
-  'GET /plans/:id/spatial-capture': 'read',
-  'PUT /plans/:id/spatial-capture': 'write',
-  'POST /plans/:id/exports/spatial-snapshot': 'owner',
-  'POST /plans/:id/exports/sheets': 'owner',
-  // W2.10: loads with read, then refuses a viewer or commenter with 403 (write needed).
-  'POST /plans/:id/exports/a3-set': 'write',
-  // AHS-P03.5: piece exports load with read; a step_draft refuses a viewer with 403.
-  'POST /plans/:id/exports/part': 'read',
-  // W3.01: specification lines. Reads with read; writes load with read and refuse a viewer or
-  // commenter with 403 (write needed), as the A3 set does.
-  'GET /plans/:id/specification': 'read',
-  'GET /plans/:id/specification.csv': 'read',
-  'GET /plans/:id/specification/options': 'read',
-  'PUT /plans/:id/specification/lines/:lineId': 'write',
-  'DELETE /plans/:id/specification/lines/:lineId': 'write',
-  // W3.02: samples and the lock rule (writers; the decision is the approvals route).
-  'POST /plans/:id/specification/lines/:lineId/samples': 'write',
-  'PUT /plans/:id/specification/lines/:lineId/samples/:sampleId/record': 'write',
-  'POST /plans/:id/specification/lines/:lineId/lock': 'write',
-  // W3.03: modular cabinets. Reads with read (an older version needs history); PUT and the schedule
-  // load with read and refuse a viewer (403); fill proposes only, so any reader may try it.
   'GET /plans/:id/cabinets': 'read',
   'PUT /plans/:id/cabinets': 'write',
   'POST /plans/:id/cabinets/fill': 'read',

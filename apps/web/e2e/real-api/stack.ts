@@ -11,10 +11,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { connect } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { recordedService as Recorded } from '../../../../packages/core/testing/recorded-service';
 
 interface TempDb {
   url: string;
@@ -100,12 +102,32 @@ for (const key of [
   // SMC-29: the settings page lives in the member shell.
   'features.web_member_shell',
   'features.smc_accessibility_settings',
+  // firm.spec.ts; the other firm specs turn on what they need.
+  'features.quotation_studio',
+  'features.lab_firms',
 ]) {
   await db.sql`INSERT INTO settings (key, value, description)
                VALUES (${key}, '{"enabled":true}'::jsonb, 'W0.07 real-api run')
                ON CONFLICT (key) DO UPDATE SET value = settings.value || '{"enabled":true}'::jsonb`;
 }
 
+// Tatva's room service answers with what it was recorded saying (recorded-service.ts).
+// Imported by its address: Node wants the .ts ending, which the type check does not allow.
+const { recordedService } = (await import(
+  pathToFileURL(join(root, 'packages/core/testing/recorded-service.ts')).href
+)) as { recordedService: typeof Recorded };
+const rooms = recordedService(join(root, 'apps/web/e2e/real-api/rooms.json.gz'));
+const roomServer = createServer((req, res) => {
+  const parts: Buffer[] = [];
+  req.on('data', (d: Buffer) => parts.push(d));
+  req.on('end', () => {
+    void rooms.ask(req.url!, Buffer.concat(parts).toString('utf8')).then((a) => {
+      res.writeHead(a.status, { 'content-type': 'application/json' });
+      res.end(a.body);
+    });
+  });
+});
+await new Promise<void>((done) => roomServer.listen(0, '127.0.0.1', done));
 const b64 = () => randomBytes(32).toString('base64');
 const env: NodeJS.ProcessEnv = {
   ...process.env,
@@ -140,6 +162,8 @@ const env: NodeJS.ProcessEnv = {
   // Worker: images are approved without a provider, push is recorded in memory.
   MODERATION_PROVIDER: 'dev_approve',
   PUSH_PROVIDER: 'fake',
+  ROOM_ENGINE_URL: `http://127.0.0.1:${(roomServer.address() as AddressInfo).port}`,
+  ROOM_ENGINE_KEY: randomBytes(32).toString('hex'),
 };
 // No provider key reaches the stack, whatever the shell holds: the fake adapter only.
 for (const k of ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'FAL_KEY', 'SENTRY_DSN'])
@@ -160,6 +184,7 @@ let stopping = false;
 async function stop(code: number): Promise<void> {
   if (stopping) return;
   stopping = true;
+  rooms.keep(true);
   for (const c of children) c.kill('SIGTERM');
   await Promise.all(
     children.map(

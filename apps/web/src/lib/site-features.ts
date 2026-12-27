@@ -92,6 +92,28 @@ export interface SiteFeatures {
   quoteDocument?: true;
   /** INT-05 FR-7: two or three quotes side by side (`mvx_quote_compare` too). Present only while on. */
   quoteCompare?: true;
+  /** Firms and their jobs for clients not on Tatva (`lab_firms`, which needs the quote document). Present only while on. */
+  firms?: true;
+  /** A firm's own rate file (`lab_firm_rates` too). Present only while on. */
+  firmRates?: true;
+  /** A client's room in a firm's job (`lab_client_rooms`). Present only while on. */
+  clientRooms?: true;
+  /** A firm's page opens on what waits on this person (`lab_firm_today`). */
+  firmToday?: true;
+  /** A job's site work after its client agreed (`lab_firm_site`). */
+  firmSite?: true;
+  /** A design's cost at the firm's own rates (`lab_cost_sheet` too). Present only while on. */
+  firmCost?: true;
+  /** A proposal made from a design, and the client's answer (`lab_proposal` too). */
+  firmProposal?: true;
+  /** A firm's data and what it allows (`lab_firm_privacy` too). Present only while on. */
+  firmPrivacy?: true;
+  /** Client and internal files of a firm's quote (`lab_firm_exports` too). Present only while on. */
+  firmFiles?: true;
+  /** Timing a task on a firm's job (`lab_pilot_measure` too). Present only while on. */
+  firmTiming?: true;
+  /** The check of a quote and what a job cost (`lab_actuals` too). Present only while on. */
+  firmActuals?: true;
   /** INT-06: the start of a job and its tabs (`mvx_job_start`). Present only while on. */
   jobStart?: true;
   /** INT-07: the project's steps and the Project Brain (`mvx_brain_panel`). Present only while on. */
@@ -256,6 +278,27 @@ export function siteFeaturesFrom(
           ...(flags.flags.quotation_studio?.state === 'on'
             ? {
                 quoteDocument: true as const,
+                ...(flags.flags.lab_firms?.state === 'on' ? { firms: true as const } : {}),
+                ...(flags.flags.lab_client_rooms?.state === 'on'
+                  ? { clientRooms: true as const }
+                  : {}),
+                ...(flags.flags.lab_firm_site?.state === 'on' ? { firmSite: true as const } : {}),
+                ...(flags.flags.lab_firm_today?.state === 'on' ? { firmToday: true as const } : {}),
+                ...(flags.flags.lab_firm_rates?.state === 'on' ? { firmRates: true as const } : {}),
+                ...(flags.flags.lab_cost_sheet?.state === 'on' ? { firmCost: true as const } : {}),
+                ...(flags.flags.lab_proposal?.state === 'on'
+                  ? { firmProposal: true as const }
+                  : {}),
+                ...(flags.flags.lab_firm_privacy?.state === 'on'
+                  ? { firmPrivacy: true as const }
+                  : {}),
+                ...(flags.flags.lab_firm_exports?.state === 'on'
+                  ? { firmFiles: true as const }
+                  : {}),
+                ...(flags.flags.lab_pilot_measure?.state === 'on'
+                  ? { firmTiming: true as const }
+                  : {}),
+                ...(flags.flags.lab_actuals?.state === 'on' ? { firmActuals: true as const } : {}),
                 ...(flags.flags.mvx_quote_compare?.state === 'on'
                   ? { quoteCompare: true as const }
                   : {}),

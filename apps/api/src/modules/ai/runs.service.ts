@@ -24,6 +24,7 @@ import { randomBytes } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { OUTPUT_NOT_DELETED } from './deleted-output';
+import { enterFirmOf, isFirmStaff } from '../../common/firm-scope';
 import { assertAiOutputReleasable } from './output-review';
 import { rememberWrongStyle } from '../workspace/preferences';
 import { decodeCursor, encodeCursor } from '../../common/pagination/cursor';
@@ -38,6 +39,7 @@ import { iso, isoOrNull, pgArray } from './sql-values';
 interface RunRow {
   id: string;
   user_id: string;
+  firm_id: string | null;
   capability: AiRun['capability'];
   status: AiRun['status'];
   provider: string | null;
@@ -99,12 +101,16 @@ export class AiRunsService {
   }
 
   private async own(actor: UserActor, id: string): Promise<RunRow> {
-    const rows = await this.db.sql<RunRow[]>`
-      SELECT id, user_id, capability, status, provider, model_id, region, prompt_version, data_left_india,
+    const read = () => this.db.sql<RunRow[]>`
+      SELECT id, user_id, firm_id, capability, status, provider, model_id, region, prompt_version, data_left_india,
              output, progress, error_code, created_at, finished_at
         FROM ai_runs WHERE id = ${id} AND user_id = ${actor.userId} AND deleted_at IS NULL`;
-    if (!rows[0]) throw new ApiError('AI_RUN_NOT_FOUND');
-    return rows[0];
+    let [run] = await read();
+    // A run made for a firm is the firm's: it closes to a person who has left.
+    if (!run && (await enterFirmOf(this.db.db, actor.userId, 'ai_run', id))) [run] = await read();
+    if (!run || (run.firm_id && !(await isFirmStaff(this.db.db, actor.userId, run.firm_id))))
+      throw new ApiError('AI_RUN_NOT_FOUND');
+    return run;
   }
 
   private async outputs(runIds: string[]): Promise<OutputRow[]> {

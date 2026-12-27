@@ -5,13 +5,14 @@ import type { Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { NextFunction, Response } from 'express';
-import { createTempDatabase } from '@tatva/db/testing';
+import { createTempDatabase, TEST_API_ROLE } from '@tatva/db/testing';
 import { Redis } from 'ioredis';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.factory';
 import type { ActorRequest } from '../src/common/access/access.guard';
 import { SettingsService } from '../src/modules/settings/settings.service';
+import { startRoomService } from './room-service';
 import { bearer, memberFactory } from './member';
 
 export type TempDb = Awaited<ReturnType<typeof createTempDatabase>>;
@@ -31,8 +32,16 @@ const VALKEY_BASE = process.env.TEST_VALKEY_URL ?? 'redis://127.0.0.1:6380';
  * and seeded PostgreSQL database and a dedicated Valkey logical database.
  */
 export async function createHarness(
-  options: { controllers?: Type[]; valkeyDb?: number } = {},
+  options: {
+    controllers?: Type[];
+    valkeyDb?: number;
+    /** The API signs in with the rights it has when deployed, not as the owner of the test database. */
+    serviceLogin?: boolean;
+    /** The name of the recorded answers of Tatva's room service to start beside the API. */
+    rooms?: string;
+  } = {},
 ): Promise<Harness> {
+  const stopRooms = options.rooms ? await startRoomService(options.rooms) : null;
   const db = await createTempDatabase();
   const valkeyUrl = `${VALKEY_BASE}/${options.valkeyDb ?? 9}`;
   const valkey = new Redis(valkeyUrl);
@@ -40,7 +49,10 @@ export async function createHarness(
 
   Object.assign(process.env, {
     APP_ENV: 'test',
-    DATABASE_URL: db.url,
+    DATABASE_URL:
+      (options.serviceLogin ?? process.env.TEST_SERVICE_LOGIN === 'on')
+        ? `${db.url}?role=${TEST_API_ROLE}`
+        : db.url,
     VALKEY_URL: valkeyUrl,
     LOG_LEVEL: process.env.TEST_LOG_LEVEL ?? 'silent',
     SETTINGS_CACHE_MS: '0',
@@ -90,6 +102,7 @@ export async function createHarness(
       await app.close();
       await valkey.quit();
       await db.drop();
+      await stopRooms?.();
     },
   };
   await probe?.ready(harness);

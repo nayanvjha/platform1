@@ -59,7 +59,8 @@ export async function runSpineIntegrityReport(
            count(*) FILTER (WHERE created_at >= ${(opts.since ?? new Date(0)).toISOString()}::timestamptz)::int AS since
       FROM canvas_documents WHERE project_id IS NULL AND deleted_at IS NULL`;
   const [pl] = await sql<{ n: number }[]>`
-    SELECT count(*)::int AS n FROM home_plans WHERE project_id IS NULL AND deleted_at IS NULL`;
+    SELECT count(*)::int AS n FROM home_plans
+     WHERE project_id IS NULL AND firm_id IS NULL AND deleted_at IS NULL`;
   const [pa] = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM project_assets
      WHERE pinned AND deleted_at IS NULL

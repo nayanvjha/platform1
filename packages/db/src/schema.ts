@@ -786,6 +786,8 @@ export interface DominantColour {
 
 export const files = pgTable('files', {
   id: uuid('id').primaryKey().defaultRandom(),
+  /** 0464: the firm a file was made for; null for a person's own. Set by the database's default. */
+  firmId: uuid('firm_id').default(sql`tatva_scope_firm()`),
   ownerUserId: uuid('owner_user_id')
     .notNull()
     .references(() => users.id),
@@ -2749,6 +2751,28 @@ export const ALL_TABLES = [
   ...M43_AI_RULEBOOK_TABLES,
   ...M44_KNOWLEDGE_TABLES,
   // 0082 and 0084 credits, 0083 job failures: defined at the end of this file (W0.01 parity fix).
+  'lab_estimate_scopes',
+  'firms',
+  'firm_members',
+  'firm_clients',
+  'firm_quote_counters',
+  'firm_support_access',
+  'firm_job_approvals',
+  'intelligence_projects',
+  'intelligence_versions',
+  'intelligence_rate_books',
+  'intelligence_item_rates',
+  'firm_rate_books',
+  'firm_rate_rows',
+  'firm_permissions',
+  'firm_exports',
+  'firm_deletions',
+  'firm_timings',
+  'firm_timing_events',
+  'firm_quote_checks',
+  'firm_actuals',
+  'firm_proposals',
+  'firm_proposal_answers',
   'credit_accounts',
   'credit_ledger',
   'credit_prices',
@@ -2863,6 +2887,13 @@ export const aiPrompts = pgTable('ai_prompts', {
 
 export const aiRuns = pgTable('ai_runs', {
   id: uuid('id').primaryKey().defaultRandom(),
+  /** 0464: as `files.firmId`. A firm's run is never used for training (`ai_runs_firm_training_ck`). */
+  firmId: uuid('firm_id').default(sql`tatva_scope_firm()`),
+  trainingUse: boolean('training_use').notNull().default(false),
+  /** 0470: the firm's permission that held when the request was made; the database fills it in. */
+  permissionId: uuid('permission_id').references((): AnyPgColumn => firmPermissions.id, {
+    onDelete: 'set null',
+  }),
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'restrict' }),
@@ -3311,9 +3342,12 @@ export const homeProjects = pgTable('home_projects', {
 
 export const homePlans = pgTable('home_plans', {
   id: uuid('id').primaryKey().defaultRandom(),
-  ownerUserId: uuid('owner_user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'restrict' }),
+  /** Null on a firm's plan, which belongs to one of the firm's jobs instead. */
+  ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'restrict' }),
+  firmId: uuid('firm_id'),
+  firmJobId: uuid('firm_job_id').references((): AnyPgColumn => projects.id, {
+    onDelete: 'cascade',
+  }),
   /** BF-081 / DS-009 (0048): nullable in this release; every plan gets one through the API. */
   projectId: uuid('project_id').references(() => homeProjects.id, { onDelete: 'restrict' }),
   title: text('title').notNull(),
@@ -3545,21 +3579,394 @@ export const projectEventKind = pgEnum('project_event_kind', [
   'project_closed',
 ]);
 
+/** A firm, its staff and its private clients. */
+export const firms = pgTable('firms', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  professionalId: uuid('professional_id').references(() => professionals.id, {
+    onDelete: 'set null',
+  }),
+  businessName: text('business_name').notNull(),
+  address: text('address').notNull().default(''),
+  stateCode: text('state_code'),
+  gstin: text('gstin'),
+  phone: text('phone'),
+  email: text('email'),
+  numberPrefix: text('number_prefix').notNull().default('QT'),
+  defaultTerms: text('default_terms').notNull().default(''),
+  paymentInstructions: text('payment_instructions').notNull().default(''),
+  createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+export const firmMembers = pgTable('firm_members', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firms.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  invitedPhoneHash: text('invited_phone_hash'),
+  invitedPhoneLast4: text('invited_phone_last4'),
+  role: text('role').notNull(),
+  status: text('status').notNull().default('invited'),
+  invitedByUserId: uuid('invited_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  respondedAt: tstz('responded_at'),
+  endedAt: tstz('ended_at'),
+});
+
+export const firmClients = pgTable('firm_clients', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firms.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  contactKind: text('contact_kind'),
+  contactValue: text('contact_value'),
+  note: text('note').notNull().default(''),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+  erasedAt: tstz('erased_at'),
+});
+
+/** The last quote number a firm used in a financial year. */
+export const firmQuoteCounters = pgTable(
+  'firm_quote_counters',
+  {
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firms.id, { onDelete: 'cascade' }),
+    financialYear: text('financial_year').notNull(),
+    lastSeq: integer('last_seq').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.firmId, t.financialYear] })],
+);
+
+/** "Recorded by the firm": written once; only the erasure of an account takes the name off it. */
+export const firmJobApprovals = pgTable(
+  'firm_job_approvals',
+  {
+    projectId: uuid('project_id')
+      .notNull()
+      .references((): AnyPgColumn => projects.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    firmId: uuid('firm_id').notNull(),
+    recordedByUserId: uuid('recorded_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    recordedAt: tstz('recorded_at').notNull().defaultNow(),
+    approvedOn: date('approved_on').notNull(),
+    proofKind: text('proof_kind').notNull(),
+    proofNote: text('proof_note').notNull().default(''),
+    totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.version] })],
+);
+
+/** A Tatva Intelligence project of a firm (0463). Its versions are rows of their own. */
+export const intelligenceProjects = pgTable(
+  'intelligence_projects',
+  {
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firms.id, { onDelete: 'cascade' }),
+    id: uuid('id').notNull(),
+    title: text('title').notNull(),
+    body: jsonb('body').notNull(),
+    currentVersion: integer('current_version'),
+    totalPaise: bigint('total_paise', { mode: 'number' }),
+    ratesName: text('rates_name'),
+    /** The firm's outside job this room is for (0467). Set once, with the firm in the same key. */
+    jobId: uuid('job_id'),
+    revision: integer('revision').notNull().default(1),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.firmId, t.id] })],
+);
+
+/** Written once: a price a customer has seen is never changed under it. */
+export const intelligenceVersions = pgTable(
+  'intelligence_versions',
+  {
+    firmId: uuid('firm_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    n: integer('n').notNull(),
+    body: jsonb('body').notNull(),
+    totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.firmId, t.projectId, t.n] }),
+    foreignKey({
+      columns: [t.firmId, t.projectId],
+      foreignColumns: [intelligenceProjects.firmId, intelligenceProjects.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** 0465: a staff member's timed look into a firm for support. Ended, never changed or deleted. */
+export const firmSupportAccess = pgTable('firm_support_access', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firms.id, { onDelete: 'cascade' }),
+  staffId: uuid('staff_id').notNull(),
+  reason: text('reason').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  endedAt: timestamp('ended_at', { withTimezone: true }),
+});
+
+/** The firm's own prices, one row a firm (0463). */
+export const intelligenceRateBooks = pgTable('intelligence_rate_books', {
+  firmId: uuid('firm_id')
+    .primaryKey()
+    .references(() => firms.id, { onDelete: 'cascade' }),
+  book: jsonb('book').notNull(),
+  revision: integer('revision').notNull().default(1),
+  updatedByUserId: uuid('updated_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: tstz('updated_at').notNull().defaultNow(),
+});
+
+/** A firm's rate for one item, for a project or (no project) for all its work. Never changed. */
+export const intelligenceItemRates = pgTable(
+  'intelligence_item_rates',
+  {
+    seq: bigint('seq', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    firmId: uuid('firm_id')
+      .notNull()
+      .references(() => firms.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id'),
+    rateKey: text('rate_key').notNull(),
+    ratePaise: bigint('rate_paise', { mode: 'number' }),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: tstz('created_at')
+      .notNull()
+      .default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.firmId, t.projectId],
+      foreignColumns: [intelligenceProjects.firmId, intelligenceProjects.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** One confirmed version of a firm's rate file. Never changed, only withdrawn. */
+export const firmRateBooks = pgTable('firm_rate_books', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firms.id, { onDelete: 'cascade' }),
+  version: integer('version').notNull(),
+  name: text('name').notNull(),
+  city: text('city'),
+  startsOn: date('starts_on').notNull(),
+  endsOn: date('ends_on').notNull(),
+  fileName: text('file_name').notNull(),
+  fileSha256: text('file_sha256').notNull(),
+  leftOut: integer('left_out').notNull(),
+  createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  withdrawnAt: tstz('withdrawn_at'),
+  withdrawnByUserId: uuid('withdrawn_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+});
+
+export const firmRateRows = pgTable('firm_rate_rows', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  bookId: uuid('book_id')
+    .notNull()
+    .references(() => firmRateBooks.id, { onDelete: 'cascade' }),
+  firmId: uuid('firm_id').notNull(),
+  rowNo: integer('row_no').notNull(),
+  itemKey: text('item_key').notNull(),
+  name: text('name').notNull(),
+  category: text('category').notNull().default(''),
+  spec: text('spec').notNull().default(''),
+  unit: text('unit').notNull(),
+  statedPaise: bigint('stated_paise', { mode: 'number' }).notNull(),
+  gstIncluded: boolean('gst_included').notNull(),
+  /** Before GST. */
+  ratePaise: bigint('rate_paise', { mode: 'number' }).notNull(),
+  taxTreatment: text('tax_treatment').notNull(),
+  taxRatePercent: numeric('tax_rate_percent', { precision: 5, scale: 2 }),
+});
+
+/** Every answer a firm gave about AI or support access. The newest one counts. */
+export const firmPermissions = pgTable('firm_permissions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firms.id, { onDelete: 'cascade' }),
+  purpose: text('purpose').notNull(),
+  allowed: boolean('allowed').notNull(),
+  wordingVersion: text('wording_version').notNull(),
+  decidedByUserId: uuid('decided_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** One copy of a firm's data made for its owner. */
+export const firmExports = pgTable('firm_exports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firms.id, { onDelete: 'cascade' }),
+  requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('queued'),
+  storageKey: text('storage_key'),
+  byteSize: bigint('byte_size', { mode: 'number' }),
+  sha256: text('sha256'),
+  contents: jsonb('contents'),
+  errorCode: text('error_code'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  finishedAt: tstz('finished_at'),
+  expiresAt: tstz('expires_at'),
+});
+
+/** A request to delete a firm, and its report, which outlives the firm. */
+export const firmDeletions = pgTable('firm_deletions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  firmId: uuid('firm_id').notNull(),
+  requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  cancelledByUserId: uuid('cancelled_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  status: text('status').notNull().default('waiting'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  executeAfter: tstz('execute_after').notNull(),
+  cancelledAt: tstz('cancelled_at'),
+  completedAt: tstz('completed_at'),
+  report: jsonb('report'),
+});
+
+/** One task somebody timed. Its times are worked out from `firm_timing_events`. */
+export const firmTimings = pgTable('firm_timings', {
+  id: uuid('id').primaryKey(),
+  firmId: uuid('firm_id')
+    .notNull()
+    .references(() => firms.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  jobCode: text('job_code').notNull(),
+  method: text('method').notNull(),
+  task: text('task').notNull(),
+  release: text('release'),
+  startedByUserId: uuid('started_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** Every tap, append only. No time means nobody can say when it was. */
+export const firmTimingEvents = pgTable('firm_timing_events', {
+  id: uuid('id').primaryKey(),
+  timingId: uuid('timing_id')
+    .notNull()
+    .references(() => firmTimings.id, { onDelete: 'cascade' }),
+  seq: integer('seq').notNull(),
+  kind: text('kind').notNull(),
+  at: tstz('at'),
+  data: jsonb('data').notNull().default({}),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** A named person's check of one final version of a firm's quote. */
+export const firmQuoteChecks = pgTable('firm_quote_checks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
+  projectId: uuid('project_id').notNull(),
+  version: integer('version').notNull(),
+  totalPaise: bigint('total_paise', { mode: 'number' }).notNull(),
+  faults: jsonb('faults').notNull().default([]),
+  checkedByUserId: uuid('checked_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** What one line of the agreed quote cost, or something the quote did not have. */
+export const firmActuals = pgTable('firm_actuals', {
+  id: uuid('id').primaryKey(),
+  seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
+  projectId: uuid('project_id').notNull(),
+  version: integer('version').notNull(),
+  lineKey: uuid('line_key'),
+  label: text('label'),
+  quantity: numeric('quantity', { precision: 12, scale: 3 }),
+  amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+  source: text('source').notNull(),
+  sourceRef: text('source_ref').notNull(),
+  datedOn: date('dated_on').notNull(),
+  reason: text('reason'),
+  replacesId: uuid('replaces_id'),
+  recordedByUserId: uuid('recorded_by_user_id').references(() => users.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
+/** What a final quote version of a firm was made from, with its fingerprint. Never changed. */
+export const firmProposals = pgTable(
+  'firm_proposals',
+  {
+    projectId: uuid('project_id').notNull(),
+    version: integer('version').notNull(),
+    firmId: uuid('firm_id').notNull(),
+    designId: uuid('design_id').notNull(),
+    designVersion: integer('design_version').notNull(),
+    content: jsonb('content').notNull(),
+    fingerprint: text('fingerprint').notNull(),
+    createdByUserId: uuid('created_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: tstz('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.version] })],
+);
+
+/** What the holder of the private link answered, under the name they typed. */
+export const firmProposalAnswers = pgTable('firm_proposal_answers', {
+  seq: bigint('seq', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  projectId: uuid('project_id').notNull(),
+  version: integer('version').notNull(),
+  shareId: uuid('share_id').notNull(),
+  kind: text('kind').notNull(),
+  fingerprint: text('fingerprint').notNull(),
+  name: text('name').notNull(),
+  note: text('note'),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
+
 /**
  * One home job between the homeowner and the professional of one conversation (0041). The pair is checked
  * against the conversation by a trigger; at most one `proposed` or `active` project per conversation.
  */
 export const projects = pgTable('projects', {
   id: uuid('id').primaryKey().defaultRandom(),
-  conversationId: uuid('conversation_id')
-    .notNull()
-    .references(() => conversations.id),
-  homeownerUserId: uuid('homeowner_user_id')
-    .notNull()
-    .references(() => users.id),
-  professionalId: uuid('professional_id')
-    .notNull()
-    .references(() => professionals.id),
+  /** 0462: `external` jobs belong to a firm and have none of the three ids below. */
+  kind: text('kind').notNull().default('marketplace'),
+  firmId: uuid('firm_id').references(() => firms.id, { onDelete: 'cascade' }),
+  firmClientId: uuid('firm_client_id').references(() => firmClients.id),
+  conversationId: uuid('conversation_id').references(() => conversations.id),
+  homeownerUserId: uuid('homeowner_user_id').references(() => users.id),
+  professionalId: uuid('professional_id').references(() => professionals.id),
   professionalName: text('professional_name'),
   title: text('title').notNull(),
   status: projectStatus('status').notNull().default('proposed'),
@@ -3611,6 +4018,8 @@ export const projectEstimates = pgTable(
     /** INT-05 (0385): the homeowner's words when they decline. Cleared with their account. */
     declineReason: text('decline_reason'),
     decidedByUserId: uuid('decided_by_user_id').references(() => users.id),
+    /** The private link on which a firm's client agreed; they have no account. */
+    decidedByShareId: uuid('decided_by_share_id'),
     createdAt: tstz('created_at').notNull().defaultNow(),
     updatedAt: tstz('updated_at').notNull().defaultNow(),
     /** 0142 (DQ-2): quotation studio pricing; null on legacy single-rate estimates. */
@@ -5964,6 +6373,8 @@ export const projectEstimateExports = pgTable('project_estimate_exports', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id').notNull(),
   version: integer('version').notNull(),
+  /** 0471: `pdf` is the plain PDF; the others are a firm's files. */
+  kind: text('kind').notNull().default('pdf'),
   requestedByUserId: uuid('requested_by_user_id').references(() => users.id, {
     onDelete: 'set null',
   }),
@@ -6533,3 +6944,15 @@ export const roomShares = pgTable('room_shares', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   withdrawnAt: tstz('withdrawn_at'),
 });
+
+/** What one version of an estimate includes, leaves out or expects from others. */
+export const labEstimateScopes = pgTable(
+  'lab_estimate_scopes',
+  {
+    projectId: uuid('project_id').notNull(),
+    version: integer('version').notNull(),
+    scope: jsonb('scope').notNull(),
+    updatedAt: tstz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.version] })],
+);

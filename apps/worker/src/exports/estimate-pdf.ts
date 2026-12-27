@@ -1,10 +1,17 @@
 import fontkit from '@pdf-lib/fontkit';
 import {
   agreedPreview,
+  FIRM_FILE_MARK_TEXT,
+  FIRM_FILE_WORDS,
+  firmFileState,
+  marksOf,
+  roomName,
   QUOTE_WORDS,
   quoteUnstagedLine,
+  SCOPE_STATE_LABEL,
   stageAmountsFor,
   stagesOpen,
+  type FirmFile,
   type QuoteDocument,
 } from '@tatva/contracts';
 import {
@@ -62,6 +69,7 @@ const hex = (h: string) => {
 const INK = hex(tokens.color['ink-1']);
 const QUIET = hex(tokens.color['ink-3']);
 const RULE = hex(tokens.color['chalk-3']);
+const WARN = hex(tokens.semantic.border.error);
 
 /** "2026-12-22" as "22 Dec 2026". */
 const day = (d: string) =>
@@ -82,6 +90,8 @@ export async function renderEstimatePdf(
   doc: QuoteDocument,
   fonts: EstimateFonts,
   logo: Uint8Array | null = null,
+  /** A firm's client copy says more: what is missing, estimated, left out and changed. */
+  file: FirmFile | null = null,
 ): Promise<EstimatePdfResult> {
   const texts: string[] = [];
   const pdf = await PDFDocument.create();
@@ -92,7 +102,7 @@ export async function renderEstimatePdf(
   const plex = await pdf.embedFont(fonts.plex, { subset: true });
   const medium = await pdf.embedFont(fonts.plexMedium, { subset: true });
   let hindi: { regular: PDFFont; medium: PDFFont } | null = null;
-  if (fonts.devanagari && hasDevanagari(JSON.stringify(doc))) {
+  if (fonts.devanagari && hasDevanagari(JSON.stringify(file ?? doc))) {
     installFontkitShim();
     const regular = await pdf.embedFont(fonts.devanagari.regular, { subset: true });
     const bold = await pdf.embedFont(fonts.devanagari.medium, { subset: true });
@@ -214,7 +224,8 @@ export async function renderEstimatePdf(
     [
       doc.quote_number,
       `Version ${doc.version}`,
-      doc.sent_on && `Sent ${day(doc.sent_on)}`,
+      // Tatva sends nothing to an outside client, so the PDF gives only its day.
+      doc.sent_on && `${doc.outside_client ? 'Dated' : 'Sent'} ${day(doc.sent_on)}`,
       doc.valid_until && `Valid until ${day(doc.valid_until)}`,
     ]
       .filter(Boolean)
@@ -230,6 +241,17 @@ export async function renderEstimatePdf(
       if (line) text(line, {}, left);
   } else if (doc.business_note) text(doc.business_note, { color: QUIET }, left);
   y = Math.min(y, under - 8);
+  const state = file ? firmFileState(file) : null;
+  const marks = file ? marksOf(file) : new Map<string, string[]>();
+  if (file) {
+    y -= 6;
+    text(FIRM_FILE_WORDS.forClient(file.client, file.job), { size: 11 });
+    text(`${FIRM_FILE_WORDS.rates(day(file.rates_on))}. ${file.tax_words}`, { color: QUIET });
+    if (state) {
+      y -= 6;
+      text([`${state}.`, ...file.missing].join(' '), { size: 12, bold: true, color: WARN });
+    }
+  }
 
   // -- the work, room by room
   const columns = () => {
@@ -243,9 +265,18 @@ export async function renderEstimatePdf(
   };
   for (const r of doc.rooms) {
     room(90);
-    heading(r.room ?? 'Other items');
+    const name = file ? roomName(r.room) : (r.room ?? 'Other items');
+    heading(name);
     columns();
     for (const l of r.lines) {
+      const needed = (marks.get(l.line_id) ?? []).includes(FIRM_FILE_MARK_TEXT.rate_needed);
+      // A firm's file names the room and the columns again on each new page.
+      if (file && y < MARGIN + FOOTER + 60) {
+        addPage();
+        text(FIRM_FILE_WORDS.goesOn(name), { bold: true });
+        y -= 2;
+        columns();
+      }
       const before = page;
       const unit = l.unit.replace(/_/g, ' ');
       const tax =
@@ -261,11 +292,13 @@ export async function renderEstimatePdf(
           l.description,
           l.discount.paise > 0 ? `After a discount of ${l.discount.display}` : null,
           tax,
+          ...(marks.get(l.line_id) ?? []).filter((m) => m !== FIRM_FILE_MARK_TEXT.rate_needed),
         ].filter((n): n is string => !!n),
         [
           { value: `${l.quantity} ${unit}`, ...COL.quantity },
-          { value: l.rate.display, ...COL.rate },
-          { value: l.amount.display, ...COL.amount },
+          // No rate is said in words: a zero would read as a price.
+          { value: needed ? FIRM_FILE_MARK_TEXT.rate_needed : l.rate.display, ...COL.rate },
+          { value: needed ? '-' : l.amount.display, ...COL.amount },
         ],
       );
       if (page === before) rule();
@@ -299,7 +332,13 @@ export async function renderEstimatePdf(
     total(included ? 'GST, already in the amounts above' : 'Total GST', t.tax.display);
   if (t.round_off.paise !== 0) total('Round off', t.round_off.display);
   rule();
-  total('Total', t.total.display, [doc.amount_in_words], true);
+  const partial = [...marks.values()].some((m) => m.includes(FIRM_FILE_MARK_TEXT.rate_needed));
+  total(
+    'Total',
+    t.total.display,
+    [...(partial ? [FIRM_FILE_WORDS.partial] : []), doc.amount_in_words],
+    true,
+  );
 
   if (doc.fee_options.length) {
     heading('Design fee options');
@@ -340,6 +379,34 @@ export async function renderEstimatePdf(
     const rest = quoteUnstagedLine(doc, chosen);
     if (rest) text(rest);
   }
+  if (file) {
+    heading(FIRM_FILE_WORDS.included);
+    if (file.scope.length === 0) text(FIRM_FILE_WORDS.noScope);
+    for (const s of file.scope) total(s.name, SCOPE_STATE_LABEL[s.state], s.note ? [s.note] : []);
+    if (file.change) {
+      const c = file.change;
+      heading(FIRM_FILE_WORDS.changes(c.from_version));
+      const kinds = { added: 'Added', removed: 'Removed', changed: 'Changed' } as const;
+      for (const l of c.lines)
+        total(
+          `${kinds[l.kind]}: ${l.label}, ${roomName(l.room)}`,
+          l.difference.display,
+          [l.before && `Before: ${l.before}`, l.after && `Now: ${l.after}`].filter(
+            (n): n is string => !!n,
+          ),
+        );
+      if (c.rest.paise !== 0) total(FIRM_FILE_WORDS.rest, c.rest.display);
+      total('Difference in the total', c.difference.display, [
+        `Version ${c.from_version} was ${c.from_total.display}`,
+      ]);
+      for (const o of c.other) {
+        text(o.title, { bold: true });
+        text(`${QUOTE_WORDS.before}: ${o.before.join('; ') || QUOTE_WORDS.none}`, { size: 9 });
+        text(`Now: ${o.after.join('; ') || QUOTE_WORDS.none}`, { size: 9 });
+        y -= 4;
+      }
+    }
+  }
   const terms = [doc.payment_terms, doc.terms, doc.payment_instructions].filter(Boolean);
   if (terms.length) {
     heading('Terms');
@@ -350,6 +417,7 @@ export async function renderEstimatePdf(
   }
   y -= 10;
   for (const note of doc.notes) text(note, { size: 9, color: QUIET });
+  if (file) text(FIRM_FILE_WORDS.check(file.content_hash), { size: 8, color: QUIET });
 
   const pages = pdf.getPages();
   for (const [i, p] of pages.entries()) {
@@ -357,7 +425,7 @@ export async function renderEstimatePdf(
     const top = MARGIN + 9;
     const style: Style = { size: 9, color: QUIET };
     at(
-      [doc.quote_number, `Version ${doc.version}`].filter(Boolean).join(' \u00b7 '),
+      [doc.quote_number, `Version ${doc.version}`, state].filter(Boolean).join(' \u00b7 '),
       MARGIN,
       top,
       style,

@@ -51,7 +51,7 @@ export function MemberShell({
             </Link>
           ) : null}
           <InboxBell />
-          <AccountMenu />
+          <AccountMenu firms={features.firms === true} />
         </div>
       </header>
       <OfflineBanner />

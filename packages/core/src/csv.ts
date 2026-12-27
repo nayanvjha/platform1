@@ -24,7 +24,11 @@ export class CsvError extends Error {
   }
 }
 
-export function parseCsv(text: string, opts: { maxRows?: number } = {}): CsvResult {
+export function parseCsv(
+  text: string,
+  opts: { maxRows?: number; separator?: ',' | ';' | '\t' } = {},
+): CsvResult {
+  const separator = opts.separator ?? ',';
   const max = opts.maxRows ?? Number.POSITIVE_INFINITY;
   const s = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const rows: string[][] = [];
@@ -70,7 +74,7 @@ export function parseCsv(text: string, opts: { maxRows?: number } = {}): CsvResu
         throw new CsvError('BAD_QUOTE', line, `A quote appears inside a cell on line ${line}.`);
       quoted = true;
       wasQuoted = true;
-    } else if (ch === ',') endCell();
+    } else if (ch === separator) endCell();
     else if (ch === '\r' && s[i + 1] === '\n') {
       // CRLF: the LF ends the row.
     } else if (ch === '\n' || ch === '\r') {
@@ -100,4 +104,36 @@ export function parseCsv(text: string, opts: { maxRows?: number } = {}): CsvResu
  */
 export function isFormulaCell(value: string): boolean {
   return /^[=+\-@]/.test(value);
+}
+
+/**
+ * A CSV file as saved by Excel, LibreOffice or Google Sheets. The byte-order mark, or whether
+ * the bytes are valid UTF-8, says how it was written; the separator is the
+ * one that cuts the most lines near the top into the same number of cells. Throws `CsvError` as `parseCsv` does.
+ */
+export function readCsvFile(bytes: Uint8Array, opts: { maxRows?: number } = {}): CsvResult {
+  const wide = bytes[0] === 0xff && bytes[1] === 0xfe;
+  const wideBig = bytes[0] === 0xfe && bytes[1] === 0xff;
+  let text: string;
+  if (wide || wideBig) text = new TextDecoder(wide ? 'utf-16le' : 'utf-16be').decode(bytes);
+  else
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      text = new TextDecoder('windows-1252').decode(bytes);
+    }
+  const head = text.split(/\r\n|\n|\r/, 60).filter((l) => l.trim());
+  const count = (sep: string) => {
+    const cuts = new Map<number, number>();
+    for (const l of head) {
+      const n = l.replace(/"[^"]*"/g, '').split(sep).length - 1;
+      if (n > 0) cuts.set(n, (cuts.get(n) ?? 0) + 1);
+    }
+    return Math.max(0, ...cuts.values());
+  };
+  // Names and amounts hold commas, so at a tie a tab or a semicolon is the separator.
+  const [separator] = (['\t', ';', ','] as const)
+    .map((s) => [s, count(s)] as const)
+    .reduce((a, b) => (b[1] > a[1] ? b : a));
+  return parseCsv(text, { ...opts, separator });
 }

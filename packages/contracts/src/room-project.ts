@@ -1,4 +1,5 @@
 import type { BedroomLookId } from './bedroom-looks';
+import type { CountingRules } from './counting-rules';
 import type { PlanScene } from './plan';
 
 /**
@@ -86,7 +87,7 @@ export interface Question {
   answers: { label: string; say: string }[];
 }
 
-/** One priced line. Every rate today is an example and says so. */
+/** One priced line. Every rate today is made up and says so. */
 export interface EstimateLine {
   id: string;
   piece: string;
@@ -98,7 +99,7 @@ export interface EstimateLine {
   amount_paise: number | null;
   /** How the quantity was found. */
   basis: string;
-  /** `synthetic`: an example rate. `missing`: no quantity or no rate, so it is not in the total. */
+  /** `synthetic`: a made-up rate. `missing`: no quantity or no rate, so it is not in the total. */
   rate_source: 'synthetic' | 'firm' | 'missing';
 }
 export interface Estimate {
@@ -153,7 +154,49 @@ export interface Measures {
   wardrobe_front_mm: number | null;
 }
 
+/**
+ * A firm's own way of pricing, in whole rupees. The wardrobe is sold by the area of its front. What
+ * the firm gives no rate for is left out of the total and named, never filled in with an example.
+ */
+export interface FirmRates {
+  name: string;
+  /** Rupees for a square foot of front, by door kind; the loft front has its own rate. */
+  front_per_sq_ft: { hinged: number; sliding: number; loft: number };
+  /** Rupees for a running foot of the table's width. Absent, here and below: no rate, so it is not priced. */
+  table_per_running_ft?: number;
+  /** Rupees for a square foot of the storage unit's front, its width times its height. */
+  storage_per_sq_ft?: number;
+  /** Rupees for a new bed, by size. */
+  bed?: { single?: number; double?: number; queen?: number; king?: number };
+  gst_percent: number;
+  /** Decimals each area is rounded to before it is multiplied. Absent: not rounded. */
+  round_area_to?: number;
+  /** Decimals each running length is rounded to before it is multiplied. Absent: not rounded. */
+  round_length_to?: number;
+  /** The firm's own count of hinges by door height. Absent: Tatva's assumption. */
+  hinges?: CountingRules['hinges'];
+  /** Floor the firm keeps free, in mm. Absent, whole or in part: Tatva's assumption. */
+  clear_mm?: ClearFloor;
+  /** The height the firm makes a wardrobe when nobody asks for another, without loft and base. */
+  wardrobe_height_mm?: number;
+  /** How wide the firm makes a wardrobe section: any width between the two. Absent: Tatva's list. */
+  section_mm?: { from: number; to: number };
+}
+
+/** How deep the free floor is. Every design is held to it. */
+export interface ClearFloor {
+  /** In front of the room door, over its width. */
+  door?: number;
+  wardrobe?: number;
+  table?: number;
+  storage?: number;
+  /** Along at least one long side of the bed. */
+  bed_side?: number;
+}
+
 export interface EstimateOptions {
+  /** Absent: Tatva's made-up example rates. */
+  rates?: FirmRates;
   bed_keep: boolean;
   /** False when painting is left to someone else. */
   paint: boolean;
@@ -283,6 +326,8 @@ export interface Turn {
 export const PROJECT_SCHEMA = 'tatva-intelligence-project-1';
 /** Plain JSON. Saving and opening it again gives the same project. */
 export interface Project {
+  /** The firm's own rates, set before the first designs. */
+  rates?: FirmRates;
   schema: typeof PROJECT_SCHEMA;
   /** The brief the last designs were made from (`briefKey`). */
   designed_from?: string;
@@ -346,7 +391,7 @@ export interface Result {
   project: Project;
   reply: Reply;
 }
-export type RoomDone = Result;
+export type RoomDone = Result & { brief?: ClientBrief };
 
 export type RoomJob =
   | { do: 'start'; words: string }
@@ -356,7 +401,44 @@ export type RoomJob =
   | { do: 'choose'; id: string }
   | { do: 'open'; n: number }
   /** A look chosen from a picture. It is proposed like any change; nothing is made yet. */
-  | { do: 'look'; look: BedroomLookId };
+  | { do: 'look'; look: BedroomLookId }
+  /** A client's message is read into the brief. Nothing is designed yet. */
+  | { do: 'take'; words: string; rates?: FirmRates | null | undefined }
+  /** What the designer puts right in the brief. */
+  | {
+      do: 'correct';
+      change: Correction;
+      walls?: { door: Side | null; window: Side | null } | undefined;
+    }
+  /** Designs from the brief as it stands, and opens the first sound one as the next version. */
+  | { do: 'design' }
+  /** Only the brief as it stands. */
+  | { do: 'read' };
+
+export type BriefId =
+  | 'size' | 'height' | 'openings' | 'bed' | 'pieces' | 'holds' | 'doors' | 'wardrobe_width' | 'drawers'
+  | 'budget' | 'style' | 'colours' | 'avoid' | 'keep' | 'people' | 'vastu'; // prettier-ignore
+export interface BriefRow {
+  id: BriefId;
+  /** `client`: their words. `corrected`: set by the designer. `assumed`: Tatva's reading of an unclear word. */
+  from: 'client' | 'corrected' | 'assumed' | 'missing';
+  /** The client's own words, also when the designer has corrected them since. */
+  words: string | null;
+}
+export interface ClientBrief {
+  values: Partial<FactValues>;
+  rows: BriefRow[];
+  /** Asked once, together. Anything left open becomes a shown assumption. */
+  ask: Question[];
+  stops: Conflict[];
+  assumed: string[];
+  not_used: string[];
+  /** What was pasted, in order. */
+  messages: string[];
+  /** The brief has changed since the design in front was made. */
+  changed: boolean;
+}
+export type Correction = { [F in FactField]?: FactValues[F] | null };
 
 /** A point on the floor, in metres from the room's corner. `z` is the plan's south. */
 interface Floor {

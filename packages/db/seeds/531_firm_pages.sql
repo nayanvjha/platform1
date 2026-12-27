@@ -1,0 +1,32 @@
+-- Seed 531 (27 Dec 2026). Idempotent; runs in every environment. Every switch is off.
+-- No personal data, no secrets, no rates. ON CONFLICT DO NOTHING.
+INSERT INTO settings (key, value, description) VALUES
+  ('features.lab_firms', '{"enabled":false}',
+   'Firm accounts, staff roles, private clients and jobs for clients outside Tatva; off until the founder switches it on'),
+  ('features.lab_firm_support', '{"enabled":false}',
+   'Support staff may look into one firm, read only, with a reason and for at most an hour; off until the founder switches it on'),
+  ('features.lab_firm_privacy', '{"enabled":false}',
+   'The page where a firm decides on AI and support access, takes its data out and asks for its deletion; off until the founder switches it on'),
+  ('ai.firm_providers', '[]',
+   'AI providers a person has approved for work of a firm, after reading their terms. Empty: no real provider gets anything of a firm'),
+  ('ai.firm_text_days', '30',
+   'After this many days the words and answers of a firm''s AI requests are emptied; cost and provider stay. Proposed, the founder decides'),
+  ('features.lab_firm_exports', '{"enabled":false}',
+   'Client and internal files of a firm''s quote (PDF and Excel); off until the founder switches it on'),
+  ('features.lab_pilot_measure', '{"enabled":false}',
+   'A timer a firm uses to measure a task by hand and with Tatva; off until the founder switches it on, and then until the firm allows it'),
+  ('features.lab_actuals', '{"enabled":false}',
+   'A person checks a quote before a client gets it, and a finished job is compared with its quote; off until the founder switches it on'),
+  ('features.lab_firm_rates', '{"enabled":false}',
+   'A firm loads its own rate file, checks each row and uses it for new quotes; off until the founder switches it on'),
+  ('features.lab_cost_sheet', '{"enabled":false}',
+   'The cost of a design version line by line at the firm''s own rates; off everywhere'),
+  ('features.lab_proposal', '{"enabled":false}',
+   'A proposal from one design version, and the client''s yes to it on a private link; off everywhere'),
+  ('features.lab_client_rooms', '{"enabled":false}',
+   'A room in a firm''s job, from the client''s message to a corrected brief and a priced design; off until the founder switches it on'),
+  ('features.lab_firm_today', '{"enabled":false}',
+   'A firm''s page opens on what waits on this person, each with one action; off until the founder switches it on'),
+  ('features.lab_firm_site', '{"enabled":false}',
+   'Stages, photos and open questions of a job after its client agreed; off until the founder switches it on')
+ON CONFLICT (key) DO NOTHING;

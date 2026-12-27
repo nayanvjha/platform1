@@ -31,6 +31,8 @@ import { SupplierModule } from './modules/supplier/supplier.module';
 import { CanvasModule } from './modules/canvas/canvas.module';
 import { DesignModule } from './modules/design/design.module';
 import { ProToolsModule } from './modules/pro-tools/pro-tools.module';
+import { FirmsModule } from './modules/firms/firms.module';
+import { IntelligenceModule } from './modules/intelligence/intelligence.module';
 import { ProjectRecordModule } from './modules/project-record/project-record.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { PlanEstimatesModule } from './modules/plan-estimates/plan-estimates.module';
@@ -118,6 +120,8 @@ export const FEATURE_MODULES: Type[] = [
   LibraryModule,
   RoomEngineModule,
   ProjectRecordModule,
+  FirmsModule,
+  IntelligenceModule,
   CatalogueModule,
   SupplierModule,
   PlanEstimatesModule,

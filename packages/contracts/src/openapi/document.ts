@@ -39,6 +39,8 @@ import { registerPlanPictures } from './plan-pictures';
 import { registerRoomEngine } from './room-engine';
 import { registerRoomVisuals } from './room-visuals';
 import { registerPanels } from './panels';
+import { registerFirms } from './firms';
+import { registerIntelligence } from './intelligence';
 import { registerPlanEstimate } from './plan-estimate';
 import { registerProTools } from './pro-tools';
 import { registerProjectRecord } from './project-record';
@@ -266,6 +268,8 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerRoomEngine(registry, { error, requestIdHeader });
   registerRoomVisuals(registry, { error, requestIdHeader });
   registerPanels(registry, { error, requestIdHeader });
+  registerFirms(registry, { error, requestIdHeader });
+  registerIntelligence(registry, { error, requestIdHeader });
   registerVisualSearch(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({

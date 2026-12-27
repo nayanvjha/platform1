@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  FIRM_WORDS as F,
   GST_STATE_CHOICES,
   lineTaxFrom,
   lineTaxValue,
@@ -12,6 +13,7 @@ import {
   QUOTE_BUILDER_WORDS as B,
   QuoteProfilePut,
   stateCodeFromGstin,
+  type Firm,
   type PricingMethod,
   type QuotationUnit,
   type RateItem,
@@ -23,6 +25,7 @@ import { Field, SelectField, TextAreaField } from '@tatva/ui-web/ui/Field';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { MemberResult } from '@/lib/member-api';
+import { FIRM_PATHS, firmClient } from './firm/firm-client';
 import { quoteClient } from './quote-client';
 import styles from './quote.module.css';
 import spine from './spine.module.css';
@@ -45,8 +48,12 @@ const EMPTY: QuoteProfilePut = {
   payment_instructions: '',
 };
 
-/** INT-05 FR-1: the business details printed on every quote. */
-export function QuoteDetails() {
+/** A firm's details in the shape of the form; the form never loads for a role that may not see them. */
+const firmProfile = (f: Firm): QuoteProfilePut | 'failed' =>
+  f.details ? { ...f.details, logo_file_id: null } : 'failed';
+
+/** INT-05 FR-1, and a firm's own: the business details printed on every quote. */
+export function QuoteDetails({ firmId }: { firmId?: string }) {
   const [p, setP] = useState<QuoteProfilePut | null | 'failed'>(null);
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -54,21 +61,24 @@ export function QuoteDetails() {
   const [wrong, setWrong] = useState<Record<string, string>>({});
   const [logo, setLogo] = useState<string | null>(null);
   useEffect(() => {
+    // A firm's quote prints no logo: the only one Tatva holds is on a person's own profile.
+    if (firmId) return;
     let live = true;
     void quoteClient.extras().then((r) => live && r.ok && setLogo(r.data.logo?.file_id ?? null));
     return () => {
       live = false;
     };
-  }, []);
+  }, [firmId]);
   useEffect(() => {
     let live = true;
-    void quoteClient
-      .profile()
-      .then((r) => live && setP(r.ok ? (r.data.profile ?? EMPTY) : 'failed'));
+    const read = firmId
+      ? firmClient.get(firmId).then((r) => (r.ok ? firmProfile(r.data) : 'failed'))
+      : quoteClient.profile().then((r) => (r.ok ? (r.data.profile ?? EMPTY) : 'failed'));
+    void read.then((next) => live && setP(next));
     return () => {
       live = false;
     };
-  }, [tick]);
+  }, [firmId, tick]);
   if (p === null)
     return (
       <p role="status" className={styles.muted}>
@@ -121,6 +131,13 @@ export function QuoteDetails() {
     }
     setWrong({});
     setBusy(true);
+    if (firmId) {
+      const { logo_file_id: _none, ...details } = parsed.data;
+      const r = await firmClient.putDetails(firmId, details);
+      setBusy(false);
+      if (r.ok) setP(firmProfile(r.data));
+      return setNote(r.ok ? { text: B.saved, bad: false } : { text: said(r), bad: true });
+    }
     const r = await quoteClient.saveProfile(parsed.data);
     setBusy(false);
     if (r.ok) setP(r.data.profile ?? EMPTY);
@@ -143,11 +160,15 @@ export function QuoteDetails() {
   const gstState = stateCodeFromGstin(p.gstin?.trim().toUpperCase());
   return (
     <article className={spine.page} aria-labelledby="details-title">
-      <Link href="/pro/quotes">{B.list}</Link>
+      {firmId ? (
+        <Link href={FIRM_PATHS.firm(firmId)}>{F.title}</Link>
+      ) : (
+        <Link href="/pro/quotes">{B.list}</Link>
+      )}
       <h1 id="details-title" className="t-title-1">
         {B.details}
       </h1>
-      <p className={styles.muted}>{B.detailsHelp}</p>
+      <p className={styles.muted}>{firmId ? F.detailsHelp : B.detailsHelp}</p>
       <form className={styles.stack} noValidate onSubmit={(e) => void save(e)}>
         <Field
           label="Business name"

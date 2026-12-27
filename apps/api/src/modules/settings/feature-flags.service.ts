@@ -23,7 +23,7 @@ import {
   type FeatureNeed,
   type ResolvedFlag,
 } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { skipsRowRules, type DbHandle } from '@tatva/db';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { SETTINGS_DB } from '../../infra/infra.module';
@@ -39,6 +39,8 @@ type SourceNeed = Exclude<FeatureNeed, 'ai_key'>;
  * see rupee bands (`features.plan_estimates` and `features.plan_estimates_display`, the second
  * waiting for the source's written permission) and staff have published at least one rate card
  * (EC-016, D-EC-1605). Until then "Cost estimate" stays "not set up yet", honestly.
+ * `row_rules` is met when the API's database login is held by the row rules: a superuser
+ * skips them, so with one the firm features stay off on staging and production.
  */
 const SWITCH_ON = (v: unknown): boolean => (v as { enabled?: unknown } | null)?.enabled === true;
 
@@ -135,7 +137,16 @@ export class FeatureFlagsService {
         SELECT count(*)::int AS n FROM rate_cards WHERE status = 'published'`;
       rate = (row?.n ?? 0) > 0;
     }
-    return { rate_source: rate, vastu_source: true };
+    return { rate_source: rate, vastu_source: true, row_rules: await this.rowRules() };
+  }
+
+  private heldByRowRules: boolean | null = null;
+
+  /** Asked of the database once: a login does not change while the API runs. */
+  private async rowRules(): Promise<boolean> {
+    if (this.env.APP_ENV !== 'staging' && this.env.APP_ENV !== 'production') return true;
+    this.heldByRowRules ??= !(await skipsRowRules(this.db.sql));
+    return this.heldByRowRules;
   }
 
   /** Every flag resolved for this environment. */
@@ -190,6 +201,11 @@ export class FeatureFlagsService {
     error: () => ApiError = () => new ApiError('NOT_FOUND'),
   ): Promise<void> {
     if (!(await this.isOn(id))) throw error();
+  }
+
+  /** The firm features also wait for `row_rules`, so "on but not set up" is off for them. */
+  async assertFirms(): Promise<void> {
+    if ((await this.resolve()).lab_firms.state !== 'on') throw new ApiError('NOT_FOUND');
   }
 
   /**

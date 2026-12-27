@@ -20,6 +20,7 @@ import type { Queue } from 'bullmq';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { equalHex, hmacHex } from '../../common/crypto';
 import { ApiError } from '../../common/errors/api-error';
+import { enterFirmOf, enterScope, isFirmStaff } from '../../common/firm-scope';
 import { ENV, type Env } from '../../config/env';
 import { DB, MEDIA_JOBS, STORAGE } from '../../infra/infra.module';
 import { writesAnyPlan } from '../plans/plan-access';
@@ -354,7 +355,7 @@ export class FilesService {
     id: string,
     variant: FileVariantQuery['variant'],
   ): Promise<string> {
-    const file = await this.servable(id);
+    const file = await this.servable(id, userId);
     const owner = userId !== null && file.ownerUserId === userId;
     if (!owner) throw new ApiError('NOT_FOUND');
     const key = file.variants[variant];
@@ -374,7 +375,7 @@ export class FilesService {
     variant: 'display' | 'thumb',
     ttlSeconds: number,
   ): Promise<string> {
-    const file = await this.servable(id);
+    const file = await this.servable(id, readerUserId);
     const other = file.ownerUserId !== readerUserId;
     if (other && file.purpose === 'ai_output' && file.moderationStatus !== 'approved')
       throw new ApiError('NOT_FOUND');
@@ -397,7 +398,7 @@ export class FilesService {
     id: string,
     variant: FileVariantQuery['variant'],
   ): Promise<{ url: string; path: string; expiresAt: Date }> {
-    const file = await this.servable(id);
+    const file = await this.servable(id, userId);
     if (file.ownerUserId !== userId) throw new ApiError('NOT_FOUND');
     const key = file.variants[variant];
     if (!key) throw new ApiError('NOT_FOUND');
@@ -443,7 +444,9 @@ export class FilesService {
     const now = Math.floor(Date.now() / 1000);
     if (exp <= now || exp > now + CONTENT_MAX_LIFE_S) throw new ApiError('NOT_FOUND');
     if (!equalHex(sig, this.contentSig(id, variant, exp))) throw new ApiError('NOT_FOUND');
-    const file = await this.servable(id);
+    // The signature was made for a reader who could see the file, minutes ago.
+    await enterScope(this.db.db, { fileId: id });
+    const file = await this.servable(id, 'signed');
     const key = file.variants[variant];
     if (!key) throw new ApiError('NOT_FOUND');
     const bytes = await this.storage.read(key, CONTENT_MAX_BYTES);
@@ -474,12 +477,8 @@ export class FilesService {
   }
 
   /** A live, scanned, EXIF-stripped file whose purpose may be served at all (else 404). */
-  private async servable(id: string): Promise<FileRow> {
-    const [file] = await this.db.db
-      .select()
-      .from(schema.files)
-      .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
-    if (!file) throw new ApiError('NOT_FOUND');
+  private async servable(id: string, reader: string | null): Promise<FileRow> {
+    const file = await this.live(id, reader);
     // ARD 03A (D-ARD-07): an AI image's untagged master is never served, whoever asks; the tagged
     // display, thumbnail and exports are what members see.
     if ((NEVER_SERVED_PURPOSES as readonly string[]).includes(file.purpose)) {
@@ -577,17 +576,31 @@ export class FilesService {
   }
 
   private async own(userId: string, id: string): Promise<FileRow> {
-    const [file] = await this.db.db
-      .select()
-      .from(schema.files)
-      .where(
-        and(
-          eq(schema.files.id, id),
-          eq(schema.files.ownerUserId, userId),
-          isNull(schema.files.deletedAt),
-        ),
-      );
+    const file = await this.live(id, userId);
+    if (file.ownerUserId !== userId) throw new ApiError('NOT_FOUND');
+    return file;
+  }
+
+  /**
+   * A file that is not deleted. A firm's file opens only to someone who is its active staff
+   * now, whoever made it, or through a signed address (`signed`), which lives ten minutes at most.
+   */
+  private async live(id: string, reader: string | null): Promise<FileRow> {
+    const read = async () =>
+      (
+        await this.db.db
+          .select()
+          .from(schema.files)
+          .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)))
+      )[0];
+    let file = await read();
+    const person = reader === 'signed' ? null : reader;
+    if (!file && person && (await enterFirmOf(this.db.db, person, 'file', id))) file = await read();
     if (!file) throw new ApiError('NOT_FOUND');
+    if (file.firmId && reader !== 'signed') {
+      if (!person || !(await isFirmStaff(this.db.db, person, file.firmId)))
+        throw new ApiError('NOT_FOUND');
+    }
     return file;
   }
 }

@@ -3,7 +3,7 @@ import { formatInr } from './quotation-engine';
 import { FEE_OPTION_REQUIRED, type Money, type QuoteDocument } from './quotation-studio';
 
 /** "running ft", never the stored "running_ft". Words already plain are left as they are. */
-const unitWords = (unit: string): string =>
+export const unitWords = (unit: string): string =>
   (QUOTATION_UNIT_LABEL as Record<string, string | undefined>)[unit] ?? unit;
 
 /**
