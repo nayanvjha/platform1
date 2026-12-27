@@ -23,7 +23,11 @@ import styles from './spine.module.css';
 const enc = encodeURIComponent;
 const base = (projectId: string) => `/home-projects/${enc(projectId)}/ai-selections`;
 /** AI-12 FR-3: the project page shows how a picture was made (`facts`). */
-export const READS_FACTS = { headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.selectionFacts } };
+export const READS_FACTS = {
+  headers: {
+    [HEADER.clientFeatures]: `${CLIENT_FEATURE.selectionFacts},${CLIENT_FEATURE.selectionSource}`,
+  },
+};
 /** INT-02: the writes behind the button and the project page's section. */
 export const selectionsClient = {
   target: (versionId: string) =>

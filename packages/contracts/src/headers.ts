@@ -113,6 +113,11 @@ export const CLIENT_FEATURE = {
   aiReferences: 'ai_references',
   /** AI-12: a chosen Tatva AI picture may carry `facts`. Installed builds parse one strictly. */
   selectionFacts: 'selection_facts',
+  /**
+   * INT-02: a chosen Tatva AI picture may carry `source`, the design it came from. Installed builds
+   * parse one strictly.
+   */
+  selectionSource: 'selection_source',
   /** AI-12: a shared or received room design may carry `style`. Pages from before it parse strictly. */
   conceptStyle: 'concept_style',
 } as const;

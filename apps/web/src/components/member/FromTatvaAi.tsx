@@ -9,12 +9,14 @@ import {
   aiSelectionName,
   type AiSelection,
   type AiSelectionFacts,
+  type AiSelectionSource,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { buttonClass, ImageFrame } from '@tatva/ui-web';
 import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ideaRunPath, workspacePath } from '@/components/ai-workspace/paths';
 import { memberFetch } from '@/lib/member-api';
 import { memberImageSrc } from '@/lib/project-spine';
 import { READS_FACTS, RoomSelect, selectionsClient, useSelectionWrite } from './UseInProject';
@@ -22,6 +24,13 @@ import styles from './spine.module.css';
 
 /** FR-4: Undo stays this long on the page. The server keeps it for 30 days. */
 export const UNDO_MS = 8_000;
+
+/**
+ * FR-4: where the picture was made. Only its maker is given this. A redesign made outside the
+ * workspace opens in the app only, so the web page has no link for it.
+ */
+const sourcePath = (s: AiSelectionSource | undefined): string | null =>
+  s?.kind === 'design' ? workspacePath(s.id) : s?.kind === 'idea' ? ideaRunPath(s.id) : null;
 
 /**
  * INT-02 FR-5 on the web: "From Tatva AI" on the project page. It reads its own list; someone who may
@@ -164,6 +173,12 @@ export function FromTatvaAi({ projectId, toDesigner }: { projectId: string; toDe
               {s.label_key ? <HonestyLabel kind="ai_concept" /> : null}
               {s.note ? <p>{s.note}</p> : null}
               {s.facts ? <Facts projectId={projectId} selection={s} facts={s.facts} /> : null}
+              {sourcePath(s.source) ? (
+                <Link href={sourcePath(s.source)!} className={styles.quiet}>
+                  {C.openSource}
+                  <span className="visually-hidden"> {aiSelectionName(s, AI_CONCEPT_LABEL)}</span>
+                </Link>
+              ) : null}
               {list.can_edit ? (
                 <Edit
                   key={`${s.id}:${s.note ?? ''}`}

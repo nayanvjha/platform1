@@ -6,6 +6,7 @@ import { useIsOffline } from '@/lib/connection';
 import { useLoad } from '@/lib/design';
 import { projectRecordApi } from '@/lib/project-record';
 import { jobHref } from '@/lib/project-routes';
+import { usePull } from '@/lib/pull';
 import { journeyApi } from '@/lib/quotes';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { PushedScreen } from '../PushedScreen';
@@ -29,11 +30,12 @@ export function BrainPanelScreen({
   onBrief?: () => void;
 }) {
   const offline = useIsOffline();
-  const { data, error, reload, setData } = useLoad(
+  const { data, error, reload, setData, reading } = useLoad(
     () => journeyApi.panel(projectId),
     `hp-panel:${projectId}`,
   );
   useReloadOnReturn(reload);
+  const pull = usePull(reading, reload);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const resolve = async (key: string, keep: 'a' | 'b') => {
@@ -59,7 +61,14 @@ export function BrainPanelScreen({
   };
   const shut = error instanceof ApiError && (error.status === 404 || error.status === 403);
   return (
-    <PushedScreen title={W.title} subtitle={name} onBack={onBack} footer={footer} footerEdge>
+    <PushedScreen
+      title={W.title}
+      subtitle={name}
+      onBack={onBack}
+      footer={footer}
+      footerEdge
+      pull={pull}
+    >
       {data ? (
         <BrainPanelView
           panel={data}

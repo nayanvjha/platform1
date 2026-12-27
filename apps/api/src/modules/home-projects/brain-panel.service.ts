@@ -15,6 +15,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { answersFrom } from '../me/onboarding-homeowner.rules';
+import { AiSelectionsService } from '../projects/ai-selections.service';
 import { projectAccess } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import {
@@ -47,6 +48,7 @@ export class BrainPanelService {
     private readonly brain: ProjectBrainService,
     private readonly features: FeatureFlagsService,
     private readonly audit: AuditService,
+    private readonly chosen: AiSelectionsService,
   ) {}
 
   async read(actor: UserActor, id: string): Promise<BrainPanel> {
@@ -58,7 +60,7 @@ export class BrainPanelService {
     const [kept, quotes, selections, notes, remembered, sharedBrief] = await Promise.all([
       this.kept(db, id),
       this.quotes(db, actor.userId, id),
-      pro ? [] : this.selections(id),
+      pro ? [] : this.selected(id),
       role === 'owner' ? this.notes(actor.userId, id) : [],
       brain.remembered === null || pro ? null : this.remembered(actor.userId, id),
       pro ? this.shared(actor.userId, id) : null,
@@ -170,6 +172,14 @@ export class BrainPanelService {
       'total_paise'
     > & { total_paise: string })[];
     return rows.map((r) => ({ ...r, total_paise: Number(r.total_paise) }));
+  }
+
+  private async selected(id: string): Promise<PanelSelection[]> {
+    const [held, chosen] = await Promise.all([
+      this.selections(id),
+      this.chosen.chosenProducts(id),
+    ]);
+    return held.map((s) => (chosen.has(s.id) ? { ...s, chosen: true } : s));
   }
 
   private async selections(id: string): Promise<PanelSelection[]> {

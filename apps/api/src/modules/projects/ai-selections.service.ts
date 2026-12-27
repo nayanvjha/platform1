@@ -14,6 +14,7 @@ import {
   type AiSelectionPatch,
   type AiSelectionRole,
   type AiSelectionRoom,
+  type AiSelectionSource,
   type AiSelectionTarget,
   type AiSelectionWrite,
   type ProjectAssetCreate,
@@ -55,10 +56,30 @@ interface Row {
   created_at: string | Date;
   made_at: string | Date | null;
   source_file_id: string | null;
+  design_id: string | null;
+  design_kind: string | null;
+  maker_id: string | null;
+  capability: string | null;
+}
+
+/** The runs whose pictures open on the pictures screen: made with no room photo. */
+const IDEA_RUNS = ['image_generate', 'image_outpaint', 'image_enhance', 'image_upscale'];
+
+/** INT-02 FR-4: where this picture was made. Nothing for a design that is gone, or a product. */
+export function selectionSource(
+  r: Pick<Row, 'run_id' | 'design_id' | 'design_kind' | 'capability'>,
+): AiSelectionSource | null {
+  if (r.design_id && r.design_kind === 'workspace') return { kind: 'design', id: r.design_id };
+  if (!r.run_id) return null;
+  if (r.design_id) return { kind: 'room', id: r.run_id };
+  return r.capability && IDEA_RUNS.includes(r.capability) ? { kind: 'idea', id: r.run_id } : null;
 }
 
 export interface ChosenRoom {
   id: string;
+  /** The project asset behind the picture, so a list of assets need not name it twice. */
+  asset_id: string;
+  redesign_version_id: string | null;
   room_name: string;
   title: string;
   at: string;
@@ -107,6 +128,23 @@ export function roomOf(key: string | null, plan: readonly PlanRoomRow[]): Room |
     AI_SELECTION_TYPE_ROOMS.find((r) => r.key === key) ??
     null
   );
+}
+
+/**
+ * A product picked from Shop the look names the kind of room its picture shows. When the plan has
+ * exactly one room of that kind the product goes to that room, beside the concept it came from.
+ */
+export function productRoom(key: string | null, plan: readonly PlanRoomRow[]): Room | null {
+  if (key?.startsWith('t:')) {
+    const same = plan.filter(
+      (r) =>
+        r.type &&
+        `t:${WorkspaceRoomType.catch('auto').parse(fromRoomType(r.type as RoomType))}` === key,
+    );
+    const only = same.length === 1 ? roomOf(`r:${same[0]!.id}`, plan) : null;
+    if (only) return only;
+  }
+  return roomOf(key, plan);
 }
 
 /**
@@ -166,6 +204,8 @@ export class AiSelectionsService {
     runner: Runner,
     projectId: string,
     head: { name: string; role: ProjectRole; archived: boolean },
+    /** Who reads. Only the maker of a picture is told where it was made. */
+    readerId: string | null,
     /** The plan's rooms when the caller has just read them in the same transaction. */
     plan?: PlanRoomRow[],
   ): Promise<AiSelectionList> {
@@ -179,12 +219,15 @@ export class AiSelectionsService {
                WHEN 'redesign_version' THEN f.id IS NOT NULL AND dp.deleted_at IS NULL
                ELSE f.id IS NOT NULL
              END AS available,
-             rv.created_at AS made_at, src.id AS source_file_id
+             rv.created_at AS made_at, src.id AS source_file_id,
+             CASE WHEN dp.deleted_at IS NULL THEN dp.id END AS design_id, dp.kind AS design_kind,
+             coalesce(rv.user_id, run.user_id) AS maker_id, run.capability::text AS capability
         FROM project_ai_selections s
         JOIN project_assets a ON a.id = s.asset_id AND a.deleted_at IS NULL
         LEFT JOIN redesign_versions rv ON rv.id = a.redesign_version_id
         LEFT JOIN design_projects dp ON dp.id = rv.project_id
         LEFT JOIN ai_run_outputs o ON o.id = a.ai_run_output_id
+        LEFT JOIN ai_runs run ON run.id = s.source_run_id
         LEFT JOIN catalogue_products cp ON cp.id = a.catalogue_product_id
         LEFT JOIN files f ON f.id = coalesce(rv.file_id, o.file_id) AND f.deleted_at IS NULL
                          AND (f.purpose <> 'ai_output' OR f.moderation_status = 'approved')
@@ -211,6 +254,11 @@ export class AiSelectionsService {
         ? { facts: { ...f, source_file_id: r.source_file_id, made_at: iso(r.made_at) } }
         : {};
     };
+    const linked = clientHasFeature(CLIENT_FEATURE.selectionSource);
+    const sourcePart = (r: Row): Pick<AiSelection, 'source'> => {
+      const source = linked && readerId !== null && r.maker_id === readerId && selectionSource(r);
+      return source ? { source } : {};
+    };
     return {
       project_id: projectId,
       project_name: head.name,
@@ -230,6 +278,7 @@ export class AiSelectionsService {
         file_id: r.available ? r.file_id : null,
         created_at: iso(r.created_at),
         ...factsPart(r),
+        ...sourcePart(r),
       })),
       rooms: selectionRooms(plan ?? (await this.planRooms(runner, projectId))),
       can_edit: projectRoleCan(head.role, 'edit') && !head.archived,
@@ -239,14 +288,32 @@ export class AiSelectionsService {
   /** The Project Brain's line per room. The caller has checked access; nothing while switched off. */
   async chosenRooms(projectId: string): Promise<ChosenRoom[] | null> {
     if (!(await this.isOn())) return null;
-    const { selections } = await this.read(this.handle.db, projectId, {
-      name: 'project',
-      role: 'viewer',
-      archived: false,
-    });
+    const { selections } = await this.read(
+      this.handle.db,
+      projectId,
+      { name: 'project', role: 'viewer', archived: false },
+      null,
+    );
     return selections
       .filter((s) => s.role === 'selected' && s.available)
-      .map((s) => ({ id: s.id, room_name: s.room_name, title: s.title, at: s.created_at }));
+      .map((s) => ({
+        id: s.id,
+        asset_id: s.asset_id,
+        redesign_version_id: s.redesign_version_id,
+        room_name: s.room_name,
+        title: s.title,
+        at: s.created_at,
+      }));
+  }
+
+  /** The products chosen from Shop the look, by asset. The caller has checked access. */
+  async chosenProducts(projectId: string): Promise<Set<string>> {
+    if (!(await this.isOn())) return new Set();
+    const rows = (await this.handle.db.execute(sql`
+      SELECT asset_id FROM project_ai_selections
+       WHERE home_project_id = ${projectId} AND role = 'product' AND removed_at IS NULL
+       LIMIT ${AI_SELECTION_LIMIT}`)) as unknown as { asset_id: string }[];
+    return new Set(rows.map((r) => r.asset_id));
   }
 
   /** Where one press puts this picture. Only the maker of the picture is answered. */
@@ -282,7 +349,12 @@ export class AiSelectionsService {
     const open = v.home_project_id ? projects.filter((p) => p.id === v.home_project_id) : projects;
     const project = open.find((p) => p.selection_id) ?? (open.length === 1 ? open[0]! : null);
     const now = project
-      ? await this.read(db, project.id, { name: project.name, role: 'editor', archived: false })
+      ? await this.read(
+          db,
+          project.id,
+          { name: project.name, role: 'editor', archived: false },
+          actor.userId,
+        )
       : null;
     return {
       project: project ? { id: project.id, name: project.name } : null,
@@ -295,7 +367,7 @@ export class AiSelectionsService {
   async list(actor: UserActor, projectId: string): Promise<AiSelectionList> {
     await this.assertOn();
     const head = await this.access(this.handle.db, actor, projectId, 'view');
-    return this.read(this.handle.db, projectId, head);
+    return this.read(this.handle.db, projectId, head, actor.userId);
   }
 
   /**
@@ -415,7 +487,9 @@ export class AiSelectionsService {
       const room =
         body.room_key === undefined
           ? defaultRoom(asset.roomType, plan)
-          : roomOf(body.room_key, plan);
+          : asset.isProduct
+            ? productRoom(body.room_key, plan)
+            : roomOf(body.room_key, plan);
       if (!room)
         throw new ApiError('VALIDATION_FAILED', {
           fields: [{ field: 'room_key', rule: 'unknown_room' }],
@@ -459,7 +533,7 @@ export class AiSelectionsService {
       });
       return {
         created: !same,
-        body: { selection_id: id, list: await this.read(tx, projectId, head, plan) },
+        body: { selection_id: id, list: await this.read(tx, projectId, head, actor.userId, plan) },
       };
     });
   }
@@ -542,7 +616,7 @@ export class AiSelectionsService {
       }
       if (body.note !== undefined) await this.setNote(tx, actor, keep, body.note);
       await this.note(tx, actor, projectId, 'change', { selection_id: keep, role });
-      return { selection_id: keep, list: await this.read(tx, projectId, head) };
+      return { selection_id: keep, list: await this.read(tx, projectId, head, actor.userId) };
     });
   }
 
@@ -593,7 +667,7 @@ export class AiSelectionsService {
            WHERE id = ${row.id}`);
       }
       await this.note(tx, actor, projectId, 'undo', { selection_id: row.id });
-      return { selection_id: row.id, list: await this.read(tx, projectId, head) };
+      return { selection_id: row.id, list: await this.read(tx, projectId, head, actor.userId) };
     });
   }
 }

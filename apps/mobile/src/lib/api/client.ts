@@ -46,6 +46,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.compareAccepted,
   CLIENT_FEATURE.aiReferences,
   CLIENT_FEATURE.selectionFacts,
+  CLIENT_FEATURE.selectionSource,
   CLIENT_FEATURE.conceptStyle,
 ].join(',');
 
