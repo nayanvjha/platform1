@@ -107,9 +107,16 @@ export function handleAt(
   target: number,
 ): HandleKind | null {
   const spots = handleSpots(v, r, gap);
+  const half = target / 2;
   const on = (s: { x: number; y: number }) =>
-    Math.abs(p.x - s.x) <= target / 2 && Math.abs(p.y - s.y) <= target / 2;
-  return on(spots.resize) ? 'resize' : on(spots.rotate) ? 'rotate' : null;
+    Math.abs(p.x - s.x) <= half && Math.abs(p.y - s.y) <= half;
+  // On a small item the corner keeps to its own third, so a drag from the middle still moves it.
+  const c = spots.resize;
+  const corner =
+    on(c) &&
+    c.x - p.x <= Math.min(half, (r.w * v.scale) / 3) &&
+    c.y - p.y <= Math.min(half, (r.h * v.scale) / 3);
+  return corner ? 'resize' : on(spots.rotate) ? 'rotate' : null;
 }
 
 /** What an item becomes when a handle is dragged from `from` to `to` (screen points). A picture

@@ -307,7 +307,7 @@ export function PlanEditScreen({
         bell,
       ]}
       footer={
-        canEdit ? (
+        canEdit && (!typing || notice) ? (
           <View style={styles.footer}>
             {/* Beside Save, so it is seen however far the plan is scrolled. */}
             {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}

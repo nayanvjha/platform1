@@ -16,6 +16,13 @@ describe('canvas handles', () => {
     expect(handleAt(v, r, { x: 160, y: 145 }, 32, 44)).toBeNull();
   });
 
+  it('leaves the middle of a small item for moving it; its corner still resizes', () => {
+    const small = { ...r, w: 80, h: 80 }; // 40 by 40 on the screen, corner at 100, 110
+    expect(handleAt(v, small, { x: 80, y: 90 }, 32, 44)).toBeNull();
+    expect(handleAt(v, small, { x: 95, y: 105 }, 32, 44)).toBe('resize');
+    expect(handleAt(v, small, { x: 115, y: 125 }, 32, 44)).toBe('resize');
+  });
+
   it('resizes by the corner; a picture keeps its proportions', () => {
     const to = { x: spots.resize.x + 50, y: spots.resize.y };
     expect(draggedBy('resize', el(), r, v, spots.resize, to)).toEqual({ w: 500, h: 300 });

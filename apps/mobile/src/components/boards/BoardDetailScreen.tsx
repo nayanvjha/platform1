@@ -26,6 +26,8 @@ import {
   BOARD_LIST_CACHE,
   boardProblemOf,
   boardsApi,
+  placeOf,
+  putBack,
   fetchBoardLimits,
   forgetBoard,
   isSignedOut,
@@ -401,7 +403,7 @@ export function BoardDetailScreen({
     reload();
   };
 
-  const readd = (item: BoardItem) => {
+  const readd = (item: BoardItem, place: ReturnType<typeof placeOf>) => {
     const body =
       item.kind === 'note'
         ? { kind: 'note' as const, note_text: item.note_text ?? '' }
@@ -420,17 +422,25 @@ export function BoardDetailScreen({
         keys.current.release(action);
         return boardsApi.updateItem(id, r.item.id, { sort_order: item.sort_order });
       })
-      .then(() => after(), failAction);
+      .then((back) => putBack(id, back.id, place))
+      .then(
+        () => after(),
+        (err: unknown) => {
+          after();
+          failAction(err);
+        },
+      );
   };
 
   const remove = (item: BoardItem) => {
+    const place = placeOf(sections, item.id);
     boardsApi.removeItem(id, item.id).then(
       () => {
         forgetBoard(id);
         reload();
         toast(fmt.removedFrom(board?.name ?? ''), {
           label: BOARDS.undo,
-          onPress: () => readd(item),
+          onPress: () => readd(item, place),
         });
       },
       (err: unknown) =>
@@ -1179,6 +1189,7 @@ export function BoardDetailScreen({
                 const item = moving;
                 setMoving(null);
                 if (!item) return;
+                const place = placeOf(sections, item.id);
                 boardsApi.updateItem(id, item.id, { move_to_board_id: b.id }).then(() => {
                   forgetBoard(b.id);
                   forgetBoard(id);
@@ -1192,10 +1203,12 @@ export function BoardDetailScreen({
                           move_to_board_id: id,
                           sort_order: item.sort_order,
                         })
-                        .then(() => {
+                        .then(() => putBack(id, item.id, place))
+                        .catch(failAction)
+                        .finally(() => {
                           forgetBoard(b.id);
                           after();
-                        }, failAction);
+                        });
                     },
                   });
                 }, failAction);
