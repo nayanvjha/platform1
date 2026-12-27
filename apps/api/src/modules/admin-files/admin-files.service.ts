@@ -31,6 +31,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { runnerOf, type Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
+import { rightsHoldStandsSql } from '../safety/removal-sql';
 import { declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
@@ -334,6 +335,13 @@ export class AdminFilesService {
         !(WAITING as readonly string[]).includes(current.moderationStatus)
       ) {
         throw new ApiError('INVALID_STATE');
+      }
+      // PT-10 FR-6: a photo held by an open rights case comes back with the case, not from here.
+      if (body.decision === 'approve') {
+        const [held] = (await tx.execute(
+          sql`SELECT ${rightsHoldStandsSql('file', sql`${id}::uuid`)} AS held`,
+        )) as unknown as { held: boolean }[];
+        if (held?.held) throw new ApiError('INVALID_STATE', { rights_case: true });
       }
       // Support removes held (flagged) images only (D-P14-09); approving is Ops work.
       if (

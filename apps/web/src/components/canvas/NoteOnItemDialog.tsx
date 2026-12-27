@@ -2,6 +2,7 @@
 
 import { scene } from '@tatva/core';
 import { useState } from 'react';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 
 /** MB-07 FR-1 on the web: a short note with a line to one item, made and undone as one step. */
@@ -16,14 +17,7 @@ export function NoteOnItemDialog({
 }) {
   const [text, setText] = useState('');
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="note-on-item"
-      className={styles.dialog}
-      data-testid="note-on-item-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="note-on-item" testId="note-on-item-dialog" onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -52,6 +46,6 @@ export function NoteOnItemDialog({
           </button>
         </div>
       </form>
-    </div>
+    </ModalBox>
   );
 }

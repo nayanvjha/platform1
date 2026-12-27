@@ -16,6 +16,7 @@ import {
   CanvasCandidateSource,
   CanvasFileVariant,
   CanvasImportList,
+  CanvasImportRoom,
   CanvasImportSearch,
   CanvasImportTab,
   CanvasDocument,
@@ -363,7 +364,10 @@ export function registerCanvasDocuments(
     summary: 'One tab of the import panel (G-14)',
     tags,
     security,
-    request: { params: one, query: z.object({ tab: CanvasImportTab, q: CanvasImportSearch }) },
+    request: {
+      params: one,
+      query: z.object({ tab: CanvasImportTab, q: CanvasImportSearch, room: CanvasImportRoom }),
+    },
     responses: { 200: ok('Candidates', CanvasImportList), 404: missing },
   });
   registry.registerPath({

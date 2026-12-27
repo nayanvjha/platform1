@@ -46,11 +46,14 @@ export function CanvasList({
   templates = false,
   moodboard = false,
   projectContext = false,
+  assist = false,
 }: {
   templates?: boolean;
   moodboard?: boolean;
   /** INT-01: `mvx_project_context` is on. */
   projectContext?: boolean;
+  /** MB-08: `mvx_moodboard_assist` is on, with the interior tools it places things with. */
+  assist?: boolean;
 }) {
   const w = moodboard ? WORDS.moodboard : WORDS.canvas;
   const router = useRouter();
@@ -151,6 +154,7 @@ export function CanvasList({
           setChosen={setChosen}
           boards={boards}
           templates={templates}
+          assist={assist}
           onClose={() => setStarting(false)}
         />
       ) : null}

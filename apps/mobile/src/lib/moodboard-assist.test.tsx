@@ -1,7 +1,7 @@
 import type { MoodboardAssistState } from '@tatva/contracts';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { ASSIST as W } from '@/components/canvas/board/assist-copy';
-import { BoardHub } from '@/components/canvas/board/BoardHub';
+import { BoardHub, useBoardHub } from '@/components/canvas/board/BoardHub';
 import { wrap } from '@/components/canvas/test-utils';
 
 /** MB-08 on the phone, on made-up answers: no model is called. */
@@ -80,6 +80,12 @@ const save = (n: number) => ({
   credit: null,
   made_with_ai: false,
 });
+/** MB-08 FR-1: the saves are asked for the room of the brief. */
+const SAVES = `/canvas/documents/${uuid(80)}/import-candidates?tab=boards&room=`;
+const savesFrom = (first: number) => ({
+  tab: 'boards',
+  data: Array.from({ length: 14 }, (_, i) => save(first + i)),
+});
 const status = (o: { required?: boolean; remaining?: number; enabled?: boolean } = {}) => ({
   consent: { required: o.required ?? false },
   capabilities: {
@@ -137,10 +143,9 @@ beforeEach(() => {
   mockStatus = status();
   answers = {
     [AT]: { run: null },
-    [`/canvas/documents/${uuid(80)}/import-candidates?tab=boards`]: {
-      tab: 'boards',
-      data: Array.from({ length: 14 }, (_, i) => save(i + 1)),
-    },
+    [`${SAVES}living`]: savesFrom(1),
+    // The kitchen's own saves come first when the kitchen is asked for.
+    [`${SAVES}kitchen`]: savesFrom(21),
     [`POST ${AT}`]: { run_id: uuid(7) },
     [`${AT}/${uuid(7)}`]: state(),
     [`${AT}/${uuid(7)}/preview/0`]: {
@@ -186,7 +191,7 @@ it('asks with the brief and six saves, waits honestly, then shows the directions
   await press(W.suggest);
   expect(writes()[0]![1].body).toEqual({
     brief: { room: 'kitchen', avoid_colours: ['#2f5d9b'] },
-    save_item_ids: [1, 2, 3, 4, 5, 6].map(uuid),
+    save_item_ids: [21, 22, 23, 24, 25, 26].map(uuid),
   });
   expect(screen.getByText('Reading your saves')).toBeOnTheScreen();
   await act(async () => {
@@ -196,6 +201,44 @@ it('asks with the brief and six saves, waits honestly, then shows the directions
   expect(
     screen.getByLabelText(/^Direction Sand and oak, palette Sand, Olive, 3 items/),
   ).toBeOnTheScreen();
+});
+
+it('starts with the six newest saves of the room, and keeps what the person chose', async () => {
+  await open();
+  await press('TEST save 6');
+  await press('TEST save 9');
+  // Another room no longer changes what was chosen by hand.
+  await press('Kitchen');
+  await press(W.suggest);
+  expect(writes()[0]![1].body).toEqual({
+    brief: { room: 'kitchen' },
+    save_item_ids: [1, 2, 3, 4, 5, 9].map(uuid),
+  });
+});
+
+it('a moodboard started with Tatva AI opens on the brief, for someone who may edit', async () => {
+  const canvas = (canEdit: boolean) =>
+    ({
+      doc: { scene: new Map(), files: new Map(), version: 1, pending: [], sending: [] },
+      declared: new Map(),
+      canEdit,
+    }) as unknown as React.ComponentProps<typeof BoardHub>['canvas'];
+  const Started = ({ canEdit }: { canEdit: boolean }) =>
+    useBoardHub({
+      id: uuid(80),
+      offline: false,
+      selected: [],
+      canvas: canvas(canEdit),
+      assistFirst: true,
+    }).sheets;
+  wrap(<Started canEdit />);
+  await flush();
+  expect(screen.getByTestId('assist-suggest')).toBeOnTheScreen();
+  expect(writes()).toHaveLength(0);
+  screen.unmount();
+  wrap(<Started canEdit={false} />);
+  await flush();
+  expect(screen.queryByTestId('assist-suggest')).toBeNull();
 });
 
 // MB-08 AC-6: ten trials over both directions and different document versions.

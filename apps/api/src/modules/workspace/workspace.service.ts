@@ -851,7 +851,7 @@ export class WorkspaceService {
     // AHS-P06.6: the first pass empties or cleans up the room and sends no extra picture.
     const refs =
       photoPass === 'clear'
-        ? { references: [], images: [], asWords: 0 }
+        ? { references: [], images: [], asWords: 0, moodboards: [] }
         : await this.references.forGeneration(projectId, resolved.preservation);
     // ARD 07: the stored preferences are frozen into the spec (the draft never carries them in).
     const content = {
@@ -951,6 +951,9 @@ export class WorkspaceService {
         reading_run_id: readingRunId,
         style_name: styleName,
         references_as_words: refs.asWords,
+        // QA-03 FR-2: which moodboards the references came from. A record only: the worker does not
+        // read it, and the references above already tell one request from another.
+        ...(refs.moodboards.length ? { moodboard_document_ids: refs.moodboards } : {}),
         ...(keepList.length ? { keep_list: keepList } : {}),
         ...(lockBase ? { locks: lockBase.elements, base_version_id: lockBase.versionId } : {}),
         // AHS-P06.6: recorded for the history; the worker's locked-run check needs locks too.

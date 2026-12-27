@@ -714,7 +714,7 @@ jobs:
           CANVAS_E2E: 'on'
       # MB-05 to MB-09: the moodboard's own switches on in the stub; the pictures are kept to look at.
       - name: Moodboard tools specs (MOODBOARD_E2E=on)
-        run: pnpm --filter @tatva/web exec playwright test e2e/moodboard-tools.spec.ts e2e/moodboard-assist.spec.ts --project=desktop
+        run: pnpm --filter @tatva/web exec playwright test e2e/moodboard-tools.spec.ts e2e/moodboard-assist.spec.ts e2e/keyboard-focus.spec.ts --project=desktop
         env:
           CI: 'true'
           CANVAS_E2E: 'on'
@@ -739,7 +739,7 @@ jobs:
       # sign-in return), then the same pages with the member shell switch off.
       - name: Member shell specs (MEMBER_E2E=on, then off)
         run: |
-          pnpm --filter @tatva/web exec playwright test e2e/member-shell.spec.ts e2e/returning-member.spec.ts --project=desktop
+          pnpm --filter @tatva/web exec playwright test e2e/member-shell.spec.ts e2e/returning-member.spec.ts e2e/keyboard-focus.spec.ts --project=desktop
           MEMBER_E2E=off pnpm --filter @tatva/web exec playwright test e2e/member-shell.spec.ts --project=desktop
         env:
           CI: 'true'

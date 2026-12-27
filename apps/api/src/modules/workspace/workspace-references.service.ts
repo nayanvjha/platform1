@@ -639,6 +639,7 @@ export class WorkspaceReferencesService {
    * ARD 08 (task 13): the project's ready references as spec entries with their frozen readings, in
    * role order, and which go to the image service as pictures: while the routed adapter takes more
    * pictures (`max_refs`, after any products) and never trains on inputs. The rest are words only.
+   * `moodboards` (QA-03 FR-2): the moodboards those references came from, for the run's own record.
    */
   async forGeneration(
     projectId: string,
@@ -648,14 +649,17 @@ export class WorkspaceReferencesService {
     references: SpecReference[];
     images: { file_id: string; role: string }[];
     asWords: number;
+    moodboards: string[];
   }> {
     if (!(await this.features.isOn('ai_workspace_references'))) {
-      return { references: [], images: [], asWords: 0 };
+      return { references: [], images: [], asWords: 0, moodboards: [] };
     }
     const rows = (await this.list(projectId))
       .filter((r) => r.analysis_status === 'ready')
       .map((r) => ({ row: r, ref: toWorkspaceReference(r) }))
       .filter((x) => x.ref.analysis !== null && x.ref.analysis.refusal === null);
+    const from = rows.map((x) => json<SourcePicture['source']>(x.row.source)?.document_id);
+    const moodboards = [...new Set(from.filter((d) => d !== undefined))].sort();
     const sorted = sortReferences(rows.map((x) => ({ ...x.ref, created_at: x.ref.created_at })));
     const features = await this.imageFeatures();
     let room =
@@ -687,7 +691,7 @@ export class WorkspaceReferencesService {
         as_image: asImage,
       });
     }
-    return { references, images, asWords };
+    return { references, images, asWords, moodboards };
   }
 
   private async imageFeatures(): Promise<ProviderFeatures | null> {

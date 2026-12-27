@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  RemovalHold,
   RemovalKind,
   RemovalRequest,
   RemovalResolution,
@@ -18,7 +19,7 @@ import { Field, SelectField, TextAreaField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { useOnline } from '@/components/ui/useOnline';
 import { AdminApiError, adminSend, OFFLINE_LINE, writeError } from '@/lib/admin-client';
-import { CLOCK_LINE, REMOVAL_KIND, REMOVAL_TARGET, RESOLUTION } from '@/lib/content-model';
+import { CLOCK_LINE, dueText, REMOVAL_KIND, REMOVAL_TARGET, RESOLUTION } from '@/lib/content-model';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,6 +35,12 @@ export const RESOLVE_LINE: Record<RemovalResolution, string> = {
   rejected_with_reason: 'Nothing changes for the content. The note stays with the staff record.',
   withdrawn: 'The person who asked withdrew it. Nothing changes for the content.',
 };
+
+/** PROPOSED staff words for the hold on a valid rights notice (PT-10 FR-6). */
+export const HOLD_LINE =
+  'Use this when the notice is valid. The content is hidden, not deleted, until you resolve the request. The person who published it is told, and shown how to answer.';
+export const HELD_ENDS_LINE =
+  'The hold ends and the content comes back, unless something else keeps it down. The person who published it is told.';
 
 /** "Log a request" (Operations and Super admin, R): the clock starts from the receipt time. */
 export function LogRemoval({ canAdd }: { canAdd: boolean }) {
@@ -164,19 +171,22 @@ export function LogRemoval({ canAdd }: { canAdd: boolean }) {
 
 /**
  * Row actions: "Acknowledge" while open (R) and "Resolve" until resolved (C1, with the
- * resolution and a staff note, required for a rejection). Support sees them disabled.
+ * resolution and a staff note, required for a rejection). Support sees them disabled. `hold` is null
+ * while rights notices are off; on, a rights holder's request also offers "Hold content" (C1).
  */
 export function RemovalRowActions({
   request,
   canAct,
+  hold = null,
 }: {
   request: RemovalRequest;
   canAct: boolean;
+  hold?: { heldAt: string | null } | null;
 }) {
   const router = useRouter();
   const toast = useToast();
   const online = useOnline();
-  const [mode, setMode] = useState<'acknowledge' | 'resolve' | null>(null);
+  const [mode, setMode] = useState<'acknowledge' | 'hold' | 'resolve' | null>(null);
   const [resolution, setResolution] = useState<RemovalResolution>('removed');
   const [note, setNote] = useState('');
   const [shown, setShown] = useState(false);
@@ -200,6 +210,9 @@ export function RemovalRowActions({
           reason,
         );
         toast('Request acknowledged');
+      } else if (mode === 'hold') {
+        await adminSend('POST', `/removal-requests/${request.id}/hold`, {}, RemovalHold, reason);
+        toast('Content held');
       } else {
         await adminSend(
           'POST',
@@ -219,7 +232,7 @@ export function RemovalRowActions({
     }
   }
 
-  const control = (label: string, next: 'acknowledge' | 'resolve') => (
+  const control = (label: string, next: 'acknowledge' | 'hold' | 'resolve') => (
     <button
       type="button"
       className={styles.linkButton}
@@ -243,19 +256,41 @@ export function RemovalRowActions({
     <>
       <span className={styles.actions}>
         {request.status === 'open' ? control('Acknowledge', 'acknowledge') : null}
+        {hold && !hold.heldAt && request.kind === 'rights_holder'
+          ? control('Hold content', 'hold')
+          : null}
         {control('Resolve', 'resolve')}
       </span>
+      {hold?.heldAt ? <span>Held since {dueText(hold.heldAt)}</span> : null}
       <ReasonDialog
         open={mode !== null}
-        title={mode === 'acknowledge' ? 'Acknowledge this request?' : 'Resolve this request?'}
+        title={
+          mode === 'acknowledge'
+            ? 'Acknowledge this request?'
+            : mode === 'hold'
+              ? 'Hold this content?'
+              : 'Resolve this request?'
+        }
         body={
           mode === 'acknowledge'
             ? 'Records that Tatva has received the notice. The resolve clock keeps running.'
-            : RESOLVE_LINE[resolution]
+            : mode === 'hold'
+              ? HOLD_LINE
+              : hold?.heldAt && resolution !== 'removed'
+                ? HELD_ENDS_LINE
+                : RESOLVE_LINE[resolution]
         }
-        confirmLabel={mode === 'acknowledge' ? 'Acknowledge' : 'Resolve request'}
-        confirmLoadingLabel={mode === 'acknowledge' ? 'Acknowledging' : 'Resolving'}
-        destructive={mode === 'resolve' && resolution === 'removed'}
+        confirmLabel={
+          mode === 'acknowledge'
+            ? 'Acknowledge'
+            : mode === 'hold'
+              ? 'Hold content'
+              : 'Resolve request'
+        }
+        confirmLoadingLabel={
+          mode === 'acknowledge' ? 'Acknowledging' : mode === 'hold' ? 'Holding' : 'Resolving'
+        }
+        destructive={mode === 'hold' || (mode === 'resolve' && resolution === 'removed')}
         level={mode === 'acknowledge' ? 'R' : 'C1'}
         submitting={submitting}
         error={!online ? OFFLINE_LINE : error}

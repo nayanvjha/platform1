@@ -6,6 +6,7 @@ import type { FinishInfo } from '@tatva/design';
 import { useEffect, useState } from 'react';
 import { loadCatalogueFinishes } from '@/lib/catalogue';
 import { pictureColours, readPalettes } from './canvas-client';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 import { SharePalette } from './SharePalette';
 
@@ -113,14 +114,7 @@ export function PaletteDialog({
     setNote('Colours measured from your photo. Real paint can look different.');
   };
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="palette-title"
-      className={styles.dialog}
-      data-testid="palette-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="palette-title" testId="palette-dialog" onClose={onClose}>
       <h2 id="palette-title">Palette and finishes</h2>
       {swatch ? (
         <label>
@@ -225,7 +219,7 @@ export function PaletteDialog({
           Recolour moodboard
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }
 

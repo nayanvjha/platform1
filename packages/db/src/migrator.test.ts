@@ -351,6 +351,8 @@ describe('migrations', () => {
       '0415',
       // QA-05: a milestone can name who looks after it.
       '0416',
+      // PT-10 FR-6: a valid rights notice holds the content through its case.
+      '0417',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

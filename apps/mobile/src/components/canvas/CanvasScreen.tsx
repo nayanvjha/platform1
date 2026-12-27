@@ -161,6 +161,7 @@ export function CanvasScreen({
   id,
   openPlan = false,
   nameFirst = false,
+  assistFirst = false,
   thread,
 }: {
   id: string;
@@ -168,6 +169,8 @@ export function CanvasScreen({
   openPlan?: boolean;
   /** MB-01: a blank moodboard opens on its name. */
   nameFirst?: boolean;
+  /** MB-08: a moodboard started "With Tatva AI" opens on the Tatva AI brief. Nothing is asked yet. */
+  assistFirst?: boolean;
   /** MB-07: a notice about a comment opens the moodboard on that thread. */
   thread?: string;
 }) {
@@ -353,6 +356,7 @@ export function CanvasScreen({
     selected,
     otherOpen: sheet !== null,
     onOpen: closeSheet,
+    assistFirst,
   });
   const covered = ergonomics && !docked ? Math.max(0, sheetHeight - footHeight) : 0;
   const v: Vp = useMemo(() => {
@@ -1296,6 +1300,9 @@ export function CanvasScreen({
             ? 'saved'
             : 'saving';
   const empty = edit && tool === 'select' && scene.childrenOf(sc, null).length === 0;
+  // MB-08 FR-1: a page with an edge and nothing on it yet is an empty page too.
+  const bare = edit && tool === 'select' && ![...sc.values()].some((e) => e.type !== 'frame');
+  const suggest = bare && !selected.length ? hub.suggest : undefined;
   const canvas = (
     <GestureDetector gesture={gestures}>
       <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
@@ -1469,11 +1476,12 @@ export function CanvasScreen({
                 }}
               >
                 {canvas}
-                {empty && ergonomics ? <EmptyPage /> : null}
-                {empty && !ergonomics ? (
+                {(empty || suggest) && ergonomics ? <EmptyPage onSuggest={suggest} /> : null}
+                {(empty || suggest) && !ergonomics ? (
                   <FirstSteps
                     onPhoto={offline ? undefined : () => void addPhoto()}
                     onText={() => create(toCanvas(v, area.w / 2, area.h / 2), 'text')}
+                    onSuggest={suggest}
                   />
                 ) : null}
                 {commentsOn && !live.length ? (

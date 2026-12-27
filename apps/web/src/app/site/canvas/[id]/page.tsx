@@ -21,6 +21,7 @@ export default async function CanvasPage({
   const flags = (await readAppFeatures())?.flags as
     Record<string, { state: string } | undefined> | undefined;
   const on = (k: string) => flags?.[k]?.state === 'on';
+  const asked = (await searchParams)?.do;
   return (
     <CanvasEditor
       // One canvas can lead to another (a template), and nothing unsaved may follow it there.
@@ -28,7 +29,9 @@ export default async function CanvasPage({
       id={id}
       interior={on('canvas_interior_tools')}
       // SMC-26: `?do=plan` opens the board brief, where a plan is started (after sign-in too).
-      openBrief={on('smc_journey') && (await searchParams)?.do === 'plan'}
+      openBrief={on('smc_journey') && asked === 'plan'}
+      // MB-08: a moodboard started "With Tatva AI" opens on the Tatva AI brief; nothing is asked yet.
+      openAssist={asked === 'assist'}
       features={{
         export: on('canvas_export'),
         comments: on('canvas_comments'),
