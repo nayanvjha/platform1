@@ -464,7 +464,7 @@ describe('the kept search on Ideas', () => {
 });
 
 describe('Studio search', () => {
-  const FIELD = /^Search/;
+  const FIELD = /^Search designs/;
   beforeEach(() => {
     routes['POST /studio/find'] = () => ({ ...results({ related: [] }), scope: 'designs' });
   });
