@@ -34,6 +34,7 @@ const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 /** The answer the brief holds now, as the sheet shows it. */
 function answerOf(field: BriefField, req: HomeRequirements | null): Answer {
   if (field === 'wishes') return '';
+  if (field === 'city') return req?.city ?? '';
   if (!req) return field === 'extras' ? [] : null;
   if (field === 'floors') return req.floors?.count ?? null;
   if (field === 'extras') return [...req.extras];
@@ -95,6 +96,11 @@ export function patchOf(
         value: { budget: (a as BudgetBand | null) ?? 'unknown' },
         quote: BRIEF.budgets[(a as BudgetBand | null) ?? 'unknown'],
       };
+    case 'city': {
+      const city = String(a ?? '').trim();
+      if (a === null) return { value: { city: null }, quote: BRIEF.off };
+      return city ? { value: { city }, quote: city } : null;
+    }
     case 'wishes': {
       const wish = String(a ?? '').trim();
       return wish
@@ -355,9 +361,25 @@ export function BriefEditSheet({
                 testID="brief-wish"
               />
             ) : null}
+            {field === 'city' ? (
+              <TextField
+                label={words!.label}
+                value={String(answer ?? '')}
+                onChangeText={setAnswer}
+                placeholder={BRIEF.cityExample}
+                maxLength={60}
+                autoCapitalize="words"
+                error={tried && !String(answer ?? '').trim() ? BRIEF.cityEmpty : undefined}
+                testID="brief-city"
+              />
+            ) : null}
             {field === 'budget' ? null : (
               <Text variant="caption" tone="tertiary">
-                {field === 'wishes' ? BRIEF.person : BRIEF.checks}
+                {field === 'wishes'
+                  ? BRIEF.person
+                  : field === 'city'
+                    ? BRIEF.cityWhy
+                    : BRIEF.checks}
               </Text>
             )}
           </>

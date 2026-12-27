@@ -32,6 +32,7 @@ export const BRIEF_FIELDS = [
   'elder_bedroom_ground',
   'wishes',
   'budget',
+  'city',
 ] as const;
 export type BriefField = (typeof BRIEF_FIELDS)[number];
 
@@ -148,6 +149,7 @@ export const BRIEF = localised({
       },
       wishes: { title: 'Something else', label: 'In your own words' },
       budget: { title: 'Budget', label: 'The level of finish you have in mind' },
+      city: { title: 'City', label: 'The city your home is in' },
     } satisfies Record<BriefField, { title: string; label: string }>,
     kitchens: { open: 'Open', closed: 'Closed' },
     budgets: {
@@ -160,6 +162,9 @@ export const BRIEF = localised({
     yes: 'Yes',
     no: 'No',
     wishExample: 'For example, a sunny corner to read in',
+    cityExample: 'For example, Gurugram',
+    cityEmpty: 'Write the name of your city.',
+    cityWhy: 'Find professionals starts with this city.',
     wishEmpty: 'Write what you want.',
     wishFull: 'You have added ten of these, the most a brief holds.',
   } as const,
@@ -201,6 +206,7 @@ export const BRIEF = localised({
       },
       wishes: { title: 'कुछ और', label: 'अपने शब्दों में' },
       budget: { title: 'बजट', label: 'आप किस स्तर की फ़िनिश सोच रहे हैं' },
+      city: { title: 'शहर', label: 'आपका घर किस शहर में है' },
     },
     kitchens: { open: 'खुली', closed: 'बंद' },
     budgets: {
@@ -213,6 +219,9 @@ export const BRIEF = localised({
     yes: 'हाँ',
     no: 'नहीं',
     wishExample: 'जैसे, पढ़ने के लिए धूप वाला कोना',
+    cityExample: 'जैसे, गुरुग्राम',
+    cityEmpty: 'अपने शहर का नाम लिखें।',
+    cityWhy: 'प्रोफ़ेशनल की खोज इसी शहर से शुरू होती है।',
     wishEmpty: 'लिखें कि आपको क्या चाहिए।',
     wishFull: 'आप ऐसी दस बातें जोड़ चुके हैं, इससे ज़्यादा नहीं जुड़ सकतीं।',
   },

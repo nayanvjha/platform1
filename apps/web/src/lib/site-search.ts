@@ -1,11 +1,18 @@
 import {
   CatalogueBrowseResult,
+  DIRECTORY_BUDGET_LABEL,
+  DIRECTORY_LANGUAGE_LABEL,
+  DirectoryList,
   ProfessionalList,
+  SearchParseResult,
   StudioChipList,
   StudioSearchResult,
+  StyleList,
 } from '@tatva/contracts';
+import { cityName, directorySentence } from '@tatva/core';
 import { itemPath } from '@/components/products/paths';
-import { publicRead } from './public-api';
+import { directoryParams, directoryQuery, directoryRequest } from './directory-filters';
+import { publicPost, publicRead } from './public-api';
 import { visitorPost } from './signed-in';
 import type { SiteScope } from './search-scope';
 import { profilePath } from './seo';
@@ -44,7 +51,21 @@ export interface RelaxedSearch {
 }
 export type SearchOutcome =
   | { kind: 'empty_query' }
-  | { kind: 'results'; groups: SearchGroup[]; failed: boolean; relaxed: RelaxedSearch[] };
+  | {
+      kind: 'results';
+      groups: SearchGroup[];
+      failed: boolean;
+      relaxed: RelaxedSearch[];
+      /** PT-06 FR-4: what a sentence about a professional was read as; null for a plain search. */
+      read?: ReadSentence | null;
+    };
+
+/** The directory filters a sentence became, as a person reads them, and the words left over. */
+export interface ReadSentence {
+  filters: string[];
+  rest: string;
+  notUsed: string[];
+}
 
 /** At most this many looser searches are counted, one question each. */
 const RELAX_MAX = 3;
@@ -80,6 +101,66 @@ export function queryFrom(raw: string | string[] | undefined): string {
   return q.replace(/\s+/g, ' ').trim().slice(0, QUERY_MAX);
 }
 
+/**
+ * PT-06 FR-4: "carpenter who speaks Hindi" on the directory's own filters, by the word lists alone.
+ * Null when the sentence names no filter or cannot be read: it is then searched for as typed.
+ */
+async function readForDirectory(q: string, limit: number) {
+  if (!q.includes(' ')) return null;
+  // Reading words needs nobody's account, so this one goes without the member's cookie.
+  const parsed = await publicPost(
+    '/search/parse',
+    { q, surface: 'ideas', scope: 'professionals' },
+    SearchParseResult,
+  );
+  const s = parsed.kind === 'ok' ? directorySentence(parsed.data) : null;
+  if (!s) return null;
+  const styles = s.styles.length > 0 ? await publicRead('/taxonomy/styles', StyleList) : null;
+  const styleIds = (styles?.kind === 'ok' ? styles.data.data : [])
+    .filter((x) => s.styles.some((y) => y.slug === x.slug))
+    .map((x) => x.id);
+  // Through the page's own reader of an address, so the link below opens exactly this list.
+  const params = directoryParams({
+    trade: s.trade?.slug,
+    area: s.areas[0]?.slug,
+    city: s.city ?? undefined,
+    budget: s.budget?.band,
+    lang: s.languages,
+    style: styleIds,
+  });
+  const res = await visitorPost(
+    '/professionals/directory',
+    { ...directoryRequest(params, limit), ...(s.rest.length > 1 ? { q: s.rest } : {}) },
+    DirectoryList,
+  );
+  return {
+    res,
+    href: `/professionals?${directoryQuery(params, null)}`,
+    read: {
+      filters: [
+        ...(s.trade ? [s.trade.label] : []),
+        ...s.areas.slice(0, 1).map((a) => a.label),
+        ...(params.city ? [cityName(params.city)] : []),
+        ...(params.budget
+          ? [
+              s.budget?.words
+                ? `${DIRECTORY_BUDGET_LABEL[params.budget]}, from "${s.budget.words}"`
+                : DIRECTORY_BUDGET_LABEL[params.budget],
+            ]
+          : []),
+        ...params.languages.map((l) => DIRECTORY_LANGUAGE_LABEL[l]),
+        ...(styleIds.length > 0 ? s.styles.map((x) => x.label) : []),
+      ],
+      rest: s.rest.length > 1 ? s.rest : '',
+      notUsed: [
+        ...s.areas.slice(1).map((a) => a.label),
+        ...(styleIds.length === 0 ? s.styles.map((x) => x.label) : []),
+        ...s.notUsed,
+      ],
+    } satisfies ReadSentence,
+  };
+}
+
 export async function siteSearch(
   q: string,
   f: SiteFeatures,
@@ -88,6 +169,10 @@ export async function siteSearch(
   if (!q) return { kind: 'empty_query' };
   const all = scope === 'all';
   const limit = all ? PER_GROUP : PER_SCOPE;
+  const asked =
+    scope === 'professionals' && f.searchV2 && f.searchPros && f.describeSearch
+      ? await readForDirectory(q, limit)
+      : null;
   const [designs, products, pros] = await Promise.all([
     f.ideas && (all || scope === 'ideas')
       ? visitorPost('/studio/search', { q, limit }, StudioSearchResult)
@@ -95,9 +180,11 @@ export async function siteSearch(
     f.productSearch && all
       ? publicRead(browsePath({ q }), CatalogueBrowseResult)
       : Promise.resolve(null),
-    all || scope === 'professionals'
-      ? visitorPost('/professionals/search', { q, limit }, ProfessionalList)
-      : Promise.resolve(null),
+    asked
+      ? Promise.resolve(asked.res)
+      : all || scope === 'professionals'
+        ? visitorPost('/professionals/search', { q, limit }, ProfessionalList)
+        : Promise.resolve(null),
   ]);
   let failed = false;
   const groups: SearchGroup[] = [];
@@ -145,13 +232,14 @@ export async function siteSearch(
         href: profilePath(p.slug),
         sample: p.is_sample,
       })),
-      seeAll: null,
+      // The address of the directory holds filters only, so words left over cannot go with it.
+      seeAll: asked && !asked.read.rest ? asked.href : null,
     });
   else if (pros && pros.kind === 'failed') failed = true;
   const none = groups.every((g) => g.hits.length === 0);
   const relaxed =
     f.searchV2 && none && designs?.kind === 'ok' ? await relaxedFrom(designs.data.meta) : [];
-  return { kind: 'results', groups, failed, relaxed };
+  return { kind: 'results', groups, failed, relaxed, read: asked?.read ?? null };
 }
 
 /** J-37 popular searches as suggestions (labels only, never counts); none when unreadable. */

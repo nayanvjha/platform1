@@ -23,12 +23,18 @@ export const nextStepApi = {
 
 /**
  * Where a step opens. The server still writes a job as `/projects/<id>`, an address that opens
- * portfolio work while `mvx_project_words` is off, so the job's own page is opened directly.
+ * portfolio work while `mvx_project_words` is off, so the job's own page is opened directly. It
+ * also sends "Find professionals" to Community, which knows no project: the search does, and starts
+ * in the project's city (INT-01).
  */
 export function nextStepHref(step: HomeNextStep): string {
   if (step.id === 'see_progress' || step.id === 'compare_quotes') {
     const job = /^\/projects\/([^/?]+)$/.exec(step.action.route)?.[1];
     if (job) return jobHref(decodeURIComponent(job));
+  }
+  if (step.id === 'find_professionals') {
+    const project = /[?&]project=([^&]+)/.exec(step.action.route)?.[1];
+    if (project) return `/discover/results?project=${project}`;
   }
   return step.action.route;
 }

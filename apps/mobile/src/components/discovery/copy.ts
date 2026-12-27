@@ -192,6 +192,8 @@ export const RESULTS = {
   byTrade: 'Search by trade', // PROPOSED
   /** The search typed but not run yet: the keyboard's Search key is not the only way to run it. */
   searchFor: (text: string) => `Search for "${text}"`, // PROPOSED
+  /** A budget filter read from a sentence says the words it came from (PT-06 FR-7). */
+  budgetFrom: (band: string, words: string) => `${band}, from "${words}"`, // PROPOSED
   short: 'Type at least 2 characters.', // PROPOSED
   tooLong: 'Searches can be up to 80 characters.', // PROPOSED
   digits: 'Search by name, trade or service',

@@ -61,6 +61,9 @@ export const SEARCH_COPY = {
   empty: (q: string) => `No results for "${q}"`,
   suggestions: 'Popular searches',
   sample: 'Sample',
+  /** PT-06 FR-4: what a sentence about a professional was read as, above the results. */
+  readAs: (parts: readonly string[]) => `Searched for: ${parts.join('; ')}.`,
+  notUsedHere: (parts: readonly string[]) => `Not used here: ${parts.join(', ')}.`,
   noPicture: 'No photo yet',
   failed: "Search isn't working right now. Try again in a moment.",
   /** SMC-10: a sentence read into filters, shown before anything is searched. */
