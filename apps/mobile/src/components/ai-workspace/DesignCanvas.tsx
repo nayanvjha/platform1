@@ -270,21 +270,26 @@ export function DesignCanvas({
         </GestureDetector>
       )}
       {image && (image.ai || corner) ? (
-        <View style={s.line} testID="ws-canvas-line">
-          <View style={s.words}>
-            {image.ai ? (
-              <>
+        <View style={s.lines} testID="ws-canvas-line">
+          <View style={s.line}>
+            <View style={s.words}>
+              {image.ai ? (
                 <View accessible accessibilityLabel={t('ws.canvas.ai_mark')}>
                   <WsText variant="label">{image.chip ?? t('ws.canvas.ai_chip')}</WsText>
                 </View>
-                {/* AI-Q10: the one honesty label, on every version and result. */}
-                <HonestyLabel kind="ai_concept" />
-                {/* W1.01: under the picture, never over the burned-in tag. */}
-                <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} quiet />
-              </>
-            ) : null}
+              ) : null}
+            </View>
+            {corner}
           </View>
-          {corner}
+          {/* Under the buttons, at full width: beside them the label broke inside its words. */}
+          {image.ai ? (
+            <View style={s.honest}>
+              {/* AI-Q10: the one honesty label, on every version and result. */}
+              <HonestyLabel kind="ai_concept" />
+              {/* W1.01: under the picture, never over the burned-in tag. */}
+              <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} quiet />
+            </View>
+          ) : null}
         </View>
       ) : null}
       {overlay ? <View style={image ? s.under : s.overlay}>{overlay}</View> : null}
@@ -312,8 +317,9 @@ const s = StyleSheet.create({
     gap: space[8],
     paddingLeft: size.gutter,
     paddingRight: space[4],
-    paddingTop: space[8],
   },
+  lines: { paddingTop: space[8] },
+  honest: { alignItems: 'flex-start', paddingHorizontal: size.gutter },
   words: { flex: 1 },
   overlay: { position: 'absolute', left: space[8], right: space[8], top: space[40] },
   under: { paddingHorizontal: size.gutter, paddingTop: space[8] },
