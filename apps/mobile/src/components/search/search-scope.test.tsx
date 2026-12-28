@@ -8,6 +8,7 @@ import type * as ConnectionModule from '@/lib/connection';
 import type * as FeaturesModule from '@/lib/features';
 import { openSearchPlace, searchPlaces, takeHandedSearch } from '@/lib/search-scope';
 import { recentHits, SEARCH_DEBOUNCE_MS } from '@/lib/universal-search';
+import { SearchScreen } from '../ideas/SearchScreen';
 import { Relaxed } from './Relaxed';
 import {
   SEARCH_SUGGEST_MS,
@@ -104,6 +105,21 @@ describe('the scopes', () => {
     fireEvent.press(screen.getByTestId('search-scope-ideas'));
     expect(mockReplace).toHaveBeenCalledWith('/canvas/search');
     expect(takeHandedSearch('ideas')?.text).toBe('oak');
+  });
+
+  it('words carried to Ideas are suggested for at once, before another letter', async () => {
+    mockRequest.mockImplementation((path) =>
+      path.startsWith('/studio/search/suggest')
+        ? Promise.resolve({
+            data: [{ kind: 'room', slug: 'kitchen', label: 'Kitchen' }],
+            cities: [],
+          })
+        : Promise.reject(new Error('not asked here')),
+    );
+    openSearchPlace('ideas', 'kit');
+    render(<SearchScreen />);
+    await wait(SEARCH_SUGGEST_MS);
+    expect(within(screen.getByTestId('suggest-rooms')).getByText('Kitchen')).toBeTruthy();
   });
 
   it('an empty box offers the popular words in All, and one puts its word in the box', async () => {

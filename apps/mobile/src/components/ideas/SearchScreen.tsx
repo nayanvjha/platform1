@@ -86,7 +86,8 @@ export function SearchScreen() {
   const offline = useOffline();
   const [handed] = useState(() => takeHandedSearch('ideas'));
   const [q, setQ] = useState(handed?.text || (start?.q ?? ''));
-  const [typing, setTyping] = useState(false);
+  // Words brought by the scope switch are being typed too, so their suggestions show at once.
+  const [typing, setTyping] = useState(Boolean(handed?.text));
   const suggestions = useSearchSuggestions(q, 'ideas', offline);
   const toResults = () => (handed ? router.navigate('/canvas') : router.back());
   const [submitting, setSubmitting] = useState(false);
