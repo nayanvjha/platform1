@@ -47,6 +47,7 @@ import { Composer, takeComposerFocus, takeComposerText } from './Composer';
 import { ComposerMenu, ComposerMenuButton } from './ComposerMenu';
 import { ConsultationCard } from './ConsultationCard';
 import { ConversationLook } from './EnquiryLook';
+import { SentRoom } from './SentRoom';
 import { ConversationHeader } from './ConversationHeader';
 import { BUBBLE, CARD, COMPOSER, COMPOSER_MENU, DECLINE, DELIVERY, THREAD } from './copy';
 import { DeclineSheet } from './DeclineSheet';
@@ -546,6 +547,7 @@ function Loaded({
         {banner}
         {pro ? <EnquiryStrip detail={d} open={newEnquiry} /> : null}
         <ConversationLook conversationId={id} />
+        <SentRoom conversationId={id} />
         <ConsultationCard
           conversationId={id}
           pro={pro}

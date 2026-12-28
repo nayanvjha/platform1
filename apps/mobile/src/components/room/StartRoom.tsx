@@ -9,6 +9,7 @@ import { TextField } from '@/components/TextField';
 import { useOfflineGate } from '@/lib/connection';
 import { space } from '@/theme';
 import { ROOM } from './copy';
+import { placedOn, WhereOpenings, type Walls } from './WhereOpenings';
 
 /** Two sizes, what the room is for and what it may cost. Everything else can be said later. */
 export function StartRoom({
@@ -23,6 +24,7 @@ export function StartRoom({
 }) {
   const gate = useOfflineGate();
   const [s, set] = useState<bedroom.Start>(bedroom.FIRST);
+  const [walls, setWalls] = useState<Walls>({});
   const [tried, setTried] = useState(false);
   const wall = (k: 'width' | 'length', name: string) => {
     const found = bedroom.side(s[k]);
@@ -55,10 +57,14 @@ export function StartRoom({
       </View>
     );
   };
+  const [w, l] = [bedroom.side(s.width), bedroom.side(s.length)];
+  const room = 'mm' in w && 'mm' in l ? { width_mm: w.mm, length_mm: l.mm } : null;
+  const placed = room ? placedOn(room, walls) : [];
+  const wrong = bedroom.clash(placed);
   const go = () => {
     setTried(true);
-    if ('mm' in bedroom.side(s.width) && 'mm' in bedroom.side(s.length))
-      onStart(bedroom.startWords(s));
+    if (room && !wrong)
+      onStart([bedroom.startWords(s), bedroom.openingWords(placed)].filter(Boolean).join(' '));
   };
   return (
     <PushedScreen
@@ -83,6 +89,15 @@ export function StartRoom({
       <Group title={ROOM.size}>
         {wall('width', ROOM.width)}
         {wall('length', ROOM.length)}
+      </Group>
+      <Group title={ROOM.where}>
+        <Text tone="secondary">{room ? ROOM.whereHelp : ROOM.whereNoSize}</Text>
+        {room ? <WhereOpenings room={room} walls={walls} onChange={setWalls} /> : null}
+        {wrong ? (
+          <Text tone="danger" accessibilityRole="alert">
+            {wrong}
+          </Text>
+        ) : null}
       </Group>
       <Group title={ROOM.needs} chips>
         {bedroom.NEEDS.map((n) => (

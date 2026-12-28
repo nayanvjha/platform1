@@ -89,6 +89,8 @@ export type RoomProject = z.infer<typeof Project>;
 const Reply = z.looseObject({
   kind: z.string(),
   text: z.string(),
+  /** Who answered, where Tatva AI may read the message; absent when it is not asked at all. */
+  live: z.enum(['used', 'limit', 'away', 'consent']).optional().catch(undefined),
   questions: z.array(Asked),
   conflicts: z.array(Asked),
 });
@@ -132,6 +134,9 @@ export const bedroomOn = (f: Features) => featureOn(f, 'lab_room_page');
 export const looksOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_looks');
 /** Walking through the planned room. */
 export const walkOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_walk');
+/** Sending a kept room, and reading a quotation against it. */
+export const sendOn = (f: Features) => keepRoomsOn(f) && featureOn(f, 'lab_send_room');
+export const quotationOn = (f: Features) => keepRoomsOn(f) && featureOn(f, 'lab_quote_check');
 export const keepRoomsOn = (f: Features) => both.every((id) => featureOn(f, id));
 
 export const roomHref = (id?: string) => (id ? `/room?id=${enc(id)}` : '/room');
