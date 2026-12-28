@@ -8,6 +8,7 @@ import {
   type ProposalBlocker,
   type ProposalDesk,
   type ProposalState,
+  type ProposalSummary,
 } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import { Field, SelectField, TextAreaField } from '@tatva/ui-web/ui/Field';
@@ -56,6 +57,13 @@ const STATE: Record<ProposalState, string> = {
   replaced: 'Replaced by a newer version',
   broken: 'Not as it was made. Do not use it',
 };
+/** Until the firm has checked it, a proposal does not wait for the client. */
+const stateOf = (p: ProposalSummary) =>
+  p.state !== 'open' || p.check === null || p.check === 'right'
+    ? STATE[p.state]
+    : p.check === 'needed'
+      ? 'Your firm has not checked it yet'
+      : 'Something in it is wrong';
 const lines = (n = 1) => (n === 1 ? '1 line' : `${n} lines`);
 
 function inTheWay(
@@ -178,11 +186,27 @@ export function ProposalDeskView({
                 Version {current.version} is made
               </h2>
               <p>
-                {STATE[current.state]}. {current.total.display}
+                {stateOf(current)}. {current.total.display}
                 {current.valid_until ? `, valid until ${dayText(current.valid_until)}` : ''}.
               </p>
               <Answers answers={current.answers} recorded={current.recorded_by_firm} />
-              {write && job ? (
+              {job && current.state === 'open' && (current.check ?? 'right') !== 'right' ? (
+                <div className={styles.tight} data-testid="proposal-check">
+                  <p>
+                    {current.check === 'needed'
+                      ? 'A person of your firm reads the quote before your client gets it. Then the link and the PDF are here.'
+                      : 'The person who checked it found something wrong. Correct the design or its rates, then make a new version.'}
+                  </p>
+                  <div>
+                    <Link
+                      href={FIRM_PATHS.version(firm.id, job.id, current.version)}
+                      className={buttonClass('primary')}
+                    >
+                      {current.check === 'needed' ? 'Check the quote' : 'See what is wrong'}
+                    </Link>
+                  </div>
+                </div>
+              ) : write && job ? (
                 <>
                   <p>
                     Copy the private link and pass it on yourself. Tatva sends nothing to your
@@ -267,7 +291,7 @@ export function ProposalDeskView({
                 {proposals.map((p) => (
                   <li key={p.version}>
                     <span>
-                      <strong>Version {p.version}</strong>, {p.total.display}. {STATE[p.state]}.
+                      <strong>Version {p.version}</strong>, {p.total.display}. {stateOf(p)}.
                     </span>
                     {p.version === desk.current ? null : (
                       <Answers answers={p.answers} recorded={p.recorded_by_firm} />

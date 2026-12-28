@@ -122,7 +122,11 @@ describe('rate limits (08 §1.13)', () => {
 
   it('fails open when Valkey is unreachable', async () => {
     const valkey = h.app.get<Redis>(VALKEY);
+    // disconnect() returns before the connection has closed; without the wait the ping can still
+    // reach Valkey, and connect() refuses a client that is not closed yet.
+    const closed = new Promise<void>((resolve) => valkey.once('end', () => resolve()));
     valkey.disconnect();
+    await closed;
     await request(server()).get('/api/v1/test/ping').expect(200);
     await valkey.connect();
   });

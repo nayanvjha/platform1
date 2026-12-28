@@ -119,7 +119,11 @@ export function FirmPage({
         className={styles.stack}
       >
         {tab === 'today' ? (
-          <FirmTodayTab firm={firm} onJobs={() => setTab('jobs')} />
+          <FirmTodayTab
+            firm={firm}
+            onJobs={() => setTab('jobs')}
+            onClients={() => setTab('clients')}
+          />
         ) : tab === 'jobs' ? (
           <Jobs firm={firm} onClients={() => setTab('clients')} />
         ) : tab === 'clients' ? (

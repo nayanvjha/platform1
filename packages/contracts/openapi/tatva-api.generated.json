@@ -277607,6 +277607,18 @@
                           },
                           "recorded_by_firm": {
                             "type": "boolean"
+                          },
+                          "check": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "needed",
+                              "right",
+                              "wrong",
+                              null
+                            ]
                           }
                         },
                         "required": [
@@ -277619,7 +277631,8 @@
                           "made_at",
                           "valid_until",
                           "answers",
-                          "recorded_by_firm"
+                          "recorded_by_firm",
+                          "check"
                         ],
                         "additionalProperties": false
                       }
@@ -282088,6 +282101,18 @@
                           },
                           "recorded_by_firm": {
                             "type": "boolean"
+                          },
+                          "check": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "needed",
+                              "right",
+                              "wrong",
+                              null
+                            ]
                           }
                         },
                         "required": [
@@ -282100,7 +282125,8 @@
                           "made_at",
                           "valid_until",
                           "answers",
-                          "recorded_by_firm"
+                          "recorded_by_firm",
+                          "check"
                         ],
                         "additionalProperties": false
                       }
@@ -282458,6 +282484,8 @@
                               "change_asked",
                               "proposal_expired",
                               "design_moved_on",
+                              "quote_wrong",
+                              "check_quote",
                               "check_brief",
                               "make_proposal"
                             ]
@@ -282503,11 +282531,15 @@
                     "with_clients": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "has_jobs": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
-                    "with_clients"
+                    "with_clients",
+                    "has_jobs"
                   ],
                   "additionalProperties": false
                 }
