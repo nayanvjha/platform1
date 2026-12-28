@@ -13,7 +13,7 @@ import {
   saveTarget,
   type Filters,
 } from '@/lib/collections';
-import { space } from '@/theme';
+import { size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip } from '../Display';
 import { MasonryGrid, type MasonryStatus } from '../canvas/MasonryGrid';
@@ -308,7 +308,8 @@ export function CollectionList({
 }
 
 const styles = StyleSheet.create({
-  header: { gap: space[12], paddingBottom: space[12] },
+  // The list runs edge to edge, so its header brings the page's own side margin.
+  header: { gap: space[12], paddingBottom: space[12], paddingHorizontal: size.gutter },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   group: { gap: space[8], marginBottom: space[16] },
 });

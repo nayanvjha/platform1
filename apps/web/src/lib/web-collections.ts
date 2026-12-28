@@ -23,6 +23,9 @@ export {
  * rule). Filters live in the query string; anything unknown is dropped, never passed on.
  */
 export const readHome = () => publicRead('/collections/home', CollectionsHome);
+/** The named collections with their cover pictures, for the tiles on the collections home. */
+export const readEditorial = () =>
+  publicRead('/collections?kind=editorial&limit=48', CollectionListResponse);
 export const readTree = () => publicRead('/taxonomy/nodes', TaxonomyNodeTree);
 export const readCollection = (slug: string, q: string) =>
   publicRead(

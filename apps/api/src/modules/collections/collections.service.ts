@@ -520,6 +520,16 @@ export class CollectionsService {
       const n = items.length || tiles.length;
       if (n >= need(key)) out.push({ key, title, items, tiles, href });
     };
+    // First on the page: people come here for the curated sets. Every live editorial collection as a tile; shown from one collection unless a minimum is stored.
+    const editorial = await this.editorialTiles();
+    if (editorial.length >= (min.collections ?? 1))
+      out.push({
+        key: 'collections',
+        title: 'Collections',
+        items: [],
+        tiles: editorial,
+        href: null,
+      });
     const trending = JSON.parse(
       (await this.valkey.get(TRENDING_KEY).catch(() => null)) ?? '[]',
     ) as string[];
@@ -540,16 +550,6 @@ export class CollectionsService {
       [],
       null,
     );
-    // Every live editorial collection as a tile; shown from one collection unless a minimum is stored.
-    const editorial = await this.editorialTiles();
-    if (editorial.length >= (min.collections ?? 1))
-      out.push({
-        key: 'collections',
-        title: 'Collections',
-        items: [],
-        tiles: editorial,
-        href: null,
-      });
     push(
       'editors_picks',
       "Editor's picks",

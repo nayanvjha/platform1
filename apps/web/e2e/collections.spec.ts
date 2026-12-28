@@ -40,6 +40,8 @@ test.describe('collections on the web (G-07)', () => {
         page.locator('[data-section="recent"] [data-testid="collection-card"]'),
       ).toHaveCount(8);
       await expect(page.locator('[data-section="trending"]')).toHaveCount(0);
+      const named = page.getByRole('link', { name: 'Kitchens we like 30 designs' });
+      await expect(named.locator('img')).toHaveCount(1);
       if (width !== 1440) await shot(page, `home-${width}`);
       await page.getByRole('link', { name: 'Rooms' }).first().click();
       await expect(page.getByRole('heading', { level: 1, name: 'Rooms' })).toBeVisible();

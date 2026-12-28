@@ -5,9 +5,9 @@
 export const STUDIO = {
   title: 'Design Studio',
   entryEyebrow: 'New',
-  entryBody: 'Curated Indian homes by verified professionals, by room and style.',
+  entryBody: 'Homes and rooms to save, by room and style.',
   entryLabel: 'Open Design Studio',
-  intro: 'Real homes by verified professionals. Save what you love to a board.',
+  intro: 'Homes, rooms and ideas, each with its source. Save what you love to a board.',
   all: 'All',
   categories: 'Categories',
   /** The Studio category chips on C-01 (TC2.5, D-TC-09). */

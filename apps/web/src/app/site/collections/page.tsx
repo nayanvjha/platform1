@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CardGrid } from '@/components/collections/CollectionCard';
+import { CARD_SIZES, CardGrid } from '@/components/collections/CollectionCard';
+import { SiteImage } from '@/components/images/SiteImage';
 import { ListingBeacon } from '@/components/collections/ViewBeacon';
 import styles from '@/components/collections/collections.module.css';
 import { siteFeatures } from '@/lib/site-features';
 import { siteMetadata } from '@/lib/site-meta';
-import { FAMILY_TITLES, readHome, readTree } from '@/lib/web-collections';
+import { FAMILY_TITLES, readEditorial, readHome, readTree } from '@/lib/web-collections';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,10 @@ export function generateMetadata(): Metadata {
 export default async function CollectionsHomePage() {
   const features = await siteFeatures();
   if (!features.collections) notFound();
-  const [home, tree] = await Promise.all([readHome(), readTree()]);
+  const [home, tree, named] = await Promise.all([readHome(), readTree(), readEditorial()]);
+  const covers = new Map(
+    named.kind === 'ok' ? named.data.data.map((c) => [`c/${c.slug}`, c.cover_file_id]) : [],
+  );
   const families = tree.kind === 'ok' ? [...new Set(tree.data.data.map((n) => n.kind))] : [];
   const sections = home.kind === 'ok' ? home.data.sections : [];
   return (
@@ -77,6 +81,14 @@ export default async function CollectionsHomePage() {
               {s.tiles.map((t) => (
                 <li key={t.path}>
                   <Link href={`/collections/${t.path}`} className={styles.tile} prefetch={false}>
+                    {covers.get(t.path) ? (
+                      <SiteImage
+                        fileId={covers.get(t.path)!}
+                        alt=""
+                        ratio="landscape"
+                        sizes={CARD_SIZES}
+                      />
+                    ) : null}
                     <span className="t-title-3">{t.title}</span>
                     <span className={styles.muted}>{t.item_count} designs</span>
                   </Link>
