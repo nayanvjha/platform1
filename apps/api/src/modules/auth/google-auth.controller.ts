@@ -128,6 +128,7 @@ export class GoogleAuthController {
       userAgent: req.get('user-agent'),
     });
     await this.sessions.endPlanted(cookieValue(req, MEMBER_SESSION_COOKIE));
+    await this.sessions.noteGoogleProof(result.session.token);
     setMemberCookies(res, result.session.token, new Date(result.session.expires_at));
     back('done');
   }

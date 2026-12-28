@@ -5,9 +5,14 @@ import styles from './continue-with-google.module.css';
  * Google's own button design (its branding rules fix the mark, its colours and the wording). A plain
  * link: the browser leaves for Google and comes back, so no Google script runs on this page.
  */
-export function ContinueWithGoogle({ next }: { next: string }) {
+export function ContinueWithGoogle({ next, onLeave }: { next: string; onLeave?: () => void }) {
   return (
-    <a className={styles.google} href={googleStartHref(next)} data-testid="google-sign-in">
+    <a
+      className={styles.google}
+      href={googleStartHref(next)}
+      onClick={onLeave}
+      data-testid="google-sign-in"
+    >
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
         <path
           fill="#EA4335" // token-lint-ignore, ux-allow-raw: Google brand mark

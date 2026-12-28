@@ -138,8 +138,8 @@ const date = (iso: string | null) =>
 
 /**
  * UX-08 FR-5: the account, one heading and anchor per section; below 768 px an accordion. What the
- * web session cannot do (download, deletion) says where it is done instead of showing a dead
- * control.
+ * web session cannot do says where it is done instead of showing a dead control. A member who signs in
+ * with Google has no phone app, so their deletion is here.
  */
 export function MemberAccount({
   accessibility = false,
@@ -357,11 +357,16 @@ export function MemberAccount({
                 <Link href="/account/decisions">{DECISIONS.row}</Link>
               </p>
             ) : null}
-            <p>
-              {me.phone_last2
-                ? 'Download your data or delete your account in the Tatva app.'
-                : 'To download your data or delete your account, ask Tatva support.'}
-            </p>
+            {me.phone_last2 ? (
+              <p>Download your data or delete your account in the Tatva app.</p>
+            ) : (
+              <>
+                <p>For a copy of your data, ask Tatva support.</p>
+                <p>
+                  <Link href="/account/delete">Delete account</Link>
+                </p>
+              </>
+            )}
             {privacyHref ? (
               <p>
                 <a href={privacyHref}>Privacy notice</a>

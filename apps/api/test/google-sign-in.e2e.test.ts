@@ -1,4 +1,5 @@
-import { CSRF_COOKIE, MEMBER_SESSION_COOKIE, Me } from '@tatva/contracts';
+import { randomUUID } from 'node:crypto';
+import { CSRF_COOKIE, DeletionRequest, MEMBER_SESSION_COOKIE, Me } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GOOGLE_TOKEN_URL } from '../src/modules/auth/google-oauth';
@@ -10,6 +11,7 @@ import {
   webConsent,
   webGet,
   webSignIn,
+  webWrite,
   type WebMember,
 } from './web-member';
 
@@ -209,5 +211,63 @@ describe('Continue with Google', () => {
     await setWebSignin(h, false);
     expect((await status()).body).toEqual({ enabled: false });
     await setWebSignin(h, true);
+  });
+});
+
+describe('a Google member deletes their account on the website', () => {
+  const ask = (m: WebMember, body: object = { confirmed_with: 'google' }) =>
+    webWrite(h, m, 'post', '/api/v1/me/deletion-request')
+      .set('Idempotency-Key', randomUUID())
+      .send(body);
+  const code = (res: request.Response) => (res.body as { error: { code: string } }).error.code;
+  const status = async (m: WebMember) =>
+    (await h.db.sql<{ status: string }[]>`SELECT status FROM users WHERE id = ${m.userId}`)[0]!
+      .status;
+
+  it('right after coming back from Google: signed out everywhere, and told so on the next sign-in', async () => {
+    const m = await signIn('100000000000000000021');
+    await webConsent(h, m);
+    await webGet(h, m, '/api/v1/me/deletion-preview').expect(200);
+    const res = await ask(m).expect(201);
+    const { execute_after } = DeletionRequest.parse(res.body);
+    expect(cookiesFrom(setCookieList(res.headers))[MEMBER_SESSION_COOKIE]).toBe('');
+    expect(await status(m)).toBe('deletion_pending');
+    await webGet(h, m, '/api/v1/me').expect(401);
+    const back = await signIn('100000000000000000021');
+    const me = Me.parse((await webGet(h, back, '/api/v1/me').expect(200)).body);
+    expect(me.id).toBe(m.userId);
+    expect(me.deletion?.execute_after).toBe(execute_after);
+  });
+
+  it('not once the return from Google is old', async () => {
+    const m = await signIn('100000000000000000022');
+    await webConsent(h, m);
+    const [key] = await h.valkey.keys('google-proof:*');
+    expect(await h.valkey.ttl(key!)).toBeLessThanOrEqual(600);
+    await h.valkey.del(key!);
+    expect(code(await ask(m).expect(403))).toBe('STEP_UP_REQUIRED');
+    expect(await status(m)).toBe('active');
+  });
+
+  it('not on a session that a phone code began, whatever the request says', async () => {
+    const m = await webSignIn(h, '9710200021');
+    await webConsent(h, m);
+    expect(code(await ask(m).expect(403))).toBe('STEP_UP_REQUIRED');
+    await ask(m, { confirmed_with: 'google', otp_code: '123456' }).expect(400);
+    await ask(m, {}).expect(400);
+    expect(await status(m)).toBe('active');
+  });
+
+  it('not from another site, and the refusal leaves the proof unused', async () => {
+    const m = await signIn('100000000000000000023');
+    await webConsent(h, m);
+    await request(server())
+      .post('/api/v1/me/deletion-request')
+      .set('Cookie', m.cookie)
+      .set('Idempotency-Key', randomUUID())
+      .send({ confirmed_with: 'google' })
+      .expect(403);
+    expect(await status(m)).toBe('active');
+    await ask(m).expect(201);
   });
 });
