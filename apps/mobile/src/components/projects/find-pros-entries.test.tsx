@@ -37,12 +37,22 @@ jest.mock('@/components/Overlays', () => ({
 }));
 jest.mock('../discovery/ProfessionalCard', () => ({ ProfessionalCard: () => null }));
 jest.mock('@/components/RoleSwitchSheet', () => ({ RoleSwitchSheet: () => null }));
+/** What each open page does when it comes to the front, so a test can go away and come back. */
+const mockOnFocus = new Set<() => void>();
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { useEffect } = require('react') as { useEffect: (f: () => void, d: unknown[]) => void };
   return {
     router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-    useFocusEffect: (cb: () => void) => useEffect(cb, [cb]),
+    useFocusEffect: (cb: () => void) =>
+      useEffect(() => {
+        mockOnFocus.add(cb);
+        const leave = cb() as unknown as (() => void) | undefined;
+        return () => {
+          mockOnFocus.delete(cb);
+          leave?.();
+        };
+      }, [cb]),
   };
 });
 
@@ -224,6 +234,34 @@ describe('Add to shortlist', () => {
     await flush();
     expect(calls('DELETE')).toEqual([`/home-projects/${id(5)}/shortlist/${id(9)}`]);
     expect(screen.queryByText('View shortlist')).toBeNull();
+  });
+
+  it('Undo after looking at the list and coming back offers to add again', async () => {
+    let on: object[] = [];
+    mockRequest.mockImplementation((p, o) => {
+      if (p === '/me/projects') return Promise.resolve({ data: [home] });
+      if (o?.method === 'PUT') on = [{ professional_id: id(9) }];
+      if (o?.method === 'DELETE') on = [];
+      return Promise.resolve({ entries: on, limit: 10, can_edit: true });
+    });
+    const back = async () => {
+      act(() => [...mockOnFocus].forEach((f) => f()));
+      await flush();
+    };
+    render(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    await flush();
+    fireEvent.press(screen.getByTestId('add-to-shortlist'));
+    await flush();
+    await back();
+    fireEvent.press(screen.getByText('Added. Undo'));
+    await flush();
+    expect(calls('DELETE')).toHaveLength(1);
+    expect(screen.queryByText('On your shortlist')).toBeNull();
+    expect(screen.getByText('Add to shortlist')).toBeTruthy();
+    // The next read decides again.
+    on = [{ professional_id: id(9) }];
+    await back();
+    expect(screen.getByText('On your shortlist')).toBeTruthy();
   });
 
   it('says so when they are already on it, and opens the list instead of adding again', async () => {

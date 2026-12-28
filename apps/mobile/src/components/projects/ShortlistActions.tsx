@@ -105,6 +105,9 @@ export function AddToShortlist({
   const [busy, setBusy] = useState(false);
   /** The project it went to, or '' for the member's saved list. Null until added. */
   const [done, setDone] = useState<string | null>(null);
+  /** The list as it was read when this person was taken off it; a newer read counts again. */
+  const [undone, setUndone] = useState<MyShortlist | null>(null);
+  const read = useRef(mine);
   const signedIn = useAuth().state.kind === 'signed_in';
   const latest = useRef<() => Promise<void>>(() => Promise.resolve());
   // Only once this page is in front again: sign-in and its consent steps come first.
@@ -116,6 +119,7 @@ export function AddToShortlist({
   );
   useEffect(() => {
     latest.current = add;
+    read.current = mine;
   });
   if (!on || own) return null;
   const openList = (project: string) =>
@@ -128,6 +132,7 @@ export function AddToShortlist({
     try {
       if (from) await shortlistApi.remove(from, professionalId);
       else await shortlistApi.unsave(professionalId);
+      setUndone(read.current);
       setDone(null);
     } catch {
       toast('Could not remove. Try again.');
@@ -167,7 +172,8 @@ export function AddToShortlist({
     }
   }
 
-  const listed = mine?.ids.has(professionalId) && done === null ? mine.project : null;
+  const listed =
+    mine !== undone && mine?.ids.has(professionalId) && done === null ? mine.project : null;
   if (listed !== null || (compact && done !== null))
     return (
       <View style={!compact && styles.root}>
