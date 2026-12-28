@@ -14,7 +14,7 @@ const ROWS: Row[] = [
   ['Wardrobe', 'BWP plywood 18 mm', 180, 'sq_ft', 15_000],
   ['Wardrobe', 'Handles and pulls', 8, 'nos', 15_000],
   ['Wardrobe', 'Mirror', 2, 'nos', null],
-  ['Wardrobe', 'Screws, cams and dowels', null, 'nos', null],
+  ['Wardrobe', 'Small parts the plan does not count', null, 'lot', null],
   ['Study table', 'Handles and pulls', 2, 'nos', 15_000],
 ];
 
@@ -25,9 +25,10 @@ export function fakeCost(over: { newest?: boolean; versions?: number } = {}) {
   let version = over.versions ?? 1;
   let board = 'bwp_ply';
   const read = (n = version): CostSheetRead => {
-    const lines = ROWS.map(([piece, item, quantity, unit, example], i): CostSheetLine => {
+    const lines = ROWS.map(([piece, item, counted, unit, example], i): CostSheetLine => {
       const key = `${item.toLowerCase()}|${unit}`;
       const mine = rates.get(key);
+      const quantity = unit === 'lot' && mine ? 1 : counted;
       const paise = quantity === null ? null : (mine?.paise ?? example);
       const from: CostRateFrom =
         quantity === null ? 'unknown' : mine ? mine.scope : example ? 'example' : 'needed';
@@ -43,7 +44,7 @@ export function fakeCost(over: { newest?: boolean; versions?: number } = {}) {
         from,
         set_by: mine ? 'Asha Fixture' : null,
         set_at: mine ? '2026-12-26T10:00:00Z' : null,
-        basis: 'Counted from the plan',
+        basis: unit === 'lot' ? 'Screws, cams and dowels' : 'Counted from the plan',
       };
     });
     const sum = (of: CostSheetLine[]) => of.reduce((t, l) => t + (l.amount_paise ?? 0), 0);
@@ -67,7 +68,9 @@ export function fakeCost(over: { newest?: boolean; versions?: number } = {}) {
         total_paise,
         example_paise: sum(example),
         example_lines: example.length,
-        left_out: ['Wardrobe: screws, cams and dowels'],
+        left_out: lines.some((l) => l.from === 'unknown')
+          ? ['Wardrobe: screws, cams and dowels']
+          : [],
         not_included: ['Curtains'],
         budget_paise: 5_000_000,
       },

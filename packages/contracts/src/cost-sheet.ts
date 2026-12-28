@@ -28,6 +28,9 @@ const version = z.number().int().min(1).max(500);
 /** What a rate is for: the item's words and unit, the same in every piece and version. */
 export const CostRateKey = z.string().min(3).max(240);
 
+/** The unit of one amount for a whole piece on one project, such as its screws and other small parts. */
+export const COST_LOT = 'lot';
+
 export const CostSheetLine = z
   .object({
     id: z.string().min(1).max(200),

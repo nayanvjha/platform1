@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   budgetSaid,
+  COST_LOT,
   type CostChange,
   type CostItemRate,
   type CostRatePut,
@@ -197,7 +198,11 @@ export class CostSheetService {
       if (!today.more.newest)
         throw new ApiError('INVALID_STATE', { reason: 'not_the_newest_version' });
       const line = now.lines.find((l) => l.rate_key === b.rate_key);
-      if (!line || line.from === 'unknown') throw invalid('rate_key', 'not_on_this_sheet');
+      // What the plan does not count takes one amount for its piece, and only on this project.
+      const lump = line?.unit === COST_LOT;
+      if (!line || (line.from === 'unknown' && !lump))
+        throw invalid('rate_key', 'not_on_this_sheet');
+      if (lump && b.scope === 'firm') throw invalid('scope', 'this_project_only');
       // Somebody else's rate for the same thing may have come in since the sheet was worked out.
       if (line.rate_paise !== b.was_paise || said(today.rates) !== said(at.rates))
         throw new ApiError('DESIGN_VERSION_CONFLICT', { reason: 'rate_changed' });

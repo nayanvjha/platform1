@@ -1,4 +1,5 @@
 import {
+  COST_LOT,
   CostChange,
   type CostSheet,
   CostSheetRead,
@@ -151,8 +152,18 @@ describe('the cost sheet of a firm', () => {
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(handles(await read(p.id)).rate_paise).toBe(11_100);
     await put(p.id, { ...l, rate_key: 'gold taps|nos' }, 'project', 100).expect(400);
+    // The small parts of a piece take one amount, for this project and no other.
     const open = s.lines.find((x) => x.from === 'unknown')!;
-    await put(p.id, open, 'project', 100).expect(400);
+    expect(open.unit).toBe(COST_LOT);
+    await put(p.id, open, 'firm', 100).expect(400);
+    await put(p.id, open, 'project', 250_000).expect(200);
+    const filled = await read(p.id);
+    expect(filled.lines.find((x) => x.rate_key === open.rate_key)).toMatchObject({
+      from: 'project',
+      quantity: 1,
+      amount_paise: 250_000,
+    });
+    expect(filled.left_out.length).toBeLessThan(s.left_out.length);
     for (const bad of [0, -5, 10.5, 1e12])
       expect((await put(p.id, l, 'project', bad)).status, String(bad)).toBeGreaterThanOrEqual(400);
   });
