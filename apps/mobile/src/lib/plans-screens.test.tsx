@@ -1211,7 +1211,7 @@ describe('the drawing files made from the plan (PS-04 AC-9)', () => {
     serveFiles(() =>
       online
         ? Promise.resolve({ items: [file(1, 4, true)] })
-        : Promise.reject(new ApiError('NETWORK', 0, 'offline')),
+        : Promise.reject(new NetworkError('req-1', false)),
     );
     await open();
     act(() => emitConnection(false, false));
