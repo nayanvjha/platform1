@@ -23,7 +23,7 @@ test('a firm’s pages open inside the phone app, signed in by the app', async (
                   'features.lab_room_page', 'features.lab_room_save', 'features.lab_quote_check',
                   'features.mvx_consultation', 'features.mvx_directory_v2', 'features.lab_send_room')`,
   );
-  const m = await bearerMember(request, PHONES.accessibilityOther, 'Meera Owner', 'homeowner');
+  const m = await bearerMember(request, PHONES.sharePhone, 'Meera Owner', 'homeowner');
   const { url } = await m.ok<{ url: string }>(200, 'POST', '/auth/app-page', { page: '/firm' });
   expect(new URL(url).origin).toBe(WEB);
 
