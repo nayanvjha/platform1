@@ -34,6 +34,7 @@ import {
   facetQuery,
   filtersFrom,
   itemsQuery,
+  photoCredit,
   type ItemFilters,
   type Position,
 } from './collections.query';
@@ -273,7 +274,7 @@ export class CollectionsService {
               ? `Photo: ${r.professional_name}`
               : null
             : r.attribution_text
-              ? `Photo: ${r.attribution_text.replace(/^Photo:\s*/i, '')}`
+              ? photoCredit(r.attribution_text)
               : null,
       source,
       pinned: r.pinned,
