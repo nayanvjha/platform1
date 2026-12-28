@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { File, Paths } from 'expo-file-system';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Linking, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { WebView as WebViewType } from 'react-native-webview';
@@ -24,6 +24,9 @@ import { useToast } from './Overlays';
 import { loadWebView } from './plans/Plan3DViewer';
 import { ErrorState, Skeleton } from './States';
 import { Text } from './Text';
+
+/** Null in a build made before the app could show web pages. */
+const WebView = loadWebView();
 
 const SAYS: Record<AppPageTrouble | 'old', { title: string; body: string }> = {
   'signed-out': { title: 'Sign in to open this page', body: 'It opens with your Tatva account.' },
@@ -59,7 +62,6 @@ export function AppPage({
   /** This screen's own route, to come back to after signing in. */
   here: string;
 }) {
-  const WebView = useMemo(() => loadWebView(), []);
   const web = useRef<WebViewType | null>(null);
   const toast = useToast();
   const [attempt, setAttempt] = useState(0);
