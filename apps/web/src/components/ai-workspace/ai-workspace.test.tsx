@@ -667,6 +667,87 @@ describe('versions and concepts call the right routes', () => {
     expect(bodyOf(patch as unknown[])).toEqual({ label: 'Warm one' });
   });
 
+  it('AI-08: a design opens on the edited version in use, not on the first look', async () => {
+    const edited = {
+      ...version(V_AI, 2, 'ai_redesign', true),
+      kind: 'ai_edit' as const,
+      file_id: ID(41),
+      source_version_id: V_ORIG,
+      created_at: '2026-11-25T10:00:00.000Z',
+    };
+    await open(
+      project({
+        current_version_id: V_AI,
+        versions: [version(V_ORIG, 1, 'original', false), edited],
+        runs: [run()],
+      }),
+    );
+    // Only a look that is not kept offers this, so its absence says the edited version is shown.
+    expect(button(WS['ws.canvas.keep'])).toBeUndefined();
+    expect(button(WS['ws.canvas.compare'])).toBeDefined();
+  });
+
+  it('AI-08: a change made from the chat comes onto the canvas when it is ready', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const EDIT = ID(200);
+    const asked = {
+      id: ID(210),
+      role: 'assistant' as const,
+      text: 'TEST FIXTURE reply',
+      intent: null,
+      planned_changes: null,
+      keep: [],
+      action: { kind: 'edit' as const, edit_id: EDIT },
+      status: 'done' as const,
+      run_id: null,
+      created_at: '2026-11-24T10:00:00.000Z',
+    };
+    const edit = {
+      id: EDIT,
+      base_version_id: V_ORIG,
+      kind: 'colour' as const,
+      scope: 'local' as const,
+      instruction: 'beige sofa',
+      status: 'running' as const,
+      stage: 'calling_provider' as const,
+      run_id: ID(201),
+      result_version_id: null,
+      failure_code: null,
+      use_returned: false,
+      current_moved: false,
+      created_at: '2026-11-24T10:00:00.000Z',
+    };
+    // Dated before the looks, so only "made from the chat" can bring it onto the canvas.
+    const made = {
+      ...version(V_AI, 2, 'ai_redesign', true),
+      kind: 'ai_edit' as const,
+      file_id: ID(41),
+      source_version_id: V_ORIG,
+      created_at: '2026-11-20T10:00:00.000Z',
+    };
+    let ready = false;
+    await open(() =>
+      ready
+        ? project({
+            current_version_id: V_AI,
+            versions: [version(V_ORIG, 1, 'original', false), made],
+            runs: [run()],
+            turns: [asked],
+            edits: [{ ...edit, status: 'done', stage: 'done', result_version_id: V_AI }],
+          })
+        : project({ runs: [run()], turns: [{ ...asked, status: 'queued' }], edits: [edit] }),
+    );
+    expect(button(WS['ws.canvas.keep'])).toBeDefined();
+    ready = true;
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+      await Promise.resolve();
+    });
+    await flush();
+    expect(button(WS['ws.canvas.keep'])).toBeUndefined();
+    expect(text()).toContain(WS['ws.edit.done']);
+  });
+
   it('restore offers Undo for 10 seconds; Undo restores the previous version from this one', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const list = (current: string) => ({

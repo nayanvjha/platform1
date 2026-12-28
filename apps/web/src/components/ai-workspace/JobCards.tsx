@@ -13,6 +13,7 @@ import {
   type DesignerJob,
   type WorkspaceReading,
   type WorkspaceSettings,
+  whatStays,
 } from '@tatva/contracts';
 import { useState } from 'react';
 import { RadioGroup } from './RadioGroup';
@@ -147,7 +148,9 @@ export function JobCards({
           </p>
           <p className={styles.help}>
             {`${JOB_COPY.whatStaysTitle}: `}
-            {JOB_COPY.whatStays.map((w) => `\u2713 ${w}`).join('  ')}
+            {whatStays(draft.keep_furniture !== false)
+              .map((w) => `\u2713 ${w}`)
+              .join('  ')}
           </p>
         </>
       ) : null}

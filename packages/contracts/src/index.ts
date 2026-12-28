@@ -122,6 +122,7 @@ export * from './designer-flow';
 export * from './workspace-object-edit';
 export * from './workspace-rr';
 export * from './workspace-surfaces';
+export * from './workspace-shown';
 export * from './workspace-mask';
 export * from './workspace-spatial';
 export * from './design-status';

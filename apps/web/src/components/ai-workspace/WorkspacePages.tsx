@@ -33,6 +33,8 @@ import {
   limitLine,
   removeRefusal,
   runFailureLine,
+  chatMadeVersions,
+  designInUse,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
 import {
@@ -758,6 +760,23 @@ export function ProjectWorkspace({
   ) {
     setShownEdit(watchedEdit.id);
     ws.select({ kind: 'version', versionId: watchedEdit.result_version_id });
+  }
+
+  // AI-08: a change asked for in the chat becomes the picture on screen when it is ready, once.
+  const chatMade = ws.project ? chatMadeVersions(ws.project) : null;
+  const [chatSeen, setChatSeen] = useState<string[] | null>(null);
+  const [chatReady, setChatReady] = useState<string | null>(null);
+  useEffect(() => {
+    if (chatReady) toast(t('ws.edit.done'));
+  }, [chatReady, toast]);
+  if (chatMade && chatSeen === null) setChatSeen(chatMade);
+  const chatNew =
+    chatSeen && chatMade ? chatMade.filter((v) => !chatSeen.includes(v)).at(-1) : undefined;
+  if (chatNew && chatMade) {
+    setChatSeen(chatMade);
+    setChatReady(chatNew);
+    setCompare(false);
+    ws.select({ kind: 'version', versionId: chatNew });
   }
 
   const p = ws.project;
@@ -2172,7 +2191,8 @@ type Resolved =
   | { kind: 'original'; image: CanvasImage | null };
 
 /** What the canvas shows: the explicit choice if it still exists, else the newest result, else the photo. */
-export function resolveSelection(p: WorkspaceProject, s: Selection | null): Resolved {
+export function resolveSelection(p: WorkspaceProject, picked: Selection | null): Resolved {
+  const s: Selection | null = picked ?? designInUse(p);
   const original: Resolved = {
     kind: 'original',
     image: p.source_file_id
