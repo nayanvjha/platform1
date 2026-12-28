@@ -122,7 +122,7 @@ export function ServiceChip({
 }
 
 /**
- * A chosen item as a removable chip, 44 high, two lines at most (P-02 other categories, P-03
+ * A chosen item as a removable chip, 48 high to the touch, two lines at most (P-02 other categories, P-03
  * localities). The whole chip is the "Remove {name}" button.
  */
 export function SelectedChip({
@@ -141,6 +141,7 @@ export function SelectedChip({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onRemove}
+      hitSlop={space[4]}
       style={({ pressed }) => [styles.chip, styles.chipOn, pressed && styles.pressed]}
     >
       <Text variant="label" numberOfLines={2} style={styles.chipText}>

@@ -355,6 +355,7 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.
+  'GET /plans/:id/exports': 'read',
   'GET /plans/:id/exports/:exportId': 'read',
   'DELETE /plans/:id/exports/:exportId': 'read',
   'PUT /plans/:id': 'write',

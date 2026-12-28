@@ -342,6 +342,37 @@ describe('comparing (INT-05 FR-7)', () => {
     expect(screen.queryByText(/best|recommend/i)).toBeNull();
   });
 
+  it.each([
+    [404, QUOTE_WORDS.compareNotYours, false],
+    [500, QUOTE_WORDS.loadFailed, true],
+  ])(
+    'answered %i, it says why and offers a retry only when one can help',
+    async (status, words, retry) => {
+      mockRequest.mockImplementation((path) =>
+        path.endsWith('/jobs')
+          ? Promise.resolve({
+              data: [A, B].map((id, i) => ({
+                id,
+                title: 'Kitchen',
+                status: 'proposed',
+                professional_name: `Pro ${i}`,
+                accepted_estimate_version: null,
+                updated_at: LATER,
+              })),
+            })
+          : Promise.reject(
+              new ApiError(status === 404 ? 'NOT_FOUND' : 'INTERNAL_ERROR', status, 'r1'),
+            ),
+      );
+      wrap(<QuoteCompareScreen projectId={HOME} first={A} />);
+      await flush();
+      fireEvent.press(screen.getByRole('checkbox', { name: 'Pro 1' }));
+      await flush();
+      expect(screen.getByText(words)).toBeTruthy();
+      expect(!!screen.queryByText('Try again')).toBe(retry);
+    },
+  );
+
   it('takes three quotes at most', async () => {
     const ids = [A, B, PID, HOME];
     mockRequest.mockImplementation((path) =>

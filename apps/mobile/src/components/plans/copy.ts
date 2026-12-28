@@ -22,6 +22,7 @@ export const PLAN_APP = {
   listLoading: 'Loading your home plans',
   error: 'Your plan could not be opened. Try again.',
   listError: 'Your home plans could not be loaded. Try again.',
+  listOffline: "You're offline. Connect to see your home plans.",
   tryAgain: 'Try again',
   offline: "You're offline",
   /** 063: said with the version and its time under the drawing. */
@@ -60,6 +61,18 @@ export const PLAN_APP = {
   checksEmpty: 'Nothing was checked: the plan has no walls or rooms yet.',
   checksNone: 'The checks flag nothing on this plan.',
   /** 062, 063: when the version on screen was saved, also the one kept for no connection. */
+  /** PS-04 (AC-9): the drawing files made from the plan. */
+  files: {
+    title: 'Drawing files',
+    kept: 'Files are kept for a short time after they are made.',
+    matches: 'Matches this plan.',
+    earlier: (n: number) => `Made from an earlier version ${n}.`,
+    made: (at: string) => `Made ${at}`,
+    open: 'Open',
+    openNamed: (name: string) => `Open ${name}`,
+    offline: 'Needs a connection',
+    failed: 'This file could not be opened. It may no longer be kept.',
+  },
   versionSaved: (n: number, at: string) => `Plan version ${n}, saved ${at}. Pinch to zoom.`,
   /** 062: the drawing's outside size, for a screen reader; the drawing shows it as lines. */
   overall: (width: string, depth: string) => `${width} wide and ${depth} deep outside.`,

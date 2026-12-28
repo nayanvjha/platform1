@@ -26,7 +26,11 @@ import spine from './spine.module.css';
 export function QuoteCompare({ projectId, first }: { projectId: string; first: string | null }) {
   const [jobs, setJobs] = useState<HomeProjectJobList['data'] | null | 'failed'>(null);
   const [picked, setPicked] = useState<string[]>(first ? [first] : []);
-  const [data, setData] = useState<{ key: string; table: JobQuoteCompare | null } | null>(null);
+  const [data, setData] = useState<{
+    key: string;
+    table: JobQuoteCompare | null;
+    notYours: boolean;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const base = `/home-projects/${encodeURIComponent(projectId)}`;
   useEffect(() => {
@@ -48,7 +52,11 @@ export function QuoteCompare({ projectId, first }: { projectId: string; first: s
     let live = true;
     void memberFetch(`${base}/quotes/compare?job_ids=${key}`, JobQuoteCompare, {
       headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.compareAccepted },
-    }).then((r) => live && setData({ key, table: r.ok ? r.data : null }));
+    }).then((r) => {
+      if (!live) return;
+      const notYours = !r.ok && (r.status === 403 || r.status === 404);
+      setData({ key, table: r.ok ? r.data : null, notYours });
+    });
     return () => {
       live = false;
     };
@@ -114,6 +122,8 @@ export function QuoteCompare({ projectId, first }: { projectId: string; first: s
         </p>
       ) : table.table ? (
         <CompareTable data={table.table} projectId={projectId} />
+      ) : table.notYours ? (
+        <p role="status">{Q.compareNotYours}</p>
       ) : (
         <ErrorPanel onRetry={retry} />
       )}

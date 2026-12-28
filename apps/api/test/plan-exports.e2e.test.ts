@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { CLIENT_FEATURE, HEADER, PlanDetail, PlanExport, type PlanScene } from '@tatva/contracts';
+import {
+  CLIENT_FEATURE,
+  HEADER,
+  PlanDetail,
+  PlanExport,
+  PlanExportList,
+  type PlanScene,
+} from '@tatva/contracts';
 import { applyPlanCommand, createBlankPlan, sceneGeometryHash } from '@tatva/design';
 import { A3_SET_JOB, PLAN_SHEETS_JOB, type Storage } from '@tatva/storage';
 import type { Queue } from 'bullmq';
@@ -165,6 +172,38 @@ describe('plan drawing sheets API (DS-063)', () => {
     } finally {
       await setSwitch('features.mvx_plan_export_hash', { enabled: false });
     }
+    // PS-04 AC-9: the phone's list of finished files, and what each says once the plan has changed.
+    const files = async (token = ho.token) =>
+      PlanExportList.parse(
+        (await request(server()).get(`${BASE}/${p.id}/exports`).set(bearer(token)).expect(200))
+          .body,
+      ).items;
+    expect(await files()).toMatchObject([
+      { id: exp.id, version: 1, file_name: ready.file_name, matches: null },
+    ]);
+    await setSwitch('features.mvx_plan_export_hash', { enabled: true });
+    try {
+      expect((await files())[0]!.matches).toBe(true);
+      const [v1] = await h.db.sql<{ scene: PlanScene }[]>`
+        SELECT scene FROM home_plan_versions WHERE plan_id = ${p.id} AND version = 1`;
+      const save = async (version: number, scene: PlanScene) => {
+        await h.db.sql`
+          INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+          SELECT ${p.id}, ${version}, ${JSON.stringify(scene)}::text::jsonb, findings, errors, warnings, status, created_by
+            FROM home_plan_versions WHERE plan_id = ${p.id} AND version = 1`;
+        await h.db.sql`UPDATE home_plans SET current_version = ${version} WHERE id = ${p.id}`;
+      };
+      // The same walls under a new version still match; a moved corner does not.
+      await save(2, v1!.scene);
+      expect((await files())[0]).toMatchObject({ version: 1, matches: true });
+      const moved = structuredClone(v1!.scene);
+      moved.nodes[0]!.x_mm -= 300;
+      await save(3, moved);
+      expect((await files())[0]).toMatchObject({ version: 1, matches: false });
+    } finally {
+      await setSwitch('features.mvx_plan_export_hash', { enabled: false });
+    }
+    await request(server()).get(`${BASE}/${p.id}/exports`).set(bearer(other.token)).expect(404);
     expect(ready.url).toMatch(/^https?:\/\//);
     const life = Date.parse(ready.url_expires_at!) - Date.now();
     expect(life).toBeGreaterThan(200_000);
@@ -412,6 +451,25 @@ describe('combined A3 drawing set API (Scenario 2 W2.10)', () => {
       .get(`${BASE}/${p.id}/exports/${sheets.id}`)
       .set(bearer(editor.token))
       .expect(404);
+    // The list keeps the same rule: finished files only, and never the owner's sheets for a viewer.
+    const listed = async (token: string) =>
+      PlanExportList.parse(
+        (await request(server()).get(`${BASE}/${p.id}/exports`).set(bearer(token)).expect(200))
+          .body,
+      ).items.map((i) => i.kind);
+    expect(await listed(ho.token)).toEqual([]);
+    for (const e of [made.id, sheets.id]) {
+      const [f] = await h.db.sql<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status, exif_stripped, moderation_status, derivation)
+        VALUES (${ho.userId}, 'plan_export', ${`exports/plans/${e}.pdf`}, 'application/pdf', 13, 'clean', true, 'approved', 'plan_export') RETURNING id`;
+      await h.db.sql`UPDATE plan_exports SET status = 'ready', stage = 'ready', file_id = ${f!.id},
+                       page_count = 1, byte_size = 13 WHERE id = ${e}`;
+    }
+    expect((await listed(ho.token)).sort()).toEqual(['a3_set', 'sheets']);
+    expect(await listed(viewer.token)).toEqual(['a3_set']);
+    await h.db
+      .sql`UPDATE plan_exports SET status = 'preparing', stage = 'reading_plan', file_id = NULL
+                    WHERE id = ${made.id}`;
     // DELETE by the editor cancels the running set.
     await request(server())
       .delete(`${BASE}/${p.id}/exports/${made.id}`)

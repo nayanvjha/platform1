@@ -48,6 +48,7 @@ import { NEW_PLAN, PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate, type EstimateGroup } from './PlanEstimate';
+import { PlanFiles } from './PlanFiles';
 import { PlanIso } from './PlanIso';
 import { PlanLabel } from './PlanLabel';
 import { Plan3DViewer } from './Plan3DViewer';
@@ -77,6 +78,7 @@ export function PlanListScreen() {
   const groups = useMemo(() => (data ? groupPlans(data[0].items, data[1].items) : []), [data]);
   const site = planStudioWebAddress();
   const canCreate = planOnPhoneOn(useFeatures());
+  const offline = useIsOffline();
   return (
     <PushedScreen title={PLAN_APP.listTitle}>
       {canCreate ? (
@@ -93,7 +95,11 @@ export function PlanListScreen() {
       )}
       {error && !data ? (
         <View style={styles.block}>
-          <Text variant="bodyLg">{PLAN_APP.listError}</Text>
+          {/* Plans are not kept on the phone: no strip that says a saved copy is shown. */}
+          {offline ? <OwnsOfflineNotice /> : null}
+          <Text variant="bodyLg">
+            {offline || error instanceof NetworkError ? PLAN_APP.listOffline : PLAN_APP.listError}
+          </Text>
           <Button label={PLAN_APP.tryAgain} variant="secondary" onPress={reload} />
         </View>
       ) : null}
@@ -243,6 +249,7 @@ export function PlanViewerScreen({
       return (
         <PushedScreen title={PLAN_APP.listTitle}>
           <View style={styles.block}>
+            {offline ? <OwnsOfflineNotice /> : null}
             <Text variant="bodyLg">{unreachable ? PLAN_APP.offlineNoCache : PLAN_APP.error}</Text>
             <Button label={PLAN_APP.tryAgain} variant="secondary" onPress={reload} />
           </View>
@@ -546,6 +553,9 @@ function PlanViewer({
               )}
               furniture={featureOn(features, 'plan_app_furniture') ? SHOW_PIECES : undefined}
             />
+          ) : null}
+          {tab === 'plan' ? (
+            <PlanFiles planId={detail.id} version={detail.current_version} paused={paused} />
           ) : null}
           {tab === 'rooms' ? (
             <RoomList

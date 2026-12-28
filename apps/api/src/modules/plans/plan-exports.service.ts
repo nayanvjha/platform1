@@ -6,6 +6,7 @@ import {
   PART_EXPORT_LABELS,
   partExportFileName,
   PartExportKind,
+  PLAN_EXPORT_LIST_MAX,
   PlanSceneAny,
   type CreateA3Set,
   type CreateCabinetScheduleExport,
@@ -15,6 +16,7 @@ import {
   type GeometryCapabilities,
   type GeometryJobInput,
   type PlanExport,
+  type PlanExportList,
   type PlanRole,
 } from '@tatva/contracts';
 import {
@@ -164,6 +166,16 @@ export function spatialSnapshotFileName(title: string, version: number): string 
   );
 }
 
+/** The name of a drawing file, by its kind (a piece export has its own, `partExportFileName`). */
+function drawingFileName(
+  row: Pick<ExportRow, 'kind' | 'title' | 'version' | 'paper' | 'revision'>,
+): string {
+  if (row.kind === 'spatial_snapshot') return spatialSnapshotFileName(row.title, row.version);
+  if (row.kind === 'a3_set') return a3SetFileName(row.title, row.version, row.revision);
+  if (row.kind === 'cabinet_schedule') return cabinetScheduleFileName(row.title, row.version);
+  return planSheetsFileName(row.title, row.version, row.paper);
+}
+
 /**
  * DS-063 drawing sheets (D-DS-250 to D-DS-256), modelled on the board PDF export
  * (`boards/exports.service.ts`). Owner only, while `features.plan_studio` and
@@ -259,13 +271,7 @@ export class PlanExportsService {
       byte_size: row.byte_size,
       file_name: part
         ? partExportFileName(part, row.object_id!, row.version)
-        : row.kind === 'spatial_snapshot'
-          ? spatialSnapshotFileName(row.title, row.version)
-          : row.kind === 'a3_set'
-            ? a3SetFileName(row.title, row.version, row.revision)
-            : row.kind === 'cabinet_schedule'
-              ? cabinetScheduleFileName(row.title, row.version)
-              : planSheetsFileName(row.title, row.version, row.paper),
+        : drawingFileName(row),
       url,
       url_expires_at: expires,
       failure_reason: row.failure_reason,
@@ -281,15 +287,64 @@ export class PlanExportsService {
     if (row.status !== 'ready' || isPartKind(row.kind)) return {};
     if (!clientHasFeature(CLIENT_FEATURE.exportHash)) return {};
     if (!(await this.flags.isOn('mvx_plan_export_hash'))) return {};
+    const hash = await this.versionHash(row.plan_id, row.version);
+    return hash ? { geometry_hash: hash } : {};
+  }
+
+  /** The geometry hash of one saved version; null when it is gone or cannot be read. */
+  private async versionHash(planId: string, version: number): Promise<string | null> {
     const [stored] = (await this.db.execute(sql`
       SELECT scene FROM home_plan_versions
-       WHERE plan_id = ${row.plan_id} AND version = ${row.version}`)) as unknown as {
-      scene: unknown;
-    }[];
+       WHERE plan_id = ${planId} AND version = ${version}`)) as unknown as { scene: unknown }[];
     const parsed = PlanSceneAny.safeParse(stored?.scene);
-    return parsed.success
-      ? { geometry_hash: await sceneGeometryHash(upgradePlan(parsed.data)) }
-      : {};
+    return parsed.success ? sceneGeometryHash(upgradePlan(parsed.data)) : null;
+  }
+
+  /**
+   * PS-04 (AC-9): the finished drawings that are still kept, by the same rule as `row`: the owner
+   * sees every one, anyone else on the plan the drawing sets and cabinet schedules.
+   */
+  async list(actor: UserActor, planId: string): Promise<PlanExportList> {
+    await this.setting();
+    const { plan, role } = await planAccess(this.db, actor.userId, planId, 'read');
+    const kinds = roleCan(role, 'owner')
+      ? sql`'sheets', 'spatial_snapshot', 'a3_set', 'cabinet_schedule'`
+      : sql`'a3_set', 'cabinet_schedule'`;
+    const rows = (await this.db.execute(sql`
+      SELECT e.id, e.version, e.kind, p.title, e.options->>'paper' AS paper, i.revision,
+             to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at
+        FROM plan_exports e
+        JOIN home_plans p ON p.id = e.plan_id AND p.deleted_at IS NULL
+        JOIN files f ON f.id = e.file_id AND f.deleted_at IS NULL
+        LEFT JOIN drawing_issues i ON i.id = e.issue_id
+       WHERE e.plan_id = ${planId} AND e.status = 'ready' AND e.kind IN (${kinds})
+       ORDER BY e.created_at DESC, e.id DESC
+       LIMIT ${PLAN_EXPORT_LIST_MAX}`)) as unknown as Pick<
+      ExportRow,
+      'id' | 'version' | 'kind' | 'title' | 'paper' | 'revision' | 'created_at'
+    >[];
+    const now = plan.current_version;
+    const hashes = new Map<number, string | null>();
+    const compare = rows.length > 0 && (await this.flags.isOn('mvx_plan_export_hash'));
+    if (compare && rows.some((r) => r.version !== now))
+      for (const v of new Set([now, ...rows.map((r) => r.version)]))
+        hashes.set(v, await this.versionHash(planId, v));
+    const matches = (version: number): boolean | null => {
+      if (!compare) return null;
+      if (version === now) return true;
+      const [then, today] = [hashes.get(version), hashes.get(now)];
+      return then && today ? then === today : null;
+    };
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        version: r.version,
+        file_name: drawingFileName(r),
+        matches: matches(r.version),
+        created_at: r.created_at,
+      })),
+    };
   }
 
   async create(

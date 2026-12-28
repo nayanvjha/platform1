@@ -34,7 +34,7 @@ vi.mock('@/lib/member-api', () => ({
   memberFetch: (path: string, schema: unknown, init?: Init) => memberFetch(path, schema, init),
 }));
 const { JobDecisions } = await import('./JobDecisions');
-const { CompareTable } = await import('./QuoteCompare');
+const { CompareTable, QuoteCompare } = await import('./QuoteCompare');
 const { BrainPanel } = await import('./BrainPanel');
 const { ProjectJourney } = await import('./ProjectJourney');
 
@@ -289,6 +289,24 @@ describe('a quote on the job page (INT-05)', () => {
     expect(host.textContent).toContain(QUOTE_WORDS.noRoomInQuote);
     expect(host.textContent).not.toMatch(/\bbest\b|recommend/i);
     expect(host.querySelectorAll('th[scope=col]').length).toBe(2);
+  });
+
+  it.each([404, 500])('answered %i, it offers a retry only when one can help', async (status) => {
+    const jobs = ['Ankit', 'Meera'].map((name, i) => ({
+      id: `job-${i}`,
+      title: 'Kitchen',
+      status: 'proposed',
+      professional_name: name,
+    }));
+    memberFetch.mockImplementation((path) =>
+      Promise.resolve(path.endsWith('/jobs') ? ok({ data: jobs }) : no(status)),
+    );
+    act(() => root.render(<QuoteCompare projectId={HOME} first="job-0" />));
+    await settle();
+    await press(host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1]);
+    const theirs = status === 404;
+    expect(host.textContent.includes(QUOTE_WORDS.compareNotYours)).toBe(theirs);
+    expect(!!button('Retry')).toBe(!theirs);
   });
 });
 

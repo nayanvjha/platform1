@@ -39,6 +39,7 @@ import {
   type PlanMaterialBoq,
   type FinishSchedule,
   type PlanExport,
+  type PlanExportList,
   type GeneratePlanResult,
   type PlanDetail,
   type PlanAiStatus,
@@ -455,6 +456,17 @@ export class PlansController {
     res.setHeader('X-Tatva-Plan-Version', String(out.version));
     if (out.geometry_hash) res.setHeader('X-Tatva-Geometry-Hash', out.geometry_hash);
     return new StreamableFile(Buffer.from(out.glb));
+  }
+
+  /** PS-04 (AC-9): the plan's drawing files still kept, for the phone's list. */
+  @Get(':id/exports')
+  @Access(READ)
+  @RateLimit(L_PLAN)
+  listExports(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+  ): Promise<PlanExportList> {
+    return this.exports.list(actor, id);
   }
 
   @Get(':id/exports/:exportId')

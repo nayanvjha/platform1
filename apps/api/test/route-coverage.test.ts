@@ -453,6 +453,7 @@ describe('route coverage', () => {
       'GET /api/v1/plans/:id/compare session',
       'GET /api/v1/plans/:id/estimate session',
       'GET /api/v1/plans/:id/execution-approval session',
+      'GET /api/v1/plans/:id/exports session',
       'GET /api/v1/plans/:id/exports/:exportId session',
       'GET /api/v1/plans/:id/exports/glb session',
       'GET /api/v1/plans/:id/geometry-jobs session',

@@ -7,7 +7,7 @@ import {
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
 import { featureOn, useFeatures } from '@/lib/features';
 import { jobHref, projectHref } from '@/lib/project-routes';
@@ -91,6 +91,9 @@ function Compared({ projectId, ids }: { projectId: string; ids: string[] }) {
     () => quoteApi.compare(projectId, ids),
     `qc:${projectId}:${ids.join()}`,
   );
+  // Trying again cannot help a reader whose quotes these are not.
+  if (!data && error instanceof ApiError && (error.status === 403 || error.status === 404))
+    return <Text variant="body">{Q.compareNotYours}</Text>;
   if (error && !data)
     return <ErrorState title={Q.compareTitle} message={Q.loadFailed} onRetry={reload} />;
   if (!data) return <Skeleton preset="lines" lines={8} />;

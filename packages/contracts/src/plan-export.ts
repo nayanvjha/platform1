@@ -214,6 +214,31 @@ export const PlanExport = z
   .strict();
 export type PlanExport = z.infer<typeof PlanExport>;
 
+/**
+ * PS-04 (AC-9): `GET /plans/:id/exports`, the finished drawing files of a plan that are still kept,
+ * newest first. `matches`: the file shows the plan's geometry as it is saved now; false when it was
+ * made from an earlier version that differs; null while `features.mvx_plan_export_hash` is off.
+ * The file itself is read through `GET /plans/:id/exports/:exportId`.
+ */
+export const PlanExportListItem = z
+  .object({
+    id,
+    kind: PlanExportKind,
+    version: z.number().int().min(1),
+    file_name: z.string().min(1).max(160),
+    matches: z.boolean().nullable(),
+    created_at: isoInstant,
+  })
+  .strict();
+export type PlanExportListItem = z.infer<typeof PlanExportListItem>;
+
+/** The most files one answer lists. */
+export const PLAN_EXPORT_LIST_MAX = 20;
+export const PlanExportList = z
+  .object({ items: z.array(PlanExportListItem).max(PLAN_EXPORT_LIST_MAX) })
+  .strict();
+export type PlanExportList = z.infer<typeof PlanExportList>;
+
 /** The J-39 job payload on the `exports` queue. */
 export const PlanSheetsJob = z.object({ export_id: id }).strict();
 export type PlanSheetsJob = z.infer<typeof PlanSheetsJob>;

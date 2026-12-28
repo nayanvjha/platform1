@@ -933,6 +933,33 @@ describe('the connection changes while the plan is on screen (063)', () => {
     act(() => emitConnection(on, on));
     await flush();
   };
+
+  it('with nothing kept, the list and a plan ask for a connection and claim no saved copy', async () => {
+    const down = () => Promise.reject(new NetworkError('req-1', false));
+    serve({
+      '/home-projects?archived=false&limit=50': down,
+      '/plans': down,
+      [`/plans/${PLAN_ID}`]: down,
+    });
+    forgetPlans();
+    for (const [page, words] of [
+      [<PlanListScreen key="list" />, PLAN_APP.listOffline],
+      [<PlanViewerScreen key="plan" id={PLAN_ID} />, PLAN_APP.offlineNoCache],
+    ] as const) {
+      const { unmount } = show(
+        <>
+          {page}
+          <OfflineBanner />
+        </>,
+      );
+      await connect(false);
+      expect(screen.getByText(words)).toBeTruthy();
+      expect(screen.queryByTestId('offline-strip')).toBeNull();
+      expect(screen.queryByText(/saved on this phone/)).toBeNull();
+      unmount();
+    }
+  });
+
   const waits = (id: string) =>
     (screen.getByTestId(id).props.accessibilityState as { disabled?: boolean }).disabled === true;
   const ACTIONS = ['viewer-edit-plan', 'ask-about-plan', 'open-samples', 'open-review'];
@@ -1126,5 +1153,71 @@ describe('provenance words (`06` section 6)', () => {
     );
     const guess = homePlan('ai_estimate');
     expect(roomRows(guess, planUnits(guess)).every((r) => r.estimated)).toBe(true);
+  });
+});
+
+describe('the drawing files made from the plan (PS-04 AC-9)', () => {
+  const FILES = `/plans/${PLAN_ID}/exports`;
+  const file = (n: number, version: number, matches: boolean | null) => ({
+    id: `00000000-0000-4000-8000-0000000b16${n}0`,
+    kind: 'sheets',
+    version,
+    file_name: `Our house, drawing sheets v${version} A3.pdf`,
+    matches,
+    created_at: AT,
+  });
+  const serveFiles = (read: () => Promise<unknown>, more: Routes = {}) =>
+    serve({
+      [`/plans/${PLAN_ID}`]: () => Promise.resolve(detail),
+      [`/plans/${PLAN_ID}/room-links`]: () => Promise.resolve({ items: [] }),
+      [FILES]: read,
+      ...more,
+    });
+  const open = async () => {
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    await flush();
+  };
+
+  it('says which file matches the plan and which was made from an earlier version', async () => {
+    serveFiles(() => Promise.resolve({ items: [file(1, 4, true), file(2, 3, false)] }));
+    await open();
+    expect(screen.getByText('Matches this plan.')).toBeTruthy();
+    expect(screen.getByText('Made from an earlier version 3.')).toBeTruthy();
+  });
+
+  it('with the label switched off it lists the file and claims nothing about it', async () => {
+    serveFiles(() => Promise.resolve({ items: [file(1, 3, null)] }));
+    await open();
+    expect(screen.getByText('Our house, drawing sheets v3 A3.pdf')).toBeTruthy();
+    expect(screen.queryByText(/Matches this plan|earlier version/)).toBeNull();
+  });
+
+  it.each([
+    ['no file', () => Promise.resolve({ items: [] })],
+    [
+      'drawing files switched off',
+      () => Promise.reject(new ApiError('NOT_FOUND', 404, 'not found')),
+    ],
+  ])('draws nothing with %s', async (_, read) => {
+    serveFiles(read);
+    await open();
+    expect(screen.queryByTestId('plan-files')).toBeNull();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+  });
+
+  it('opening one asks for a fresh link; a file no longer kept says so, and offline it waits', async () => {
+    const f = file(1, 4, true);
+    serveFiles(() => Promise.resolve({ items: [f] }), {
+      [`${FILES}/${f.id}`]: () => Promise.reject(new ApiError('NOT_FOUND', 404, 'not found')),
+    });
+    await open();
+    fireEvent.press(screen.getByLabelText(`Open ${f.file_name}`));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(`${FILES}/${f.id}`, expect.anything());
+    expect(screen.getByText(PLAN_APP.files.failed)).toBeTruthy();
+    act(() => emitConnection(false, false));
+    await flush();
+    expect(screen.getByText('Needs a connection')).toBeTruthy();
   });
 });
