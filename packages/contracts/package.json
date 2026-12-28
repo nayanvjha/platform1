@@ -5,6 +5,10 @@
   "description": "Tatva API contract: zod schemas shared by the API, web and app; generates the OpenAPI document",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": [
+    "./src/zod.ts",
+    "./dist/zod.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
