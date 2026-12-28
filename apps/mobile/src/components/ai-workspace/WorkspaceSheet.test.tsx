@@ -140,11 +140,25 @@ describe('WorkspaceSheet (04B)', () => {
 });
 
 describe('AI-08 follow-up: the conversation sheet shows its newest message', () => {
-  function Chat({ follow, initial = 'peek' }: { follow: boolean; initial?: SheetSnap }) {
+  function Chat({
+    follow,
+    initial = 'peek',
+    sent,
+  }: {
+    follow: boolean;
+    initial?: SheetSnap;
+    sent?: string;
+  }) {
     const [snap, setSnap] = useState<SheetSnap>(initial);
     return (
       <SafeAreaProvider initialMetrics={metrics}>
-        <WorkspaceSheet snap={snap} onSnap={setSnap} footer={<Text>Send</Text>} followEnd={follow}>
+        <WorkspaceSheet
+          snap={snap}
+          onSnap={setSnap}
+          footer={<Text>Send</Text>}
+          followEnd={follow}
+          followKey={sent}
+        >
           <Text>Oldest message</Text>
           <Text>Newest reply</Text>
         </WorkspaceSheet>
@@ -173,6 +187,17 @@ describe('AI-08 follow-up: the conversation sheet shows its newest message', () 
     render(<Chat follow />);
     expect(end).not.toHaveBeenCalled();
     act(() => fireEvent.press(screen.getByTestId('ws-sheet-handle')));
+    expect(end).toHaveBeenCalledTimes(1);
+    size(2400);
+    expect(end).toHaveBeenCalledTimes(2);
+  });
+
+  it('sending a message goes down to it, also from older messages, and the reply keeps it there', () => {
+    const end = scrolled();
+    const view = render(<Chat follow initial="full" sent="m1" />);
+    scrollTo(200);
+    end.mockClear();
+    view.rerender(<Chat follow initial="full" sent="m2" />);
     expect(end).toHaveBeenCalledTimes(1);
     size(2400);
     expect(end).toHaveBeenCalledTimes(2);

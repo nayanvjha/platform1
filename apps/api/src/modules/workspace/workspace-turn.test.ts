@@ -285,7 +285,12 @@ describe('workspaceTurn (ARD 10)', () => {
       tools: t,
     });
     expect(t.request_segments).toHaveBeenCalledWith('sofa');
-    expect(out).toMatchObject({ reply: TURN_SEGMENTS_STARTED, status: 'planned' });
+    // Nothing is planned until the part is found: no "Will change" line, least of all a light one.
+    expect(out).toMatchObject({
+      reply: TURN_SEGMENTS_STARTED,
+      status: 'planned',
+      planned_changes: [],
+    });
   });
 
   it('a global restyle queues a generation; busy queues nothing', async () => {

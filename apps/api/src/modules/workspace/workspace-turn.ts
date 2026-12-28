@@ -505,8 +505,10 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
     }
   }
 
+  // While the part is still being found nothing is planned yet, so no "Will change" line is shown.
   const checked =
-    intent.kind === 'generate' || intent.kind === 'set_controls' || intent.kind === 'edit'
+    !segmentsFor &&
+    (intent.kind === 'generate' || intent.kind === 'set_controls' || intent.kind === 'edit')
       ? checkedPlannedChanges(intent, step.planned_changes, target)
       : [];
   // AI3-06: on a tool turn a planned-change line shows no figure (the number guard covers it too).

@@ -76,6 +76,7 @@ export function WorkspaceShell({
   canvasShare = CANVAS_SHARE,
   footerAvoidsKeyboard = false,
   sheetFollowsEnd = false,
+  sheetFollowKey,
 }: {
   topBar: ReactNode;
   canvas: ReactNode;
@@ -91,6 +92,8 @@ export function WorkspaceShell({
   footerAvoidsKeyboard?: boolean;
   /** AI-08 follow-up: the sheet holds the conversation, so it keeps the newest message in view. */
   sheetFollowsEnd?: boolean;
+  /** The member's own newest message; a new one brings the conversation down to it. */
+  sheetFollowKey?: string | undefined;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -200,6 +203,7 @@ export function WorkspaceShell({
         footer={generateNode}
         footerAvoidsKeyboard={footerAvoidsKeyboard}
         followEnd={sheetFollowsEnd}
+        followKey={sheetFollowKey}
       >
         {settings(controls)}
       </WorkspaceSheet>

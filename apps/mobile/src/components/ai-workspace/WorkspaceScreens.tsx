@@ -2068,6 +2068,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         }
         footerAvoidsKeyboard={chatFooter && !editPieces.open && !surfacePieces.open}
         sheetFollowsEnd={chatFooter && !surfacePieces.open}
+        sheetFollowKey={p.turns.findLast((turn) => turn.role === 'member')?.id}
       />
       {sharingOn ? (
         <RedesignShareSheet
