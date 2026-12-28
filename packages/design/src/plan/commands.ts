@@ -374,6 +374,36 @@ function needRoom(plan: PlanScene, id: string): PlanRoom {
   return room;
 }
 
+/** Walls within half a degree of each other carry on in one straight line. */
+const STRAIGHT_SIN = Math.sin((0.5 * Math.PI) / 180);
+
+/**
+ * The corners that move with a wall. A wall drawn as several pieces in one straight line moves as
+ * one: moving only the piece that was held would pull the next piece out of square, since both
+ * share a corner. Sliding a wall along its own line moves that piece alone, as before.
+ */
+export function straightRun(plan: PlanScene, id: string, dx: number, dy: number): Set<string> {
+  const geoms = wallGeoms(plan);
+  const start = plan.walls.find((w) => w.id === id)!;
+  const run = new Set([start.a, start.b]);
+  const dir = geoms.get(id)?.dir;
+  if (!dir || Math.abs(dx * dir.y - dy * dir.x) < 1) return run;
+  const taken = new Set([id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const w of plan.walls) {
+      if (taken.has(w.id) || !(run.has(w.a) || run.has(w.b))) continue;
+      const d = geoms.get(w.id)?.dir;
+      if (!d || Math.abs(d.x * dir.y - d.y * dir.x) > STRAIGHT_SIN) continue;
+      taken.add(w.id);
+      run.add(w.a);
+      run.add(w.b);
+      grew = true;
+    }
+  }
+  return run;
+}
+
 function moveNodes(plan: PlanScene, ids: Set<string>, dx: number, dy: number): PlanScene {
   return {
     ...plan,
@@ -571,8 +601,8 @@ function applyRaw(plan: PlanScene, c: PlanCommand): PlanScene {
       };
     }
     case 'move_wall': {
-      const w = needWall(plan, c.id);
-      return moveNodes(plan, new Set([w.a, w.b]), c.dx_mm, c.dy_mm);
+      needWall(plan, c.id);
+      return moveNodes(plan, straightRun(plan, c.id, c.dx_mm, c.dy_mm), c.dx_mm, c.dy_mm);
     }
     case 'set_wall_length': {
       const w = needWall(plan, c.id);

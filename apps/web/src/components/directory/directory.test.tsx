@@ -382,6 +382,8 @@ describe('Tell us what you need (INT-03 FR-8)', () => {
     const applied = { ...none.applied, city: null, styles: [], budget_band: null };
     await show(<LookRequest applied={applied} />);
     await click('Tell us what you need');
+    // The note is the whole request here, so it is not called optional.
+    expect(box.textContent).not.toContain('optional');
     await click('Send');
     expect(box.textContent).toContain('Write a short note first');
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
