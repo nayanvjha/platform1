@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { APP_PAGES_AGENT } from '@tatva/contracts';
 import { keepSwitches, query } from './db';
 import { bearerMember, PHONES, routeToRealApi, WEB } from './helpers';
+import { madeRooms } from './made-room';
 
 /**
  * A firm's pages as the phone app shows them: a browser with no sign-in of its own gets the page
@@ -18,7 +19,9 @@ test('a firm’s pages open inside the phone app, signed in by the app', async (
   test.skip(info.project.name !== 'real-api', 'the phone width is set here');
   await query(
     `UPDATE settings SET value = '{"enabled":true}'::jsonb
-      WHERE key IN ('features.web_member_signin', 'features.lab_firms')`,
+      WHERE key IN ('features.web_member_signin', 'features.lab_firms', 'features.plan_studio',
+                  'features.lab_room_page', 'features.lab_room_save', 'features.lab_quote_check',
+                  'features.mvx_consultation', 'features.mvx_directory_v2', 'features.lab_send_room')`,
   );
   const m = await bearerMember(request, PHONES.accessibilityOther, 'Meera Owner', 'homeowner');
   const { url } = await m.ok<{ url: string }>(200, 'POST', '/auth/app-page', { page: '/firm' });
@@ -65,6 +68,24 @@ test('a firm’s pages open inside the phone app, signed in by the app', async (
   );
   expect(wide).toBeLessThanOrEqual(0);
   await shot('02-firm-page');
+
+  // The pages of a kept room: the same bearer, one page at a time.
+  const [room] = await madeRooms();
+  await m.ok(200, 'PUT', `/home-rooms/${room.id}`, { project: room, revision: null });
+  for (const [name, path, title] of [
+    ['03-quotation', 'quotation', 'Check a quotation'],
+    ['04-send', 'send', 'Send'],
+  ] as const) {
+    const at = `/studio/room/${path}?room=${room.id}`;
+    const to = await m.ok<{ url: string }>(200, 'POST', '/auth/app-page', { page: at });
+    await page.goto(to.url, { waitUntil: 'load' });
+    await expect(page).toHaveURL(`${WEB}${at}`);
+    await expect(page.getByTestId('app-frame')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
+    await expect(page.getByRole('contentinfo')).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    await shot(name);
+  }
 
   // Any other browser has the site's own frame, and is asked to sign in.
   await outside.goto(`${WEB}/firm`, { waitUntil: 'load' });
