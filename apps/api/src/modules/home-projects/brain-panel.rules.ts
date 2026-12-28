@@ -327,6 +327,8 @@ export function buildPanel(input: PanelInput): BrainPanel {
   // INT-02 FR-6: what was chosen for each room comes first, in the Brain's own words. The same
   // picture is not listed again below as one of the concepts.
   const chosenAssets = new Set((input.brain.chosen ?? []).map((c) => c.asset_id));
+  // Said only where choices are kept at all, so an off switch never reads as "nobody chose this".
+  const notChosen = input.brain.chosen ? '. Not chosen' : '';
   for (const c of chosenFacts(input.brain.chosen))
     put(
       'selections',
@@ -341,13 +343,15 @@ export function buildPanel(input: PanelInput): BrainPanel {
       fact(
         `${s.kind}:${s.id}`,
         s.title,
-        s.kind === 'product'
-          ? s.chosen
-            ? 'Product chosen by you'
-            : 'Product'
-          : s.made_with_ai
-            ? HONESTY_LABELS.ai_concept.text
-            : 'Concept',
+        s.kind === 'product' && s.chosen
+          ? 'Product chosen by you'
+          : `${
+              s.kind === 'product'
+                ? 'Product'
+                : s.made_with_ai
+                  ? HONESTY_LABELS.ai_concept.text
+                  : 'Concept'
+            }${notChosen}`,
         s.made_with_ai ? 'generated' : 'project_provided',
         s.kind === 'product' ? 'From your project' : 'From your concepts',
         { kind: s.kind === 'product' ? 'ideas' : 'concepts', id: null },
