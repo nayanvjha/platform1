@@ -5,6 +5,7 @@ import { localised } from '@/lib/i18n';
 export const CANVAS_EDIT = localised({
   en: {
     ...CANVAS_EDIT_WORDS,
+    cropPicture: 'The photo you are cropping',
     notOpened: 'This picture could not be opened',
     notOpenedWhy: 'Check your connection and try again.',
     copy: 'Copy',

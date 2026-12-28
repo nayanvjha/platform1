@@ -8,6 +8,7 @@ import { parse, sources, ts } from './source-words.mjs';
 
 const CONTROL = /^(Pressable|TouchableOpacity|TouchableHighlight|button|a|Link)$/;
 const FIELD = /^(TextInput|input|select|textarea)$/;
+const PHONE_PICTURE = /^(Image|ImageBackground|Animated\.Image)$/;
 const NAMING = [
   'accessibilityLabel',
   'aria-label',
@@ -29,8 +30,9 @@ export function unnamed(file, text) {
         ((ts.isJsxElement(c) || ts.isJsxFragment(c)) && speaks(c)) ||
         (ts.isJsxSelfClosingElement(c) && !SILENT.test(c.tagName.getText(src))),
     );
-  const visit = (n, inLabel) => {
+  const visit = (n, inLabel, inNamed) => {
     let labelled = inLabel;
+    let spoken = inNamed;
     if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) {
       const open = ts.isJsxElement(n) ? n.openingElement : n;
       const tag = open.tagName.getText(src);
@@ -50,15 +52,34 @@ export function unnamed(file, text) {
       const type = attr('type')?.initializer?.getText(src);
       if (FIELD.test(tag) && !named && !labelled && !attr('id') && type !== '"hidden"')
         report('field');
+      // A phone picture is spoken by its own name or by the control or card it sits in.
+      const aside = attr('importantForAccessibility') ?? attr('accessibilityElementsHidden');
+      if (PHONE_PICTURE.test(tag) && !named && !aside && !spoken) report('phone picture');
+      if (named || aside || CONTROL.test(tag)) spoken = true;
       if (tag === 'img' && !spread && !attr('alt') && !hidden) report('picture');
       // A component whose name ends in Field or Label wraps its child in a <label>.
       if (/^label$|Field$|Label$/.test(tag)) labelled = true;
     }
-    ts.forEachChild(n, (c) => visit(c, labelled));
+    ts.forEachChild(n, (c) => visit(c, labelled, spoken));
   };
-  visit(src, false);
+  visit(src, false, false);
   return out;
 }
+
+/**
+ * Phone pictures that say nothing by themselves on purpose, read one by one on 28 Dec 2026: the
+ * words beside them, or the card around them in another file, say what they are.
+ */
+const SPOKEN_ELSEWHERE = {
+  'components/ImageGrid.tsx': 2, // inside the grid's named button
+  'components/ai/RoomExtraViews.tsx': 1, // "View 2" beside it
+  'components/ai-workspace/ReferenceSlots.tsx': 1, // the upload's own progress line
+  'components/canvas/BoardCard.tsx': 4, // the cover of a named card
+  'components/canvas/BoardMessageCard.tsx': 3, // the pictures of a named card
+  'components/editor/BoardCanvas.tsx': 1, // the part outside a crop, a shadow of the named picture
+  'components/editor/PresentScreen.tsx': 1, // the source's title beside it
+  'components/projects/ProjectThumb.tsx': 1, // the project's name beside it
+};
 
 test('the check finds an unnamed control, field and picture, and accepts named ones', () => {
   const bad = unnamed(
@@ -82,7 +103,20 @@ test('no control, field or web picture is without a name', () => {
     .filter((f) => f.path.endsWith('.tsx'));
   assert.ok(files.length > 500, `only ${files.length} files read`);
   assert.deepEqual(
-    files.flatMap((f) => unnamed(f.path, f.text)),
+    files
+      .flatMap((f) => unnamed(f.path, f.text))
+      .filter((l) => !(l.includes(' phone picture ') && l.startsWith('apps/mobile/src/'))),
     [],
   );
+});
+
+test('a phone picture says what it is, or its words are beside it', () => {
+  const phone = sources('apps/mobile/src/').filter((f) => f.path.endsWith('.tsx'));
+  const found = {};
+  for (const f of phone)
+    for (const l of unnamed(f.path, f.text).filter((x) => x.includes(' phone picture '))) {
+      const name = l.split(':')[0].replace('apps/mobile/src/', '');
+      found[name] = (found[name] ?? 0) + 1;
+    }
+  assert.deepEqual(found, SPOKEN_ELSEWHERE);
 });
