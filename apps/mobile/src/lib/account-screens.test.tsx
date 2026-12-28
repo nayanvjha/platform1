@@ -140,10 +140,10 @@ describe('Privacy and consent: the ruled page', () => {
       screen.getByRole('button', { name: 'Terms, Version 1.0, accepted Thu 1 Oct 2026' }),
     ).toBeTruthy();
     expect(screen.getByText('Questions or complaints')).toBeTruthy();
-    // No site URL in tests: the website row is drawn but off, like the Account website rows.
+    // The legal pages are on Tatva's own website in every build, so the row always opens.
     expect(
       screen.getByRole('button', { name: 'Grievance officer, opens the Tatva website' }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     // AI processing is a choice only while features.ai is on; no checkbox form any more.
     expect(screen.queryByText('Choices you can change')).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();

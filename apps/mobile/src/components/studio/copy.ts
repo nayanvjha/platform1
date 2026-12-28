@@ -114,7 +114,7 @@ export const STUDIO = {
   peopleEmptyBody: 'Type the name of a design firm or studio to find verified professionals.',
   peopleNone: (q: string) => `No professionals match ${q}.`,
   personLabel: (name: string, trade: string, sample: boolean) =>
-    `${name}, ${trade}, verified${sample ? ', sample' : ''}`,
+    `${name}, ${trade}, ${sample ? 'sample' : 'verified'}`,
   rateLimitedTitle: 'Too many searches',
   rateLimitedBody: 'Wait a moment, then try again.',
   feedAll: 'Designs',

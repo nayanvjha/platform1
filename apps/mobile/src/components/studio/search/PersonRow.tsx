@@ -8,8 +8,8 @@ import { STUDIO } from '../copy';
 
 /**
  * PersonRow (ST-03 People, TC-4b, D-TC-64): one verified professional from discovery's public
- * card, by business name (or name), with the compact Verified mark, "Sample" where set, their main
- * trade and first area. The whole row is one 44 pt control that opens their profile. There is no
+ * card, by business name (or name), with the compact Verified mark ("Sample" instead on a sample),
+ * their main trade and first area. The whole row is one 44 pt control that opens their profile. There is no
  * Follow button (Phase 8) and nothing beyond the card's own fields.
  */
 export function PersonRow({ card, onPress }: { card: ProfessionalCard; onPress: () => void }) {
@@ -28,10 +28,7 @@ export function PersonRow({ card, onPress }: { card: ProfessionalCard; onPress: 
         <Text variant="label" numberOfLines={1}>
           {name}
         </Text>
-        <View style={s.marks}>
-          <VerifiedBadge compact />
-          {card.is_sample ? <SampleTag /> : null}
-        </View>
+        <View style={s.marks}>{card.is_sample ? <SampleTag /> : <VerifiedBadge compact />}</View>
         <Text variant="small" tone="tertiary" numberOfLines={1}>
           {area ? `${trade}, ${area}` : trade}
         </Text>

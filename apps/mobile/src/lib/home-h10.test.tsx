@@ -248,7 +248,7 @@ describe('H-10 Home, door tiles (70.1)', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith('/canvas');
   });
 
-  it('a sample professional carries the Sample tag and its name says so', async () => {
+  it('a sample professional says Sample, never Verified', async () => {
     onHome = () => ({
       ...feed(3),
       near_you: {
@@ -258,9 +258,7 @@ describe('H-10 Home, door tiles (70.1)', () => {
     });
     show(<HomeownerHome />);
     await flush();
-    expect(
-      screen.getByRole('link', { name: 'Pro 1, Interior Designer, verified, sample' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Pro 1, Interior Designer, sample' })).toBeTruthy();
     expect(screen.getAllByText('Sample')).toHaveLength(1);
   });
 

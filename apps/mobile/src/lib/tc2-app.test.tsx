@@ -675,6 +675,14 @@ describe('ST-02 facts and Message (TC2.5, D-TC-15, D-TC-16)', () => {
     expect(screen.getByText('Discard this message?')).toBeTruthy();
   });
 
+  it('a sample: says nobody will answer, and never Verified', async () => {
+    routes['GET /professionals/kavya-rao'] = () => profile({ is_sample: true });
+    routes['GET /locations'] = () => ({ data: [] });
+    await show(<EnquiryScreen slug="kavya-rao" />);
+    expect(screen.getByText(/sample profile.*Nobody will answer/)).toBeTruthy();
+    expect(screen.queryByText('Verified')).toBeNull();
+  });
+
   it('086 offline: says so once under the bar, keeps what was typed and sends nothing', async () => {
     routes['GET /professionals/kavya-rao'] = () => profile();
     routes['GET /locations'] = () => ({ data: [] });

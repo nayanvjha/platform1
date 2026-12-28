@@ -661,10 +661,8 @@ describe('ST-03 results: kinds and the People tab (D-TC-63, D-TC-64)', () => {
     await flush();
     expect(finds[1]).toEqual({ q: 'menon', scope: 'people', limit: 20 });
     expect(screen.getByText('Menon Design Studio 1')).toBeTruthy();
-    expect(
-      screen.getByLabelText('Menon Design Studio 2, Interior designer, verified, sample'),
-    ).toBeTruthy();
-    expect(screen.getAllByText('Verified')).toHaveLength(2);
+    expect(screen.getByLabelText('Menon Design Studio 2, Interior designer, sample')).toBeTruthy();
+    expect(screen.getAllByText('Verified')).toHaveLength(1);
     expect(screen.getAllByText('Sample')).toHaveLength(1);
     expect(screen.queryByText(/follow/i)).toBeNull();
     fireEvent.press(screen.getByText('Menon Design Studio 2'));

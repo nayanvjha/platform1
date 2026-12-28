@@ -309,7 +309,8 @@ export const PROJECT = {
   goneTitle: 'This project is no longer available',
   goneBody: 'The professional may have hidden or removed it.',
   seeProfile: (first: string) => `See ${first}'s profile`,
-  strip: (name: string, trade: string) => `${name}, ${trade}, verified. View profile`,
+  strip: (name: string, trade: string, sample = false) =>
+    `${name}, ${trade}, ${sample ? 'sample' : 'verified'}. View profile`,
   viewProfile: 'View profile',
   photoAlt: (n: number, total: number, title: string) => `Photo ${n} of ${total}, ${title}`,
 } as const;
