@@ -15,7 +15,7 @@ import { containsPhoneNumber, IdempotencyKeys, notesAsMessage } from '@tatva/cor
 import { useAskConcept } from '@/lib/ask-concept';
 import { useAuth } from '@/lib/auth';
 import { commentsApi } from '@/lib/canvas/comments';
-import { featureState, useFeatures } from '@/lib/features';
+import { useFeatures } from '@/lib/features';
 import { discoverHref } from '@/lib/nav-v3';
 import { discoveryApi, useLocalities, usePublicRead } from '@/lib/discovery';
 import {
@@ -419,6 +419,7 @@ export function ConsultationScreen({
         <Skeleton preset="card" />
       ) : (
         <View style={styles.column}>
+          {p?.is_sample ? <Banner tone="warning" title={PROFILE.sampleNote} /> : null}
           {p ? (
             <Text variant="small" tone="secondary" testID="consultation-reply">
               {replies ?? C.newToTatva}

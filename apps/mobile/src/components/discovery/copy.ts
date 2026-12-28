@@ -217,6 +217,8 @@ export const RESULTS = {
 
 /** H-32 profile (tatva-professional-profile, tatva-global-states). */
 const PROFILE_EN = {
+  /** On a staging sample: it was never checked, so it never says Verified. */
+  sampleNote: 'This is a sample profile, for trying the app. Nobody will answer it.',
   loading: 'Loading the profile',
   share: 'Share profile',
   back: 'Back',

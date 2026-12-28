@@ -192,6 +192,16 @@ describe('ConsultationScreen', () => {
   });
 });
 
+it('says that nobody will answer a sample professional', async () => {
+  mockRead = {
+    data: { ...mockProfile, is_sample: true },
+    status: 'ready',
+    retry: () => undefined,
+  } as unknown as typeof mockRead;
+  await show(<ConsultationScreen slug="asha-rao" projectId="p-1" />);
+  expect(screen.getByText(/sample profile.*Nobody will answer/)).toBeTruthy();
+});
+
 const FILLED = {
   ...EMPTY_DRAFT,
   room: 'kitchen',

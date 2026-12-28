@@ -70,6 +70,8 @@ const conversation = {
 };
 const closed = { ...conversation, id: '00000000-0000-4000-8000-0000000018c2', status: 'closed' };
 
+let more: unknown[] = [];
+
 const flush = async (n = 10) => {
   await act(async () => {
     for (let i = 0; i < n; i += 1) await Promise.resolve();
@@ -107,7 +109,7 @@ function serve() {
     const key = `${opts?.method ?? 'GET'} ${path}`;
     if (key === `GET /rooms/projects/${PROJECT}/sharing`) return Promise.resolve(state);
     if (key.startsWith('GET /conversations'))
-      return Promise.resolve({ data: [conversation, closed], next_cursor: null });
+      return Promise.resolve({ data: [conversation, ...more, closed], next_cursor: null });
     if (key === `POST /rooms/versions/${V2}/shares`) {
       state = {
         ...state,
@@ -190,6 +192,7 @@ const render = async (shortLinks?: boolean) => {
 };
 
 beforeEach(() => {
+  more = [];
   mockRequest.mockReset();
 });
 
@@ -249,6 +252,33 @@ describe('EC-018 share this version', () => {
     expect(sent.at(-1)![1]!.body).toEqual({ conversation_id: CONV, note: 'What do you think?' });
     expect(screen.getByText(SHARE.sent('TEST FIXTURE Studio'))).toBeTruthy();
   });
+  it('opens Send under the person chosen, and says there that it was sent', async () => {
+    more = [
+      {
+        ...conversation,
+        id: '00000000-0000-4000-8000-0000000018c3',
+        counterpart: { ...conversation.counterpart, display_name: 'TEST FIXTURE Second' },
+      },
+    ];
+    serve();
+    await render();
+    const order = () => {
+      const all = JSON.stringify(screen.toJSON());
+      return [all.indexOf('TEST FIXTURE Studio'), all.lastIndexOf('TEST FIXTURE Second')] as const;
+    };
+    await act(async () => {
+      fireEvent.press(screen.getByRole('radio', { name: /TEST FIXTURE Studio/ }));
+      await Promise.resolve();
+    });
+    const at = JSON.stringify(screen.toJSON()).indexOf(SHARE.note);
+    expect(at).toBeGreaterThan(order()[0]);
+    expect(at).toBeLessThan(order()[1]);
+    await press(SHARE.send);
+    const said = JSON.stringify(screen.toJSON()).indexOf(SHARE.sent('TEST FIXTURE Studio'));
+    expect(said).toBeGreaterThan(order()[0]);
+    expect(said).toBeLessThan(order()[1]);
+  });
+
   it('ARD 13: an image still being checked cannot be shared or sent yet, said in words', async () => {
     serve();
     const base = mockRequest.getMockImplementation()!;
