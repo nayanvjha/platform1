@@ -240,6 +240,9 @@ function Stage({
         >
           <View style={{ width: w, height: h }} testID="crop-picture">
             <Image
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={W.cropPicture}
               source={[source]}
               resizeMode="stretch"
               style={[
