@@ -12,6 +12,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { Arrives } from '@/components/design/Arrives';
 import { DetentSheet, type Detent } from '@/components/DetentSheet';
 import { FilterChip, ListRow, Tabs } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
@@ -503,22 +504,25 @@ function PlanViewer({
       {whole ? (
         <>
           {tab === 'plan' && marked ? (
-            <Banner
-              tone="warning"
-              title={marked}
-              message={PLAN_APP.markedBody}
-              onDismiss={() => setUnmarked(asked)}
-              action={
-                <Button
-                  label={PLAN_GATE_COPY.openChecks}
-                  variant="tertiary"
-                  size="sm"
-                  fullWidth={false}
-                  onPress={() => setTab('checks')}
-                  testID="marked-open-checks"
-                />
-              }
-            />
+            // The page opens at its top; the message and the drawing under it are further down.
+            <Arrives key={asked} testID="plan-marked">
+              <Banner
+                tone="warning"
+                title={marked}
+                message={PLAN_APP.markedBody}
+                onDismiss={() => setUnmarked(asked)}
+                action={
+                  <Button
+                    label={PLAN_GATE_COPY.openChecks}
+                    variant="tertiary"
+                    size="sm"
+                    fullWidth={false}
+                    onPress={() => setTab('checks')}
+                    testID="marked-open-checks"
+                  />
+                }
+              />
+            </Arrives>
           ) : null}
           {tab === 'plan' ? (
             <PlanView2D
