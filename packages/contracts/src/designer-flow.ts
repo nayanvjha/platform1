@@ -59,7 +59,7 @@ export const DESIGNER_COPY = {
   surprise: 'Surprise me',
   surpriseBody: 'Tatva AI picks a look that suits the room.',
   sentenceLabel: 'In one sentence (optional)',
-  sentenceHint: 'For example: warm and calm, with space for kids',
+  sentenceHint: 'For example: warm, calm, kid friendly',
   next: 'Next',
   skip: 'Skip',
   go: 'Design my room',

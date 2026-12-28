@@ -27,6 +27,8 @@ import {
   REFERENCE_COPY,
   limitLine,
   runFailureLine,
+  chatMadeVersions,
+  designInUse,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import * as Haptics from 'expo-haptics';
@@ -819,6 +821,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     (ws.project?.runs ?? []).flatMap((r) => madeConcepts(r).map((x) => x.output_id)).join(','),
   );
   // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
+  // A preview or a new version is ready: the sheet it was asked from comes off the picture.
+  const [previewsShown, setPreviewsShown] = useState(0);
   const edit = useRegionEdit({
     ws,
     online: !offline,
@@ -826,10 +830,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     askConsent: ai.askConsent,
     reloadAi: ai.reload,
     onCompare: () => setCompare(true),
+    onShown: () => setPreviewsShown((n) => n + 1),
     photoTools: photoToolsOn(features),
   });
-  // A preview is ready beside its original: the sheet it was asked from comes off the picture.
-  const [previewsShown, setPreviewsShown] = useState(0);
   const comparePreview = (on: boolean) => {
     setCompare(on);
     if (on) setPreviewsShown((n) => n + 1);
@@ -894,6 +897,23 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     ].join('#'),
     offline || ws.cachedAt !== null,
   );
+  // AI-08: a change asked for in the chat becomes the picture on screen when it is ready, once.
+  const chatMade = ws.project ? chatMadeVersions(ws.project) : null;
+  const [chatSeen, setChatSeen] = useState<string[] | null>(null);
+  const [chatReady, setChatReady] = useState<string | null>(null);
+  useEffect(() => {
+    if (chatReady) moodToast(t('ws.edit.done'));
+  }, [chatReady, moodToast]);
+  if (chatMade && chatSeen === null) setChatSeen(chatMade);
+  const chatNew =
+    chatSeen && chatMade ? chatMade.filter((v) => !chatSeen.includes(v)).at(-1) : undefined;
+  if (chatNew && chatMade) {
+    setChatSeen(chatMade);
+    setChatReady(chatNew);
+    setPreviewsShown((n) => n + 1);
+    setCompare(false);
+    ws.select({ kind: 'version', versionId: chatNew });
+  }
   // T2 lock elements: the saved locks, and the version whose "Keep parts" sheet is open.
   const [keepFor, setKeepFor] = useState<string | null>(null);
 
@@ -2048,6 +2068,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         }
         footerAvoidsKeyboard={chatFooter && !editPieces.open && !surfacePieces.open}
         sheetFollowsEnd={chatFooter && !surfacePieces.open}
+        sheetFollowKey={p.turns.findLast((turn) => turn.role === 'member')?.id}
       />
       {sharingOn ? (
         <RedesignShareSheet
@@ -2316,7 +2337,8 @@ type Resolved =
   | { kind: 'original'; image: CanvasImage | null };
 
 /** What the canvas shows: the explicit choice if it still exists, else the newest result, else the photo. */
-export function resolveSelection(p: WorkspaceProject, s: Selection | null): Resolved {
+export function resolveSelection(p: WorkspaceProject, picked: Selection | null): Resolved {
+  const s: Selection | null = picked ?? designInUse(p);
   const name = (v: RedesignVersion) =>
     versionTitle(v, { versions: p.versions, runs: p.runs, edits: p.edits });
   const original: Resolved = {

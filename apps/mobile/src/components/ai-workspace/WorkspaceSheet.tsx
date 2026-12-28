@@ -87,6 +87,7 @@ export function WorkspaceSheet({
   footer,
   footerAvoidsKeyboard = false,
   followEnd = false,
+  followKey,
   testID = 'ws-sheet',
 }: {
   snap: SheetSnap;
@@ -107,6 +108,8 @@ export function WorkspaceSheet({
    * newest message when it opens and as replies arrive, unless the member has scrolled up to read.
    */
   followEnd?: boolean;
+  /** The member's own newest message: sending one goes down to it, wherever they were reading. */
+  followKey?: string | undefined;
   testID?: string;
 }) {
   const { height } = useWindowDimensions();
@@ -119,6 +122,14 @@ export function WorkspaceSheet({
       scrollRef.current?.scrollToEnd({ animated: false });
     }
   }, [followEnd, snap]);
+  const sentKey = useRef(followKey);
+  useEffect(() => {
+    if (sentKey.current === followKey) return;
+    sentKey.current = followKey;
+    if (!followEnd) return;
+    atEnd.current = true;
+    scrollRef.current?.scrollToEnd({ animated: false });
+  }, [followEnd, followKey]);
   // The conversation gave way to a panel: that is read from its title, not from where the chat was.
   const followed = useRef(followEnd);
   useEffect(() => {

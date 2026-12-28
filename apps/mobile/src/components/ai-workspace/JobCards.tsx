@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { JOB_COPY } from '@tatva/contracts';
+import { JOB_COPY, whatStays } from '@tatva/contracts';
 import { Switch } from '@/components/Choice';
 import { radius, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -145,11 +145,11 @@ export function JobCards({
           <View
             testID="designer-what-stays"
             accessible
-            accessibilityLabel={`${JOB_COPY.whatStaysTitle}: ${JOB_COPY.whatStays.join(', ')}`}
+            accessibilityLabel={`${JOB_COPY.whatStaysTitle}: ${whatStays(keep.on).join(', ')}`}
           >
             <WsText variant="label">{JOB_COPY.whatStaysTitle}</WsText>
             <View style={s.stays}>
-              {JOB_COPY.whatStays.map((w) => (
+              {whatStays(keep.on).map((w) => (
                 <WsText key={w} variant="small" tone="secondary">
                   {`\u2713 ${w}`}
                 </WsText>

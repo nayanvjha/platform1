@@ -30,6 +30,7 @@ import {
   WS_AUTO_STYLE,
   WS_PROJECT,
   wsConcept,
+  wsEdit,
   wsId,
   wsProject,
   wsRun,
@@ -2067,6 +2068,79 @@ describe('RR-5: chat first on the phone', () => {
     // RR-6: the first design after the original photo is "Version 1" (the strip says the same).
     await press(screen.getByTestId('ws-chat-picture'));
     expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+  });
+
+  it('AI-08: a design opens on the edited version in use, not on the first look', async () => {
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false });
+    const v2 = wsVersion(2, {
+      kind: 'ai_edit',
+      source_version_id: v1.id,
+      is_current: true,
+      created_at: '2026-11-25T10:00:00.000Z',
+    });
+    serve({
+      project: wsProject({ versions: [v1, v2], current_version_id: v2.id, runs: [done()] }),
+    });
+    await openProject();
+    expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+    expect(screen.queryByTestId('ws-keep')).toBeNull();
+  });
+
+  it('AI-08: a change made from the chat comes onto the canvas when it is ready', async () => {
+    jest.useFakeTimers();
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false, is_current: true });
+    // Dated before the looks, so only "made from the chat" can bring it onto the canvas.
+    const v2 = wsVersion(2, {
+      kind: 'ai_edit',
+      source_version_id: v1.id,
+      created_at: '2026-11-20T10:00:00.000Z',
+    });
+    const asked = wsTurn(2, { action: { kind: 'edit', edit_id: wsId(200) } });
+    let n = 0;
+    serve({
+      project: () =>
+        n++ === 0
+          ? wsProject({
+              chat_state: 'on',
+              versions: [v1],
+              current_version_id: v1.id,
+              runs: [done()],
+              turns: [{ ...asked, status: 'queued' }],
+              edits: [wsEdit({ base_version_id: v1.id })],
+            })
+          : wsProject({
+              chat_state: 'on',
+              versions: [
+                { ...v1, is_current: false },
+                { ...v2, is_current: true },
+              ],
+              current_version_id: v2.id,
+              runs: [done()],
+              turns: [asked],
+              edits: [
+                wsEdit({
+                  base_version_id: v1.id,
+                  status: 'done',
+                  stage: 'done',
+                  result_version_id: v2.id,
+                }),
+              ],
+            }),
+    });
+    await openProject();
+    expect(screen.queryByRole('button', { name: 'Compare with previous' })).toBeNull();
+    const sheet = () => screen.getByTestId('ws-sheet-handle');
+    for (let n = 0; n < 3 && sheet().props.accessibilityLabel !== 'Show fewer settings'; n++)
+      await press(sheet());
+    expect(sheet().props.accessibilityLabel).toBe('Show fewer settings');
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    await flush();
+    expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+    // The sheet the change was asked from comes off the new picture.
+    expect(sheet().props.accessibilityLabel).toBe('Show more settings');
+    jest.useRealTimers();
   });
 });
 

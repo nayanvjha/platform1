@@ -4,7 +4,7 @@
  */
 
 import type { StyleSlug, WorkspaceSettings } from '@tatva/contracts';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { useWorkspaceData } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
@@ -37,6 +37,9 @@ export function Frame({
   footer: ReactNode;
 }) {
   const n = stepNumber(step);
+  // Each step opens at its title, wherever the step before was scrolled to.
+  const body = useRef<ScrollView>(null);
+  useEffect(() => body.current?.scrollTo({ y: 0, animated: false }), [step]);
   return (
     <WsScreen testID={`designer-step-${step}`}>
       <View style={st.header}>
@@ -61,7 +64,7 @@ export function Frame({
           </View>
         ))}
       </View>
-      <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={body} contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
         <WsText variant="title1" header>
           {COPY.titles[step]}
         </WsText>
