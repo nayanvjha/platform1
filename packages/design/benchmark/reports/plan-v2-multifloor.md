@@ -1,6 +1,6 @@
 # Plan generator benchmark: plan-v2-multifloor
 
-Fixtures: 20 synthetic briefs: a regression set, not a measure of homeowner satisfaction. Run date: 2026-11-21. Runtimes are machine-specific: measured in Node on the laptop that ran the script.
+Fixtures: 20 synthetic briefs: a regression set, not a measure of homeowner satisfaction. Run date: 2026-12-28. Runtimes are machine-specific: measured in Node on the laptop that ran the script.
 
 Homes on two or three floors from generator v2 (DS-021). Each returned home is checked on every level with the plan checks.
 
@@ -13,28 +13,28 @@ Homes on two or three floors from generator v2 (DS-021). Each returned home is c
 | Stair valid                                                          | 100%     |
 | Void linked                                                          | 100%     |
 | Exterior walls stacked                                               | 100%     |
-| Wet stacking ratio, mean                                             | 0.631    |
-| Wet stacking ratio, least                                            | 0        |
+| Wet stacking ratio, mean                                             | 0.635    |
+| Wet stacking ratio, least                                            | 0.195    |
 | Refusals as expected                                                 | 100%     |
 | Determinism                                                          | 100%     |
 | Runtime median per brief (ms)                                        | 135.3    |
-| Runtime p95 per brief (ms)                                           | 271.4    |
-| Slowest G+2 brief (ms)                                               | 325.5    |
+| Runtime p95 per brief (ms)                                           | 244.7    |
+| Slowest G+2 brief (ms)                                               | 329      |
 | Single-floor briefs with byte-identical v2 output (DS-019 benchmark) | 42 of 42 |
 
 ## Targets (DS-021 sub-task 16, D-DS-182)
 
-| Target                                                    | Bar                                       | Measured            | Met | Kind                   |
-| --------------------------------------------------------- | ----------------------------------------- | ------------------- | --- | ---------------------- |
-| Validity (no errors on any level)                         | 100 per cent                              | 100 per cent        | yes | hard (test asserts it) |
-| Reachability across levels                                | 100 per cent                              | 100 per cent        | yes | hard (test asserts it) |
-| Stair valid (no regulation-basis PL-STAIR warning)        | 100 per cent                              | 100 per cent        | yes | hard (test asserts it) |
-| Void linked (PL-VOID-01 absent)                           | 100 per cent                              | 100 per cent        | yes | hard (test asserts it) |
-| Exterior walls stacked                                    | 100 per cent                              | 100 per cent        | yes | hard (test asserts it) |
-| Refusals as expected                                      | 100 per cent                              | 100 per cent        | yes | hard (test asserts it) |
-| Determinism                                               | 100 per cent                              | 100 per cent        | yes | hard (test asserts it) |
-| Wet stacking (mean; minimum to be set from this run)      | reported; see the decision log (D-DS-182) | mean 0.631, least 0 | yes | reported               |
-| Runtime of the slowest G+2 brief (Node, machine-specific) | under the 5,000 ms API limit              | 325.5 ms            | yes | reported               |
+| Target                                                    | Bar                                       | Measured                | Met | Kind                   |
+| --------------------------------------------------------- | ----------------------------------------- | ----------------------- | --- | ---------------------- |
+| Validity (no errors on any level)                         | 100 per cent                              | 100 per cent            | yes | hard (test asserts it) |
+| Reachability across levels                                | 100 per cent                              | 100 per cent            | yes | hard (test asserts it) |
+| Stair valid (no regulation-basis PL-STAIR warning)        | 100 per cent                              | 100 per cent            | yes | hard (test asserts it) |
+| Void linked (PL-VOID-01 absent)                           | 100 per cent                              | 100 per cent            | yes | hard (test asserts it) |
+| Exterior walls stacked                                    | 100 per cent                              | 100 per cent            | yes | hard (test asserts it) |
+| Refusals as expected                                      | 100 per cent                              | 100 per cent            | yes | hard (test asserts it) |
+| Determinism                                               | 100 per cent                              | 100 per cent            | yes | hard (test asserts it) |
+| Wet stacking (mean; minimum to be set from this run)      | reported; see the decision log (D-DS-182) | mean 0.635, least 0.195 | yes | reported               |
+| Runtime of the slowest G+2 brief (Node, machine-specific) | under the 5,000 ms API limit              | 329 ms                  | yes | reported               |
 
 ## What each metric means
 
@@ -73,30 +73,30 @@ Homes with a plot limit finding: 0 of 51 (PL-SITE-01 0, PL-SITE-02 0, PL-SITE-03
 
 | Fixture                    | Floors | Homes   | Valid | Stair valid | Void linked | Walls stacked | Wet stacking     | Scores     | ms    |
 | -------------------------- | ------ | ------- | ----- | ----------- | ----------- | ------------- | ---------------- | ---------- | ----- |
-| mf01-g1-two-kitchens       | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 1.00, 1.00, 0.86 | 87, 86, 79 | 171.3 |
-| mf02-g1-two-kitchens-large | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.85, 0.46, 0.51 | 81, 69, 64 | 271.4 |
-| mf03-g1-one-kitchen        | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.37, 0.59, 0.27 | 64, 64, 61 | 135.3 |
-| mf04-g1-one-kitchen-study  | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.20, 0.87, 0.67 | 76, 73, 73 | 150   |
-| mf05-duplex                | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.24, 0.77, 0.76 | 74, 80, 78 | 125.6 |
-| mf06-duplex-open-kitchen   | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.00, 0.83, 0.70 | 68, 75, 72 | 126.3 |
-| mf07-duplex-elders         | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.49, 0.51, 0.25 | 62, 69, 66 | 134.9 |
-| mf08-g1-elders             | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.52, 0.71, 0.24 | 62, 73, 65 | 121.2 |
-| mf09-g2                    | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.65, 0.78, 0.61 | 63, 73, 63 | 198.2 |
-| mf10-g2-three-kitchens     | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.94, 0.90, 0.85 | 89, 81, 81 | 187.6 |
-| mf11-external-two-kitchens | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.93, 0.84, 0.84 | 88, 81, 82 | 148.7 |
-| mf12-external-rooms-above  | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.22, 0.21, 0.41 | 63, 60, 76 | 115.2 |
-| mf13-either-stair          | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.85, 0.95, 0.91 | 86, 81, 81 | 180.7 |
-| mf14-site-rectangle        | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.94, 0.98, 1.00 | 86, 88, 81 | 147.5 |
-| mf15-site-national         | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.20, 0.65, 0.58 | 76, 75, 72 | 143   |
-| mf16-refuse-floor-limit    | 3      | refused | -     | -           | -           | -             | -                | -          | 0.1   |
+| mf01-g1-two-kitchens       | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 1.00, 1.00, 0.84 | 87, 86, 78 | 161.3 |
+| mf02-g1-two-kitchens-large | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.84, 0.47, 0.51 | 81, 68, 65 | 244.7 |
+| mf03-g1-one-kitchen        | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.36, 0.59, 0.28 | 64, 64, 62 | 131.9 |
+| mf04-g1-one-kitchen-study  | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.20, 0.86, 0.71 | 75, 72, 73 | 146.8 |
+| mf05-duplex                | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.24, 0.77, 0.75 | 74, 72, 78 | 124.7 |
+| mf06-duplex-open-kitchen   | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.21, 0.82, 0.70 | 77, 73, 72 | 146.3 |
+| mf07-duplex-elders         | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.49, 0.50, 0.25 | 62, 69, 66 | 131.1 |
+| mf08-g1-elders             | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.48, 0.70, 0.24 | 62, 73, 66 | 111.3 |
+| mf09-g2                    | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.65, 0.78, 0.60 | 64, 74, 64 | 184.1 |
+| mf10-g2-three-kitchens     | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.95, 0.90, 0.85 | 87, 82, 81 | 177   |
+| mf11-external-two-kitchens | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.93, 0.81, 0.96 | 87, 80, 76 | 135.3 |
+| mf12-external-rooms-above  | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.22, 0.21, 0.42 | 63, 61, 68 | 107.8 |
+| mf13-either-stair          | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.83, 0.95, 0.89 | 87, 81, 81 | 162.5 |
+| mf14-site-rectangle        | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.94, 0.98, 1.00 | 86, 88, 81 | 143.6 |
+| mf15-site-national         | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.20, 0.65, 0.58 | 76, 75, 72 | 140.1 |
+| mf16-refuse-floor-limit    | 3      | refused | -     | -           | -           | -             | -                | -          | 0.2   |
 | mf17-refuse-tight          | 2      | refused | -     | -           | -           | -             | -                | -          | 0.2   |
 | mf18-refuse-tight-g2       | 3      | refused | -     | -           | -           | -             | -                | -          | 0.1   |
-| mf19-l-plot                | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.50, 0.49, 0.43 | 74, 66, 63 | 99.6  |
-| mf20-worst-g2              | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.35, 0.85, 0.63 | 71, 69, 71 | 325.5 |
+| mf19-l-plot                | 2      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.50, 0.49, 0.43 | 74, 66, 63 | 99.1  |
+| mf20-worst-g2              | 3      | 3       | 3/3   | 3/3         | 3/3         | 3/3           | 0.35, 0.85, 0.62 | 71, 69, 71 | 329   |
 
 ## Refusals and missing layouts
 
 - **mf07-duplex-elders:** Elders at home: one bedroom moved from the first floor to the ground floor.
 - **mf16-refuse-floor-limit:** Your plot's rules allow 2 floors (your number: Your numbers, typed in plot setup). Screening only: confirm with your local authority. Choose up to 2 floors.
 - **mf17-refuse-tight:** The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot.
-- **mf18-refuse-tight-g2:** The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot.
+- **mf18-refuse-tight-g2:** The rooms on the ground floor need at least about 48 m² at their minimum sizes, and the floor gives about 48.7 m². Remove a bedroom from the ground floor, or choose a larger plot.

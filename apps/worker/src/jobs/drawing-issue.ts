@@ -127,7 +127,7 @@ export async function runDrawingIssue(
       {
         scene,
         outputLevelLabel: outputLevelLabel(level),
-        outputLevelHint: planHint(level, scene),
+        outputLevelHint: planHint(level, scene, issue.status_at_issue),
         scaleGate: await switchOn(sql, 'mvx_plan_scale_gate'),
         ...(await exportGeometryHash(sql, scene)),
         planName: issue.title,

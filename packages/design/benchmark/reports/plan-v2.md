@@ -1,24 +1,24 @@
 # Plan generator benchmark: plan-v2
 
-Fixtures: 42 synthetic briefs: a regression set, not a measure of homeowner satisfaction. Run date: 2026-11-19. Runtimes are machine-specific: measured in Node on the laptop that ran the script.
+Fixtures: 42 synthetic briefs: a regression set, not a measure of homeowner satisfaction. Run date: 2026-12-28. Runtimes are machine-specific: measured in Node on the laptop that ran the script.
 
 Generator v1 runs only with no plot or a rectangular buildable area; on L-shaped and splayed plots it cannot run, so the "comparable" columns use only the briefs both engines laid out. Both engines are measured with the same v2 scorer.
 
 | Metric                            | v1 (all it ran) | v2 (all) | v1 (comparable) | v2 (comparable) |
 | --------------------------------- | --------------- | -------- | --------------- | --------------- |
 | Fixtures run                      | 34              | 42       | 14              | 14              |
-| Variants returned                 | 16              | 112      | 16              | 42              |
+| Variants returned                 | 16              | 108      | 16              | 41              |
 | Validity                          | 100%            | 100%     | 100%            | 100%            |
 | Reachability                      | 100%            | 100%     | 100%            | 100%            |
 | `must` adjacency met              | 97.4%           | 100%     | 97.4%           | 100%            |
-| `should` adjacency met            | 57.9%           | 81.6%    | 57.9%           | 83.1%           |
-| Mean area error                   | 20.2%           | 16.1%    | 20.2%           | 15.2%           |
-| Largest area error                | 152.2%          | 99.4%    | 152.2%          | 72.5%           |
-| Room minimum warnings per variant | 0               | 1.6      | 0               | 1.5             |
-| Least variant distance            | 0               | 0.333    | 0               | 0.333           |
+| `should` adjacency met            | 57.9%           | 81.4%    | 57.9%           | 82.2%           |
+| Mean area error                   | 20.2%           | 15.9%    | 20.2%           | 15.3%           |
+| Largest area error                | 152.2%          | 88.8%    | 152.2%          | 88.8%           |
+| Room minimum warnings per variant | 0               | 1.5      | 0               | 1.5             |
+| Least variant distance            | 0               | 0.313    | 0               | 0.313           |
 | Refusals as expected              | 52.9%           | 100%     | 100%            | 100%            |
-| Runtime median per brief (ms)     | 32.4            | 670.9    | 31.4            | 839.4           |
-| Runtime p95 per brief (ms)        | 146             | 1463.9   | 152             | 2021.4          |
+| Runtime median per brief (ms)     | 5.9             | 100.7    | 6.1             | 115.3           |
+| Runtime p95 per brief (ms)        | 9.2             | 173      | 9.2             | 242.4           |
 | Determinism                       | 100%            | 100%     | 100%            | 100%            |
 
 ## Targets (DS-019 sub-task 16, D-DS-159)
@@ -30,10 +30,10 @@ Generator v1 runs only with no plot or a rectangular buildable area; on L-shaped
 | `must` adjacency                               | 100 per cent                                         | 100 per cent  | yes | hard (test asserts it) |
 | Refusals as expected                           | 100 per cent                                         | 100 per cent  | yes | hard (test asserts it) |
 | Determinism                                    | 100 per cent                                         | 100 per cent  | yes | hard (test asserts it) |
-| `should` adjacency against v1                  | at least v1's 57.9 per cent on the briefs v1 can run | 83.1 per cent | yes | reported               |
-| Mean area error against v1                     | at most v1's 20.2 per cent on the briefs v1 can run  | 15.2 per cent | yes | reported               |
+| `should` adjacency against v1                  | at least v1's 57.9 per cent on the briefs v1 can run | 82.2 per cent | yes | reported               |
+| Mean area error against v1                     | at most v1's 20.2 per cent on the briefs v1 can run  | 15.3 per cent | yes | reported               |
 | Vastu group: hard findings (BF-192)            | zero on every option                                 | 0             | yes | hard (test asserts it) |
-| Runtime p95 per brief (Node, machine-specific) | under 2,000 ms                                       | 1463.9 ms     | yes | reported               |
+| Runtime p95 per brief (Node, machine-specific) | under 2,000 ms                                       | 173 ms        | yes | reported               |
 
 ## What each metric means
 
@@ -63,9 +63,9 @@ Each number counts layouts with at least one such finding, not findings. A limit
 | Engine          | Layouts with a plot limit finding                                                   |
 | --------------- | ----------------------------------------------------------------------------------- |
 | v1 (all it ran) | 0 of 16 (PL-SITE-01 0, PL-SITE-02 0, PL-SITE-03 0, PL-SITE-04 0; checks skipped 0)  |
-| v2 (all)        | 0 of 112 (PL-SITE-01 0, PL-SITE-02 0, PL-SITE-03 0, PL-SITE-04 0; checks skipped 0) |
+| v2 (all)        | 0 of 108 (PL-SITE-01 0, PL-SITE-02 0, PL-SITE-03 0, PL-SITE-04 0; checks skipped 0) |
 | v1 (comparable) | 0 of 16 (PL-SITE-01 0, PL-SITE-02 0, PL-SITE-03 0, PL-SITE-04 0; checks skipped 0)  |
-| v2 (comparable) | 0 of 42 (PL-SITE-01 0, PL-SITE-02 0, PL-SITE-03 0, PL-SITE-04 0; checks skipped 0)  |
+| v2 (comparable) | 0 of 41 (PL-SITE-01 0, PL-SITE-02 0, PL-SITE-03 0, PL-SITE-04 0; checks skipped 0)  |
 
 | Fixture               | Shape     | Plot area (m²) | Coverage limit used | FAR limit used | v1 variants | v1 with a limit | v2 variants | v2 PL-SITE-01 | v2 PL-SITE-02 | v2 PL-SITE-03 | v2 PL-SITE-04 | v2 with a limit | v2 checks skipped |
 | --------------------- | --------- | -------------- | ------------------- | -------------- | ----------- | --------------- | ----------- | ------------- | ------------- | ------------- | ------------- | --------------- | ----------------- |
@@ -92,50 +92,50 @@ Each number counts layouts with at least one such finding, not findings. A limit
 
 ## Per fixture
 
-| Fixture               | Shape     | v1 variants | v1 should | v1 area error | v2 variants | v2 should | v2 area error | v2 scores  | v2 ms  |
-| --------------------- | --------- | ----------- | --------- | ------------- | ----------- | --------- | ------------- | ---------- | ------ |
-| r01-1bhk-small        | none      | refused     | -         | -             | 3           | 13/15     | 12.4          | 85, 77, 91 | 249.6  |
-| r02-1bhk-open         | none      | refused     | -         | -             | 3           | 13/15     | 18.7          | 84, 72, 86 | 528.8  |
-| r03-2bhk-default      | none      | refused     | -         | -             | 3           | 18/21     | 9.5           | 89, 86, 86 | 421.5  |
-| r04-2bhk-vastu-n      | none      | refused     | -         | -             | 3           | 16/21     | 11.7          | 90, 76, 79 | 472.9  |
-| r05-2bhk-elders       | none      | 1           | 5/9       | 28.9          | 3           | 22/27     | 12.7          | 85, 81, 84 | 1041   |
-| r06-2bhk-wide         | none      | 2           | 9/14      | 13.3          | 3           | 18/21     | 13            | 81, 88, 87 | 712.9  |
-| r07-2bhk-narrow       | none      | 1           | 3/7       | 17.3          | 3           | 19/21     | 17.1          | 89, 77, 86 | 623.6  |
-| r08-3bhk-default      | none      | 1           | 6/10      | 12.3          | 3           | 28/30     | 14.6          | 90, 82, 90 | 839.4  |
-| r09-3bhk-vastu-e      | none      | 1           | 6/9       | 36.9          | 3           | 22/27     | 19.3          | 81, 77, 82 | 1260   |
-| r10-3bhk-wfh          | none      | refused     | -         | -             | 3           | 22/27     | 10.4          | 86, 84, 90 | 1190   |
-| r11-3bhk-large        | none      | refused     | -         | -             | 3           | 24/30     | 19.9          | 81, 75, 79 | 1463.9 |
-| r12-3bhk-open-vastu-w | none      | 2           | 12/20     | 13.1          | 3           | 22/30     | 15            | 79, 71, 84 | 1220.1 |
-| r13-4bhk              | none      | refused     | -         | -             | 3           | 29/39     | 24.4          | 77, 64, 82 | 1094.8 |
-| r14-4bhk-family       | none      | 1           | 7/12      | 17.6          | 3           | 32/36     | 20.2          | 83, 77, 85 | 2021.4 |
-| r15-4bhk-vastu-s      | none      | 1           | 8/15      | 22.7          | 3           | 30/45     | 25.2          | 71, 66, 71 | 1324.3 |
-| r16-4bhk-large        | none      | refused     | -         | -             | 3           | 26/36     | 25.5          | 71, 68, 83 | 1016.5 |
-| r17-1bhk-vastu-s      | none      | 1           | 3/5       | 3.7           | 3           | 12/15     | 8.2           | 88, 77, 87 | 586    |
-| r18-2bhk-foyer-w      | none      | 1           | 4/8       | 25.7          | 3           | 21/24     | 14.9          | 87, 82, 83 | 378.4  |
-| r19-3bhk-children-n   | none      | 1           | 6/10      | 24.5          | 3           | 28/30     | 13            | 89, 84, 90 | 975    |
-| r20-2bhk-house        | none      | refused     | -         | -             | 3           | 19/24     | 11            | 87, 83, 88 | 540    |
-| s01-rect-top          | rectangle | 1           | 3/7       | 19.4          | 3           | 18/21     | 11.5          | 88, 86, 86 | 488    |
-| s02-rect-right        | rectangle | 1           | 6/8       | 32.8          | 3           | 21/24     | 9.6           | 88, 88, 86 | 670.9  |
-| s03-rect-bottom       | rectangle | 1           | 6/11      | 15            | 3           | 26/33     | 17.8          | 81, 75, 85 | 1190.8 |
-| s04-rect-left         | rectangle | refused     | -         | -             | 3           | 18/21     | 9.3           | 88, 88, 84 | 426.9  |
-| s05-rect-noroad       | rectangle | refused     | -         | -             | 3           | 19/21     | 9             | 90, 83, 95 | 1179.8 |
-| s06-rect-4bhk         | rectangle | refused     | -         | -             | 3           | 29/39     | 19.7          | 78, 76, 80 | 944.6  |
-| l01-lshape-2bhk       | l_shape   | cannot run  | -         | -             | 3           | 18/21     | 22.3          | 83, 77, 82 | 1086.7 |
-| l02-lshape-3bhk-vastu | l_shape   | cannot run  | -         | -             | 3           | 21/24     | 29.9          | 76, 74, 80 | 443.9  |
-| l03-lshape-1bhk       | l_shape   | cannot run  | -         | -             | 3           | 13/15     | 12.9          | 95, 76, 83 | 526.6  |
-| l04-lshape-3bhk       | l_shape   | cannot run  | -         | -             | 3           | 26/36     | 29.7          | 72, 82, 65 | 541.1  |
-| t01-trap-2bhk         | trapezoid | cannot run  | -         | -             | 3           | 25/27     | 14            | 89, 91, 85 | 1106.8 |
-| t02-trap-3bhk         | trapezoid | cannot run  | -         | -             | 3           | 19/24     | 13.1          | 88, 79, 79 | 576.7  |
-| t03-trap-narrowing    | trapezoid | cannot run  | -         | -             | 3           | 18/21     | 11.4          | 87, 86, 85 | 1336.4 |
-| t04-trap-4bhk         | trapezoid | cannot run  | -         | -             | 3           | 32/39     | 18.4          | 81, 81, 80 | 1527   |
-| c01-corner-2bhk       | corner    | refused     | -         | -             | 2           | 12/14     | 11.4          | 89, 86     | 510.2  |
-| c02-corner-3bhk       | corner    | refused     | -         | -             | 3           | 22/27     | 17.7          | 82, 73, 86 | 806.2  |
-| c03-corner-1bhk       | corner    | refused     | -         | -             | 2           | 12/12     | 18.8          | 86, 92     | 228.1  |
-| c04-corner-4bhk       | corner    | refused     | -         | -             | 3           | 26/39     | 19.7          | 75, 72, 76 | 1008.9 |
-| x01-too-narrow        | none      | refused     | -         | -             | refused     | -         | -             | -          | 0.2    |
-| x02-too-many-rooms    | none      | refused     | -         | -             | refused     | -         | -             | -          | 0.2    |
-| x03-setbacks-collapse | rectangle | refused     | -         | -             | refused     | -         | -             | -          | 0.2    |
-| x04-site-too-small    | rectangle | refused     | -         | -             | refused     | -         | -             | -          | 4.4    |
+| Fixture               | Shape     | v1 variants | v1 should | v1 area error | v2 variants | v2 should | v2 area error | v2 scores  | v2 ms |
+| --------------------- | --------- | ----------- | --------- | ------------- | ----------- | --------- | ------------- | ---------- | ----- |
+| r01-1bhk-small        | none      | refused     | -         | -             | 2           | 8/10      | 11.2          | 76, 90     | 65.5  |
+| r02-1bhk-open         | none      | refused     | -         | -             | 2           | 10/10     | 17.6          | 83, 95     | 61.6  |
+| r03-2bhk-default      | none      | refused     | -         | -             | 3           | 18/21     | 9.2           | 90, 86, 87 | 90.8  |
+| r04-2bhk-vastu-n      | none      | refused     | -         | -             | 3           | 16/21     | 12.3          | 90, 75, 79 | 143.7 |
+| r05-2bhk-elders       | none      | 1           | 5/9       | 28.9          | 3           | 22/27     | 13            | 85, 80, 84 | 127.5 |
+| r06-2bhk-wide         | none      | 2           | 9/14      | 13.3          | 2           | 12/14     | 11.1          | 88, 86     | 52.7  |
+| r07-2bhk-narrow       | none      | 1           | 3/7       | 17.3          | 3           | 19/21     | 19.3          | 88, 74, 85 | 89.4  |
+| r08-3bhk-default      | none      | 1           | 6/10      | 12.3          | 3           | 27/30     | 15.4          | 90, 77, 90 | 119.8 |
+| r09-3bhk-vastu-e      | none      | 1           | 6/9       | 36.9          | 3           | 21/27     | 18.4          | 81, 77, 81 | 139.6 |
+| r10-3bhk-wfh          | none      | refused     | -         | -             | 3           | 22/27     | 10.4          | 86, 84, 90 | 145.7 |
+| r11-3bhk-large        | none      | refused     | -         | -             | 3           | 24/30     | 19.9          | 81, 74, 79 | 155.3 |
+| r12-3bhk-open-vastu-w | none      | 2           | 12/20     | 13.1          | 3           | 22/30     | 16            | 78, 71, 84 | 146.5 |
+| r13-4bhk              | none      | refused     | -         | -             | 2           | 20/26     | 18.7          | 77, 82     | 123.1 |
+| r14-4bhk-family       | none      | 1           | 7/12      | 17.6          | 3           | 31/36     | 17.5          | 83, 78, 85 | 188   |
+| r15-4bhk-vastu-s      | none      | 1           | 8/15      | 22.7          | 3           | 30/45     | 25.3          | 72, 66, 71 | 242.4 |
+| r16-4bhk-large        | none      | refused     | -         | -             | 3           | 27/36     | 24            | 71, 71, 83 | 156.2 |
+| r17-1bhk-vastu-s      | none      | 1           | 3/5       | 3.7           | 3           | 12/15     | 10.5          | 86, 76, 87 | 100.8 |
+| r18-2bhk-foyer-w      | none      | 1           | 4/8       | 25.7          | 3           | 21/24     | 16.3          | 87, 81, 82 | 93.2  |
+| r19-3bhk-children-n   | none      | 1           | 6/10      | 24.5          | 3           | 28/30     | 12.8          | 89, 84, 90 | 115.3 |
+| r20-2bhk-house        | none      | refused     | -         | -             | 3           | 18/24     | 9.9           | 87, 83, 87 | 79.3  |
+| s01-rect-top          | rectangle | 1           | 3/7       | 19.4          | 3           | 18/21     | 11.5          | 88, 86, 86 | 80.9  |
+| s02-rect-right        | rectangle | 1           | 6/8       | 32.8          | 3           | 21/24     | 9.6           | 88, 88, 86 | 85.6  |
+| s03-rect-bottom       | rectangle | 1           | 6/11      | 15            | 3           | 26/33     | 17.8          | 81, 75, 85 | 141.8 |
+| s04-rect-left         | rectangle | refused     | -         | -             | 3           | 18/21     | 9.3           | 88, 88, 84 | 82.5  |
+| s05-rect-noroad       | rectangle | refused     | -         | -             | 3           | 19/21     | 9             | 90, 83, 95 | 76.7  |
+| s06-rect-4bhk         | rectangle | refused     | -         | -             | 3           | 29/39     | 19.7          | 78, 76, 80 | 141   |
+| l01-lshape-2bhk       | l_shape   | cannot run  | -         | -             | 3           | 18/21     | 22.3          | 83, 77, 82 | 100.7 |
+| l02-lshape-3bhk-vastu | l_shape   | cannot run  | -         | -             | 3           | 21/24     | 29.9          | 76, 74, 80 | 77.7  |
+| l03-lshape-1bhk       | l_shape   | cannot run  | -         | -             | 3           | 13/15     | 12.9          | 95, 76, 83 | 74.8  |
+| l04-lshape-3bhk       | l_shape   | cannot run  | -         | -             | 3           | 26/36     | 29.7          | 72, 82, 65 | 69.4  |
+| t01-trap-2bhk         | trapezoid | cannot run  | -         | -             | 3           | 25/27     | 14            | 89, 91, 85 | 136.8 |
+| t02-trap-3bhk         | trapezoid | cannot run  | -         | -             | 3           | 19/24     | 13.1          | 88, 79, 79 | 108   |
+| t03-trap-narrowing    | trapezoid | cannot run  | -         | -             | 3           | 18/21     | 11.4          | 87, 86, 85 | 112.6 |
+| t04-trap-4bhk         | trapezoid | cannot run  | -         | -             | 3           | 32/39     | 18.4          | 81, 81, 80 | 162.3 |
+| c01-corner-2bhk       | corner    | refused     | -         | -             | 2           | 12/14     | 11.4          | 89, 86     | 50.3  |
+| c02-corner-3bhk       | corner    | refused     | -         | -             | 3           | 22/27     | 17.7          | 82, 73, 86 | 158.5 |
+| c03-corner-1bhk       | corner    | refused     | -         | -             | 2           | 12/12     | 18.8          | 86, 92     | 46.5  |
+| c04-corner-4bhk       | corner    | refused     | -         | -             | 3           | 26/39     | 19.7          | 75, 72, 76 | 173   |
+| x01-too-narrow        | none      | refused     | -         | -             | refused     | -         | -             | -          | 0.1   |
+| x02-too-many-rooms    | none      | refused     | -         | -             | refused     | -         | -             | -          | 0.1   |
+| x03-setbacks-collapse | rectangle | refused     | -         | -             | refused     | -         | -             | -          | 0.1   |
+| x04-site-too-small    | rectangle | refused     | -         | -             | refused     | -         | -             | -          | 0.4   |
 
 ## Vastu group (BF-192)
 
@@ -145,60 +145,60 @@ Pass (zero hard findings): yes.
 
 | Engine | Mode      | Fixtures | Options | Hard findings | Mean Vastu match | Mean score | Mean main score (without Vastu) |
 | ------ | --------- | -------- | ------- | ------------- | ---------------- | ---------- | ------------------------------- |
-| v1     | follow    | 8        | 19      | 0             | 70.3             | 80.2       | 82.8                            |
-| v1     | practical | 8        | 18      | 0             | 48.2             | 82.6       | 86                              |
-| v1     | off       | 8        | 18      | 0             | 14.8             | 87.3       | 87.3                            |
-| v2     | follow    | 8        | 19      | 0             | 75.2             | 80.6       | 82                              |
-| v2     | practical | 8        | 18      | 0             | 56.8             | 83.9       | 86.6                            |
-| v2     | off       | 8        | 18      | 0             | 37.1             | 87.3       | 87.3                            |
+| v1     | follow    | 8        | 19      | 0             | 72.1             | 80         | 82                              |
+| v1     | practical | 8        | 18      | 0             | 48.2             | 82.4       | 85.7                            |
+| v1     | off       | 8        | 18      | 0             | 14.8             | 87.1       | 87.2                            |
+| v2     | follow    | 8        | 19      | 0             | 75.8             | 80.5       | 81.6                            |
+| v2     | practical | 8        | 18      | 0             | 56.8             | 83.7       | 86.4                            |
+| v2     | off       | 8        | 18      | 0             | 39.2             | 87.1       | 87.2                            |
 
 | Fixture                        | Engine | Options | Hard | Vastu match | Score | Conflicts |
 | ------------------------------ | ------ | ------- | ---- | ----------- | ----- | --------- |
-| vg-nosite-3bhk-north-follow    | v1     | 3       | 0    | 44.7        | 77.3  | 5         |
+| vg-nosite-3bhk-north-follow    | v1     | 3       | 0    | 55.7        | 79    | 4         |
 | vg-site-40x60-north-follow     | v1     | 3       | 0    | 55.7        | 75    | 4         |
 | vg-nosite-3bhk-north-practical | v1     | 3       | 0    | 33.3        | 82.3  | 6         |
 | vg-site-40x60-north-practical  | v1     | 2       | 0    | 50          | 81    | 3         |
-| vg-nosite-3bhk-north-off       | v1     | 3       | 0    | 0           | 88.3  | 0         |
+| vg-nosite-3bhk-north-off       | v1     | 3       | 0    | 0           | 88    | 0         |
 | vg-site-40x60-north-off        | v1     | 2       | 0    | 33.3        | 86.5  | 0         |
-| vg-nosite-3bhk-east-follow     | v1     | 3       | 0    | 89          | 87.7  | 1         |
+| vg-nosite-3bhk-east-follow     | v1     | 3       | 0    | 89          | 85.3  | 1         |
 | vg-site-40x60-east-follow      | v1     | 1       | 0    | 100         | 87    | 0         |
-| vg-nosite-3bhk-east-practical  | v1     | 3       | 0    | 89          | 86.7  | 1         |
+| vg-nosite-3bhk-east-practical  | v1     | 3       | 0    | 89          | 86    | 1         |
 | vg-site-40x60-east-practical   | v1     | 1       | 0    | 67          | 81    | 1         |
-| vg-nosite-3bhk-east-off        | v1     | 3       | 0    | 44.4        | 88.3  | 0         |
+| vg-nosite-3bhk-east-off        | v1     | 3       | 0    | 33.3        | 88.3  | 0         |
 | vg-site-40x60-east-off         | v1     | 1       | 0    | 0           | 83    | 0         |
-| vg-nosite-3bhk-south-follow    | v1     | 3       | 0    | 78          | 80.3  | 2         |
+| vg-nosite-3bhk-south-follow    | v1     | 3       | 0    | 78          | 80    | 2         |
 | vg-site-40x60-south-follow     | v1     | 2       | 0    | 33.5        | 75.5  | 4         |
 | vg-nosite-3bhk-south-practical | v1     | 3       | 0    | 55.7        | 83.7  | 4         |
 | vg-site-40x60-south-practical  | v1     | 2       | 0    | 50          | 82    | 3         |
-| vg-nosite-3bhk-south-off       | v1     | 3       | 0    | 0           | 88    | 0         |
+| vg-nosite-3bhk-south-off       | v1     | 3       | 0    | 0           | 87.7  | 0         |
 | vg-site-40x60-south-off        | v1     | 2       | 0    | 16.7        | 87.5  | 0         |
-| vg-nosite-3bhk-west-follow     | v1     | 3       | 0    | 89          | 80    | 1         |
+| vg-nosite-3bhk-west-follow     | v1     | 3       | 0    | 89          | 79.7  | 1         |
 | vg-site-40x60-west-follow      | v1     | 1       | 0    | 100         | 85    | 0         |
-| vg-nosite-3bhk-west-practical  | v1     | 3       | 0    | 11          | 80.7  | 8         |
+| vg-nosite-3bhk-west-practical  | v1     | 3       | 0    | 11          | 80.3  | 8         |
 | vg-site-40x60-west-practical   | v1     | 1       | 0    | 33          | 79    | 2         |
-| vg-nosite-3bhk-west-off        | v1     | 3       | 0    | 0           | 87.7  | 0         |
+| vg-nosite-3bhk-west-off        | v1     | 3       | 0    | 11.1        | 87.3  | 0         |
 | vg-site-40x60-west-off         | v1     | 1       | 0    | 33.3        | 83    | 0         |
 | vg-nosite-3bhk-north-follow    | v2     | 3       | 0    | 64.7        | 79    | 7         |
 | vg-site-40x60-north-follow     | v2     | 3       | 0    | 85          | 80    | 6         |
-| vg-nosite-3bhk-north-practical | v2     | 3       | 0    | 47          | 84.7  | 9         |
+| vg-nosite-3bhk-north-practical | v2     | 3       | 0    | 47          | 84.3  | 9         |
 | vg-site-40x60-north-practical  | v2     | 2       | 0    | 84.5        | 85    | 3         |
-| vg-nosite-3bhk-north-off       | v2     | 3       | 0    | 46.9        | 88.3  | 0         |
+| vg-nosite-3bhk-north-off       | v2     | 3       | 0    | 46.9        | 88    | 0         |
 | vg-site-40x60-north-off        | v2     | 2       | 0    | 70.2        | 86.5  | 0         |
-| vg-nosite-3bhk-east-follow     | v2     | 3       | 0    | 96          | 83.3  | 1         |
+| vg-nosite-3bhk-east-follow     | v2     | 3       | 0    | 100         | 83.3  | 0         |
 | vg-site-40x60-east-follow      | v2     | 1       | 0    | 100         | 87    | 0         |
-| vg-nosite-3bhk-east-practical  | v2     | 3       | 0    | 63          | 85    | 6         |
+| vg-nosite-3bhk-east-practical  | v2     | 3       | 0    | 63          | 84    | 6         |
 | vg-site-40x60-east-practical   | v2     | 1       | 0    | 86          | 82    | 1         |
 | vg-nosite-3bhk-east-off        | v2     | 3       | 0    | 27.1        | 88.3  | 0         |
 | vg-site-40x60-east-off         | v2     | 1       | 0    | 38.1        | 83    | 0         |
-| vg-nosite-3bhk-south-follow    | v2     | 3       | 0    | 75.3        | 79.7  | 5         |
+| vg-nosite-3bhk-south-follow    | v2     | 3       | 0    | 75.3        | 79.3  | 5         |
 | vg-site-40x60-south-follow     | v2     | 2       | 0    | 47.5        | 78.5  | 6         |
-| vg-nosite-3bhk-south-practical | v2     | 3       | 0    | 56.3        | 84    | 7         |
+| vg-nosite-3bhk-south-practical | v2     | 3       | 0    | 56.3        | 83.7  | 7         |
 | vg-site-40x60-south-practical  | v2     | 2       | 0    | 40.5        | 83.5  | 6         |
-| vg-nosite-3bhk-south-off       | v2     | 3       | 0    | 18.8        | 88    | 0         |
+| vg-nosite-3bhk-south-off       | v2     | 3       | 0    | 18.8        | 87.7  | 0         |
 | vg-site-40x60-south-off        | v2     | 2       | 0    | 40.5        | 87.5  | 0         |
-| vg-nosite-3bhk-west-follow     | v2     | 3       | 0    | 67.7        | 80.7  | 6         |
+| vg-nosite-3bhk-west-follow     | v2     | 3       | 0    | 67.7        | 80.3  | 6         |
 | vg-site-40x60-west-follow      | v2     | 1       | 0    | 67          | 79    | 3         |
 | vg-nosite-3bhk-west-practical  | v2     | 3       | 0    | 45          | 83.3  | 9         |
 | vg-site-40x60-west-practical   | v2     | 1       | 0    | 52          | 81    | 3         |
-| vg-nosite-3bhk-west-off        | v2     | 3       | 0    | 26          | 87.7  | 0         |
+| vg-nosite-3bhk-west-off        | v2     | 3       | 0    | 38.5        | 87.3  | 0         |
 | vg-site-40x60-west-off         | v2     | 1       | 0    | 52.4        | 83    | 0         |

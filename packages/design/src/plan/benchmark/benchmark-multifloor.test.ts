@@ -109,11 +109,35 @@ const MF_INT7_OPENING_CAP_HASHES: Readonly<Record<string, string>> = Object.free
   'mf09-g2': '568694d7',
 });
 
+/**
+ * 29 Dec 2026: with no site, the outer walls' outer faces stand on the size the person gave. Their
+ * centre lines did, so every home came out one outer wall (230 mm) wider and deeper than its plot.
+ * Every no-site layout changed on purpose (mf18 still refuses, on the rooms' area); fixtures with a site hold.
+ */
+const MF_INSIDE_PLOT_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'mf01-g1-two-kitchens': 'c37c0a91',
+  'mf02-g1-two-kitchens-large': '6bf199d9',
+  'mf03-g1-one-kitchen': 'e53774ec',
+  'mf04-g1-one-kitchen-study': 'e5191769',
+  'mf05-duplex': '715890ae',
+  'mf06-duplex-open-kitchen': '98d3964',
+  'mf07-duplex-elders': '511d746f',
+  'mf08-g1-elders': 'f6cb9e32',
+  'mf09-g2': '9571e411',
+  'mf10-g2-three-kitchens': 'fa8a0932',
+  'mf11-external-two-kitchens': 'a945f696',
+  'mf12-external-rooms-above': 'c3df06f9',
+  'mf13-either-stair': '577b10a0',
+  'mf18-refuse-tight-g2': '1ffc5ffa',
+  'mf20-worst-g2': '50f0ec60',
+});
+
 describe('multi-floor no-site output is byte-identical after BF-042', () => {
   it.each(mf.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     const r = runMultiFloorBenchmark({ only: [id], repeat: false }).results[0]!;
     expect(r.output_hash).toBe(
-      MF_INT7_OPENING_CAP_HASHES[id] ??
+      MF_INSIDE_PLOT_HASHES[id] ??
+        MF_INT7_OPENING_CAP_HASHES[id] ??
         MF_BF192_VASTU_HASHES[id] ??
         MF_BF045_VENTILATOR_HASHES[id] ??
         MF_BF044_ELDERS_HASHES[id] ??

@@ -1,7 +1,7 @@
 {
   "fixture_set": "plan-v2",
   "label": "synthetic briefs: a regression set, not a measure of homeowner satisfaction",
-  "run_date": "2026-11-19",
+  "run_date": "2026-12-28",
   "runtime_note": "Runtimes are machine-specific: measured in Node on the laptop that ran the script.",
   "results": [
     {
@@ -35,7 +35,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 15.1,
+        "runtime_ms": 5.5,
         "output_hash": "deb0a5a8",
         "deterministic": true
       },
@@ -44,16 +44,16 @@
         "refused": false,
         "refusal": null,
         "refusal_as_expected": true,
-        "variants": 3,
-        "valid": 3,
-        "reachable": 3,
-        "must_met": 3,
-        "must_of": 3,
-        "should_met": 13,
-        "should_of": 15,
-        "area_error_mean_pct": 12.4,
-        "area_error_max_pct": 45.9,
-        "room_minimum_warnings": 7,
+        "variants": 2,
+        "valid": 2,
+        "reachable": 2,
+        "must_met": 2,
+        "must_of": 2,
+        "should_met": 8,
+        "should_of": 10,
+        "area_error_mean_pct": 11.2,
+        "area_error_max_pct": 20.8,
+        "room_minimum_warnings": 5,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -62,10 +62,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.455,
-        "scores": [85, 77, 91],
-        "runtime_ms": 249.6,
-        "output_hash": "a99d521",
+        "min_distance": 0.545,
+        "scores": [76, 90],
+        "runtime_ms": 65.5,
+        "output_hash": "9a72a3e0",
         "deterministic": true
       }
     },
@@ -100,7 +100,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 17,
+        "runtime_ms": 5.7,
         "output_hash": "376b41f9",
         "deterministic": true
       },
@@ -109,16 +109,16 @@
         "refused": false,
         "refusal": null,
         "refusal_as_expected": true,
-        "variants": 3,
-        "valid": 3,
-        "reachable": 3,
-        "must_met": 3,
-        "must_of": 3,
-        "should_met": 13,
-        "should_of": 15,
-        "area_error_mean_pct": 18.7,
-        "area_error_max_pct": 66.2,
-        "room_minimum_warnings": 6,
+        "variants": 2,
+        "valid": 2,
+        "reachable": 2,
+        "must_met": 2,
+        "must_of": 2,
+        "should_met": 10,
+        "should_of": 10,
+        "area_error_mean_pct": 17.6,
+        "area_error_max_pct": 71.4,
+        "room_minimum_warnings": 2,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -127,10 +127,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.533,
-        "scores": [84, 72, 86],
-        "runtime_ms": 528.8,
-        "output_hash": "5fe265eb",
+        "min_distance": 0.625,
+        "scores": [83, 95],
+        "runtime_ms": 61.6,
+        "output_hash": "a924b678",
         "deterministic": true
       }
     },
@@ -165,7 +165,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 19.8,
+        "runtime_ms": 5.9,
         "output_hash": "9e3e35ce",
         "deterministic": true
       },
@@ -181,8 +181,8 @@
         "must_of": 6,
         "should_met": 18,
         "should_of": 21,
-        "area_error_mean_pct": 9.5,
-        "area_error_max_pct": 38.8,
+        "area_error_mean_pct": 9.2,
+        "area_error_max_pct": 35.7,
         "room_minimum_warnings": 4,
         "site_findings": {
           "site01": 0,
@@ -193,9 +193,9 @@
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
         "min_distance": 0.4,
-        "scores": [89, 86, 86],
-        "runtime_ms": 421.5,
-        "output_hash": "a4890183",
+        "scores": [90, 86, 87],
+        "runtime_ms": 90.8,
+        "output_hash": "d159c5f0",
         "deterministic": true
       }
     },
@@ -230,7 +230,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 15.8,
+        "runtime_ms": 6.2,
         "output_hash": "12040c91",
         "deterministic": true
       },
@@ -246,9 +246,9 @@
         "must_of": 6,
         "should_met": 16,
         "should_of": 21,
-        "area_error_mean_pct": 11.7,
-        "area_error_max_pct": 48.1,
-        "room_minimum_warnings": 4,
+        "area_error_mean_pct": 12.3,
+        "area_error_max_pct": 52.5,
+        "room_minimum_warnings": 7,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -258,9 +258,9 @@
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
         "min_distance": 0.5,
-        "scores": [90, 76, 79],
-        "runtime_ms": 472.9,
-        "output_hash": "803a1359",
+        "scores": [90, 75, 79],
+        "runtime_ms": 143.7,
+        "output_hash": "3b375226",
         "deterministic": true
       }
     },
@@ -295,7 +295,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [69],
-        "runtime_ms": 53,
+        "runtime_ms": 5.9,
         "output_hash": "a888e3d5",
         "deterministic": true
       },
@@ -311,9 +311,9 @@
         "must_of": 9,
         "should_met": 22,
         "should_of": 27,
-        "area_error_mean_pct": 12.7,
-        "area_error_max_pct": 44.8,
-        "room_minimum_warnings": 5,
+        "area_error_mean_pct": 13,
+        "area_error_max_pct": 42.2,
+        "room_minimum_warnings": 6,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -322,10 +322,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.353,
-        "scores": [85, 81, 84],
-        "runtime_ms": 1041,
-        "output_hash": "5d42e555",
+        "min_distance": 0.313,
+        "scores": [85, 80, 84],
+        "runtime_ms": 127.5,
+        "output_hash": "88347441",
         "deterministic": true
       }
     },
@@ -360,7 +360,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.563,
         "scores": [89, 68],
-        "runtime_ms": 22,
+        "runtime_ms": 6.1,
         "output_hash": "814a83c",
         "deterministic": true
       },
@@ -369,16 +369,16 @@
         "refused": false,
         "refusal": null,
         "refusal_as_expected": true,
-        "variants": 3,
-        "valid": 3,
-        "reachable": 3,
-        "must_met": 6,
-        "must_of": 6,
-        "should_met": 18,
-        "should_of": 21,
-        "area_error_mean_pct": 13,
-        "area_error_max_pct": 63.4,
-        "room_minimum_warnings": 2,
+        "variants": 2,
+        "valid": 2,
+        "reachable": 2,
+        "must_met": 4,
+        "must_of": 4,
+        "should_met": 12,
+        "should_of": 14,
+        "area_error_mean_pct": 11.1,
+        "area_error_max_pct": 48.3,
+        "room_minimum_warnings": 1,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -387,10 +387,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.438,
-        "scores": [81, 88, 87],
-        "runtime_ms": 712.9,
-        "output_hash": "49ec3ff",
+        "min_distance": 0.563,
+        "scores": [88, 86],
+        "runtime_ms": 52.7,
+        "output_hash": "f1c6a728",
         "deterministic": true
       }
     },
@@ -425,7 +425,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [68],
-        "runtime_ms": 8.4,
+        "runtime_ms": 3.1,
         "output_hash": "6d0dc3c4",
         "deterministic": true
       },
@@ -441,9 +441,9 @@
         "must_of": 6,
         "should_met": 19,
         "should_of": 21,
-        "area_error_mean_pct": 17.1,
-        "area_error_max_pct": 51.1,
-        "room_minimum_warnings": 7,
+        "area_error_mean_pct": 19.3,
+        "area_error_max_pct": 70.9,
+        "room_minimum_warnings": 11,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -453,9 +453,9 @@
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
         "min_distance": 0.333,
-        "scores": [89, 77, 86],
-        "runtime_ms": 623.6,
-        "output_hash": "a2cde415",
+        "scores": [88, 74, 85],
+        "runtime_ms": 89.4,
+        "output_hash": "3d8a0a86",
         "deterministic": true
       }
     },
@@ -490,7 +490,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [77],
-        "runtime_ms": 25.5,
+        "runtime_ms": 6.2,
         "output_hash": "84eaa4c",
         "deterministic": true
       },
@@ -504,11 +504,11 @@
         "reachable": 3,
         "must_met": 6,
         "must_of": 6,
-        "should_met": 28,
+        "should_met": 27,
         "should_of": 30,
-        "area_error_mean_pct": 14.6,
-        "area_error_max_pct": 72.5,
-        "room_minimum_warnings": 4,
+        "area_error_mean_pct": 15.4,
+        "area_error_max_pct": 88.8,
+        "room_minimum_warnings": 3,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -518,9 +518,9 @@
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
         "min_distance": 0.409,
-        "scores": [90, 82, 90],
-        "runtime_ms": 839.4,
-        "output_hash": "93370d63",
+        "scores": [90, 77, 90],
+        "runtime_ms": 119.8,
+        "output_hash": "32eb34cd",
         "deterministic": true
       }
     },
@@ -555,7 +555,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [67],
-        "runtime_ms": 22.3,
+        "runtime_ms": 6.6,
         "output_hash": "40b2f9fc",
         "deterministic": true
       },
@@ -569,11 +569,11 @@
         "reachable": 3,
         "must_met": 9,
         "must_of": 9,
-        "should_met": 22,
+        "should_met": 21,
         "should_of": 27,
-        "area_error_mean_pct": 19.3,
-        "area_error_max_pct": 56.3,
-        "room_minimum_warnings": 2,
+        "area_error_mean_pct": 18.4,
+        "area_error_max_pct": 54.5,
+        "room_minimum_warnings": 1,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -582,10 +582,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.364,
-        "scores": [81, 77, 82],
-        "runtime_ms": 1260,
-        "output_hash": "2ca74b24",
+        "min_distance": 0.478,
+        "scores": [81, 77, 81],
+        "runtime_ms": 139.6,
+        "output_hash": "48ce9d5a",
         "deterministic": true
       }
     },
@@ -620,7 +620,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 118.9,
+        "runtime_ms": 6,
         "output_hash": "b7cde8e0",
         "deterministic": true
       },
@@ -637,7 +637,7 @@
         "should_met": 22,
         "should_of": 27,
         "area_error_mean_pct": 10.4,
-        "area_error_max_pct": 49.9,
+        "area_error_max_pct": 48,
         "room_minimum_warnings": 3,
         "site_findings": {
           "site01": 0,
@@ -649,8 +649,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.391,
         "scores": [86, 84, 90],
-        "runtime_ms": 1190,
-        "output_hash": "6984e5",
+        "runtime_ms": 145.7,
+        "output_hash": "d3e560c7",
         "deterministic": true
       }
     },
@@ -685,7 +685,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 28.5,
+        "runtime_ms": 6.7,
         "output_hash": "9903ee85",
         "deterministic": true
       },
@@ -702,8 +702,8 @@
         "should_met": 24,
         "should_of": 30,
         "area_error_mean_pct": 19.9,
-        "area_error_max_pct": 53.4,
-        "room_minimum_warnings": 4,
+        "area_error_max_pct": 51.3,
+        "room_minimum_warnings": 6,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -713,9 +713,9 @@
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
         "min_distance": 0.462,
-        "scores": [81, 75, 79],
-        "runtime_ms": 1463.9,
-        "output_hash": "b1c96f44",
+        "scores": [81, 74, 79],
+        "runtime_ms": 155.3,
+        "output_hash": "3066427e",
         "deterministic": true
       }
     },
@@ -750,7 +750,7 @@
         "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [77, 77],
-        "runtime_ms": 24.3,
+        "runtime_ms": 7.1,
         "output_hash": "8f575d28",
         "deterministic": true
       },
@@ -766,8 +766,8 @@
         "must_of": 6,
         "should_met": 22,
         "should_of": 30,
-        "area_error_mean_pct": 15,
-        "area_error_max_pct": 61.5,
+        "area_error_mean_pct": 16,
+        "area_error_max_pct": 64,
         "room_minimum_warnings": 4,
         "site_findings": {
           "site01": 0,
@@ -778,9 +778,9 @@
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
         "min_distance": 0.364,
-        "scores": [79, 71, 84],
-        "runtime_ms": 1220.1,
-        "output_hash": "62fb076f",
+        "scores": [78, 71, 84],
+        "runtime_ms": 146.5,
+        "output_hash": "25826cb",
         "deterministic": true
       }
     },
@@ -815,7 +815,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 74.1,
+        "runtime_ms": 8.9,
         "output_hash": "b6dd75b9",
         "deterministic": true
       },
@@ -824,16 +824,16 @@
         "refused": false,
         "refusal": null,
         "refusal_as_expected": true,
-        "variants": 3,
-        "valid": 3,
-        "reachable": 3,
-        "must_met": 12,
-        "must_of": 12,
-        "should_met": 29,
-        "should_of": 39,
-        "area_error_mean_pct": 24.4,
-        "area_error_max_pct": 99.4,
-        "room_minimum_warnings": 10,
+        "variants": 2,
+        "valid": 2,
+        "reachable": 2,
+        "must_met": 8,
+        "must_of": 8,
+        "should_met": 20,
+        "should_of": 26,
+        "area_error_mean_pct": 18.7,
+        "area_error_max_pct": 57.8,
+        "room_minimum_warnings": 4,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -842,10 +842,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.553,
-        "scores": [77, 64, 82],
-        "runtime_ms": 1094.8,
-        "output_hash": "2f176940",
+        "min_distance": 0.675,
+        "scores": [77, 82],
+        "runtime_ms": 123.1,
+        "output_hash": "3d4b798d",
         "deterministic": true
       }
     },
@@ -880,7 +880,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [73],
-        "runtime_ms": 152,
+        "runtime_ms": 6.1,
         "output_hash": "9c54f6ca",
         "deterministic": true
       },
@@ -894,11 +894,11 @@
         "reachable": 3,
         "must_met": 12,
         "must_of": 12,
-        "should_met": 32,
+        "should_met": 31,
         "should_of": 36,
-        "area_error_mean_pct": 20.2,
-        "area_error_max_pct": 65.8,
-        "room_minimum_warnings": 7,
+        "area_error_mean_pct": 17.5,
+        "area_error_max_pct": 63.6,
+        "room_minimum_warnings": 4,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -907,10 +907,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.5,
-        "scores": [83, 77, 85],
-        "runtime_ms": 2021.4,
-        "output_hash": "cb4fe122",
+        "min_distance": 0.414,
+        "scores": [83, 78, 85],
+        "runtime_ms": 188,
+        "output_hash": "60cc373c",
         "deterministic": true
       }
     },
@@ -945,7 +945,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [70],
-        "runtime_ms": 46.8,
+        "runtime_ms": 9.2,
         "output_hash": "af5c96b",
         "deterministic": true
       },
@@ -961,8 +961,8 @@
         "must_of": 12,
         "should_met": 30,
         "should_of": 45,
-        "area_error_mean_pct": 25.2,
-        "area_error_max_pct": 68.6,
+        "area_error_mean_pct": 25.3,
+        "area_error_max_pct": 71,
         "room_minimum_warnings": 8,
         "site_findings": {
           "site01": 0,
@@ -972,10 +972,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.622,
-        "scores": [71, 66, 71],
-        "runtime_ms": 1324.3,
-        "output_hash": "2b9d0d5b",
+        "min_distance": 0.571,
+        "scores": [72, 66, 71],
+        "runtime_ms": 242.4,
+        "output_hash": "6fb44901",
         "deterministic": true
       }
     },
@@ -1010,7 +1010,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 32.4,
+        "runtime_ms": 6.7,
         "output_hash": "5c914137",
         "deterministic": true
       },
@@ -1024,11 +1024,11 @@
         "reachable": 3,
         "must_met": 15,
         "must_of": 15,
-        "should_met": 26,
+        "should_met": 27,
         "should_of": 36,
-        "area_error_mean_pct": 25.5,
-        "area_error_max_pct": 72.3,
-        "room_minimum_warnings": 10,
+        "area_error_mean_pct": 24,
+        "area_error_max_pct": 71.3,
+        "room_minimum_warnings": 5,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -1037,10 +1037,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.448,
-        "scores": [71, 68, 83],
-        "runtime_ms": 1016.5,
-        "output_hash": "f47c4222",
+        "min_distance": 0.5,
+        "scores": [71, 71, 83],
+        "runtime_ms": 156.2,
+        "output_hash": "d122895b",
         "deterministic": true
       }
     },
@@ -1075,7 +1075,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [79],
-        "runtime_ms": 51.2,
+        "runtime_ms": 3.3,
         "output_hash": "aced5899",
         "deterministic": true
       },
@@ -1091,8 +1091,8 @@
         "must_of": 3,
         "should_met": 12,
         "should_of": 15,
-        "area_error_mean_pct": 8.2,
-        "area_error_max_pct": 43.2,
+        "area_error_mean_pct": 10.5,
+        "area_error_max_pct": 48.2,
         "room_minimum_warnings": 6,
         "site_findings": {
           "site01": 0,
@@ -1103,9 +1103,9 @@
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
         "min_distance": 0.471,
-        "scores": [88, 77, 87],
-        "runtime_ms": 586,
-        "output_hash": "c4879991",
+        "scores": [86, 76, 87],
+        "runtime_ms": 100.8,
+        "output_hash": "a39bcc99",
         "deterministic": true
       }
     },
@@ -1140,7 +1140,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [65],
-        "runtime_ms": 72.7,
+        "runtime_ms": 5.2,
         "output_hash": "463d0223",
         "deterministic": true
       },
@@ -1156,9 +1156,9 @@
         "must_of": 6,
         "should_met": 21,
         "should_of": 24,
-        "area_error_mean_pct": 14.9,
-        "area_error_max_pct": 51.6,
-        "room_minimum_warnings": 5,
+        "area_error_mean_pct": 16.3,
+        "area_error_max_pct": 57.2,
+        "room_minimum_warnings": 6,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -1167,10 +1167,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.4,
-        "scores": [87, 82, 83],
-        "runtime_ms": 378.4,
-        "output_hash": "c8a18028",
+        "min_distance": 0.45,
+        "scores": [87, 81, 82],
+        "runtime_ms": 93.2,
+        "output_hash": "d1132415",
         "deterministic": true
       }
     },
@@ -1205,7 +1205,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [70],
-        "runtime_ms": 14.9,
+        "runtime_ms": 6.2,
         "output_hash": "19ffaa32",
         "deterministic": true
       },
@@ -1221,9 +1221,9 @@
         "must_of": 6,
         "should_met": 28,
         "should_of": 30,
-        "area_error_mean_pct": 13,
-        "area_error_max_pct": 64.3,
-        "room_minimum_warnings": 5,
+        "area_error_mean_pct": 12.8,
+        "area_error_max_pct": 68.3,
+        "room_minimum_warnings": 6,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -1234,8 +1234,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.577,
         "scores": [89, 84, 90],
-        "runtime_ms": 975,
-        "output_hash": "63ebbe35",
+        "runtime_ms": 115.3,
+        "output_hash": "d401cb20",
         "deterministic": true
       }
     },
@@ -1270,7 +1270,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 48,
+        "runtime_ms": 5.8,
         "output_hash": "93e40ad1",
         "deterministic": true
       },
@@ -1284,11 +1284,11 @@
         "reachable": 3,
         "must_met": 6,
         "must_of": 6,
-        "should_met": 19,
+        "should_met": 18,
         "should_of": 24,
-        "area_error_mean_pct": 11,
-        "area_error_max_pct": 43.8,
-        "room_minimum_warnings": 4,
+        "area_error_mean_pct": 9.9,
+        "area_error_max_pct": 42.4,
+        "room_minimum_warnings": 3,
         "site_findings": {
           "site01": 0,
           "site02": 0,
@@ -1297,10 +1297,10 @@
         },
         "variants_with_site_limit": 0,
         "site_ambiguous": 0,
-        "min_distance": 0.421,
-        "scores": [87, 83, 88],
-        "runtime_ms": 540,
-        "output_hash": "57f9e604",
+        "min_distance": 0.389,
+        "scores": [87, 83, 87],
+        "runtime_ms": 79.3,
+        "output_hash": "a708ebea",
         "deterministic": true
       }
     },
@@ -1340,7 +1340,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [67],
-        "runtime_ms": 39.3,
+        "runtime_ms": 6.8,
         "output_hash": "cae61fd1",
         "deterministic": true
       },
@@ -1369,7 +1369,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [88, 86, 86],
-        "runtime_ms": 488,
+        "runtime_ms": 80.9,
         "output_hash": "f4576b8a",
         "deterministic": true
       }
@@ -1410,7 +1410,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [72],
-        "runtime_ms": 31.4,
+        "runtime_ms": 5.7,
         "output_hash": "127572f7",
         "deterministic": true
       },
@@ -1439,7 +1439,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.455,
         "scores": [88, 88, 86],
-        "runtime_ms": 670.9,
+        "runtime_ms": 85.6,
         "output_hash": "76ff9af9",
         "deterministic": true
       }
@@ -1480,7 +1480,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [75],
-        "runtime_ms": 53.5,
+        "runtime_ms": 6.8,
         "output_hash": "e28fce12",
         "deterministic": true
       },
@@ -1509,7 +1509,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.44,
         "scores": [81, 75, 85],
-        "runtime_ms": 1190.8,
+        "runtime_ms": 141.8,
         "output_hash": "9ff06b94",
         "deterministic": true
       }
@@ -1550,7 +1550,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 35.2,
+        "runtime_ms": 5.5,
         "output_hash": "539d65f4",
         "deterministic": true
       },
@@ -1579,7 +1579,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [88, 88, 84],
-        "runtime_ms": 426.9,
+        "runtime_ms": 82.5,
         "output_hash": "fb70832d",
         "deterministic": true
       }
@@ -1620,7 +1620,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 53.6,
+        "runtime_ms": 5.2,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -1649,7 +1649,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.385,
         "scores": [90, 83, 95],
-        "runtime_ms": 1179.8,
+        "runtime_ms": 76.7,
         "output_hash": "852cd8e9",
         "deterministic": true
       }
@@ -1690,7 +1690,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 48.4,
+        "runtime_ms": 9.4,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -1719,7 +1719,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.605,
         "scores": [78, 76, 80],
-        "runtime_ms": 944.6,
+        "runtime_ms": 141,
         "output_hash": "fa06a836",
         "deterministic": true
       }
@@ -1789,7 +1789,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.438,
         "scores": [83, 77, 82],
-        "runtime_ms": 1086.7,
+        "runtime_ms": 100.7,
         "output_hash": "96610cf8",
         "deterministic": true
       }
@@ -1859,7 +1859,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.429,
         "scores": [76, 74, 80],
-        "runtime_ms": 443.9,
+        "runtime_ms": 77.7,
         "output_hash": "5b7ee62e",
         "deterministic": true
       }
@@ -1929,7 +1929,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.364,
         "scores": [95, 76, 83],
-        "runtime_ms": 526.6,
+        "runtime_ms": 74.8,
         "output_hash": "19e77dcb",
         "deterministic": true
       }
@@ -1999,7 +1999,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [72, 82, 65],
-        "runtime_ms": 541.1,
+        "runtime_ms": 69.4,
         "output_hash": "750ceabf",
         "deterministic": true
       }
@@ -2069,7 +2069,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.45,
         "scores": [89, 91, 85],
-        "runtime_ms": 1106.8,
+        "runtime_ms": 136.8,
         "output_hash": "162dfa3c",
         "deterministic": true
       }
@@ -2139,7 +2139,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [88, 79, 79],
-        "runtime_ms": 576.7,
+        "runtime_ms": 108,
         "output_hash": "a964564e",
         "deterministic": true
       }
@@ -2209,7 +2209,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [87, 86, 85],
-        "runtime_ms": 1336.4,
+        "runtime_ms": 112.6,
         "output_hash": "bd85b65e",
         "deterministic": true
       }
@@ -2279,7 +2279,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.517,
         "scores": [81, 81, 80],
-        "runtime_ms": 1527,
+        "runtime_ms": 162.3,
         "output_hash": "f6e0e7b0",
         "deterministic": true
       }
@@ -2320,7 +2320,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 53.6,
+        "runtime_ms": 4.8,
         "output_hash": "3951f7f0",
         "deterministic": true
       },
@@ -2349,7 +2349,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [89, 86],
-        "runtime_ms": 510.2,
+        "runtime_ms": 50.3,
         "output_hash": "2537f967",
         "deterministic": true
       }
@@ -2390,7 +2390,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 35.3,
+        "runtime_ms": 7.2,
         "output_hash": "eb8f222c",
         "deterministic": true
       },
@@ -2419,7 +2419,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.633,
         "scores": [82, 73, 86],
-        "runtime_ms": 806.2,
+        "runtime_ms": 158.5,
         "output_hash": "363f3361",
         "deterministic": true
       }
@@ -2460,7 +2460,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 33.4,
+        "runtime_ms": 4,
         "output_hash": "376b41f9",
         "deterministic": true
       },
@@ -2489,7 +2489,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.6,
         "scores": [86, 92],
-        "runtime_ms": 228.1,
+        "runtime_ms": 46.5,
         "output_hash": "ce7baa7b",
         "deterministic": true
       }
@@ -2530,7 +2530,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 146,
+        "runtime_ms": 8.5,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -2559,7 +2559,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.559,
         "scores": [75, 72, 76],
-        "runtime_ms": 1008.9,
+        "runtime_ms": 173,
         "output_hash": "383fe5d8",
         "deterministic": true
       }
@@ -2595,7 +2595,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.6,
+        "runtime_ms": 0.2,
         "output_hash": "22868720",
         "deterministic": true
       },
@@ -2624,7 +2624,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.2,
+        "runtime_ms": 0.1,
         "output_hash": "583e85ee",
         "deterministic": true
       }
@@ -2660,7 +2660,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 1.7,
+        "runtime_ms": 0.3,
         "output_hash": "c87434a7",
         "deterministic": true
       },
@@ -2689,7 +2689,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.2,
+        "runtime_ms": 0.1,
         "output_hash": "b576a71d",
         "deterministic": true
       }
@@ -2730,7 +2730,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 8.5,
+        "runtime_ms": 1,
         "output_hash": "2560389a",
         "deterministic": true
       },
@@ -2759,7 +2759,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 0.2,
+        "runtime_ms": 0.1,
         "output_hash": "62169340",
         "deterministic": true
       }
@@ -2800,7 +2800,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 2.2,
+        "runtime_ms": 0.5,
         "output_hash": "5f6c53de",
         "deterministic": true
       },
@@ -2829,7 +2829,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 4.4,
+        "runtime_ms": 0.4,
         "output_hash": "93def258",
         "deterministic": true
       }
@@ -2856,20 +2856,20 @@
       "site_ambiguous": 0,
       "min_distance": 0,
       "refusals_as_expected_share": 0.529,
-      "runtime_median_ms": 32.4,
-      "runtime_p95_ms": 146,
+      "runtime_median_ms": 5.9,
+      "runtime_p95_ms": 9.2,
       "determinism_share": 1
     },
     "v2": {
       "fixtures_run": 42,
-      "variants": 112,
+      "variants": 108,
       "validity_share": 1,
       "reachability_share": 1,
       "must_share": 1,
-      "should_share": 0.816,
-      "area_error_mean_pct": 16.1,
-      "area_error_max_pct": 99.4,
-      "room_minimum_warnings_per_variant": 1.6,
+      "should_share": 0.814,
+      "area_error_mean_pct": 15.9,
+      "area_error_max_pct": 88.8,
+      "room_minimum_warnings_per_variant": 1.5,
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -2878,10 +2878,10 @@
       },
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
-      "min_distance": 0.333,
+      "min_distance": 0.313,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 670.9,
-      "runtime_p95_ms": 1463.9,
+      "runtime_median_ms": 100.7,
+      "runtime_p95_ms": 173,
       "determinism_share": 1
     },
     "v1_comparable": {
@@ -2904,19 +2904,19 @@
       "site_ambiguous": 0,
       "min_distance": 0,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 31.4,
-      "runtime_p95_ms": 152,
+      "runtime_median_ms": 6.1,
+      "runtime_p95_ms": 9.2,
       "determinism_share": 1
     },
     "v2_comparable": {
       "fixtures_run": 14,
-      "variants": 42,
+      "variants": 41,
       "validity_share": 1,
       "reachability_share": 1,
       "must_share": 1,
-      "should_share": 0.831,
-      "area_error_mean_pct": 15.2,
-      "area_error_max_pct": 72.5,
+      "should_share": 0.822,
+      "area_error_mean_pct": 15.3,
+      "area_error_max_pct": 88.8,
       "room_minimum_warnings_per_variant": 1.5,
       "site_findings": {
         "site01": 0,
@@ -2926,10 +2926,10 @@
       },
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
-      "min_distance": 0.333,
+      "min_distance": 0.313,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 839.4,
-      "runtime_p95_ms": 2021.4,
+      "runtime_median_ms": 115.3,
+      "runtime_p95_ms": 242.4,
       "determinism_share": 1
     }
   },
@@ -2972,14 +2972,14 @@
     {
       "name": "`should` adjacency against v1",
       "target": "at least v1's 57.9 per cent on the briefs v1 can run",
-      "value": "83.1 per cent",
+      "value": "82.2 per cent",
       "met": true,
       "hard": false
     },
     {
       "name": "Mean area error against v1",
       "target": "at most v1's 20.2 per cent on the briefs v1 can run",
-      "value": "15.2 per cent",
+      "value": "15.3 per cent",
       "met": true,
       "hard": false
     },
@@ -2993,7 +2993,7 @@
     {
       "name": "Runtime p95 per brief (Node, machine-specific)",
       "target": "under 2,000 ms",
-      "value": "1463.9 ms",
+      "value": "173 ms",
       "met": true,
       "hard": false
     }
@@ -3007,11 +3007,11 @@
         "engine": "v1",
         "options": 3,
         "hard_findings": 0,
-        "vastu_match_mean": 44.7,
-        "score_mean": 77.3,
-        "main_score_mean": 85.9,
-        "conflicts": 5,
-        "output_hash": "d081ee8d"
+        "vastu_match_mean": 55.7,
+        "score_mean": 79,
+        "main_score_mean": 84.6,
+        "conflicts": 4,
+        "output_hash": "7f72ff35"
       },
       {
         "fixture_id": "vg-site-40x60-north-follow",
@@ -3035,9 +3035,9 @@
         "hard_findings": 0,
         "vastu_match_mean": 33.3,
         "score_mean": 82.3,
-        "main_score_mean": 87.3,
+        "main_score_mean": 87.1,
         "conflicts": 6,
-        "output_hash": "e5508d1e"
+        "output_hash": "af4ac1ff"
       },
       {
         "fixture_id": "vg-site-40x60-north-practical",
@@ -3060,10 +3060,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 0,
-        "score_mean": 88.3,
-        "main_score_mean": 88.5,
+        "score_mean": 88,
+        "main_score_mean": 88.2,
         "conflicts": 0,
-        "output_hash": "764f63ab"
+        "output_hash": "d5cfc4ca"
       },
       {
         "fixture_id": "vg-site-40x60-north-off",
@@ -3086,10 +3086,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 89,
-        "score_mean": 87.7,
-        "main_score_mean": 87.3,
+        "score_mean": 85.3,
+        "main_score_mean": 84.6,
         "conflicts": 1,
-        "output_hash": "b87f0472"
+        "output_hash": "9d32dbf8"
       },
       {
         "fixture_id": "vg-site-40x60-east-follow",
@@ -3112,10 +3112,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 89,
-        "score_mean": 86.7,
-        "main_score_mean": 86.6,
+        "score_mean": 86,
+        "main_score_mean": 85.5,
         "conflicts": 1,
-        "output_hash": "5b309730"
+        "output_hash": "b2caea35"
       },
       {
         "fixture_id": "vg-site-40x60-east-practical",
@@ -3137,11 +3137,11 @@
         "engine": "v1",
         "options": 3,
         "hard_findings": 0,
-        "vastu_match_mean": 44.4,
+        "vastu_match_mean": 33.3,
         "score_mean": 88.3,
-        "main_score_mean": 88.4,
+        "main_score_mean": 88.5,
         "conflicts": 0,
-        "output_hash": "26455a03"
+        "output_hash": "4e1fc1e7"
       },
       {
         "fixture_id": "vg-site-40x60-east-off",
@@ -3164,10 +3164,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 78,
-        "score_mean": 80.3,
-        "main_score_mean": 81,
+        "score_mean": 80,
+        "main_score_mean": 80.7,
         "conflicts": 2,
-        "output_hash": "ad5f93cb"
+        "output_hash": "32048666"
       },
       {
         "fixture_id": "vg-site-40x60-south-follow",
@@ -3191,9 +3191,9 @@
         "hard_findings": 0,
         "vastu_match_mean": 55.7,
         "score_mean": 83.7,
-        "main_score_mean": 86.5,
+        "main_score_mean": 86.3,
         "conflicts": 4,
-        "output_hash": "ee8dae84"
+        "output_hash": "ff83cf93"
       },
       {
         "fixture_id": "vg-site-40x60-south-practical",
@@ -3216,10 +3216,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 0,
-        "score_mean": 88,
-        "main_score_mean": 87.9,
+        "score_mean": 87.7,
+        "main_score_mean": 87.6,
         "conflicts": 0,
-        "output_hash": "dc6fd040"
+        "output_hash": "55518457"
       },
       {
         "fixture_id": "vg-site-40x60-south-off",
@@ -3242,10 +3242,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 89,
-        "score_mean": 80,
-        "main_score_mean": 77.8,
+        "score_mean": 79.7,
+        "main_score_mean": 77.4,
         "conflicts": 1,
-        "output_hash": "df6a0a21"
+        "output_hash": "613164f6"
       },
       {
         "fixture_id": "vg-site-40x60-west-follow",
@@ -3268,10 +3268,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 11,
-        "score_mean": 80.7,
-        "main_score_mean": 87.5,
+        "score_mean": 80.3,
+        "main_score_mean": 87.2,
         "conflicts": 8,
-        "output_hash": "6a54db2"
+        "output_hash": "72b35b1b"
       },
       {
         "fixture_id": "vg-site-40x60-west-practical",
@@ -3293,11 +3293,11 @@
         "engine": "v1",
         "options": 3,
         "hard_findings": 0,
-        "vastu_match_mean": 0,
-        "score_mean": 87.7,
-        "main_score_mean": 87.4,
+        "vastu_match_mean": 11.1,
+        "score_mean": 87.3,
+        "main_score_mean": 87.2,
         "conflicts": 0,
-        "output_hash": "e8ea0c7c"
+        "output_hash": "f0d1835d"
       },
       {
         "fixture_id": "vg-site-40x60-west-off",
@@ -3321,9 +3321,9 @@
         "hard_findings": 0,
         "vastu_match_mean": 64.7,
         "score_mean": 79,
-        "main_score_mean": 82.9,
+        "main_score_mean": 82.7,
         "conflicts": 7,
-        "output_hash": "dfce068"
+        "output_hash": "b88db649"
       },
       {
         "fixture_id": "vg-site-40x60-north-follow",
@@ -3346,10 +3346,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 47,
-        "score_mean": 84.7,
-        "main_score_mean": 88.5,
+        "score_mean": 84.3,
+        "main_score_mean": 88.2,
         "conflicts": 9,
-        "output_hash": "54979693"
+        "output_hash": "a5149afa"
       },
       {
         "fixture_id": "vg-site-40x60-north-practical",
@@ -3372,10 +3372,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 46.9,
-        "score_mean": 88.3,
-        "main_score_mean": 88.5,
+        "score_mean": 88,
+        "main_score_mean": 88.2,
         "conflicts": 0,
-        "output_hash": "764f63ab"
+        "output_hash": "d5cfc4ca"
       },
       {
         "fixture_id": "vg-site-40x60-north-off",
@@ -3397,11 +3397,11 @@
         "engine": "v2",
         "options": 3,
         "hard_findings": 0,
-        "vastu_match_mean": 96,
+        "vastu_match_mean": 100,
         "score_mean": 83.3,
-        "main_score_mean": 80.2,
-        "conflicts": 1,
-        "output_hash": "962071cd"
+        "main_score_mean": 78.8,
+        "conflicts": 0,
+        "output_hash": "b287cfaa"
       },
       {
         "fixture_id": "vg-site-40x60-east-follow",
@@ -3424,10 +3424,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 63,
-        "score_mean": 85,
-        "main_score_mean": 86.9,
+        "score_mean": 84,
+        "main_score_mean": 86.6,
         "conflicts": 6,
-        "output_hash": "5cf663fb"
+        "output_hash": "f7b9310"
       },
       {
         "fixture_id": "vg-site-40x60-east-practical",
@@ -3451,9 +3451,9 @@
         "hard_findings": 0,
         "vastu_match_mean": 27.1,
         "score_mean": 88.3,
-        "main_score_mean": 88.4,
+        "main_score_mean": 88.5,
         "conflicts": 0,
-        "output_hash": "26455a03"
+        "output_hash": "4e1fc1e7"
       },
       {
         "fixture_id": "vg-site-40x60-east-off",
@@ -3476,10 +3476,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 75.3,
-        "score_mean": 79.7,
-        "main_score_mean": 81,
+        "score_mean": 79.3,
+        "main_score_mean": 80.2,
         "conflicts": 5,
-        "output_hash": "6f4cea4c"
+        "output_hash": "9d7b058b"
       },
       {
         "fixture_id": "vg-site-40x60-south-follow",
@@ -3502,10 +3502,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 56.3,
-        "score_mean": 84,
-        "main_score_mean": 86.5,
+        "score_mean": 83.7,
+        "main_score_mean": 86.3,
         "conflicts": 7,
-        "output_hash": "cd82e28a"
+        "output_hash": "ef1cf2b4"
       },
       {
         "fixture_id": "vg-site-40x60-south-practical",
@@ -3528,10 +3528,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 18.8,
-        "score_mean": 88,
-        "main_score_mean": 87.9,
+        "score_mean": 87.7,
+        "main_score_mean": 87.6,
         "conflicts": 0,
-        "output_hash": "dc6fd040"
+        "output_hash": "55518457"
       },
       {
         "fixture_id": "vg-site-40x60-south-off",
@@ -3554,10 +3554,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 67.7,
-        "score_mean": 80.7,
-        "main_score_mean": 83.9,
+        "score_mean": 80.3,
+        "main_score_mean": 83.5,
         "conflicts": 6,
-        "output_hash": "f6e2feac"
+        "output_hash": "64ac49a3"
       },
       {
         "fixture_id": "vg-site-40x60-west-follow",
@@ -3581,9 +3581,9 @@
         "hard_findings": 0,
         "vastu_match_mean": 45,
         "score_mean": 83.3,
-        "main_score_mean": 87.3,
+        "main_score_mean": 87,
         "conflicts": 9,
-        "output_hash": "1dfffc7f"
+        "output_hash": "91094a9e"
       },
       {
         "fixture_id": "vg-site-40x60-west-practical",
@@ -3605,11 +3605,11 @@
         "engine": "v2",
         "options": 3,
         "hard_findings": 0,
-        "vastu_match_mean": 26,
-        "score_mean": 87.7,
-        "main_score_mean": 87.4,
+        "vastu_match_mean": 38.5,
+        "score_mean": 87.3,
+        "main_score_mean": 87.2,
         "conflicts": 0,
-        "output_hash": "e8ea0c7c"
+        "output_hash": "f0d1835d"
       },
       {
         "fixture_id": "vg-site-40x60-west-off",
@@ -3632,9 +3632,9 @@
         "fixtures": 8,
         "options": 19,
         "hard_findings": 0,
-        "vastu_match_mean": 70.3,
-        "score_mean": 80.2,
-        "main_score_mean": 82.8
+        "vastu_match_mean": 72.1,
+        "score_mean": 80,
+        "main_score_mean": 82
       },
       {
         "mode": "practical",
@@ -3643,8 +3643,8 @@
         "options": 18,
         "hard_findings": 0,
         "vastu_match_mean": 48.2,
-        "score_mean": 82.6,
-        "main_score_mean": 86
+        "score_mean": 82.4,
+        "main_score_mean": 85.7
       },
       {
         "mode": "off",
@@ -3653,8 +3653,8 @@
         "options": 18,
         "hard_findings": 0,
         "vastu_match_mean": 14.8,
-        "score_mean": 87.3,
-        "main_score_mean": 87.3
+        "score_mean": 87.1,
+        "main_score_mean": 87.2
       },
       {
         "mode": "follow",
@@ -3662,9 +3662,9 @@
         "fixtures": 8,
         "options": 19,
         "hard_findings": 0,
-        "vastu_match_mean": 75.2,
-        "score_mean": 80.6,
-        "main_score_mean": 82
+        "vastu_match_mean": 75.8,
+        "score_mean": 80.5,
+        "main_score_mean": 81.6
       },
       {
         "mode": "practical",
@@ -3673,8 +3673,8 @@
         "options": 18,
         "hard_findings": 0,
         "vastu_match_mean": 56.8,
-        "score_mean": 83.9,
-        "main_score_mean": 86.6
+        "score_mean": 83.7,
+        "main_score_mean": 86.4
       },
       {
         "mode": "off",
@@ -3682,9 +3682,9 @@
         "fixtures": 8,
         "options": 18,
         "hard_findings": 0,
-        "vastu_match_mean": 37.1,
-        "score_mean": 87.3,
-        "main_score_mean": 87.3
+        "vastu_match_mean": 39.2,
+        "score_mean": 87.1,
+        "main_score_mean": 87.2
       }
     ],
     "pass": true

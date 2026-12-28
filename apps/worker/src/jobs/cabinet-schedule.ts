@@ -74,7 +74,7 @@ export async function runCabinetSchedule(
         date: pdfDate((deps.now ?? (() => new Date()))()),
         view: cabinetsView(row.plan_id, Number(row.version), scene),
         levelLabel: outputLevelLabel(level),
-        levelHint: planHint(level, scene),
+        levelHint: planHint(level, scene, plan.status),
         level: level.output_level,
         ...(await exportGeometryHash(sql, scene)),
       },

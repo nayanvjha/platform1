@@ -1,7 +1,7 @@
 {
   "fixture_set": "plan-v2-multifloor",
   "label": "synthetic briefs: a regression set, not a measure of homeowner satisfaction",
-  "run_date": "2026-11-21",
+  "run_date": "2026-12-28",
   "runtime_note": "Runtimes are machine-specific: measured in Node on the laptop that ran the script.",
   "results": [
     {
@@ -19,7 +19,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [1, 1, 0.856],
+      "wet_stacking": [1, 1, 0.839],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -29,11 +29,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [87, 86, 79],
+      "scores": [87, 86, 78],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 171.3,
-      "output_hash": "620ad9b3",
+      "runtime_ms": 161.3,
+      "output_hash": "c37c0a91",
       "deterministic": true
     },
     {
@@ -51,7 +51,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.848, 0.464, 0.511],
+      "wet_stacking": [0.844, 0.472, 0.511],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -61,11 +61,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [81, 69, 64],
+      "scores": [81, 68, 65],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 271.4,
-      "output_hash": "1d130836",
+      "runtime_ms": 244.7,
+      "output_hash": "6bf199d9",
       "deterministic": true
     },
     {
@@ -83,7 +83,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.367, 0.586, 0.273],
+      "wet_stacking": [0.364, 0.588, 0.278],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -93,11 +93,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [64, 64, 61],
+      "scores": [64, 64, 62],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 135.3,
-      "output_hash": "53ef2eb1",
+      "runtime_ms": 131.9,
+      "output_hash": "e53774ec",
       "deterministic": true
     },
     {
@@ -115,7 +115,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.202, 0.873, 0.667],
+      "wet_stacking": [0.203, 0.863, 0.711],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -125,11 +125,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [76, 73, 73],
+      "scores": [75, 72, 73],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 150,
-      "output_hash": "ebfc6141",
+      "runtime_ms": 146.8,
+      "output_hash": "e5191769",
       "deterministic": true
     },
     {
@@ -147,7 +147,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.244, 0.773, 0.756],
+      "wet_stacking": [0.245, 0.771, 0.753],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -157,11 +157,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [74, 80, 78],
+      "scores": [74, 72, 78],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 125.6,
-      "output_hash": "312f27a9",
+      "runtime_ms": 124.7,
+      "output_hash": "715890ae",
       "deterministic": true
     },
     {
@@ -179,7 +179,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0, 0.828, 0.703],
+      "wet_stacking": [0.208, 0.818, 0.705],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -189,11 +189,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [68, 75, 72],
+      "scores": [77, 73, 72],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 126.3,
-      "output_hash": "e0cb70a1",
+      "runtime_ms": 146.3,
+      "output_hash": "98d3964",
       "deterministic": true
     },
     {
@@ -211,7 +211,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.489, 0.51, 0.254],
+      "wet_stacking": [0.487, 0.502, 0.254],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -224,8 +224,8 @@
       "scores": [62, 69, 66],
       "distinct_cores": true,
       "problems": ["Elders at home: one bedroom moved from the first floor to the ground floor."],
-      "runtime_ms": 134.9,
-      "output_hash": "fd46926c",
+      "runtime_ms": 131.1,
+      "output_hash": "511d746f",
       "deterministic": true
     },
     {
@@ -243,7 +243,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.515, 0.706, 0.237],
+      "wet_stacking": [0.477, 0.698, 0.242],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -253,11 +253,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [62, 73, 65],
+      "scores": [62, 73, 66],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 121.2,
-      "output_hash": "44879f36",
+      "runtime_ms": 111.3,
+      "output_hash": "f6cb9e32",
       "deterministic": true
     },
     {
@@ -275,7 +275,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.652, 0.776, 0.607],
+      "wet_stacking": [0.646, 0.777, 0.604],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -285,11 +285,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [63, 73, 63],
+      "scores": [64, 74, 64],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 198.2,
-      "output_hash": "568694d7",
+      "runtime_ms": 184.1,
+      "output_hash": "9571e411",
       "deterministic": true
     },
     {
@@ -307,7 +307,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.943, 0.901, 0.854],
+      "wet_stacking": [0.951, 0.904, 0.854],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -317,11 +317,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [89, 81, 81],
+      "scores": [87, 82, 81],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 187.6,
-      "output_hash": "efe5dcb7",
+      "runtime_ms": 177,
+      "output_hash": "fa8a0932",
       "deterministic": true
     },
     {
@@ -339,7 +339,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.934, 0.838, 0.842],
+      "wet_stacking": [0.934, 0.808, 0.957],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -349,11 +349,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [88, 81, 82],
+      "scores": [87, 80, 76],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 148.7,
-      "output_hash": "8fe1fd6a",
+      "runtime_ms": 135.3,
+      "output_hash": "a945f696",
       "deterministic": true
     },
     {
@@ -371,7 +371,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.218, 0.209, 0.412],
+      "wet_stacking": [0.223, 0.212, 0.416],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -381,11 +381,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [63, 60, 76],
+      "scores": [63, 61, 68],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 115.2,
-      "output_hash": "e9d0cc72",
+      "runtime_ms": 107.8,
+      "output_hash": "c3df06f9",
       "deterministic": true
     },
     {
@@ -403,7 +403,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.851, 0.951, 0.913],
+      "wet_stacking": [0.835, 0.951, 0.893],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -413,11 +413,11 @@
       "variants_with_site_limit": 0,
       "site_ambiguous": 0,
       "site_limits": null,
-      "scores": [86, 81, 81],
+      "scores": [87, 81, 81],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 180.7,
-      "output_hash": "742195e8",
+      "runtime_ms": 162.5,
+      "output_hash": "577b10a0",
       "deterministic": true
     },
     {
@@ -453,7 +453,7 @@
       "scores": [86, 88, 81],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 147.5,
+      "runtime_ms": 143.6,
       "output_hash": "98669eeb",
       "deterministic": true
     },
@@ -490,7 +490,7 @@
       "scores": [76, 75, 72],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 143,
+      "runtime_ms": 140.1,
       "output_hash": "545c3af2",
       "deterministic": true
     },
@@ -527,7 +527,7 @@
       "scores": [],
       "distinct_cores": null,
       "problems": [],
-      "runtime_ms": 0.1,
+      "runtime_ms": 0.2,
       "output_hash": "d6c64175",
       "deterministic": true
     },
@@ -570,7 +570,7 @@
       "floors": 3,
       "expect_refusal": true,
       "refused": true,
-      "refusal": "The stair needs about 9.4 m² on each floor; the ground floor has room for its rooms only without it. Remove a bedroom from the ground floor, or choose a larger plot.",
+      "refusal": "The rooms on the ground floor need at least about 48 m² at their minimum sizes, and the floor gives about 48.7 m². Remove a bedroom from the ground floor, or choose a larger plot.",
       "refusal_as_expected": true,
       "variants": 0,
       "valid": 0,
@@ -592,7 +592,7 @@
       "distinct_cores": null,
       "problems": [],
       "runtime_ms": 0.1,
-      "output_hash": "de703c6a",
+      "output_hash": "1ffc5ffa",
       "deterministic": true
     },
     {
@@ -628,7 +628,7 @@
       "scores": [74, 66, 63],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 99.6,
+      "runtime_ms": 99.1,
       "output_hash": "e3df9979",
       "deterministic": true
     },
@@ -647,7 +647,7 @@
       "stair_valid": 3,
       "void_linked": 3,
       "exterior_stacked": 3,
-      "wet_stacking": [0.352, 0.854, 0.627],
+      "wet_stacking": [0.351, 0.854, 0.619],
       "site_findings": {
         "site01": 0,
         "site02": 0,
@@ -660,8 +660,8 @@
       "scores": [71, 69, 71],
       "distinct_cores": true,
       "problems": [],
-      "runtime_ms": 325.5,
-      "output_hash": "c7bcec4c",
+      "runtime_ms": 329,
+      "output_hash": "50f0ec60",
       "deterministic": true
     }
   ],
@@ -673,8 +673,8 @@
     "stair_valid_share": 1,
     "void_linked_share": 1,
     "exterior_stacked_share": 1,
-    "wet_stacking_mean": 0.631,
-    "wet_stacking_min": 0,
+    "wet_stacking_mean": 0.635,
+    "wet_stacking_min": 0.195,
     "site_findings": {
       "site01": 0,
       "site02": 0,
@@ -686,8 +686,8 @@
     "refusals_as_expected_share": 1,
     "determinism_share": 1,
     "runtime_median_ms": 135.3,
-    "runtime_p95_ms": 271.4,
-    "runtime_g2_max_ms": 325.5
+    "runtime_p95_ms": 244.7,
+    "runtime_g2_max_ms": 329
   },
   "targets": [
     {
@@ -742,14 +742,14 @@
     {
       "name": "Wet stacking (mean; minimum to be set from this run)",
       "target": "reported; see the decision log (D-DS-182)",
-      "value": "mean 0.631, least 0",
+      "value": "mean 0.635, least 0.195",
       "met": true,
       "hard": false
     },
     {
       "name": "Runtime of the slowest G+2 brief (Node, machine-specific)",
       "target": "under the 5,000 ms API limit",
-      "value": "325.5 ms",
+      "value": "329 ms",
       "met": true,
       "hard": false
     }
