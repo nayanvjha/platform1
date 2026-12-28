@@ -1598,6 +1598,13 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
       body: {
         sections: [
           {
+            key: 'collections',
+            title: 'Collections',
+            items: [],
+            tiles: [{ path: 'c/kitchens', title: 'Kitchens we like', item_count: 30 }],
+            href: null,
+          },
+          {
             key: 'recent',
             title: 'Recently added',
             items: C_ITEMS.slice(0, 8).map(card),
@@ -1611,7 +1618,19 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
     return {
       status: 200,
       body: {
-        data: url.searchParams.get('node') === 'rooms/kitchen' ? [C_KITCHEN] : [],
+        data:
+          url.searchParams.get('node') === 'rooms/kitchen'
+            ? [C_KITCHEN]
+            : url.searchParams.get('kind') === 'editorial'
+              ? [
+                  {
+                    ...C_KITCHEN,
+                    kind: 'editorial',
+                    node_path: null,
+                    cover_file_id: C_ITEMS[0]!.file_id,
+                  },
+                ]
+              : [],
         next_cursor: null,
       },
     };

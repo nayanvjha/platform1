@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api';
 import * as lib from '@/lib/collections';
 import type { Features } from '@/lib/features';
 import { flush, wrap } from '../project-record/testing';
+import { CollectionsHomeView } from './CollectionsHome';
 import { DesignScreen } from './DesignScreen';
 
 /** G-08: Collections on the phone, against fixtures (no simulator runs; the founder walks the phone). */
@@ -257,5 +258,57 @@ describe('design detail', () => {
     wrap(<DesignScreen id={card().id} />);
     await flush();
     expect(screen.getByText('No longer available')).toBeTruthy();
+  });
+});
+
+describe('collections home: covers', () => {
+  const home = {
+    sections: [
+      {
+        key: 'collections',
+        title: 'Collections',
+        items: [],
+        tiles: [
+          { path: 'c/luxury', title: 'Luxury homes', item_count: 14 },
+          { path: 'c/plain', title: 'Plain rooms', item_count: 13 },
+        ],
+        href: null,
+      },
+    ],
+  };
+  const serve = (list: () => Promise<unknown>) =>
+    mockRequest.mockImplementation((path: string) =>
+      path === '/collections/home'
+        ? Promise.resolve(home)
+        : path === '/taxonomy/nodes'
+          ? Promise.resolve({ data: [], retired: [] })
+          : path.startsWith('/collections?')
+            ? list()
+            : Promise.resolve({}),
+    );
+
+  it('shows the cover of a collection that has one, and words only for one that has none', async () => {
+    serve(() =>
+      Promise.resolve({
+        data: [
+          { slug: 'luxury', cover_file_id: '00000000-0000-4000-8000-0000000000f1' },
+          { slug: 'plain', cover_file_id: null },
+        ],
+      }),
+    );
+    wrap(<CollectionsHomeView />);
+    expect(
+      await screen.findByTestId('cover-c/luxury', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('cover-c/plain', { includeHiddenElements: true })).toBeNull();
+    fireEvent.press(screen.getByLabelText('Luxury homes, 14 designs'));
+    expect(router.push).toHaveBeenCalledWith('/collections/c/luxury');
+  });
+
+  it('still lists the collections when the covers cannot be read', async () => {
+    serve(() => Promise.reject(new Error('down')));
+    wrap(<CollectionsHomeView />);
+    expect(await screen.findByLabelText('Plain rooms, 13 designs')).toBeTruthy();
+    expect(screen.queryByTestId('cover-c/luxury', { includeHiddenElements: true })).toBeNull();
   });
 });

@@ -32,11 +32,12 @@ export function LookRequest({ applied }: { applied: LookResults['applied'] }) {
   /** One key for one set of words: a retry is the same request, a changed note is a new one. */
   const parcel = useRef<{ note: string; key: string } | null>(null);
 
+  // With a look, budget or city chosen the note is extra; with none it is the whole request.
+  const noteOptional = Boolean(applied.styles.length || applied.budget_band || applied.city);
   const send = async () => {
     if (inFlight.current) return;
     const words = note.trim();
-    if (!words && !applied.styles.length && !applied.budget_band && !applied.city)
-      return setError(C.empty);
+    if (!words && !noteOptional) return setError(C.empty);
     if (parcel.current?.note !== words) parcel.current = { note: words, key: crypto.randomUUID() };
     inFlight.current = true;
     setBusy(true);
@@ -94,7 +95,7 @@ export function LookRequest({ applied }: { applied: LookResults['applied'] }) {
           </p>
         </div>
         <TextAreaField
-          label={`${C.note} (optional)`}
+          label={noteOptional ? `${C.note} (optional)` : C.note}
           helper={C.noteHelp}
           value={note}
           maxLength={LOOK_REQUEST_NOTE_MAX}

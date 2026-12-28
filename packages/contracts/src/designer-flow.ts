@@ -39,7 +39,7 @@ export const DESIGNER_COPY = {
   } satisfies Record<DesignerStep, string>,
   bodies: {
     photo: 'Stand in a corner and take in as much of the room as you can. Photos stay private.',
-    room: 'We picked what we could see. Change it if it is wrong.',
+    room: 'Tatva AI picks the room when your photo makes it clear. Change it if it is wrong.',
     job: 'Tatva AI keeps your walls, windows and doors where they are.',
     look: 'Pick a style, or let Tatva AI choose. Add one sentence if you like.',
     go: 'This is what Tatva AI will use.',
