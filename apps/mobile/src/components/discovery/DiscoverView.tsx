@@ -182,6 +182,7 @@ export function DiscoverView({
   };
 
   const items = r.items ?? [];
+  const samples = items.some((c) => c.is_sample);
   const meta = r.meta;
   const ended = r.status === 'ready' && !r.nextCursor;
 
@@ -255,7 +256,7 @@ export function DiscoverView({
         />
         {ended && area && items.length === 2 ? (
           <Text variant="small" tone="secondary">
-            {DISCOVER.seenBoth(area.name)}
+            {DISCOVER.seenBoth(area.name, samples)}
           </Text>
         ) : null}
         {ended && area && items.length < 20 ? (
@@ -267,7 +268,10 @@ export function DiscoverView({
             disabled={locked}
           />
         ) : null}
-        <OrderingFooter line={DISCOVER.verifiedOnly} onOrdering={() => setSheet('ordering')} />
+        <OrderingFooter
+          line={samples ? DISCOVER.withSamples : DISCOVER.verifiedOnly}
+          onOrdering={() => setSheet('ordering')}
+        />
       </View>
     );
   }
@@ -381,7 +385,7 @@ export function DiscoverView({
       )}
       <View style={styles.heading}>
         <Text variant="title2" accessibilityRole="header">
-          {DISCOVER.heading(area?.name ?? null)}
+          {DISCOVER.heading(area?.name ?? null, samples)}
         </Text>
         {(offline || r.fromCache) && r.loadedAt ? (
           <Text variant="caption" tone="tertiary">

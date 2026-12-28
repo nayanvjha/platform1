@@ -447,6 +447,7 @@ export function ProjectScreen({
               <Text variant="title1" accessibilityRole="header">
                 {p.title}
               </Text>
+              {p.is_sample ? <SampleTag /> : null}
               {p.viewer?.reported_at ? (
                 <Banner
                   tone="info"

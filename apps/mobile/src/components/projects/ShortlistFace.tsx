@@ -12,6 +12,7 @@ import { REVIEW_COPY } from '@/lib/reviews';
 import { shortlistApi } from '@/lib/shortlist';
 import { color, radius, space } from '@/theme';
 
+const SAMPLE = 'Sample';
 type Face = ShortlistFaces['faces'][number];
 const NONE: ReadonlyMap<string, Face> = new Map();
 
@@ -47,6 +48,10 @@ export function useShortlistFaces(
     return new Map([...faces].filter(([id]) => now.has(id)));
   }, [faces, who]);
 }
+
+/** "Sample" first on a sample's line, so a list never passes one off as a real professional. */
+export const sampleWord = (face: Face | undefined): string | null =>
+  face?.is_sample ? SAMPLE : null;
 
 /** "4.3 from 4 reviews", or "New on Tatva" below the review minimum; nothing while reviews are off. */
 export function ratingWords(face: Face | undefined): string | null {

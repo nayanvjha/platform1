@@ -56,6 +56,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.lookNearby,
   CLIENT_FEATURE.milestoneOwner,
   CLIENT_FEATURE.designProject,
+  CLIENT_FEATURE.shortlistSample,
 ].join(',');
 
 /**

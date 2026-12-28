@@ -8,7 +8,7 @@ import { useToast } from '@/components/Overlays';
 import { Text } from '@/components/Text';
 import { SHORTLIST_COPY as C, shortlistApi } from '@/lib/shortlist';
 import { space } from '@/theme';
-import { ratingWords, ShortlistPhoto, useShortlistFaces } from './ShortlistFace';
+import { ratingWords, sampleWord, ShortlistPhoto, useShortlistFaces } from './ShortlistFace';
 
 /**
  * HZ-08 FR-1: professionals saved before there was a project. With a project, each can be moved
@@ -87,7 +87,11 @@ export function SavedProfessionals({
               leading={<ShortlistPhoto name={name} face={faces.get(e.professional_id)} />}
               supporting={
                 e.available
-                  ? [e.trade, ratingWords(faces.get(e.professional_id))]
+                  ? [
+                      sampleWord(faces.get(e.professional_id)),
+                      e.trade,
+                      ratingWords(faces.get(e.professional_id)),
+                    ]
                       .filter(Boolean)
                       .join(' · ') || undefined
                   : undefined

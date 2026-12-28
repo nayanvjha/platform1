@@ -440,6 +440,7 @@ export default function ResultsScreen() {
           ? RESULTS.digits
           : undefined;
   const items = r.items ?? [];
+  const samples = items.some((c) => c.is_sample);
   const meta = r.meta;
   const total = meta?.result_count ?? items.length;
   // Words that are no filter ("Noida") can be what empties the list: say what is there without them.
@@ -575,7 +576,7 @@ export default function ResultsScreen() {
         />
         {!r.nextCursor && !r.fromCache ? (
           <OrderingFooter
-            line={total === 1 ? RESULTS.seenOne : RESULTS.seenAll(total)}
+            line={total === 1 ? RESULTS.seenOne(samples) : RESULTS.seenAll(total, samples)}
             onOrdering={() => setSheet('ordering')}
           />
         ) : null}
