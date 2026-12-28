@@ -90,6 +90,26 @@ const dayAt = (date: string, add = 0) =>
 export const consultationDayOk = (date: string, today: string): boolean =>
   date >= today && date <= dayAt(today, CONSULTATION_DAYS_AHEAD);
 
+/** The hour, in India, at which each part of a day is over. */
+const PART_ENDS: Record<ConsultationPart, number> = { morning: 12, afternoon: 17, evening: 21 };
+
+/** The parts of a day that can still be asked for: all of a later day, and of today what is left. */
+export function consultationPartsLeft(date: string, now: Date = new Date()): ConsultationPart[] {
+  const india = new Date(now.getTime() + 5.5 * 3_600_000);
+  if (date !== india.toISOString().slice(0, 10)) return [...ConsultationPart.options];
+  return ConsultationPart.options.filter((p) => PART_ENDS[p] > india.getUTCHours());
+}
+
+/** The part to show for a day: the one picked while it can still be asked for, else the next one. */
+export const consultationPartFor = (
+  date: string,
+  picked: ConsultationPart,
+  now: Date = new Date(),
+): ConsultationPart => {
+  const left = consultationPartsLeft(date, now);
+  return left.includes(picked) ? picked : (left[0] ?? picked);
+};
+
 export interface ConsultationDay {
   key: 'today' | 'tomorrow' | 'weekend';
   date: string;
@@ -99,18 +119,20 @@ export interface ConsultationDay {
 /**
  * HZ-09 section 6: the quick days for a time window. "Weekend" is the first Saturday or Sunday after
  * tomorrow, and names its day, so nobody has to guess which one was asked for. Any other day is typed.
+ * Today is not offered once its evening is over.
  */
-export function consultationDays(today: string): ConsultationDay[] {
+export function consultationDays(today: string, now: Date = new Date()): ConsultationDay[] {
   let ahead = 2;
   while (![0, 6].includes(new Date(`${dayAt(today, ahead)}T00:00:00Z`).getUTCDay())) ahead += 1;
   const weekend = dayAt(today, ahead);
   const words = new Date(`${weekend}T00:00:00Z`);
   const name = words.getUTCDay() === 6 ? 'Saturday' : 'Sunday';
-  return [
+  const days: ConsultationDay[] = [
     { key: 'today', date: today, label: 'Today' },
     { key: 'tomorrow', date: dayAt(today, 1), label: 'Tomorrow' },
     { key: 'weekend', date: weekend, label: `Weekend, ${name} ${words.getUTCDate()}` },
   ];
+  return days.filter((d) => consultationPartsLeft(d.date, now).length > 0);
 }
 
 export const ConsultationCreate = z

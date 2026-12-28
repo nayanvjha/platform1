@@ -8,6 +8,7 @@ import {
   type ConsultationCreate,
   type ConsultationMode,
   type ConsultationPart,
+  consultationPartsLeft,
   type ConsultationRespond,
   type ConsultationTimeline,
   ConsultationWindow as ConsultationWindowSchema,
@@ -240,6 +241,10 @@ export const PART_OPTIONS: { value: ConsultationPart; label: string }[] = [
   { value: 'afternoon', label: 'Afternoon' },
   { value: 'evening', label: 'Evening' },
 ];
+
+/** The parts of a day still to come, for the part picker (all of them until a day is picked). */
+export const partOptions = (day: string | null) =>
+  day ? PART_OPTIONS.filter((o) => consultationPartsLeft(day).includes(o.value)) : PART_OPTIONS;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

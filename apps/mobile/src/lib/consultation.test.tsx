@@ -22,6 +22,7 @@ import {
   EMPTY_DRAFT,
   pincodeOk,
   readDraft,
+  partOptions,
   todayHere,
   windowLabel,
 } from '@/lib/consultation';
@@ -816,7 +817,7 @@ describe('the day of a time', () => {
     const days = consultationDays(todayHere());
     for (const d of days) expect(screen.getByLabelText(d.label)).toBeTruthy();
     fireEvent.press(screen.getByTestId('day-weekend'));
-    expect(picked).toHaveBeenLastCalledWith(days[2]!.date);
+    expect(picked).toHaveBeenLastCalledWith(days.at(-1)!.date);
     expect(screen.queryByTestId('day-date')).toBeNull();
 
     fireEvent.press(screen.getByTestId('day-other'));
@@ -836,11 +837,30 @@ describe('the day of a time', () => {
     expect(picked).toHaveBeenLastCalledWith(null);
     expect(screen.getByText(CONSULT_COPY.dayRange)).toBeTruthy();
   });
+
+  it('offers only what is left of today, and all of tomorrow', () => {
+    // 28 Dec 2026, 13:00 in India: the morning is over. 21:30: so is the day.
+    const at = (iso: string) =>
+      jest.useFakeTimers({
+        now: new Date(iso),
+        doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick'],
+      });
+    try {
+      at('2026-12-28T07:30:00Z');
+      expect(partOptions('2026-12-28').map((o) => o.value)).toEqual(['afternoon', 'evening']);
+      expect(partOptions('2026-12-29')).toHaveLength(3);
+      expect(partOptions(null)).toHaveLength(3);
+      at('2026-12-28T16:00:00Z');
+      expect(partOptions('2026-12-28')).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe('taking a time off while another date is being typed', () => {
   it('keeps the date on the screen, so nothing unseen is added', async () => {
-    const day = consultationDays(todayHere())[2]!.date;
+    const day = consultationDays(todayHere()).at(-1)!.date;
     consultationDrafts.write('asha-rao', { ...FILLED, windows: [{ date: day, part: 'morning' }] });
     await show(<ConsultationScreen slug="asha-rao" />);
     fireEvent.press(await screen.findByTestId('day-other'));

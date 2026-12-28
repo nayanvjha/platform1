@@ -6,6 +6,7 @@ import {
   withConceptNote,
   type ConsultationWindow,
   type SpineProject,
+  consultationPartFor,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -28,7 +29,7 @@ import {
   EMPTY_DRAFT,
   formPrefill,
   MODE_OPTIONS,
-  PART_OPTIONS,
+  partOptions,
   projectProblem,
   ROOM_OPTIONS,
   TIMELINE_OPTIONS,
@@ -129,7 +130,9 @@ export function ConsultationScreen({
   const [day, setDay] = useState<string | null>(null);
   /** Times added here: the day starts empty again after each one, and only then. */
   const [added, setAdded] = useState(0);
-  const [part, setPart] = useState<string | null>('morning');
+  const [pickedPart, setPart] = useState<ConsultationWindow['part']>('morning');
+  // A part of today that is over gives way to the next one.
+  const part = day ? consultationPartFor(day, pickedPart) : pickedPart;
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -250,8 +253,8 @@ export function ConsultationScreen({
   const replies = p ? repliesIn(p.first_reply_median_s) : null;
 
   const addWindow = () => {
-    if (!day || !part || windows.length >= 3) return;
-    const w = { date: day, part: part as ConsultationWindow['part'] };
+    if (!day || windows.length >= 3) return;
+    const w = { date: day, part };
     if (windows.some((x) => x.date === w.date && x.part === w.part)) return;
     set({ windows: [...windows, w] });
     setDay(null);
@@ -539,7 +542,12 @@ export function ConsultationScreen({
                 {windows.length < 3 ? (
                   <>
                     <DayChoice key={added} value={day} onChange={setDay} />
-                    <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
+                    <Select
+                      label={C.part}
+                      value={part}
+                      options={partOptions(day)}
+                      onChange={(v) => setPart(v as ConsultationWindow['part'])}
+                    />
                     <Button
                       label={C.addTime}
                       variant="secondary"

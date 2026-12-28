@@ -153,6 +153,23 @@ export const hasChecking = (p: Pick<PortfolioProjectDetail, 'images'> | null | u
 const byOrder = (a: PortfolioImage, b: PortfolioImage) =>
   a.sort_order - b.sort_order || a.id.localeCompare(b.id);
 
+/** A project already being read for the page about to open (HZ-04: the draft just imported). */
+let ahead: { id: string; read: Promise<PortfolioProjectDetail> } | null = null;
+
+/** Starts the page's first read while the page itself is still opening. Used once. */
+export function readProjectAhead(id: string): void {
+  const read = portfolioApi.get(id);
+  // The page that takes the read shows its error; nobody else needs to hear of it.
+  read.catch(() => undefined);
+  ahead = { id, read };
+}
+
+function firstRead(id: string): Promise<PortfolioProjectDetail> {
+  const started = ahead;
+  ahead = null;
+  return started?.id === id ? started.read : portfolioApi.get(id);
+}
+
 /**
  * P-05 and P-14: one project with its photos. Owner links in it last 5 minutes: the hook
  * refetches the project (focus, `refresh`, polling) rather than caching links.
@@ -170,8 +187,7 @@ export function useProject(id: string | null) {
   useEffect(() => {
     if (!id) return;
     const mine = ++seq.current;
-    portfolioApi
-      .get(id)
+    firstRead(id)
       .then((p) => {
         if (mine !== seq.current) return;
         windowStart.current ??= Date.now();

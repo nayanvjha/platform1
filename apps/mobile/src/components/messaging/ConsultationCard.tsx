@@ -1,4 +1,8 @@
-import type { ConsultationRequest, ConsultationWindow } from '@tatva/contracts';
+import {
+  type ConsultationRequest,
+  type ConsultationWindow,
+  consultationPartFor,
+} from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -6,7 +10,7 @@ import {
   CONSULT_ANSWER as C,
   consultationApi,
   consultationOn,
-  PART_OPTIONS,
+  partOptions,
   statusLine,
   windowLabel,
   windowOpen,
@@ -50,7 +54,9 @@ export function ConsultationCard({
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
-  const [part, setPart] = useState<string | null>('morning');
+  const [pickedPart, setPart] = useState<ConsultationWindow['part']>('morning');
+  // A part of today that is over gives way to the next one.
+  const part = day ? consultationPartFor(day, pickedPart) : pickedPart;
 
   useEffect(() => {
     if (!on) return undefined;
@@ -144,18 +150,23 @@ export function ConsultationCard({
             {request.windows.length > 0 ? C.another : C.suggest}
           </Text>
           <DayChoice value={day} onChange={setDay} />
-          <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
+          <Select
+            label={C.part}
+            value={part}
+            options={partOptions(day)}
+            onChange={(v) => setPart(v as ConsultationWindow['part'])}
+          />
           <Button
             label={C.propose}
             loading={busy === 'p'}
-            disabled={offline || busy !== null || !day || !part}
+            disabled={offline || busy !== null || !day}
             onPress={() =>
               void answer(
                 'p',
                 {
                   action: 'propose',
                   request_id: request.id,
-                  window: { date: day!, part: part as ConsultationWindow['part'] },
+                  window: { date: day!, part },
                 },
                 C.proposedToast,
               )

@@ -1,4 +1,4 @@
-import { consultationDayOk, consultationDays } from '@tatva/contracts';
+import { consultationDayOk, consultationDays, consultationPartsLeft } from '@tatva/contracts';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CONSULT_COPY as C, todayHere } from '@/lib/consultation';
@@ -20,6 +20,8 @@ export function DayChoice({
   onChange: (day: string | null) => void;
 }) {
   const today = todayHere();
+  const open = (day: string) =>
+    consultationDayOk(day, today) && consultationPartsLeft(day).length > 0;
   const [other, setOther] = useState(false);
   const [typed, setTyped] = useState<string | null>(null);
   return (
@@ -58,9 +60,9 @@ export function DayChoice({
           initial={null}
           onChange={(day) => {
             setTyped(day);
-            onChange(day && consultationDayOk(day, today) ? day : null);
+            onChange(day && open(day) ? day : null);
           }}
-          error={typed && !consultationDayOk(typed, today) ? C.dayRange : null}
+          error={typed && !open(typed) ? C.dayRange : null}
           testID="day-date"
         />
       ) : null}
