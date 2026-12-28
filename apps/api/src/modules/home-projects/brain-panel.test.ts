@@ -111,7 +111,9 @@ describe('Brain panel (INT-07)', () => {
         ...input,
         brain: { ...input.brain, chosen },
         selections: [
-          ...input.selections.map((s) => (s.kind === 'product' ? { ...s, chosen: true } : s)),
+          ...input.selections.map((s) =>
+            s.kind === 'product' ? { ...s, chosen_at: '2026-12-19T06:00:00.000Z' } : s,
+          ),
           { id: AT_OTHER, kind: 'concept', title: 'Cool kitchen', made_with_ai: true },
         ],
       }),
@@ -122,7 +124,7 @@ describe('Brain panel (INT-07)', () => {
         'Kitchen: Tatva AI concept chosen, 18 Dec 2026',
         'Warm kitchen. Tatva AI concept, not measured',
       ],
-      ['Brass tap', 'Product chosen by you'],
+      ['Brass tap', 'Product chosen by you, 19 Dec 2026'],
       ['Cool kitchen', 'Tatva AI concept, not measured. Not chosen'],
     ]);
     expect(items[0]!.evidence).toBe('generated');

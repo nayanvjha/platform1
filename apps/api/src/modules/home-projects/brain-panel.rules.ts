@@ -17,7 +17,13 @@ import {
   type ProjectRequestBrief,
   type ProjectRole,
 } from '@tatva/contracts';
-import { buildBrain, chosenFacts, constraintsOf, type BrainInput } from './project-brain.service';
+import {
+  buildBrain,
+  chosenFacts,
+  constraintsOf,
+  dayOf,
+  type BrainInput,
+} from './project-brain.service';
 
 /** A quote on a job where the reader holds a seat. */
 export interface PanelQuote {
@@ -37,8 +43,8 @@ export interface PanelSelection {
   kind: 'concept' | 'product';
   title: string;
   made_with_ai: boolean;
-  /** A product the member picked from Shop the look. */
-  chosen?: boolean;
+  /** When the member picked this product from Shop the look. */
+  chosen_at?: string;
 }
 
 export interface PanelInput {
@@ -343,8 +349,8 @@ export function buildPanel(input: PanelInput): BrainPanel {
       fact(
         `${s.kind}:${s.id}`,
         s.title,
-        s.kind === 'product' && s.chosen
-          ? 'Product chosen by you'
+        s.kind === 'product' && s.chosen_at
+          ? `Product chosen by you, ${dayOf(s.chosen_at)}`
           : `${
               s.kind === 'product'
                 ? 'Product'

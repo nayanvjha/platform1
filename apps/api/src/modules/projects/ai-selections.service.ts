@@ -306,14 +306,14 @@ export class AiSelectionsService {
       }));
   }
 
-  /** The products chosen from Shop the look, by asset. The caller has checked access. */
-  async chosenProducts(projectId: string): Promise<Set<string>> {
-    if (!(await this.isOn())) return new Set();
+  /** The products chosen from Shop the look, by asset, and when. The caller has checked access. */
+  async chosenProducts(projectId: string): Promise<Map<string, string>> {
+    if (!(await this.isOn())) return new Map();
     const rows = (await this.handle.db.execute(sql`
-      SELECT asset_id FROM project_ai_selections
+      SELECT asset_id, created_at FROM project_ai_selections
        WHERE home_project_id = ${projectId} AND role = 'product' AND removed_at IS NULL
-       LIMIT ${AI_SELECTION_LIMIT}`)) as unknown as { asset_id: string }[];
-    return new Set(rows.map((r) => r.asset_id));
+       LIMIT ${AI_SELECTION_LIMIT}`)) as unknown as { asset_id: string; created_at: string }[];
+    return new Map(rows.map((r) => [r.asset_id, new Date(r.created_at).toISOString()]));
   }
 
   /** Where one press puts this picture. Only the maker of the picture is answered. */

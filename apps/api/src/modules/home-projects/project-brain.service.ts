@@ -86,7 +86,7 @@ function evidenceOf(req: HomeRequirements | null, field: RequirementField): Brai
   return req.sources[field]?.kind === 'assumed' ? 'inferred' : 'project_provided';
 }
 
-const dayOf = (at: string) =>
+export const dayOf = (at: string) =>
   new Date(at).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
