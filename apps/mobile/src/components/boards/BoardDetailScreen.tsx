@@ -767,7 +767,7 @@ export function BoardDetailScreen({
         </Text>
       ) : null}
       {canWrite ? <BoardInProject boardId={board.id} stamp={toProject.note} /> : null}
-      {flags.ai && !readOnly ? (
+      {flags.ai && !readOnly && board.item_count > 0 ? (
         <BoardMoodboardRow boardId={board.id} room={board.room_type} disabled={!canWrite} />
       ) : null}
       {shareReason && !readOnly ? (
