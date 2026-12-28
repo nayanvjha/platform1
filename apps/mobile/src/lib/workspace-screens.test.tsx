@@ -2030,9 +2030,11 @@ describe('RR-5: chat first on the phone', () => {
     expect(screen.getByTestId('ws-saveshare-share')).toBeTruthy();
     // A moodboard starts from an idea's own picture, so an edited look does not offer it.
     expect(screen.queryByTestId('ws-saveshare-moodboard')).toBeNull();
+    // The thumbs under the picture have read the run already; Report reads it again, at the press.
+    const reads = calls('GET', `/ai/runs/${wsId(77)}`).length;
     await press(screen.getByText('Report this design'));
     await flush();
-    expect(calls('GET', `/ai/runs/${wsId(77)}`)).toHaveLength(1);
+    expect(calls('GET', `/ai/runs/${wsId(77)}`)).toHaveLength(reads + 1);
     expect(screen.getByText('Report this Tatva AI design')).toBeTruthy();
   });
 
