@@ -7,6 +7,7 @@ import { Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { WorkspaceShell, type ShellControls } from './WorkspaceShell';
+import { HoldPageStill } from './page-scroll';
 
 it('hides the page and its bar from a screen reader only while the sheet is full', () => {
   let sheet: ShellControls | null = null;
@@ -84,4 +85,35 @@ it('lifts a resting sheet to half when the panel has something to show, and neve
   act(() => sheet!.rest());
   view.rerender(shell(null));
   expect(snap()).toBe(resting);
+});
+
+it('stays up for "Applied" and Undo while the new picture brings its marking tools', () => {
+  const shell = (key: string | null, picture: string) => (
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <GestureHandlerRootView>
+        <WorkspaceShell
+          topBar={null}
+          canvas={<HoldPageStill key={picture} />}
+          sheetRaiseKey={key}
+          settings={() => <Text>Undo</Text>}
+          generate={null}
+        />
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
+  );
+  const snap = () =>
+    (screen.getByTestId('ws-sheet-handle').props.accessibilityValue as { text: string }).text;
+  const view = render(shell(null, 'first'));
+  const resting = snap();
+  view.rerender(shell('said 1 Applied', 'second'));
+  const half = snap();
+  expect(half).not.toBe(resting);
+  // The picture drawn after that, with the same words still standing, does not lower it either.
+  view.rerender(shell('said 1 Applied', 'third'));
+  expect(snap()).toBe(half);
 });

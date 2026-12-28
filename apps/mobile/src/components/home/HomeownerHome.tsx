@@ -484,7 +484,7 @@ export function HomeownerHome() {
         <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
           {HOME.howTitle}
         </Text>
-        {HOME.how.map((line) => (
+        {(samples ? [HOME.howSamples, ...HOME.how.slice(1)] : HOME.how).map((line) => (
           <View key={line}>
             <Divider />
             <Text variant="body" style={styles.howLine}>

@@ -7,7 +7,15 @@
  */
 
 import { Icon } from '@tatva/icons/native';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -110,10 +118,16 @@ export function WorkspaceShell({
   useEffect(() => {
     latestSnap.current = snap;
   }, [snap]);
+  // A layout effect, so it is known before the marking tools of a new picture mount and ask.
+  const raising = useRef(false);
+  useLayoutEffect(() => {
+    raising.current = sheetRaiseKey !== null;
+  }, [sheetRaiseKey]);
   const mark = useCallback((marking: boolean) => {
     if (marking) {
       beforeMark.current = latestSnap.current;
-      setSnap('peek');
+      // The panel has something to say about this very picture ("Applied", Undo): it stays in view.
+      setSnap(raising.current ? 'half' : 'peek');
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     } else setSnap(beforeMark.current);
   }, []);

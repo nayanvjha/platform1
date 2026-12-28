@@ -250,6 +250,20 @@ describe('AI-05 edit one object on the phone', () => {
     expect(ws.startEdit).not.toHaveBeenCalled();
   });
 
+  it('says where the kept parts are when only the server knew of the lock', async () => {
+    const { ws } = await open();
+    ws.startEdit.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      code: 'INVALID_STATE',
+      details: { reason: 'locked_part' },
+    });
+    await removeSofa();
+    expect(screen.getByTestId('object-note')).toHaveTextContent(
+      /You chose to keep this part.*Keep parts and redesign the rest/,
+    );
+  });
+
   it('offers a new version after twenty edits, and says a failed edit used nothing', async () => {
     const { ws, show } = await open();
     ws.startEdit.mockResolvedValueOnce({

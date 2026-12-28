@@ -86,9 +86,11 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const CID = id(500);
 const HOMEOWNER = { id: id(1), roles: ['homeowner'], active_role: 'homeowner' } as unknown as Me;
 const PRO = { id: id(2), roles: ['professional'], active_role: 'professional' } as unknown as Me;
+const mockSetMe = jest.fn();
+let mockSwitch: () => Promise<unknown> = () => Promise.resolve(null);
 const mockAuth = { state: { kind: 'signed_in', me: HOMEOWNER } as { kind: string; me?: Me } };
 jest.mock('@/lib/auth', () => ({
-  useAuth: () => mockAuth,
+  useAuth: () => ({ ...mockAuth, setMe: mockSetMe }),
   // 079 V3: the sender name above a group of the viewer's own messages.
   useSignedInName: () => 'Ananya Rao',
 }));
@@ -211,6 +213,7 @@ beforeEach(() => {
     const share = /^\/boards\/([^/]+)\/shares$/.exec(path);
     if (share && opts?.method === 'POST') return answer(onShare(share[1]!, opts.body));
     const base = `/conversations/${CID}`;
+    if (path === '/me/active-role') return mockSwitch();
     if (path === base) return answer(onDetail());
     if (path === `${base}/messages` && opts?.method === 'POST')
       return answer(onSend(opts.body as Record<string, unknown>));
@@ -352,6 +355,22 @@ describe('M-02 homeowner', () => {
     ).toBeTruthy();
     await press('Back to messages');
     expect(mockReplace).toHaveBeenCalledWith('/messages');
+  });
+
+  it('of the other role: offers the switch, not a lost connection, and opens after it', async () => {
+    onDetail = () =>
+      Promise.reject(apiError('ROLE_REQUIRED', 403, { required_role: 'professional' }));
+    await open();
+    expect(screen.getByText('This conversation is on your Professional side')).toBeTruthy();
+    expect(screen.queryByText('Check your connection and try again.')).toBeNull();
+    mockSwitch = () => Promise.reject(new NetworkError('req-1', false));
+    await press('Switch to Professional');
+    expect(screen.getByText("We couldn't switch roles. Try again.")).toBeTruthy();
+    mockSwitch = () => Promise.resolve(PRO);
+    onDetail = () => detail();
+    await press('Switch to Professional');
+    expect(mockSetMe).toHaveBeenCalledWith(PRO);
+    expect(screen.getByText('Message 1')).toBeTruthy();
   });
 
   it('could not load: Try again reads again', async () => {

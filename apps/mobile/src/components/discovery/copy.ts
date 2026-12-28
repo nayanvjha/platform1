@@ -375,6 +375,9 @@ const HOME_EN = {
     'Our team checks every professional before they appear.', // PROPOSED
     'See their real work, then message them on Tatva.', // PROPOSED
   ],
+  /** The first of the two while a sample stands in the list above it. */
+  howSamples:
+    'Profiles marked Sample are examples. Our team checks everyone else before they appear.',
   howLink: 'How verification works',
   lastUpdated: (time: string) => `Last updated ${time}`,
 } as const;
@@ -430,6 +433,8 @@ export const HOME = localised({
       'हमारी टीम हर प्रोफ़ेशनल को दिखने से पहले जाँचती है।',
       'उनका असली काम देखें, फिर Tatva पर उन्हें संदेश भेजें।',
     ],
+    howSamples:
+      'Sample लिखी प्रोफ़ाइल केवल उदाहरण हैं। बाकी सबको दिखने से पहले हमारी टीम जाँचती है।',
     howLink: 'सत्यापन कैसे होता है',
     lastUpdated: (time: string) => `आख़िरी अपडेट ${time}`,
   },

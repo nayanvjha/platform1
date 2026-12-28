@@ -1,5 +1,6 @@
 import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Image } from 'react-native';
 import type { AiRunSummary, AiStatus, Me } from '@tatva/contracts';
 import type * as Zod from 'zod';
 import { AiHistory, historyGroups } from '@/components/ai/AiHistory';
@@ -199,6 +200,21 @@ describe('historyGroups', () => {
 });
 
 describe('AI-10 My AI designs (prompt 68.1)', () => {
+  it('a finished design shows its own picture; one with none left keeps the plain tile', async () => {
+    const withPicture = { ...R2, cover_output_id: OUT, cover_file_id: OUT };
+    serve([withPicture, { ...R1, cover_file_id: null }]);
+    show(<AiHistory />);
+    expect(await screen.findByRole('header', { name: /^Not kept yet/ })).toBeTruthy();
+    await flush();
+    await flush();
+    // jest.setup answers every private link with an address that names the file.
+    const pictures = screen.UNSAFE_getAllByType(Image);
+    expect(pictures).toHaveLength(1);
+    expect(JSON.stringify(pictures[0]!.props.source)).toContain(OUT);
+    // The row says what it is; the picture is not a second stop.
+    expect(pictures[0]!.props.accessible).toBe(false);
+  });
+
   it('groups in order with their eyebrows, rows named in full, one filter by state', async () => {
     serve([R1, R2, R3, R4]);
     show(<AiHistory />);

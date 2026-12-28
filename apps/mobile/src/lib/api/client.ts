@@ -57,6 +57,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.milestoneOwner,
   CLIENT_FEATURE.designProject,
   CLIENT_FEATURE.shortlistSample,
+  CLIENT_FEATURE.aiRunCover,
 ].join(',');
 
 /**

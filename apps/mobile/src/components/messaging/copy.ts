@@ -505,6 +505,9 @@ export const THREAD = {
   failedHome: "We couldn't load this conversation", // PROPOSED
   failedPro: 'We could not load this conversation',
   failedBody: 'Check your connection and try again.',
+  wrongSide: (to: string) => `This conversation is on your ${to} side`,
+  wrongSideBody: 'You can switch back from the menu at any time.',
+  wrongSideFailed: "We couldn't switch roles. Try again.",
   tryAgain: 'Try again',
   failedCode: 'TVA-MSG-504',
   suspendedTitle: 'Your account is suspended',

@@ -31,7 +31,8 @@ export interface Pending {
   reason: 'closed' | 'declined' | null;
 }
 
-export type ThreadStatus = 'loading' | 'ready' | 'not_found' | 'failed';
+/** `wrong_side`: the conversation belongs to the reader's other role. */
+export type ThreadStatus = 'loading' | 'ready' | 'not_found' | 'wrong_side' | 'failed';
 export type DeclineResult = 'ok' | 'already' | 'network' | 'blocked';
 export type CallLinkResult = 'ok' | 'network' | 'quickly' | 'closed' | 'blocked' | 'invalid';
 
@@ -127,6 +128,11 @@ export function useThread(id: string, { focused }: { focused: boolean }): Thread
         if (!active) return;
         if (err instanceof ApiError && (err.code === 'NOT_FOUND' || err.status === 404)) {
           setStatus('not_found');
+          return;
+        }
+        if (err instanceof ApiError && err.code === 'ROLE_REQUIRED') {
+          setOffline(false);
+          setStatus('wrong_side');
           return;
         }
         setOffline(err instanceof NetworkError && !err.timedOut);

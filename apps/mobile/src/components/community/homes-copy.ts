@@ -12,7 +12,7 @@ export const HOMES = localised({
 
     // Homes
     findProfessional: 'Find a professional',
-    findProfessionalBody: 'Search verified professionals by trade and area',
+    findProfessionalBody: 'Search professionals by trade and area',
     city: 'City',
     room: 'Room',
     style: 'Style',
