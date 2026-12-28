@@ -46,6 +46,17 @@
 
 .sideCard {
   display: none;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+
+/* What can be done on the website itself is offered at every width. */
+.sideWeb {
+  display: flex;
+}
+
+.sideApp {
+  display: none;
 }
 
 .skipWide {
@@ -163,8 +174,10 @@
     aspect-ratio: 16 / 9;
     border-radius: var(--tv-radius-img);
   }
-  .sideCard {
+  .sideCard,
+  .sideApp {
     display: flex;
+    flex-direction: column;
   }
   .skipWide {
     display: block;

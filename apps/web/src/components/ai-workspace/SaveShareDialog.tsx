@@ -112,7 +112,7 @@ export function SaveShareDialog({
         {checking ? (
           <p role="status">{t('ws.saveshare.checking')}</p>
         ) : !online ? (
-          <p role="status">{AI_SELECTION_COPY.offline}</p>
+          <p role="status">{SAVE_SHARE_COPY.offline}</p>
         ) : null}
         {row(
           'keep',

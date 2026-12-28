@@ -8,7 +8,7 @@
  * TODO(UX-03): the shared sheet kit replaces the row layout.
  */
 
-import { AI_SELECTION_COPY, SAVE_SHARE_COPY, aiConceptLabelLine } from '@tatva/contracts';
+import { SAVE_SHARE_COPY, aiConceptLabelLine } from '@tatva/contracts';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/Overlays';
@@ -159,7 +159,7 @@ export function SaveShareSheet({
           </WsText>
         ) : offline ? (
           <WsText variant="small" live testID="ws-saveshare-offline">
-            {AI_SELECTION_COPY.offline}
+            {SAVE_SHARE_COPY.offline}
           </WsText>
         ) : null}
         {rows.map((r) => (

@@ -4683,6 +4683,11 @@
   overflow-x: auto;
 }
 
+/* The site visit table sits in a narrow panel: its width never stretches the panel. */
+.siteTable {
+  contain: inline-size;
+}
+
 .subRow td {
   padding-left: var(--tv-space-16);
 }

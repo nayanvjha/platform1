@@ -182,7 +182,13 @@ export function FromTatvaAi({
                   .filter(Boolean)
                   .join(', ')}
               </span>
-              {s.label_key ? <HonestyLabel kind="ai_concept" /> : null}
+              {/* AI-12 FR-2: the mark, "Not to scale" and the picture's date, without opening anything. */}
+              {s.label_key ? (
+                <HonestyLabel
+                  kind="ai_concept"
+                  line={aiConceptLabelLine(s.facts?.made_at ?? null)}
+                />
+              ) : null}
               {s.note ? <p>{s.note}</p> : null}
               {s.facts ? <Facts projectId={projectId} selection={s} facts={s.facts} /> : null}
               {sourcePath(s.source) ? (
@@ -246,9 +252,6 @@ function Facts({
       ) : null}
       <FactList title={C.settings} lines={f.settings} />
       <FactList title={C.changed} lines={f.changed} />
-      <p>
-        <HonestyLabel kind="ai_concept" line={aiConceptLabelLine(f.made_at)} />
-      </p>
     </details>
   );
 }

@@ -155,7 +155,7 @@ export default async function ProfilePage({ params }: Params) {
 
   return (
     <article className={styles.page}>
-      {/* HZ-07 section 6: past the shell's "Skip to content", the actions are the next stop. The side
+      {/* HZ-07 section 6: past the shell's "Skip to content", the actions are the next stop. The app
           card is drawn from 768 px; a phone has the fixed bar instead (profile.module.css). */}
       <a className={`skip-link ${styles.skipWide}`} href="#profile-actions">
         {PROFILE.skipActions}
@@ -201,7 +201,7 @@ export default async function ProfilePage({ params }: Params) {
             role="group"
             aria-label={PROFILE.actions}
             tabIndex={-1}
-            className={styles.sideCard}
+            className={`${styles.sideCard} ${consultation || shortlist ? styles.sideWeb : ''}`}
           >
             {consultation ? (
               <a
@@ -212,13 +212,15 @@ export default async function ProfilePage({ params }: Params) {
               </a>
             ) : null}
             {shortlist ? <AddToShortlist professionalId={p.id} name={p.display_name} /> : null}
-            <ActionCard
-              href={open}
-              firstName={first}
-              shareUrl={share}
-              stores={stores}
-              desktop={desktop}
-            />
+            <div className={styles.sideApp}>
+              <ActionCard
+                href={open}
+                firstName={first}
+                shareUrl={share}
+                stores={stores}
+                desktop={desktop}
+              />
+            </div>
           </div>
         </div>
         <div className={styles.main}>

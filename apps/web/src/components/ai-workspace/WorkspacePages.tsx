@@ -70,6 +70,7 @@ import { ApproximateRoomPanel } from './ApproximateRoomSheet';
 import { ContextPanel, type ContextTab, type SelectionDetails } from './ContextPanel';
 import { ProjectSteps, SpineSection } from './ProjectSpine';
 import { Dialog } from '@/components/ui/Dialog';
+import { EditedReport } from './EditedReport';
 import { SaveShareDialog } from './SaveShareDialog';
 import { ShopTheLook, shopPicture } from './ShopTheLook';
 import { SimilarProducts } from './SimilarProducts';
@@ -1355,6 +1356,8 @@ export function ProjectWorkspace({
       {/* PT-10: report the Tatva AI picture on show, as on the phone. */}
       {sel.image?.ai && saveOutput ? (
         <ReportBlock key={saveOutput} target={{ type: 'ai_output', id: saveOutput }} />
+      ) : sel.image?.ai && shownVersion?.run_id ? (
+        <EditedReport key={shownVersion.id} version={shownVersion} />
       ) : null}
       {/* INT-01 FR-5: the home project this design is filed in, and the way back to it. */}
       {p.home_project_id && switchOn(features, 'mvx_project_context') ? (

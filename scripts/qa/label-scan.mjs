@@ -25,7 +25,11 @@ export const SURFACES = [
     `${phone}/projects/HubSelections.tsx`,
     /<HonestyLabel kind="ai_concept"/,
   ],
-  ['saved concept (web)', `${web}/member/FromTatvaAi.tsx`, /<HonestyLabel kind="ai_concept"/],
+  [
+    'saved concept (web)',
+    `${web}/member/FromTatvaAi.tsx`,
+    /<HonestyLabel\s[^>]*kind="ai_concept"\s+line=\{aiConceptLabelLine\(/,
+  ],
   ['PNG export, one picture', `${pdf}/redesign-png.ts`, /[^{,\s]\s*aiConceptLabelLine\(madeAt\)/],
   [
     'PNG export, before and after',

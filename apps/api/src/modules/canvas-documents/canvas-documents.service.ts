@@ -28,6 +28,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
+import { versionSeenNumberSql } from '../ai/version-seen-number';
 import type { Tx } from '../../common/database/transaction';
 import { clientHasFeature } from '../../common/request-context';
 import { ApiError } from '../../common/errors/api-error';
@@ -1330,7 +1331,8 @@ export class CanvasDocumentsService {
         return named(
           'redesign_version',
           body.version_id,
-          sql`SELECT 'Version ' || number AS title FROM redesign_versions WHERE id = ${body.version_id}`,
+          sql`SELECT 'Version ' || ${sql.raw(versionSeenNumberSql('rv'))} AS title
+                FROM redesign_versions rv WHERE rv.id = ${body.version_id}`,
         );
       case 'board_item':
         return named(
@@ -1551,7 +1553,7 @@ export class CanvasDocumentsService {
     } else if (tab === 'studio') {
       source = 'redesign_version';
       rows = (await this.db.execute(sql`
-        SELECT rv.id, ('Version ' || rv.number) AS title, rv.file_id, NULL AS hex, NULL AS credit, rv.made_with_ai
+        SELECT rv.id, ('Version ' || ${sql.raw(versionSeenNumberSql('rv'))}) AS title, rv.file_id, NULL AS hex, NULL AS credit, rv.made_with_ai
           FROM redesign_versions rv WHERE rv.user_id = ${me} AND rv.deleted_at IS NULL ORDER BY rv.created_at DESC LIMIT 60`)) as unknown as Row[];
     } else if (tab === 'boards') {
       source = 'board_item';
