@@ -341,6 +341,56 @@ describe('directory v2 screens', () => {
     expect(screen.getByLabelText('Search professionals').props.value).toBe('delhi');
   });
 
+  it('PT-06 FR-7: the budget chip comes before the city, in sight before the row is scrolled', async () => {
+    mockScoped = true;
+    answerSentences();
+    handOffFilters({ ...NO_FILTERS, budgetBand: '5_to_15l', city: 'gurugram' });
+    render(screenOf());
+    await settle();
+    const names = screen.getAllByRole('button', { name: /lakh rupees|Gurugram/ });
+    expect(names.map((n) => String(n.props.accessibilityLabel))).toEqual([
+      expect.stringContaining('5 to 15 lakh rupees'),
+      expect.stringContaining('Gurugram'),
+    ]);
+  });
+
+  it('PT-06 FR-5: a place nobody serves can be taken off in one tap, with how many are there without it', async () => {
+    mockScoped = mockReads = true;
+    mockParams = {};
+    mockRequest.mockImplementation((path, opts) => {
+      const body = (opts?.body ?? {}) as { q?: string; count_only?: boolean };
+      return Promise.resolve(
+        path === '/professionals/directory'
+          ? body.count_only
+            ? { count: body.q ? 0 : 2 }
+            : { data: body.q ? [] : [card()], next_cursor: null, meta: page([], []).meta }
+          : path === '/search/parse'
+            ? {
+                chips: [{ kind: 'trade', slug: 'carpenters', label: 'Carpenter', source: 'exact' }],
+                not_understood: [{ text: 'noida', reason: 'unknown' }],
+                mode: 'words_only',
+                scope_chips: [{ key: 'trade', value: 'carpenters', label: 'Carpenter' }],
+                scope_not_used: [],
+              }
+            : path.startsWith('/taxonomy/categories')
+              ? { data: [{ id: id(2), slug: 'carpenters', name: 'Carpenter' }] }
+              : { data: [] },
+      );
+    });
+    render(screenOf());
+    await settle();
+    fireEvent.changeText(screen.getByLabelText('Search professionals'), 'Carpenter Noida');
+    fireEvent(screen.getByLabelText('Search professionals'), 'submitEditing');
+    const drop = await screen.findByRole('button', { name: 'Remove "noida" to see 2 more' });
+    fireEvent.press(drop);
+    await settle();
+    expect(screen.getByText('TEST Pro')).toBeTruthy();
+    expect(screen.getByLabelText('Search professionals').props.value).toBe('');
+    const last = asks().at(-1) as { q?: string; category?: string };
+    expect(last).toMatchObject({ category: id(2) });
+    expect(last.q).toBeUndefined();
+  });
+
   it('PT-06 FR-4: a sentence brought from another scope is read too, once', async () => {
     mockScoped = mockReads = true;
     mockParams = { focus: '1' };

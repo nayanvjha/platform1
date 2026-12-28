@@ -360,6 +360,15 @@ export default function ResultsScreen() {
       label: tradeName(filters.categoryId)!,
       remove: () => changeFilters({ ...filters, categoryId: null }),
     });
+  // Second, so the band and the words it came from are in sight before the row is scrolled (FR-7).
+  if (filters.budgetBand)
+    chips.push({
+      key: 'budget',
+      label: said?.budget
+        ? RESULTS.budgetFrom(DIRECTORY_BUDGET_LABEL[filters.budgetBand], said.budget)
+        : DIRECTORY_BUDGET_LABEL[filters.budgetBand],
+      remove: () => changeFilters({ ...filters, budgetBand: null }),
+    });
   for (const id of filters.localityIds) {
     const name = areaName(id);
     if (name)
@@ -383,14 +392,6 @@ export default function ResultsScreen() {
       remove: () => changeFilters({ ...filters, minYears: null }),
     });
   // HZ-06 directory v2 filters, each removable on its own.
-  if (filters.budgetBand)
-    chips.push({
-      key: 'budget',
-      label: said?.budget
-        ? RESULTS.budgetFrom(DIRECTORY_BUDGET_LABEL[filters.budgetBand], said.budget)
-        : DIRECTORY_BUDGET_LABEL[filters.budgetBand],
-      remove: () => changeFilters({ ...filters, budgetBand: null }),
-    });
   for (const l of filters.languages ?? [])
     chips.push({
       key: `lang-${l}`,
@@ -441,6 +442,16 @@ export default function ResultsScreen() {
   const items = r.items ?? [];
   const meta = r.meta;
   const total = meta?.result_count ?? items.length;
+  // Words that are no filter ("Noida") can be what empties the list: say what is there without them.
+  const wordsHide =
+    ran &&
+    settled &&
+    !r.fromCache &&
+    !locked &&
+    !!submitted &&
+    filterGroups(filters) > 0 &&
+    !items.length;
+  const withoutWords = useLiveCount(wordsHide, filters, null, offline);
   // What each filter hides (HZ-06 FR-7), beside the chips that clear them and when nothing matches.
   const relax =
     r.searching || r.fromCache || locked
@@ -509,6 +520,16 @@ export default function ResultsScreen() {
       ) : (
         <View style={styles.zero}>
           <Text variant="body">{RESULTS.noFilters}</Text>
+          {wordsHide && withoutWords.state === 'ready' && withoutWords.total > 0 ? (
+            <Button
+              label={RESULTS.relax(`"${submitted}"`, withoutWords.total)}
+              variant="secondary"
+              onPress={() => {
+                setText('');
+                run(filters, null);
+              }}
+            />
+          ) : null}
           {relax}
           <RelatedTrades trades={related} onPick={pickTrade} />
           {filters.localityIds.length > 0 && all && all.count > 0 ? (
