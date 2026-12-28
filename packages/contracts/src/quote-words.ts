@@ -84,6 +84,8 @@ export const QUOTE_WORDS = Object.freeze({
   compareTitle: 'Compare quotes',
   comparePick: 'Choose two or three quotes for this project.',
   compareNone: 'A second quote for this project is needed before you can compare.',
+  /** Someone the home is shared with: the figures are not theirs to read. */
+  compareNotYours: 'Only the person who received these quotes can compare them.',
   compareFirst: 'First quote chosen. The others are measured against it.',
   compareMax: 'You can compare three quotes at a time.',
   noRoomInQuote: 'Not in this quote',
