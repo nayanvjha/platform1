@@ -87,10 +87,13 @@ export class IntelligenceService {
              WHERE p.firm_id = ${firmId} ${job ? sql`AND p.job_id = ${job}` : sql``}
              ORDER BY p.updated_at DESC, p.id LIMIT ${SHOWN}`,
       );
+      // With a cost sheet the firm's price comes from its own rates. The quick estimate kept with a
+      // room is another number, so it is not given beside it.
+      const sheets = await this.flags.isOn('lab_cost_sheet');
       return {
         data: rows.map(({ updated_at, total_paise, ...r }) => ({
           ...r,
-          total_paise: total_paise === null ? null : Number(total_paise),
+          total_paise: sheets || total_paise === null ? null : Number(total_paise),
           saved_at: iso(updated_at),
         })),
       };

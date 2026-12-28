@@ -110,7 +110,8 @@ test('a client’s message becomes a room in their job', async ({ page }, info) 
   await expect(now.locator('strong')).toHaveText(told);
   await page.goto(jobPage, { waitUntil: 'load' });
   await expect(page.getByTestId('job-rooms')).toContainText('2 versions');
-  await expect(page.getByTestId('job-rooms')).toContainText('at example rates');
+  // The cost sheet has the firm's price; the quick estimate is not shown beside it.
+  await expect(page.getByTestId('job-rooms')).not.toContainText('Rs');
   await shot(page, '06-job');
   await page.getByTestId('job-rooms').getByRole('link').click();
   await expect(now).toContainText('Version 2');

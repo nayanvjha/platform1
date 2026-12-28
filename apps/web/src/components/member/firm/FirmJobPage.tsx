@@ -174,7 +174,11 @@ export function FirmJobPage({
           {/* Rooms with proposals get their next version in the room, not in one quote over them all. */}
           {can('price.write') && !(job.quotes.length && job.quotes.every((q) => q.room)) ? (
             <div>
-              <Link href={FIRM_PATHS.quote(firmId, jobId)} className={buttonClass('primary')}>
+              <Link
+                href={FIRM_PATHS.quote(firmId, jobId)}
+                // With rooms, a job begins with the client's message and not with an empty quote.
+                className={buttonClass(rooms && !job.quotes.length ? 'secondary' : 'primary')}
+              >
                 {drafting
                   ? 'Open the draft quote'
                   : job.quotes.length > 0

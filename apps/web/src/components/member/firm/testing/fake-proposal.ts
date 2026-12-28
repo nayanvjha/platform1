@@ -5,6 +5,7 @@ import {
   type ProposalDesk,
   type ProposalDifference,
   type ProposalState,
+  type ProposalSummary,
   type ProposalView,
   type QuoteDocument,
 } from '@tatva/contracts';
@@ -41,6 +42,8 @@ export const fakeDesk = (o: {
   blockers?: ProposalBlocker[];
   state_code?: string | null;
   since?: boolean;
+  /** One proposal is made, with this check. */
+  check?: ProposalSummary['check'];
 }): ProposalDesk => ({
   now: {
     design_version: 1,
@@ -51,9 +54,33 @@ export const fakeDesk = (o: {
   },
   blockers: o.blockers ?? [],
   look_at: ['The study table is 958 mm in front of the wardrobe.'],
-  job: null,
-  proposals: [],
-  current: null,
+  job:
+    o.check === undefined
+      ? null
+      : {
+          id: '11111111-1111-4111-8111-111111111111',
+          title: 'Rao bedroom',
+          client: 'Asha Rao',
+        },
+  proposals:
+    o.check === undefined
+      ? []
+      : [
+          {
+            version: 1,
+            design_version: 1,
+            state: 'open',
+            quote_number: 'NEEM/1',
+            total: money(11_800_00),
+            fingerprint: 'a'.repeat(64),
+            made_at: '2026-12-27T04:00:00.000Z',
+            valid_until: '2027-01-20',
+            answers: [],
+            recorded_by_firm: false,
+            check: o.check,
+          },
+        ],
+  current: o.check === undefined ? null : 1,
   since_agreed: o.since ? difference : null,
   state_code: o.state_code === undefined ? '06' : o.state_code,
   payment_terms: '',

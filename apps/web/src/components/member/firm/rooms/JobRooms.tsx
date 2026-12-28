@@ -59,7 +59,10 @@ export function JobRooms({
       </ul>
       {writes ? (
         <div>
-          <Link href={FIRM_PATHS.newRoom(firmId, jobId)} className={buttonClass('secondary')}>
+          <Link
+            href={FIRM_PATHS.newRoom(firmId, jobId)}
+            className={buttonClass(data?.data.length === 0 ? 'primary' : 'secondary')}
+          >
             Start a room from their message
           </Link>
         </div>

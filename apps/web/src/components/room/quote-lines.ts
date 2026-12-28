@@ -42,7 +42,8 @@ export function linesFrom(text: string): QuoteLineIn[] {
         cells[0]!,
       );
       amount = m ? paise(m[2]!, false) : null;
-      if (m && amount !== null) cells = [m[1]!];
+      // "Wardrobe - Rs 92,000": what only joined the words to the amount goes with the amount.
+      if (m && amount !== null) cells = [m[1]!.replace(/\s*[-\u2013\u2014:=]+$/, '') || m[1]!];
     }
     const words = (cells.length > 1 ? cells[0]! : cells[0]!.replace(/^\d{1,3}[.)]\s+/, '')).slice(0, 700); // prettier-ignore
     return [{ id: String(i + 1), text: words, quantity, unit, amount_paise: amount, is: null }];

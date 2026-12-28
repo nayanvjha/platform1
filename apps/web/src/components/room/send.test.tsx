@@ -188,6 +188,7 @@ describe('a quotation', () => {
       return [l.text, l.quantity, l.unit, l.amount_paise];
     };
     expect(read('1. Wardrobe 7 ft x 8 ft  ₹ 85,000/-')).toEqual(['Wardrobe 7 ft x 8 ft', null, null, 8_500_000]); // prettier-ignore
+    expect(read('Wardrobe, laminate - Rs 92,000')).toEqual(['Wardrobe, laminate', null, null, 9_200_000]); // prettier-ignore
     expect(read('2\tQueen bed\t1\tnos\t32000')).toEqual(['Queen bed', 1, 'nos', 3_200_000]);
     expect(read('Painting | 620 sq ft | 18,600')).toEqual(['Painting', 620, 'sq ft', 1_860_000]);
     expect(read('Wardrobe height 2400')).toEqual(['Wardrobe height 2400', null, null, null]);
