@@ -393,6 +393,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         roles: ['ops'],
       },
       {
+        href: '/ai/budgets',
+        label: 'Tatva AI budgets',
+        icon: 'score',
+        screen: 'ADM-CREDIT',
+        phase: 'CREDIT-1',
+        roles: ['ops'],
+      },
+      {
         href: '/ops/kpi',
         label: 'Weekly funnel',
         icon: 'score',

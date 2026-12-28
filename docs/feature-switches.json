@@ -1615,6 +1615,14 @@
       "production": "off"
     },
     {
+      "id": "lab_room_talk",
+      "title": "Tatva AI reads what a person says about their room",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "google_sign_in",
       "title": "Continue with Google",
       "area": "Web",

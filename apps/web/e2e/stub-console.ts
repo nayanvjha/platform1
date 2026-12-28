@@ -698,7 +698,80 @@ const moderationQueue = [
   }),
 ];
 
+/** Made-up budgets, one open and past its first alert, one used up. */
+export const budgets = {
+  computed_at: '2026-12-27T09:00:00.000Z',
+  testers: 2,
+  accounts: [
+    {
+      account: 'anthropic-testers',
+      credit_paise: 1_900_000,
+      used_paise: 1_020_300,
+      held_paise: 1_200,
+      left_paise: 878_500,
+      used_pct: 53.8,
+      from: '2026-12-27T00:00:00.000Z',
+      until: '2027-01-26T00:00:00.000Z',
+      who: 'testers',
+      state: 'open',
+      calls: 1310,
+      pictures: 0,
+    },
+    {
+      account: 'gemini',
+      credit_paise: 14_690,
+      used_paise: 14_690,
+      held_paise: 0,
+      left_paise: 0,
+      used_pct: 100,
+      from: '2026-12-27T00:00:00.000Z',
+      until: '2027-01-26T00:00:00.000Z',
+      who: 'testers',
+      state: 'spent',
+      calls: 25,
+      pictures: 25,
+    },
+  ],
+  by_model: [
+    {
+      account: 'anthropic-testers',
+      capability: 'room_talk',
+      model_id: 'claude-opus-5-6',
+      calls: 1310,
+      pictures: 0,
+      cost_paise: 1_021_500,
+    },
+    {
+      account: 'gemini',
+      capability: 'room_redesign',
+      model_id: 'gemini-3-pro-image',
+      calls: 25,
+      pictures: 25,
+      cost_paise: 14_690,
+    },
+  ],
+  by_person: [
+    {
+      user_id: '6f1b5a56-3c0f-4b7d-9a55-0d6a3f1c2e10',
+      name: 'Sample Tester',
+      calls: 1335,
+      pictures: 25,
+      cost_paise: 1_036_190,
+    },
+  ],
+  by_project: [
+    {
+      project: '6f1b5a56-3c0f-4b7d-9a55-0d6a3f1c2e11',
+      name: 'Sample home',
+      calls: 1335,
+      pictures: 25,
+      cost_paise: 1_036_190,
+    },
+  ],
+};
+
 export const SAMPLES = {
+  budgets,
   prices,
   memberCredits,
   queues,
@@ -730,6 +803,7 @@ export function consoleSample(url: URL): unknown {
     '/ops/job-failures': jobFailures,
     '/ops/geometry': geometry,
     '/ai/spend': spend,
+    '/ai/credits': budgets,
     '/appeals': appeals,
     '/features': features,
     '/studio/catalogue/suppliers': suppliers,

@@ -48,6 +48,7 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   part_model: 'Furniture parts',
   // SMC-10: reading a search sentence.
   search_parse: 'Search by sentence',
+  room_talk: 'Talk about a room',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */

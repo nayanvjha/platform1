@@ -7,6 +7,7 @@ import {
   solidPng,
 } from '@tatva/ai';
 import type { FetchLike } from '@tatva/ai';
+import { creditDesk } from '@tatva/db';
 import { createTempDatabase } from '@tatva/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runAiJob, type RunDeps } from '../src/ai/run';
@@ -280,5 +281,60 @@ describe('notes, roles, seeds and models recorded (E2, H)', () => {
     expect(openaiCalls).toEqual([]);
     expect((await runRow(id)).output).toMatchObject({ usage_returned: true });
     await temp.sql`DELETE FROM settings WHERE key = 'ai.run_ceiling_paise'`;
+  });
+});
+
+describe('the credit of the picture provider', () => {
+  const credit = (paise: number) =>
+    setting(temp.sql, 'ai.credits', {
+      testers: [owner],
+      accounts: {
+        gemini: {
+          paise,
+          from: '2020-01-01T00:00:00Z',
+          until: '2099-01-01T00:00:00Z',
+          who: 'testers',
+          person_paise: null,
+          tax_pct: 18,
+        },
+      },
+    });
+  const redesign = async (calls: string[]) => {
+    const registry = new AiRegistry(
+      [new GeminiAdapter('k', provider(200, geminiImage, calls))],
+      undefined,
+      creditDesk(temp.sql),
+    );
+    const photo = await newFile(temp.sql, owner);
+    const id = await newRun(temp.sql, owner, 'room_redesign', {
+      inputs: [photo],
+      params: { concepts: 1 },
+    });
+    await runAiJob(deps(registry), id);
+    return id;
+  };
+  const paid = (id: string) => temp.sql<
+    { user_id: string; pictures: number; cost_paise: number }[]
+  >`
+    SELECT user_id, pictures, cost_paise FROM ai_credit_calls WHERE run_id = ${id}`;
+
+  it('counts each picture against it, and calls nobody once it is used up', async () => {
+    await setting(temp.sql, 'ai.routes', geminiRoute());
+    await credit(100_000);
+    const calls: string[] = [];
+    const [one, ...more] = await paid(await redesign(calls));
+    expect(more).toEqual([]);
+    expect(one).toMatchObject({ user_id: owner, pictures: 1 });
+    expect(one!.cost_paise).toBeGreaterThan(0);
+    await credit(one!.cost_paise + 1);
+    const before = calls.length;
+    const id = await redesign(calls);
+    expect(await runRow(id)).toMatchObject({
+      status: 'failed',
+      error_code: 'PROVIDER_UNAVAILABLE',
+    });
+    expect(calls).toHaveLength(before);
+    expect(await paid(id)).toEqual([]);
+    await temp.sql`DELETE FROM settings WHERE key = 'ai.credits'`;
   });
 });

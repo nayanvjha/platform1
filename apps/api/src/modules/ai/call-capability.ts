@@ -1,4 +1,11 @@
-import { answeredCallPaise, dataLeavesIndia, type ResolvedRoute } from '@tatva/ai';
+import {
+  answeredCallPaise,
+  CreditRefused,
+  dataLeavesIndia,
+  paidBy,
+  type AiPayer,
+  type ResolvedRoute,
+} from '@tatva/ai';
 import {
   AiProviderError,
   type AiCapability,
@@ -187,7 +194,8 @@ export async function callCapability<T = unknown>(
       } catch (err) {
         last = err;
         if (!(err instanceof AiProviderError)) throw fail(err);
-        if (BILLED_FAILURES.has(err.kind))
+        // Stopped by the account's credit: nothing was sent.
+        if (BILLED_FAILURES.has(err.kind) && !(err instanceof CreditRefused))
           spent += Math.max(0, route.adapter.estimate(input.op, req).paise);
         if (RETRYABLE.has(err.kind) && i === 0) {
           await sleep(CALL_RETRY_PAUSE_MS);
@@ -238,6 +246,8 @@ export interface CapabilityRunStart {
   estimatePaise: number;
   /** AI-10 (FR-5): pictures the estimate covers, for the per-picture ceiling (default 1). */
   pictures?: number;
+  /** The project the cost is counted for. */
+  project?: string;
   /** The member files the call reads (photo intake). */
   inputFileIds?: string[];
   /** Params known before the call (photo intake: `{ stage: 'intake' }`, which keeps it off run lists). */
@@ -288,6 +298,7 @@ export class CapabilityRun {
   private constructor(
     readonly id: string,
     private readonly sql: Query,
+    private readonly payer: AiPayer,
   ) {}
 
   static async start(
@@ -331,14 +342,23 @@ export class CapabilityRun {
         refusedByFirm(err);
         throw err;
       });
-    return new CapabilityRun(id, deps.sql);
+    return new CapabilityRun(id, deps.sql, {
+      userId: input.userId,
+      runId: id,
+      project: input.project,
+    });
+  }
+
+  /** What the provider calls of this run may have cost so far. */
+  get spentPaise(): number {
+    return this.spent;
   }
 
   /** `callCapability` for this run (marks that a provider call was made). */
   async call<T>(input: CallCapabilityInput<T>): Promise<CapabilityAnswer<T>> {
     this.called = true;
     try {
-      const answer = await callCapability(input);
+      const answer = await paidBy(this.payer, () => callCapability(input));
       this.spent += answer.cost_paise;
       return answer;
     } catch (err) {

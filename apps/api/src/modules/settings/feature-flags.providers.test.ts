@@ -63,6 +63,7 @@ describe('provider rows (ARD 03B, D.3)', () => {
   it('keeps the old openai row and adds openai-image and fal', () => {
     expect(KEYED_PROVIDERS.map((p) => p.name)).toEqual([
       'anthropic',
+      'anthropic-testers',
       'gemini',
       'openai',
       'openai-image',
@@ -114,6 +115,7 @@ describe('provider rows (ARD 03B, D.3)', () => {
   it('each key shows only its own adapter as configured', async () => {
     for (const [key, name] of [
       ['ANTHROPIC_API_KEY', 'anthropic'],
+      ['ANTHROPIC_TESTER_API_KEY', 'anthropic-testers'],
       ['GEMINI_API_KEY', 'gemini'],
       ['OPENAI_API_KEY', 'openai-image'],
       ['FAL_KEY', 'fal'],

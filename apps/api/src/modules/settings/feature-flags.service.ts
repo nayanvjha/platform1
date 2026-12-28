@@ -54,9 +54,15 @@ const SWITCH_ON = (v: unknown): boolean => (v as { enabled?: unknown } | null)?.
  */
 export const KEYED_PROVIDERS: readonly {
   name: string;
-  key: 'GEMINI_API_KEY' | 'OPENAI_API_KEY' | 'ANTHROPIC_API_KEY' | 'FAL_KEY';
+  key:
+    | 'GEMINI_API_KEY'
+    | 'OPENAI_API_KEY'
+    | 'ANTHROPIC_API_KEY'
+    | 'ANTHROPIC_TESTER_API_KEY'
+    | 'FAL_KEY';
 }[] = [
   { name: 'anthropic', key: 'ANTHROPIC_API_KEY' },
+  { name: 'anthropic-testers', key: 'ANTHROPIC_TESTER_API_KEY' },
   { name: 'gemini', key: 'GEMINI_API_KEY' },
   { name: 'openai', key: 'OPENAI_API_KEY' },
   { name: 'openai-image', key: 'OPENAI_API_KEY' },

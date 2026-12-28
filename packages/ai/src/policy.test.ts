@@ -21,6 +21,8 @@ const IMAGE_ONLY: Readonly<Record<string, string>> = {
 const GUARDED_ELSEWHERE: Readonly<Record<string, string>> = {
   // The design chat reply is checked by apps/api/src/modules/workspace/turn-guard.ts (certificationIssues).
   design_turn: 'apps/api workspace/turn-guard.ts',
+  // The reply about a person's room is checked where it is answered (certificationIssues).
+  room_talk: 'apps/api room-engine/room-talk.service.ts',
 };
 const NOT_BUILT: Readonly<Record<string, string>> = {
   room_check: 'off in ai.capabilities; must join a group when built',

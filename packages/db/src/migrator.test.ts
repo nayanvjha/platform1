@@ -372,6 +372,9 @@ describe('migrations', () => {
       '0475',
       // INT-03 FR-8: a homeowner asks staff to look for someone.
       '0476',
+      // Tatva AI on a person's own room, and the credit every AI call is held to.
+      '0477',
+      '0478',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -2426,6 +2429,8 @@ describe('ai platform migration (0020, MB-8)', () => {
       'part_model',
       // SMC-10 (0212): reading a search sentence.
       'search_parse',
+      // A message about a person's own room.
+      'room_talk',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`

@@ -14,6 +14,7 @@ const PERSONAL_AI =
 const CANVAS = 'mood boards and canvases, which belong to one person';
 const RECORD = 'identity and rights papers of an account, never of a client job';
 const NEVER_A_FIRMS: Record<string, string> = {
+  ai_credit_calls: PERSONAL_AI,
   ai_preference_pairs: PERSONAL_AI,
   board_exports: CANVAS,
   board_items: CANVAS,

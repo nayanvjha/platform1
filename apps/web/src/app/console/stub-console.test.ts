@@ -1,4 +1,5 @@
 import {
+  AdminAiCredits,
   AdminAiRuleList,
   AdminAiSpend,
   AdminAppealCase,
@@ -30,6 +31,7 @@ describe('console samples in the e2e stub', () => {
     ['failed jobs', AdminJobFailureList, S.jobFailures],
     ['geometry', AdminGeometryHealth, S.geometry],
     ['spend', AdminAiSpend, S.spend],
+    ['budgets', AdminAiCredits, S.budgets],
     ['rules', AdminAiRuleList, S.rules],
     ['knowledge', AdminKnowledgeList, S.knowledge],
     ['features', AdminFeatureStatus, S.features],

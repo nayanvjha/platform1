@@ -3,11 +3,13 @@ import {
   RoomCheckDone,
   QuoteCheckResult,
   RoomDrawingDone,
+  RoomLiveDone,
   RoomShareContent,
   RoomStepDone,
   type QuoteCheckAsk,
   type RoomCheck,
   type RoomDrawingAsk,
+  type RoomLiveAsk,
   type RoomShareAsk,
   type RoomStep,
 } from '@tatva/contracts';
@@ -34,6 +36,11 @@ export class RoomEngineService {
     // A look has a switch of its own.
     if (body.job.do === 'look') await this.flags.assertOn('lab_room_looks');
     return this.ask('room', body, RoomStepDone);
+  }
+
+  /** What to ask the model about a message, and what its answer comes to. */
+  live(body: RoomLiveAsk): Promise<RoomLiveDone> {
+    return this.ask('live', body, RoomLiveDone);
   }
 
   drawing(body: RoomDrawingAsk): Promise<RoomDrawingDone> {

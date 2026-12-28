@@ -3,6 +3,7 @@ import {
   ACCEPTED_IMAGE_DEFINITION,
   AI_ENVELOPE_ALERT_PCT_DEFAULT,
   AI_FEEDBACK_TARGET_RATE,
+  type AdminAiCredits,
   type AdminAiFeedback,
   type AiFeedback,
   type AdminAiEnvelope,
@@ -10,12 +11,13 @@ import {
   type AdminAiMetricsQuery,
   type AiCapability,
 } from '@tatva/contracts';
-import { type DbHandle } from '@tatva/db';
+import { readAiCredits, type DbHandle } from '@tatva/db';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { AiGatewayService } from './gateway.service';
+import { pgArray } from './sql-values';
 
 /**
  * ARD 13 staff AI metrics (D-ARD-20), computed from `ai_runs`, `ai_run_events` and `ai_run_outputs`
@@ -55,6 +57,19 @@ function window(q: AdminAiMetricsQuery, now: Date): { from: string; to: string }
 
 const rate = (num: number, den: number) => (den > 0 ? num / den : null);
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+interface CreditRow {
+  account: string;
+  capability: string;
+  model_id: string;
+  user_id: string | null;
+  project: string | null;
+  calls: number;
+  pictures: number;
+  cost: string;
+  held: string;
+}
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class AiMetricsService {
@@ -199,6 +214,89 @@ export class AiMetricsService {
           cost_paise: Math.round(Number(r.cost)),
         })),
       },
+    };
+  }
+
+  /** Each credit of `ai.credits` and what it went on, from the row that every paid call leaves. */
+  async credits(now = new Date()): Promise<AdminAiCredits> {
+    const { testers, accounts } = await readAiCredits(this.db.sql);
+    const names = Object.keys(accounts);
+    const from = names.map((a) => accounts[a]!.from);
+    // Only what counts against a credit that is open now or was last.
+    const rows = await this.db.sql<CreditRow[]>`
+      SELECT c.account, c.capability::text AS capability, c.model_id, c.user_id,
+             -- A room that was kept is counted with the member's project it is in.
+             coalesce(p.project_id::text, c.project) AS project,
+             count(*)::int AS calls, sum(c.pictures)::int AS pictures,
+             coalesce(sum(c.cost_paise), 0)::text AS cost,
+             coalesce(sum(c.held_paise) FILTER (WHERE c.cost_paise IS NULL), 0)::text AS held
+        FROM ai_credit_calls c
+        JOIN unnest(${pgArray(names)}::text[], ${pgArray(from)}::timestamptz[]) AS k (account, since)
+          ON k.account = c.account AND c.created_at >= k.since
+        LEFT JOIN home_rooms r ON r.owner_user_id = c.user_id AND r.id::text = c.project
+        LEFT JOIN home_plans p ON p.id = r.plan_id
+       GROUP BY 1, 2, 3, 4, 5`;
+    const uuids = rows.flatMap((r) => (r.project && UUID.test(r.project) ? [r.project] : []));
+    const [people, projects] = await Promise.all([
+      this.db.sql<{ id: string; name: string | null }[]>`
+        SELECT id, name FROM users
+         WHERE id = ANY (${pgArray(rows.flatMap((r) => (r.user_id ? [r.user_id] : [])))}::uuid[])`,
+      this.db.sql<{ id: string; name: string | null }[]>`
+        SELECT id, name FROM home_projects WHERE id = ANY (${pgArray(uuids)}::uuid[])`,
+    ]);
+    const nameOf = (list: { id: string; name: string | null }[], id: string | null) =>
+      list.find((x) => x.id === id)?.name ?? null;
+    const together = <K extends object>(key: (r: CreditRow) => K) => {
+      const sums = new Map<string, K & { calls: number; pictures: number; cost_paise: number }>();
+      for (const r of rows) {
+        const k = key(r);
+        const at = JSON.stringify(k);
+        const was = sums.get(at) ?? { ...k, calls: 0, pictures: 0, cost_paise: 0 };
+        was.calls += r.calls;
+        was.pictures += r.pictures;
+        was.cost_paise += Number(r.cost) + Number(r.held);
+        sums.set(at, was);
+      }
+      return [...sums.values()].sort((a, b) => b.cost_paise - a.cost_paise).slice(0, 100);
+    };
+    return {
+      computed_at: now.toISOString(),
+      testers: testers.length,
+      accounts: names.map((account) => {
+        const c = accounts[account]!;
+        const own = rows.filter((r) => r.account === account);
+        const sum = (f: (r: CreditRow) => number) => own.reduce((n, r) => n + f(r), 0);
+        const used = sum((r) => Number(r.cost));
+        const held = sum((r) => Number(r.held));
+        const pct = c.paise ? Math.round((1000 * (used + held)) / c.paise) / 10 : 100;
+        const state =
+          now.getTime() < Date.parse(c.from)
+            ? 'not_started'
+            : now.getTime() >= Date.parse(c.until)
+              ? 'ended'
+              : pct >= 100
+                ? 'spent'
+                : pct >= 75
+                  ? 'low'
+                  : 'open';
+        return {
+          account,
+          credit_paise: c.paise,
+          used_paise: used,
+          held_paise: held,
+          left_paise: Math.max(0, c.paise - used - held),
+          used_pct: pct,
+          from: c.from,
+          until: c.until,
+          who: c.who,
+          state,
+          calls: sum((r) => r.calls),
+          pictures: sum((r) => r.pictures),
+        };
+      }),
+      by_model: together((r) => ({ account: r.account, capability: r.capability as AiCapability, model_id: r.model_id })), // prettier-ignore
+      by_person: together((r) => ({ user_id: r.user_id, name: nameOf(people, r.user_id) })),
+      by_project: together((r) => ({ project: r.project, name: nameOf(projects, r.project) })),
     };
   }
 
