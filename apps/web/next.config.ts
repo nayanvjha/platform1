@@ -32,6 +32,8 @@ const nextConfig: NextConfig = {
       '@tatva/icons/web': '../../packages/icons/src/web/index.ts',
     },
   },
+  // Styles in smaller shared files, so a page does not wait for every component's styles before it paints.
+  experimental: { cssChunking: { type: 'graph', requestCost: 20_000, weightDistribution: 0.4 } },
   /**
    * Locally the API runs on its own port; the browser must still call it on the console's own
    * origin (the staff cookie is host-only and CORS stays off). On the server, Caddy routes /api/*
