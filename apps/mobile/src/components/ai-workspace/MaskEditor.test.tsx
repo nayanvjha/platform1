@@ -23,6 +23,7 @@ import {
   useMaskHistory,
   type MaskHistory,
   type MaskTool,
+  STAGE_SIDE,
 } from './MaskEditor';
 
 // ARD 09 (prompt 09 I.7): the phone mask editor. The gesture handlers are driven through the
@@ -63,13 +64,14 @@ const mount = (segments?: WorkspaceSegment[]) => {
   render(<Harness segments={segments} />);
   act(() => {
     fireEvent(screen.getByTestId('ws-mask-stage'), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 300 } },
+      nativeEvent: { layout: { x: 0, y: 0, width: 400 + 2 * STAGE_SIDE, height: 300 } },
     });
   });
 };
 
-const drag = (id: string, points: [number, number][]) => {
-  const [first, ...rest] = points;
+/** Points are in the picture, which starts `STAGE_SIDE` in from the stage's left edge. */
+const drag = (id: string, inPicture: [number, number][]) => {
+  const [first, ...rest] = inPicture.map(([x, y]) => [x + STAGE_SIDE, y] as [number, number]);
   act(() => {
     fireGestureHandler(getByGestureTestId(id), [
       { state: State.BEGAN, x: first![0], y: first![1] },
@@ -117,6 +119,20 @@ describe('MaskEditor gestures', () => {
       ],
     });
     expect(screen.getByTestId('ws-mask-op-0')).toBeTruthy();
+  });
+
+  it('the picture stands in from the screen edge, and a stroke begun beside it starts at its edge', () => {
+    mount();
+    expect(screen.getByTestId('ws-mask-layer')).toHaveStyle({ left: STAGE_SIDE });
+    expect(screen.getByTestId('ws-mask-layer').props.width ?? 400).toEqual(400);
+    // Android keeps the outer strip for Back; the picture starts past the widest one (30).
+    expect(STAGE_SIDE).toBeGreaterThan(30);
+    drag('ws-mask-paint', [
+      [-10, 150],
+      [200, 150],
+    ]);
+    const op = latestHistory().ops[0] as Extract<MaskOp, { type: 'stroke' }>;
+    expect(op.points[0]).toEqual([0, 0.5]);
   });
 
   it('batches the points: one animation frame for many moves, cancelled when the stroke ends', () => {
@@ -245,9 +261,9 @@ describe('MaskEditor gestures', () => {
     const tap = (x: number, y: number) =>
       act(() => {
         fireGestureHandler(getByGestureTestId('ws-mask-tap'), [
-          { state: State.BEGAN, x, y },
-          { state: State.ACTIVE, x, y },
-          { state: State.END, x, y },
+          { state: State.BEGAN, x: STAGE_SIDE + x, y },
+          { state: State.ACTIVE, x: STAGE_SIDE + x, y },
+          { state: State.END, x: STAGE_SIDE + x, y },
         ]);
       });
     tap(50, 250);

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { STAGE_SIDE } from './MaskEditor';
 import {
   EditKeepSurface,
   WorkspacePhotoFlow,
@@ -182,15 +183,15 @@ describe('keep unchanged and soft edge on the edit', () => {
     fireEvent.press(screen.getByTestId('open'));
     act(() => {
       fireEvent(screen.getByTestId('ws-mask-stage'), 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 300 } },
+        nativeEvent: { layout: { x: 0, y: 0, width: 400 + 2 * STAGE_SIDE, height: 300 } },
       });
     });
     act(() => {
       fireGestureHandler(getByGestureTestId('ws-mask-paint'), [
-        { state: State.BEGAN, x: 100, y: 150 },
-        { state: State.ACTIVE, x: 100, y: 150 },
-        { x: 300, y: 150 },
-        { state: State.END, x: 300, y: 150 },
+        { state: State.BEGAN, x: STAGE_SIDE + 100, y: 150 },
+        { state: State.ACTIVE, x: STAGE_SIDE + 100, y: 150 },
+        { x: STAGE_SIDE + 300, y: 150 },
+        { state: State.END, x: STAGE_SIDE + 300, y: 150 },
       ]);
     });
     fireEvent.changeText(screen.getByTestId('ws-edit-instruction'), 'make the sofa deep olive');
