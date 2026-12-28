@@ -405,9 +405,39 @@ describe('what waits on a person of the firm', () => {
     expect(await kindOf(id)).toBeNull();
   });
 
+  it('waits on the firm, not on the client, until a named person found the quote right', async () => {
+    const id = randomUUID();
+    const job = await newJob('Checked bedroom');
+    await save({ ...structuredClone(one), id }, null, job);
+    await ownRates(id);
+    const made = ProposalDesk.parse((await make(id, terms(await desk(id), job)).expect(200)).body);
+    expect(made.proposals[0]!.check).toBeNull();
+    expect(await kindOf(id)).toBeNull();
+    await setFlag('lab_actuals', true);
+    const { with_clients: before } = await today();
+    expect((await desk(id)).proposals[0]!.check).toBe('needed');
+    expect(await kindOf(id)).toBe('check_quote');
+    const quote = `/firms/${firm}/jobs/${job}/estimates/${made.current}`;
+    expect(reason(await send(people.owner, 'post', `${quote}/shares`, {}).expect(409))).toBe('not_checked'); // prettier-ignore
+    const says = (faults: object[]) =>
+      send(people.owner, 'post', `${quote}/checks`, {
+        total_paise: made.proposals[0]!.total.paise,
+        faults,
+      }).expect(201);
+    await says([{ line_id: null, reason: 'rate' }]);
+    expect((await desk(id)).proposals[0]!.check).toBe('wrong');
+    expect(await kindOf(id)).toBe('quote_wrong');
+    await says([]);
+    expect((await desk(id)).proposals[0]!.check).toBe('right');
+    expect(await kindOf(id)).toBeNull();
+    expect((await today()).with_clients).toBe(before + 1);
+    await link(job, made.current!);
+    await setFlag('lab_actuals', false);
+  });
+
   it('shows nothing to a person who may not act on a room, and nothing to another firm', async () => {
     expect((await today(people.owner)).items.length).toBeGreaterThan(0);
-    expect(await today(people.designer)).toEqual({ items: [], with_clients: 0 });
+    expect(await today(people.designer)).toEqual({ items: [], with_clients: 0, has_jobs: true });
     expect((await today(people.estimator)).items.length).toBeGreaterThan(0);
     await send(people.rival, 'get', `/firms/${firm}/intelligence/today`).expect(404);
     await setFlag('lab_firm_today', false);

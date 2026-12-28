@@ -363,7 +363,13 @@ export function ClientRoom({
             readOnly={locked !== null}
             onFix={(change, walls) => r.run({ do: 'correct', change, walls })}
             onMessage={(words) => void r.run({ do: 'take', words })}
-            onDesign={() => void r.run({ do: 'design' }, () => setTab('design'))}
+            onDesign={() =>
+              void r.run({ do: 'design' }, () => {
+                setTab('design');
+                // The design is seen from its top, not from where the button was.
+                window.scrollTo({ top: 0 });
+              })
+            }
           />
         ) : !v ? (
           waiting

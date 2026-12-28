@@ -49,6 +49,8 @@ interface Kept {
   created_at: Date | string;
   /** The firm wrote the agreement down itself. */
   recorded: boolean;
+  /** What the firm's newest check of it said, or null when nobody has checked it. */
+  right: boolean | null;
   /** Where the work of this version is done. */
   state_code: string | null;
   answers: { kind: ProposalAnswer['kind']; name: string; note: string | null; at: string }[];
@@ -134,6 +136,7 @@ export class ProposalService {
     const quotes = new Map<number, QuoteDocument>();
     for (const k of kept)
       quotes.set(k.version, await this.quotes.documentIn(tx, job!.id, k.version));
+    const checks = await this.flags.isOn('lab_actuals');
     const proposals = kept.map((k): ProposalSummary => {
       const doc = quotes.get(k.version)!;
       return {
@@ -147,6 +150,7 @@ export class ProposalService {
         valid_until: doc.valid_until,
         answers: k.answers,
         recorded_by_firm: k.recorded,
+        check: !checks ? null : k.right === null ? 'needed' : k.right ? 'right' : 'wrong',
       };
     });
     const newest = kept[0] && quotes.get(kept[0].version);
@@ -202,6 +206,9 @@ export class ProposalService {
                  EXISTS (SELECT 1 FROM project_estimates e
                           WHERE e.project_id = x.project_id AND e.version = x.version
                             AND e.decided_by_user_id IS NOT NULL) AS recorded,
+                 (SELECT h.faults = '[]'::jsonb FROM firm_quote_checks h
+                   WHERE h.project_id = x.project_id AND h.version = x.version
+                   ORDER BY h.seq DESC LIMIT 1) AS "right",
                  coalesce((SELECT jsonb_agg(jsonb_build_object('kind', a.kind, 'name', a.name,
                              'note', a.note, 'at', to_char(a.created_at AT TIME ZONE 'UTC',
                              'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY a.seq)
