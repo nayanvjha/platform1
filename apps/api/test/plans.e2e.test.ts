@@ -1280,7 +1280,7 @@ describe('plan-2 (DS-006)', () => {
     );
     for (const v of off.variants) {
       expect(v.components!.some((c) => c.key === 'vastu')).toBe(false);
-      expect(v.vastu_summary).toBe('Not evaluated: you chose not to use Vastu.');
+      expect(v.vastu_summary).toBe('Vastu was not checked for this plan.');
     }
   });
 

@@ -60,7 +60,7 @@ export const VASTU_EDIT_COPY = {
   already: 'Your design already matches the Vastu preferences you chose.',
   no_rules: 'You have not chosen any Vastu preferences for this design.',
   room_no_rule: 'None of the Vastu preferences you chose is about {room}.',
-  mode_off: 'You chose not to use Vastu for this design. Turn it on?',
+  mode_off: 'Vastu is off for this design. Turn it on?',
   turn_on: 'Turn on Vastu',
   not_now: 'Not now',
   set_front: 'Set the front direction',

@@ -56,7 +56,7 @@ describe('section states', () => {
     const off = vastuSectionView(vastuPlan(ALL_MATCH, { brief: { vastu: false } }));
     expect(off.state).toBe('off');
     expect(off.line).toBe(VASTU_MODE_OFF_TEXT);
-    expect(VASTU_MODE_OFF_TEXT).toBe('Not evaluated: you chose not to use Vastu.');
+    expect(VASTU_MODE_OFF_TEXT).toBe('Vastu was not checked for this plan.');
   });
 
   it('error: an evaluation that throws gives the error words, never a throw', () => {

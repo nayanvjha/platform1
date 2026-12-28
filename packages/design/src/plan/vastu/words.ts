@@ -14,8 +14,8 @@ export const VASTU_NO_DIRECTION_TEXT =
 export const VASTU_ASSUMED_NORTH_TEXT =
   'Tatva has taken north from the direction your front faces. If you know where north is, set it for a more exact check.';
 
-/** The person chose not to use Vastu. */
-export const VASTU_MODE_OFF_TEXT = 'Not evaluated: you chose not to use Vastu.';
+/** Vastu is off, by choice or because that part of the form was left as it came: true of both. */
+export const VASTU_MODE_OFF_TEXT = 'Vastu was not checked for this plan.';
 
 /** Shown in Advanced beside a BF-190 candidate rule while SD-13 is open. */
 export const VASTU_PROPOSED_TEXT = 'Proposed, not yet in use.';
