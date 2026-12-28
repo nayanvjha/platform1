@@ -36,6 +36,7 @@ import type { Tone } from '@/theme';
  * HZ-04: the job facts of a portfolio project, read once per saved version and shared by the
  * editor's Details step (edit the facts) and Preview step (where the client's permission stands).
  * Nothing is read while `mvx_portfolio_import` is off; then the editor is exactly as before.
+ * What is typed is kept here, not in the step, so it is still there after Back or Next.
  */
 export function useJobFacts(portfolioProjectId: string | null, version = '') {
   const on = portfolioImportOn(useFeatures());
@@ -48,7 +49,71 @@ export function useJobFacts(portfolioProjectId: string | null, version = '') {
     key,
   );
   const facts = state.data?.key === key ? state.data.facts : null;
-  return { on, facts, error: facts ? null : state.error, reload: state.reload };
+  const toast = useToast();
+  const w = usePortfolioWords();
+  const [area, setAreaText] = useState<string | null>(null);
+  const [band, setBand] = useState<ProBudgetBand | null | undefined>(undefined);
+  const [scope, setScope] = useState<PortfolioScope[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [areaError, setAreaError] = useState<string | null>(null);
+  const areaValue = area ?? (facts?.area_sqft == null ? '' : String(facts.area_sqft));
+  const bandValue = band === undefined ? (facts?.budget_band ?? null) : band;
+  const scopeValue = scope ?? facts?.scope ?? [];
+  const changed =
+    facts !== null &&
+    (area !== null ||
+      band !== undefined ||
+      (scope !== null && scope.join() !== facts.scope.join()));
+
+  /** Saves what was changed. False when it could not: the reason is on the screen. */
+  async function save(): Promise<boolean> {
+    if (!changed || !portfolioProjectId) return true;
+    const trimmed = areaValue.trim();
+    const n = trimmed === '' ? null : Number(trimmed);
+    if (n !== null && (!Number.isInteger(n) || n < PORTFOLIO_AREA_MIN || n > PORTFOLIO_AREA_MAX)) {
+      setAreaError(IMPORT_COPY.areaHint);
+      return false;
+    }
+    setSaving(true);
+    try {
+      await portfolioImportApi.patchFacts(portfolioProjectId, {
+        area_sqft: n,
+        budget_band: bandValue,
+        scope: scopeValue,
+      });
+      setAreaText(null);
+      setBand(undefined);
+      setScope(null);
+      toast(IMPORT_COPY.saved);
+      state.reload();
+      return true;
+    } catch (err) {
+      toast(w(portfolioErrorCopy(err)));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return {
+    on,
+    facts,
+    error: facts ? null : state.error,
+    reload: state.reload,
+    changed,
+    saving,
+    save,
+    area: areaValue,
+    areaError,
+    setArea: (t: string) => {
+      setAreaText(t);
+      setAreaError(null);
+    },
+    band: bandValue,
+    setBand: (b: ProBudgetBand | null) => setBand(b),
+    scope: scopeValue,
+    setScope: (v: PortfolioScope[]) => setScope(v),
+  };
 }
 
 export type JobFactsState = ReturnType<typeof useJobFacts>;
@@ -80,61 +145,16 @@ const BANDS = Object.keys(PORTFOLIO_BUDGET_LABELS) as ProBudgetBand[];
 const SCOPES = Object.keys(PORTFOLIO_SCOPE_LABELS) as PortfolioScope[];
 
 /** Details step: area, budget band and scope, saved on their own (they are not what a client agrees to). */
-export function JobFactsEditor({
-  portfolioProjectId,
-  state,
-  offline,
-}: {
-  portfolioProjectId: string;
-  state: JobFactsState;
-  offline: boolean;
-}) {
-  const toast = useToast();
+export function JobFactsEditor({ state, offline }: { state: JobFactsState; offline: boolean }) {
   const w = usePortfolioWords();
   const facts = state.facts;
-  const [area, setArea] = useState<string | null>(null);
-  const [band, setBand] = useState<ProBudgetBand | null | undefined>(undefined);
-  const [scope, setScope] = useState<PortfolioScope[] | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [areaError, setAreaError] = useState<string | null>(null);
   if (!state.on || !facts) return null;
-
-  const areaText = area ?? (facts.area_sqft === null ? '' : String(facts.area_sqft));
-  const bandValue = band === undefined ? facts.budget_band : band;
-  const scopeValue = scope ?? facts.scope;
-  const changed =
-    area !== null || band !== undefined || (scope !== null && scope.join() !== facts.scope.join());
-
-  async function save() {
-    const trimmed = areaText.trim();
-    const n = trimmed === '' ? null : Number(trimmed);
-    if (n !== null && (!Number.isInteger(n) || n < PORTFOLIO_AREA_MIN || n > PORTFOLIO_AREA_MAX)) {
-      setAreaError(IMPORT_COPY.areaHint);
-      return;
-    }
-    setSaving(true);
-    try {
-      await portfolioImportApi.patchFacts(portfolioProjectId, {
-        area_sqft: n,
-        budget_band: bandValue,
-        scope: scopeValue,
-      });
-      setArea(null);
-      setBand(undefined);
-      setScope(null);
-      toast(IMPORT_COPY.saved);
-      state.reload();
-    } catch (err) {
-      toast(w(portfolioErrorCopy(err)));
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { area: areaText, areaError, band: bandValue, scope: scopeValue, changed, saving } = state;
 
   const toggleScope = (s: PortfolioScope) => {
     const has = scopeValue.includes(s);
     if (!has && scopeValue.length >= PORTFOLIO_SCOPE_MAX) return;
-    setScope(has ? scopeValue.filter((x) => x !== s) : [...scopeValue, s]);
+    state.setScope(has ? scopeValue.filter((x) => x !== s) : [...scopeValue, s]);
   };
 
   return (
@@ -156,10 +176,7 @@ export function JobFactsEditor({
         keyboardType="number-pad"
         helper={IMPORT_COPY.areaHint}
         error={areaError ?? undefined}
-        onChangeText={(t) => {
-          setArea(t.replace(/[^0-9]/g, ''));
-          setAreaError(null);
-        }}
+        onChangeText={(t) => state.setArea(t.replace(/[^0-9]/g, ''))}
       />
       <Stack gap={8}>
         <Text variant="label">{IMPORT_COPY.budgetLabel}</Text>
@@ -170,7 +187,7 @@ export function JobFactsEditor({
               single
               label={PORTFOLIO_BUDGET_LABELS[b]}
               selected={bandValue === b}
-              onPress={() => setBand(bandValue === b ? null : b)}
+              onPress={() => state.setBand(bandValue === b ? null : b)}
             />
           ))}
         </Row>
@@ -197,7 +214,7 @@ export function JobFactsEditor({
         loadingLabel="Saving"
         disabled={!changed || offline}
         reason={offline ? 'Connect to the internet to save.' : undefined}
-        onPress={() => void save()}
+        onPress={() => void state.save()}
       />
     </Stack>
   );

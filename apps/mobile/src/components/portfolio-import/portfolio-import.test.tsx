@@ -1,10 +1,13 @@
 import { act, fireEvent, renderHook, screen } from '@testing-library/react-native';
 import type { PortfolioConsentOwn, PortfolioJobFacts } from '@tatva/contracts';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import type * as ApiModule from '@/lib/api';
 import type * as ClientModule from '@/lib/api/client';
 import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { IMPORT_COPY, STAGE_COPY } from '@/lib/portfolio-import';
+import { Button } from '@/components/Button';
+import { Text } from '@/components/Text';
 import { flush, isDisabled, wrap } from '../project-record/testing';
 import { useProject } from '@/lib/portfolio';
 import { ImportJobScreen } from './ImportJobScreen';
@@ -206,10 +209,19 @@ describe('HZ-04 import a finished job', () => {
   });
 });
 
-function Editor({ mode }: { mode: 'facts' | 'permission' }) {
+function Editor({ mode }: { mode: 'facts' | 'permission' | 'steps' }) {
   const state = useJobFacts(PORTFOLIO, 'v1');
+  const [details, setDetails] = useState(true);
+  if (mode === 'steps')
+    return (
+      <>
+        <Button label="Other step" onPress={() => setDetails((d) => !d)} />
+        <Text>{state.changed ? 'unsaved' : 'nothing unsaved'}</Text>
+        {details ? <JobFactsEditor state={state} offline={false} /> : null}
+      </>
+    );
   return mode === 'facts' ? (
-    <JobFactsEditor portfolioProjectId={PORTFOLIO} state={state} offline={false} />
+    <JobFactsEditor state={state} offline={false} />
   ) : (
     <ImportPermission portfolioProjectId={PORTFOLIO} state={state} offline={false} />
   );
@@ -261,6 +273,27 @@ describe('HZ-04 job facts and permission in the editor', () => {
     wrap(<Editor mode="permission" />);
     await flush();
     expect(screen.getByText('Hidden: client withdrew consent.')).toBeTruthy();
+  });
+
+  it('keeps area and band after Back, saved or not (walk step 3)', async () => {
+    routes();
+    await features();
+    wrap(<Editor mode="steps" />);
+    await flush();
+    expect(screen.getByText('nothing unsaved')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText(IMPORT_COPY.areaLabel), '1200');
+    fireEvent.press(screen.getByText('5 to 15 lakh'));
+    fireEvent.press(screen.getByText('Other step'));
+    expect(screen.queryByLabelText(IMPORT_COPY.areaLabel)).toBeNull();
+    expect(screen.getByText('unsaved')).toBeTruthy();
+    fireEvent.press(screen.getByText('Other step'));
+    expect(screen.getByLabelText(IMPORT_COPY.areaLabel).props.value).toBe('1200');
+    fireEvent.press(screen.getByText(IMPORT_COPY.save));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/professionals/me/portfolio-projects/${PORTFOLIO}/job-facts`,
+      { method: 'PATCH', body: { area_sqft: 1200, budget_band: '5_to_15l', scope: [] } },
+    );
   });
 
   it('saves area, band and scope', async () => {
