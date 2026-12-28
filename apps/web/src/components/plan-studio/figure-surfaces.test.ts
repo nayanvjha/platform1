@@ -19,6 +19,7 @@ const CALL = /(?<!function )\b(len|lenBoth|area|areaText|roomSize|lengthWords)\(
 
 /** Calls per file, as last reviewed. */
 const KNOWN: Record<string, number> = {
+  'mobile/src/components/plans/PlanView2D.tsx': 1,
   'mobile/src/lib/plan-conversation.ts': 2,
   'mobile/src/lib/plan-review.ts': 2,
   'mobile/src/lib/plan-view-model.ts': 2,

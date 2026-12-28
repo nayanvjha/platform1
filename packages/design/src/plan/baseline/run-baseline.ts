@@ -55,6 +55,16 @@ export interface BaselineReport {
   rules_version: string;
   inputs: 'benchmark home, golden and angled plans; no model, network, clock or random input';
   plans: PlanBaseline[];
+  /** FR-5: the phone timing sheet, measured by hand and copied in; never compared or generated. */
+  device?: DeviceTimings;
+}
+
+export interface DeviceTimings {
+  plan_id: string;
+  phone: string;
+  measured_on: string;
+  method: string;
+  median_ms: { plan_list_open: number; plan_open_2d: number; open_3d: number; wall_save: number };
 }
 
 const digest = (data: string | Uint8Array): ExportDigest => {

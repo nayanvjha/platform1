@@ -1,6 +1,7 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
+  areaText,
   feetInches,
   furnitureFootprint,
   metres,
@@ -511,6 +512,18 @@ export function PlanView2D({
     outer && !unscaled
       ? [outer.width_mm, outer.depth_mm].map((mm) => `${say(mm)}${unmeasured ? ' est.' : ''}`)
       : null;
+  // PS-04: said only when every room is closed by walls, so a part is never given as the whole.
+  const closed = an.rooms.length > 0 && an.rooms.every((g) => g.polygon);
+  const total =
+    closed && !unscaled
+      ? PLAN_APP.roomsTotal(
+          areaText(
+            an.rooms.reduce((sum, g) => sum + g.net_area_mm2, 0),
+            planUnits(plan),
+          ),
+          unmeasured,
+        )
+      : null;
   const label = [
     `Plan of ${plan.name}, ${rows.length} ${rows.length === 1 ? 'room' : 'rooms'}.`,
     overall ? PLAN_APP.overall(overall[0]!, overall[1]!) : null,
@@ -853,6 +866,11 @@ export function PlanView2D({
             </Svg>
             <Text variant="label">{PLAN_APP.north}</Text>
           </View>
+        ) : null}
+        {total ? (
+          <Text variant="small" tone="secondary" testID="plan-area">
+            {total}
+          </Text>
         ) : null}
         {scaleGate && !unscaled ? (
           <Text variant="caption" tone="tertiary" testID="plan-size-basis">

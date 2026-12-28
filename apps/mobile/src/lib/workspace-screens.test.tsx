@@ -1398,6 +1398,23 @@ describe('RoomRedesign poll fix (front-end audit 8.1)', () => {
     jest.useRealTimers();
   });
 
+  it('a professional is told the design is on the homeowner side, not that the connection failed', async () => {
+    const runId = wsId(23);
+    serve(
+      { flags: { ai: 'on', ai_redesign: 'on' } },
+      {
+        [`GET /rooms/redesigns/${runId}`]: () =>
+          Promise.reject(new ApiError('ROLE_REQUIRED', 403, 'r', { required_role: 'homeowner' })),
+      },
+    );
+    show(<RoomRedesign runId={runId} />);
+    await flush();
+    expect(screen.getByText('This design is on your homeowner side')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch to homeowner' })).toBeTruthy();
+    expect(screen.queryByText('We could not open this design')).toBeNull();
+    expect(calls('GET', `/rooms/redesigns/${runId}`)).toHaveLength(1);
+  });
+
   it('a design that could not be read is read again when the connection returns', async () => {
     jest.useFakeTimers();
     // eslint-disable-next-line @typescript-eslint/no-require-imports

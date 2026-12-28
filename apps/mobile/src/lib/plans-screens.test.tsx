@@ -11,6 +11,7 @@ import {
 } from '@tatva/contracts';
 import {
   analysePlan,
+  areaText,
   CHECKS_SCREENING_LINE,
   feetInches,
   gridPlan,
@@ -21,7 +22,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as ReactModule from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { Text as SvgText } from 'react-native-svg';
@@ -388,6 +389,33 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     expect(screen.getByText(PLAN_APP.markedPlan)).toBeTruthy();
   });
 
+  it('PS-05: a plan opened on a fault scrolls to its message and drawing; one opened plainly stays', async () => {
+    const proto = View.prototype as { measureLayout: unknown };
+    const real = proto.measureLayout;
+    proto.measureLayout = (_to: unknown, done: (x: number, y: number) => void) => done(0, 900);
+    const scrollTo = jest
+      .spyOn(ScrollView.prototype, 'scrollTo')
+      .mockImplementation(() => undefined);
+    viewer();
+    const plain = show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('plan-marked')).toBeNull();
+    plain.unmount();
+    show(
+      <PlanViewerScreen
+        id={PLAN_ID}
+        start={{ tab: 'plan', show: [detail.scene.rooms[0]!.id], rule: 'PL-X-01' }}
+      />,
+    );
+    await flush();
+    expect(scrollTo).not.toHaveBeenCalled();
+    fireEvent(screen.getByTestId('plan-marked'), 'layout', { nativeEvent: {} });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect((scrollTo.mock.calls[0]![0] as { y: number }).y).toBeGreaterThan(0);
+    scrollTo.mockRestore();
+    proto.measureLayout = real;
+  });
+
   it('PS-05: a part that has left the plan since opens the checks instead', async () => {
     viewer();
     show(<PlanViewerScreen id={PLAN_ID} start={{ tab: 'plan', show: ['gone'] }} />);
@@ -469,7 +497,10 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
       `${feetInches(out.width_mm)} wide and ${feetInches(out.depth_mm)} deep outside.`,
     );
     expect(all).toContain('"13 ft 1 in by 11 ft 10 in"');
-    expect(all).not.toContain('sq ft');
+    // No area is written on a room; the floor's total is one line under the drawing (PS-04).
+    expect(
+      screen.UNSAFE_getAllByType(SvgText).filter((t) => /sq ft/.test(String(t.props.children))),
+    ).toEqual([]);
     expect(screen.getByTestId('plan-north').props.accessibilityLabel).toBe(
       northBearingWords(planNorth(detail.scene)!.bearing_deg),
     );
@@ -504,6 +535,53 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
       });
     });
     expect(across).toEqual([]);
+  });
+
+  it('PS-04: the area line adds up the rooms, says "about" on a guess, and never gives a part', async () => {
+    const level = detail.scene.levels[0]!.id;
+    const sum = analysePlan(detail.scene, level).rooms.reduce((s, g) => s + g.net_area_mm2, 0);
+    const words = areaText(sum, 'imperial');
+    const line = () => screen.queryByTestId('plan-area')?.props.children as string | undefined;
+    await drawn(walled('calibrated'));
+    expect(line()).toBe(`The rooms add up to ${words}, inside the walls.`);
+    screen.unmount();
+    await drawn(walled('ai_estimate'));
+    expect(line()).toBe(`The rooms add up to about ${words}, inside the walls.`);
+    screen.unmount();
+    // One room is not closed by walls: no total.
+    await drawn({
+      ...walled('calibrated'),
+      rooms: detail.scene.rooms.map((r, i) =>
+        i === 0 ? { ...r, anchor: { x_mm: -90000, y_mm: -90000 } } : r,
+      ),
+    });
+    expect(line()).toBeUndefined();
+    screen.unmount();
+    // Traced over a picture whose scale was never set: no total while the scale gate is on.
+    const picture = {
+      file_name: 'plan.png',
+      width_px: 1_000,
+      height_px: 800,
+      mm_per_px: 10,
+      calibrated: false,
+      opacity: 0.5,
+    };
+    const traced = {
+      ...walled('calibrated'),
+      levels: detail.scene.levels.map((l) => ({ ...l, underlay: picture })),
+    };
+    for (const gate of [false, true]) {
+      resetFeatures();
+      serve(
+        { [`/plans/${PLAN_ID}`]: () => Promise.resolve({ ...detail, scene: traced }) },
+        gate ? ['plan_app_viewer', 'mvx_plan_scale_gate'] : undefined,
+      );
+      show(<PlanViewerScreen id={PLAN_ID} />);
+      await flush();
+      expect(screen.getByTestId('plan-2d')).toBeTruthy();
+      expect(line() === undefined).toBe(gate);
+      screen.unmount();
+    }
   });
 
   it('062: sizes that rest on a guess say so, and no north is drawn when none is known', async () => {

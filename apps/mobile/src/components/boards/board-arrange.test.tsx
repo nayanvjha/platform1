@@ -220,6 +220,22 @@ describe('useBoardSections', () => {
     expect(screen.queryByTestId(`section-row-${KITCHEN}`)).toBeNull();
   });
 
+  it("the keyboard's own key adds the section too", async () => {
+    let asked = 0;
+    routes[`POST /boards/${BOARD}/sections`] = () => {
+      asked += 1;
+      return TWO;
+    };
+    await show(TWO, 'manage them');
+    const field = screen.getByLabelText('New section name');
+    fireEvent(field, 'submitEditing');
+    expect(asked).toBe(0);
+    fireEvent.changeText(field, 'Lights');
+    fireEvent(field, 'submitEditing');
+    await act(async () => {});
+    expect(asked).toBe(1);
+  });
+
   it('says why a change was refused and keeps the words', async () => {
     let rule = 'name_taken';
     routes[`POST /boards/${BOARD}/sections`] = () => {

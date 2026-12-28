@@ -357,6 +357,9 @@ function ManageSections({
                 onChangeText={setAdded}
                 maxLength={NAME_MAX}
                 editable={!off}
+                // On a long list the keyboard lies over the button, so its own key adds too.
+                returnKeyType="done"
+                onSubmitEditing={add}
               />
               <Button
                 label={SECTIONS.add}

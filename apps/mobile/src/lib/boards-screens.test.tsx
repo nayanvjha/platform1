@@ -619,6 +619,27 @@ describe('B-02 Board detail', () => {
     expect(mockPush).toHaveBeenCalledWith('/');
   });
 
+  it.each([
+    [0, false],
+    [1, true],
+  ])('a board with %i items offers a moodboard from it: %s', async (n, offered) => {
+    routes['GET /app/features'] = () => ({ flags: { ai: { state: 'on', missing: [] } } });
+    await refreshFeatures();
+    routes['GET /ai/status'] = () => ({
+      enabled: true,
+      paused: false,
+      consent: { required: false, given_at: null, notice_id: uuid(0x901), notice_version: '1' },
+      active_run_id: null,
+      capabilities: { moodboard: { enabled: true } },
+      data_processing_regions: ['local'],
+    });
+    routes[`GET /boards/${B1}`] = () =>
+      detail({ items: n ? [ideaItem(0)] : [], item_count: n, palette: [] });
+    await show(<BoardDetailScreen id={B1} />);
+    expect(screen.queryAllByText('Make a moodboard from this board')).toHaveLength(offered ? 1 : 0);
+    resetFeatures();
+  });
+
   it('the owner moves an item between sections, manages them, and sees who is on the board (PT-04 FR-4, PT-05 FR-7, FR-9)', async () => {
     const kitchen = uuid(0x801);
     const bath = uuid(0x802);
