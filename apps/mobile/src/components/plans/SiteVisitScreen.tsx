@@ -43,6 +43,32 @@ export const SITE_VISIT_COPY = {
     'You are offline. Your measurements stay on this phone. Send them when you are connected.',
 } as const;
 
+/**
+ * Why the measurements were not sent, in the words of that refusal. Only a call that never reached
+ * Tatva speaks of signal: a refusal would be refused again however good the signal is.
+ */
+export function notSentWords(e: unknown, owner: string): string {
+  if (!(e instanceof ApiError))
+    return 'Not sent: your measurements stay on this phone. Try again when you have signal.';
+  switch (e.code) {
+    case 'PLAN_SITE_VERSION_STALE':
+      return `Not sent: the plan has changed since this visit was asked for. Ask ${owner} for a visit to the new version. Your measurements stay on this phone.`;
+    case 'PLAN_SITE_NOT_ELIGIBLE':
+      return 'Not sent: Tatva takes measurements only from a professional who is verified and has reviewed this plan. Your measurements stay on this phone.';
+    case 'PLAN_SITE_EXPIRED':
+      return 'Not sent: this visit request has expired. Your measurements stay on this phone.';
+    case 'PLAN_SITE_STATE':
+    case 'NOT_FOUND':
+      return 'Not sent: this visit is no longer open. Your measurements stay on this phone.';
+    case 'PLAN_SITE_MEASUREMENT_INVALID':
+      return 'Not sent: a length or a photo was not accepted. Check each wall, then send again.';
+    case 'BLOCKED_TEXT':
+      return 'Not sent: a note has words we do not allow. Change the note, then send again.';
+    default:
+      return 'Not sent: something went wrong on our side. Your measurements stay on this phone. Try again in a few minutes.';
+  }
+}
+
 type PhotoState = 'waiting' | 'uploading' | 'sent' | 'failed';
 
 type WallReading = VisitDraft[string];
@@ -194,8 +220,8 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
       setSaid(
         `Sent. ${done.verified_count} wall${done.verified_count === 1 ? '' : 's'} matched, ${done.outside_count} outside the tolerance.`,
       );
-    } catch {
-      setSaid('Not sent: your measurements stay on this phone. Try again when you have signal.');
+    } catch (e) {
+      setSaid(notSentWords(e, detail.owner_first_name));
     } finally {
       setBusy(false);
     }
