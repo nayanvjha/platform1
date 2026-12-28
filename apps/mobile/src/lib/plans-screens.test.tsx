@@ -1206,6 +1206,25 @@ describe('the drawing files made from the plan (PS-04 AC-9)', () => {
     expect(screen.getByTestId('plan-2d')).toBeTruthy();
   });
 
+  it('opened without a connection it says the list needs one, and lists the files once it is back', async () => {
+    let online = false;
+    serveFiles(() =>
+      online
+        ? Promise.resolve({ items: [file(1, 4, true)] })
+        : Promise.reject(new ApiError('NETWORK', 0, 'offline')),
+    );
+    await open();
+    act(() => emitConnection(false, false));
+    await flush();
+    expect(screen.getByText(PLAN_APP.files.listOffline)).toBeTruthy();
+    online = true;
+    act(() => emitConnection(true, true));
+    await flush();
+    await flush();
+    expect(screen.queryByText(PLAN_APP.files.listOffline)).toBeNull();
+    expect(screen.getByText('Matches this plan.')).toBeTruthy();
+  });
+
   it('opening one asks for a fresh link; a file no longer kept says so, and offline it waits', async () => {
     const f = file(1, 4, true);
     serveFiles(() => Promise.resolve({ items: [f] }), {

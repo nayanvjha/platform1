@@ -71,6 +71,7 @@ export const PLAN_APP = {
     open: 'Open',
     openNamed: (name: string) => `Open ${name}`,
     offline: 'Needs a connection',
+    listOffline: 'The list of files needs a connection.',
     failed: 'This file could not be opened. It may no longer be kept.',
   },
   versionSaved: (n: number, at: string) => `Plan version ${n}, saved ${at}. Pinch to zoom.`,

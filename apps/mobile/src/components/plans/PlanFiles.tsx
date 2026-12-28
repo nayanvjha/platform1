@@ -34,6 +34,18 @@ export function PlanFiles({
   );
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  // Opened without a connection: the list was never read, so the page says why instead of leaving a gap.
+  if (!data && paused)
+    return (
+      <View style={styles.files} testID="plan-files-offline">
+        <Text variant="title3" accessibilityRole="header">
+          {PLAN_APP.files.title}
+        </Text>
+        <Text variant="caption" tone="secondary">
+          {PLAN_APP.files.listOffline}
+        </Text>
+      </View>
+    );
   if (!data?.items.length) return null;
 
   async function open(item: PlanExportListItem) {
