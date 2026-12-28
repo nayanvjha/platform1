@@ -241,6 +241,7 @@ export const PLAN_EDIT = localised({
     openStamped: (pages: number) =>
       `Open the approved set (${pages} ${pages === 1 ? 'page' : 'pages'})`,
     filesNotReady: 'The files are not ready yet. Check back in a minute.',
+    fileGone: 'The file for this revision is no longer available.',
     openFailed: 'The file could not be opened. Try again.',
     // Estimate views (068)
     byTrade: 'By trade',

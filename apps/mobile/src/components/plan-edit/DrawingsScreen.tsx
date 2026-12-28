@@ -292,6 +292,10 @@ function IssueDetails({
         <Text variant="small" tone="secondary" testID="drawing-not-ready">
           {`${PLAN_EDIT.render[issue.render_status]}. ${PLAN_EDIT.filesNotReady}`}
         </Text>
+      ) : detail.data && files.length === 0 ? (
+        <Text variant="small" tone="secondary" testID="drawing-file-gone">
+          {PLAN_EDIT.fileGone}
+        </Text>
       ) : detail.data ? (
         files.map((f) => (
           <Button
