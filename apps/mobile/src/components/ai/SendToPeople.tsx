@@ -145,32 +145,34 @@ export function SendToPeople({
                 />
               </View>
             ) : (
-              <Radio
-                key={p.user_id}
-                label={C.person(nameOf(p), C.role[p.role])}
-                selected={target === p.user_id}
-                onSelect={() => setTarget(p.user_id)}
-              />
+              // The note and Send open right under the person chosen, never below a long list.
+              <View key={p.user_id} style={s.section}>
+                <Radio
+                  label={C.person(nameOf(p), C.role[p.role])}
+                  selected={target === p.user_id}
+                  onSelect={() => setTarget(p.user_id)}
+                />
+                {chosen?.user_id === p.user_id ? (
+                  <>
+                    <TextField
+                      label={C.note}
+                      value={note}
+                      onChangeText={setNote}
+                      maxLength={REDESIGN_PERSON_NOTE_MAX}
+                      multiline
+                    />
+                    <Button
+                      label={busy ? C.sending : C.send}
+                      accessibilityLabel={`${C.send}, ${nameOf(chosen)}`}
+                      disabled={busy}
+                      onPress={() => void send(chosen)}
+                      testID="send-to-person"
+                    />
+                  </>
+                ) : null}
+              </View>
             ),
           )}
-          {chosen ? (
-            <>
-              <TextField
-                label={C.note}
-                value={note}
-                onChangeText={setNote}
-                maxLength={REDESIGN_PERSON_NOTE_MAX}
-                multiline
-              />
-              <Button
-                label={busy ? C.sending : C.send}
-                accessibilityLabel={`${C.send}, ${nameOf(chosen)}`}
-                disabled={busy}
-                onPress={() => void send(chosen)}
-                testID="send-to-person"
-              />
-            </>
-          ) : null}
         </>
       )}
     </View>

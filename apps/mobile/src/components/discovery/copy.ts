@@ -217,6 +217,8 @@ export const RESULTS = {
 
 /** H-32 profile (tatva-professional-profile, tatva-global-states). */
 const PROFILE_EN = {
+  /** On a staging sample: it was never checked, so it never says Verified. */
+  sampleNote: 'This is a sample profile, for trying the app. Nobody will answer it.',
   loading: 'Loading the profile',
   share: 'Share profile',
   back: 'Back',
@@ -307,7 +309,8 @@ export const PROJECT = {
   goneTitle: 'This project is no longer available',
   goneBody: 'The professional may have hidden or removed it.',
   seeProfile: (first: string) => `See ${first}'s profile`,
-  strip: (name: string, trade: string) => `${name}, ${trade}, verified. View profile`,
+  strip: (name: string, trade: string, sample = false) =>
+    `${name}, ${trade}, ${sample ? 'sample' : 'verified'}. View profile`,
   viewProfile: 'View profile',
   photoAlt: (n: number, total: number, title: string) => `Photo ${n} of ${total}, ${title}`,
 } as const;

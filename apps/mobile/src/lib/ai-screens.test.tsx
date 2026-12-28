@@ -267,6 +267,13 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(mockPush).toHaveBeenCalledWith('/ai');
   });
 
+  it('a finished step inside a redesign is not listed as a design', async () => {
+    serve([run(6, { capability: 'design_turn', status: 'done' }), R3]);
+    show(<AiHistory />);
+    expect((await screen.findAllByLabelText(/brief/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Redesign chat')).toBeNull();
+  });
+
   it('058: a state with nothing in it says so, with "Show all"', async () => {
     serve([R1, R2]);
     show(<AiHistory />);

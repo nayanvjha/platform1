@@ -1086,6 +1086,20 @@ describe('067: drawing issues', () => {
     open.mockRestore();
   });
 
+  it('a ready revision whose file is gone says so', async () => {
+    const only = issue(ISSUE_A, 'A', homeDetail(scene).current_version, { files: [] });
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [only] }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(only),
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.getByTestId('drawing-file-gone')).toBeTruthy();
+    expect(screen.queryByTestId('drawing-open-issued')).toBeNull();
+  });
+
   it('no issues yet says how to make one', async () => {
     serve({ extra: { [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [] }) } });
     show(<DrawingsScreen planId={PLAN_ID} />);

@@ -26,7 +26,7 @@ import { PROFILE, firstName as firstOf } from '@/components/discovery/copy';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { ProfileBody } from '@/components/discovery/ProfileBody';
 import { ReportAndHelp } from '@/components/discovery/ProfilePageFacts';
-import { VerifiedBadge } from '@/components/Display';
+import { SampleTag, VerifiedBadge } from '@/components/Display';
 import { Banner, ErrorState, useOffline } from '@/components/States';
 import { AFTER, MENU } from '@/components/safety/copy';
 import { OverflowMenu } from '@/components/safety/OverflowMenu';
@@ -326,11 +326,15 @@ export default function ProfileScreen() {
         <View style={styles.bar}>
           <RoundButton icon="back" label={PROFILE.back} onPress={back} />
           {(solid || own) && name ? (
-            <View style={styles.barTitle} accessible accessibilityLabel={`${name}, verified`}>
+            <View
+              style={styles.barTitle}
+              accessible
+              accessibilityLabel={`${name}, ${p?.is_sample ? 'sample' : 'verified'}`}
+            >
               <Text variant="title3" numberOfLines={1} style={styles.flexShrink}>
                 {name}
               </Text>
-              <VerifiedBadge compact />
+              {p?.is_sample ? <SampleTag /> : <VerifiedBadge compact />}
             </View>
           ) : (
             <View style={styles.flex} />

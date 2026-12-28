@@ -226,7 +226,11 @@ export function ProfileBody({
             {p.viewer?.reported_at ? (
               <Banner tone="info" title={AFTER.reportedProfile(formatDay(p.viewer.reported_at))} />
             ) : null}
-            {p.verification.verified_at ? (
+            {p.is_sample ? (
+              <Text variant="small" tone="secondary">
+                {PROFILE.sampleNote}
+              </Text>
+            ) : p.verification.verified_at ? (
               <VerificationRow
                 checks={p.verification.checks}
                 verifiedAt={p.verification.verified_at}

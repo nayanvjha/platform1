@@ -84,6 +84,13 @@ describe('ProfessionalCard (kit k-procard)', () => {
       expect(screen.queryByText(t)).toBeNull();
   });
 
+  it('a sample says Sample and never Verified, on screen or aloud', () => {
+    render(<ProfessionalCard card={{ ...KIT_CARD, is_sample: true }} onPress={jest.fn()} />);
+    expect(screen.getByText('Sample')).toBeTruthy();
+    expect(screen.queryByText(/Verified/)).toBeNull();
+    expect(screen.getByRole('link').props.accessibilityLabel).not.toMatch(/verified/i);
+  });
+
   it('says one year in the singular', () => {
     render(<ProfessionalCard card={{ ...KIT_CARD, years_experience: 1 }} />);
     expect(screen.getByText('1 year')).toBeTruthy();

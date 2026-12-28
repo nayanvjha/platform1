@@ -16,6 +16,7 @@ import {
   AI_UNDO_MS,
   aiApi,
   askedFor,
+  isStep,
   IMAGE_CAPABILITIES,
   isAiRunReported,
   isTerminalShown,
@@ -53,7 +54,7 @@ const STATES: readonly RunState[] = ['any', 'going', 'ready', 'failed'];
  * AI-10 groups (68.1), "Not kept yet" and "Kept".
  */
 export function historyGroups(runs: AiRunSummary[], state: RunState = 'any') {
-  const mine = runs.filter((r) => state === 'any' || runState(r) === state);
+  const mine = runs.filter((r) => !isStep(r) && (state === 'any' || runState(r) === state));
   const shown = mine.filter(isTerminalShown);
   const byNewest = (a: AiRunSummary, b: AiRunSummary) => b.created_at.localeCompare(a.created_at);
   return {

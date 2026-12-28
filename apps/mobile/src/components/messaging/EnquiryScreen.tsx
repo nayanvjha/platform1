@@ -33,7 +33,7 @@ import {
 } from '@/lib/messaging';
 import { color, radius, size, space } from '@/theme';
 import { Button } from '../Button';
-import { Avatar, VerifiedBadge } from '../Display';
+import { Avatar, SampleTag, VerifiedBadge } from '../Display';
 import { EmptyState } from '../EmptyState';
 import { OfflineLine } from '../OfflineLine';
 import { Dialog } from '../Overlays';
@@ -43,7 +43,7 @@ import { Select } from '../Select';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
-import { firstName as firstOf } from '../discovery/copy';
+import { PROFILE, firstName as firstOf } from '../discovery/copy';
 import { COMPOSER, ENQUIRY, PROJECT_SHARE } from './copy';
 import { ProjectShareSheet, WillSeeBox } from './ProjectShareSheet';
 import { PhoneNumberNotice } from './PhoneNumberNotice';
@@ -326,10 +326,13 @@ export function EnquiryScreen({
       }
     >
       {problem ? null : banner}
+      {p?.is_sample ? <Banner tone="warning" title={PROFILE.sampleNote} /> : null}
       {p || peek ? (
         <View
           style={styles.strip}
-          accessibilityLabel={[name, 'verified', business].filter(Boolean).join(', ')}
+          accessibilityLabel={[name, p?.is_sample ? 'sample' : 'verified', business]
+            .filter(Boolean)
+            .join(', ')}
         >
           <Avatar name={name} uri={p?.cover?.url ?? peek?.cover?.url ?? null} />
           <View style={styles.stripText}>
@@ -337,7 +340,7 @@ export function EnquiryScreen({
               <Text variant="label" numberOfLines={1}>
                 {name}
               </Text>
-              <VerifiedBadge compact />
+              {p?.is_sample ? <SampleTag /> : <VerifiedBadge compact />}
             </View>
             {business ? (
               <Text variant="small" tone="secondary" numberOfLines={1}>
