@@ -1,4 +1,16 @@
 {
+  "device": {
+    "measured_on": "2026-12-28",
+    "median_ms": {
+      "open_3d": 280,
+      "plan_list_open": 640,
+      "plan_open_2d": 920,
+      "wall_save": 800
+    },
+    "method": "median of 5, from finger down to the frame that shows the result, screen recording",
+    "phone": "RMX3782, installed app on staging",
+    "plan_id": "benchmark-home"
+  },
   "inputs": "benchmark home, golden and angled plans; no model, network, clock or random input",
   "plans": [
     {
