@@ -79,6 +79,7 @@ export const PLAN_REVIEW = localised({
     changesLabel: 'What should change',
     changesSend: 'Send',
     changesSending: 'Sending',
+    needsConnection: 'Needs a connection. Connect, then approve.',
     decideFailed: 'Your decision was not saved. Try again.',
     decideConflict: 'This version already has your decision.',
     decideStale: 'A newer version of the plan was saved. Reload to review it.',

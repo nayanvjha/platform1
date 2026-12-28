@@ -89,6 +89,8 @@ export interface DraftProblem {
 }
 
 export const QUOTE_BUILDER_WORDS = Object.freeze({
+  gstinForLines: (n: number) =>
+    `${n} lines charge GST. Add your GSTIN first, or take GST off those lines.`,
   title: 'Quote',
   list: 'Quotes',
   listEmpty: 'No quotes yet. A quote starts from a job.',
@@ -290,7 +292,13 @@ export function sendProblems(
   for (const l of body.lines)
     if (l.label.trim() && l.rate_paise === 0)
       out.push({ at: `line:${l.line_key}`, text: `${l.label.trim()}: enter the rate.` });
+  // One cause on many lines is said once, with the way to the GSTIN.
+  const noGstin = (document?.issues ?? []).filter(
+    (i) => i.code === 'tax_on_unregistered_supplier' && i.line_id && nameOf.has(i.line_id),
+  );
+  if (noGstin.length > 1) out.push({ at: 'business', text: W.gstinForLines(noGstin.length) });
   for (const i of document?.issues ?? []) {
+    if (noGstin.length > 1 && i.code === 'tax_on_unregistered_supplier') continue;
     const name = i.line_id ? nameOf.get(i.line_id) : undefined;
     // A line taken out since the last save has nothing left to put right.
     if (i.line_id && !name) continue;

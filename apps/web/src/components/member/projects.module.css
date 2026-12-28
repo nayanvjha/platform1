@@ -123,6 +123,7 @@
 }
 
 .back {
+  min-width: var(--tv-target-min);
   display: inline-flex;
   align-items: center;
   align-self: flex-start;

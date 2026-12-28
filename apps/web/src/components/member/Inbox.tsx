@@ -24,7 +24,8 @@ import { NotificationsList, RowSkeleton } from './NotificationsList';
 import styles from './inbox.module.css';
 
 type Segment = 'messages' | 'updates';
-const POLL_MS = 5000;
+/** Under the 5 s in which a reply sent in the app must show here (INT-08), with room for the read. */
+const POLL_MS = 4000;
 
 export const nameOf = (c: ConversationSummary) =>
   c.counterpart.kind === 'professional'

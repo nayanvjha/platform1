@@ -25,6 +25,13 @@
   font-weight: var(--tv-font-weight-medium);
   cursor: pointer;
 }
+/* A one-word tab ("Ideas") is narrower than a finger. */
+@media (pointer: coarse) {
+  .tab {
+    min-width: var(--tv-target-min);
+    justify-content: center;
+  }
+}
 .tab[aria-selected='true'] {
   color: var(--tv-text-primary);
   border-bottom-color: var(--tv-action-forest-bg);

@@ -5,6 +5,7 @@
   "description": "Tatva icon registry (G-02): one typed name list for web and phone, an Icon component per platform, the SVG drawings with their grid checklist, the legacy Lucide map (phase 1) and the brand marks",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

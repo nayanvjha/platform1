@@ -157,8 +157,18 @@ describe('the thread refresh', () => {
       list.push({ id: `r${i}`, kind: 'text', sender: 'counterpart', body, created_at: `2${i}` });
       await pass(14_999);
       expect(host.textContent).toContain(body);
-      // Six reads with nothing new, then on the edge of the next one.
-      await pass(6 * 12_000 + 9_000);
+      // More than two quiet minutes, so the next wait is the 12 second one.
+      await pass(3 * 60_000);
+    }
+  });
+
+  it('UX-08 AC-2, INT-08 AC-4: while the thread is in use a reply shows within 5 seconds, 5 of 5', async () => {
+    await open();
+    for (let i = 0; i < 5; i += 1) {
+      const body = `Quick ${i}`;
+      list.push({ id: `q${i}`, kind: 'text', sender: 'counterpart', body, created_at: `3${i}` });
+      await pass(4_500);
+      expect(host.textContent).toContain(body);
     }
   });
 
@@ -173,7 +183,7 @@ describe('the thread refresh', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(reads()).toBe(before + 1);
-    await pass(12_000);
+    await pass(4_000);
     expect(reads()).toBe(before + 2);
   });
 

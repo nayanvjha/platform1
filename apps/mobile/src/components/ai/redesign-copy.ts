@@ -161,6 +161,9 @@ export const EXPORT = {
   size: (w: number, h: number, bytes: number) =>
     `${w} by ${h} pixels, ${(bytes / 1_000_000).toFixed(1)} MB`,
   share: 'Share or save',
+  save: 'Save to this phone',
+  saved: 'Saved to the folder you chose',
+  notSaved: "Couldn't save the picture there. Try again, or choose another folder.",
   done: 'Done',
   stop: 'Stop',
   failed: "Couldn't make the picture. Try again.",

@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import {
   ConsentResult,
@@ -114,12 +115,14 @@ describe('POST /auth/otp/request', () => {
 
   it('fails closed with 503 when the limits store is down (REQ-AUTH-004)', async () => {
     const valkey = h.app.get<Redis>(VALKEY);
+    const closed = once(valkey, 'end');
     valkey.disconnect();
+    await closed;
     try {
       const res = await requestCode(newPhone()).expect(503);
       expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
     } finally {
-      if (valkey.status === 'end' || valkey.status === 'close') await valkey.connect();
+      await valkey.connect();
     }
   });
 });
