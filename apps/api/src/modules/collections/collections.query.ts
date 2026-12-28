@@ -208,3 +208,8 @@ export function facetQuery(
      ORDER BY min(n.position), n.slug`;
   return { text, params: p.values };
 }
+
+/** 07 section 5: "Photo: {credit}", said once whether the licence's text starts "Photo:" or "Photo by". */
+export function photoCredit(attribution: string): string {
+  return `Photo: ${attribution.trim().replace(/^Photo(?::|\s+by\b)\s*/i, '')}`;
+}

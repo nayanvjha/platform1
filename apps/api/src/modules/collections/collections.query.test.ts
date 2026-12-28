@@ -1,6 +1,6 @@
 import { CollectionItemsQuery } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { facetQuery, filtersFrom, itemsQuery } from './collections.query';
+import { facetQuery, filtersFrom, itemsQuery, photoCredit } from './collections.query';
 
 const C = '00000000-0000-4000-8000-0000000000c1';
 
@@ -87,4 +87,13 @@ describe('collections facet query builder (G-05 task 8)', () => {
     // Child nodes only exist under a collection's own node.
     expect(facetQuery(C, f, 'node', null).text).toContain('FALSE');
   });
+});
+
+describe('the credit under a photo', () => {
+  it.each([
+    ['Tatva Environment', 'Photo: Tatva Environment'],
+    ['Photo: Tatva Environment', 'Photo: Tatva Environment'],
+    ['Photo by Test Person, CC0. Resized.', 'Photo: Test Person, CC0. Resized.'],
+    ['Photobyte Studio', 'Photo: Photobyte Studio'],
+  ])('says "Photo" once for %s', (text, shown) => expect(photoCredit(text)).toBe(shown));
 });
