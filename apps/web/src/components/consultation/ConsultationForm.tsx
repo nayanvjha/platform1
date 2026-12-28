@@ -14,6 +14,8 @@ import {
   type ProBudgetBand,
   RoomType,
   withConceptNote,
+  consultationPartFor,
+  consultationPartsLeft,
 } from '@tatva/contracts';
 import { notesAsMessage } from '@tatva/core';
 import { useRouter } from 'next/navigation';
@@ -216,7 +218,13 @@ export function ConsultationForm({
     if (pincode.trim() !== '' && !/^[1-9][0-9]{5}$/.test(pincode.trim()))
       next.pincode = CONSULT_COPY.badPincode;
     const asked = windows.filter((w) => w.date);
-    if (asked.some((w) => !consultationDayOk(w.date, todayInIndia())))
+    if (
+      asked.some(
+        (w) =>
+          !consultationDayOk(w.date, todayInIndia()) ||
+          !consultationPartsLeft(w.date).includes(w.part),
+      )
+    )
       next.windows = CONSULT_COPY.pastDay;
     else if (new Set(asked.map((w) => `${w.date}:${w.part}`)).size !== asked.length)
       next.windows = CONSULT_COPY.sameTime;
@@ -370,7 +378,11 @@ export function ConsultationForm({
               <DayChoice
                 value={w.date}
                 onChange={(date) =>
-                  setWindows(windows.map((x, j) => (j === i ? { ...x, date } : x)))
+                  setWindows(
+                    windows.map((x, j) =>
+                      j === i ? { ...x, date, part: consultationPartFor(date, x.part) } : x,
+                    ),
+                  )
                 }
               />
               <label className={styles.field}>
@@ -386,7 +398,7 @@ export function ConsultationForm({
                     )
                   }
                 >
-                  {(Object.keys(PART_LABELS) as (keyof typeof PART_LABELS)[]).map((p) => (
+                  {consultationPartsLeft(w.date).map((p) => (
                     <option key={p} value={p}>
                       {PART_LABELS[p]}
                     </option>

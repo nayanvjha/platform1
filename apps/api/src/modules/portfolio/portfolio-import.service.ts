@@ -48,6 +48,8 @@ import { refreshSearchText } from './search-text';
 
 /** The largest original copied on import (the J-12 original is a re-encoded JPEG, far smaller). */
 const COPY_MAX_BYTES = 25 * 1024 * 1024;
+/** Photos copied at the same moment. Each is held in memory while it moves, so not all at once. */
+const COPY_AT_ONCE = 8;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -172,24 +174,30 @@ export class PortfolioImportService {
 
     // Copy each chosen photo into a new portfolio file of the professional before the transaction,
     // so no storage call holds row locks. An object left by a failed transaction is never served.
-    // Four at a time, in the chosen order (AC-5: 14 photos in about 2 s).
-    const copies: { fileId: string; bytes: number; sha256: string; caption: string | null }[] = [];
-    for (let i = 0; i < chosen.length; i += 4) {
-      const batch = await Promise.all(
-        chosen.slice(i, i + 4).map(async (c) => {
-          const bytes = await this.storage.read(c!.variants.original!, COPY_MAX_BYTES);
-          const fileId = randomUUID();
-          await this.storage.write(keys.incoming(fileId), bytes, 'image/jpeg');
-          return {
-            fileId,
-            bytes: bytes.length,
-            sha256: createHash('sha256').update(bytes).digest('hex'),
-            caption: c!.caption,
-          };
-        }),
-      );
-      copies.push(...batch);
-    }
+    // COPY_AT_ONCE at a time, each starting as another ends; the chosen order is kept (AC-5).
+    const copies = new Array<{
+      fileId: string;
+      bytes: number;
+      sha256: string;
+      caption: string | null;
+    }>(chosen.length);
+    let next = 0;
+    const copier = async () => {
+      while (next < chosen.length) {
+        const at = next++;
+        const c = chosen[at]!;
+        const bytes = await this.storage.read(c.variants.original!, COPY_MAX_BYTES);
+        const fileId = randomUUID();
+        await this.storage.write(keys.incoming(fileId), bytes, 'image/jpeg');
+        copies[at] = {
+          fileId,
+          bytes: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          caption: c.caption,
+        };
+      }
+    };
+    await Promise.all(Array.from({ length: COPY_AT_ONCE }, copier));
 
     const projectId = await this.db.db.transaction(async (tx) => {
       // The job row is locked so two imports of the same job cannot both pass.
@@ -198,7 +206,7 @@ export class PortfolioImportService {
         SELECT 1 AS x FROM portfolio_projects
          WHERE source_job_id = ${job.id} AND deleted_at IS NULL LIMIT 1`)) as unknown as unknown[];
       if (already) throw new ApiError('INVALID_STATE', { rule: 'job_already_imported' });
-      const [next] = await tx
+      const [last] = await tx
         .select({ n: sql<number>`coalesce(max(${schema.portfolioProjects.sortOrder}), 0) + 1` })
         .from(schema.portfolioProjects)
         .where(eq(schema.portfolioProjects.professionalId, pro.id));
@@ -215,33 +223,34 @@ export class PortfolioImportService {
           year,
           status: 'draft',
           sourceJobId: job.id,
-          sortOrder: Number(next?.n ?? 1),
+          sortOrder: Number(last?.n ?? 1),
         })
         .returning();
-      let first: string | null = null;
-      for (const [i, c] of copies.entries()) {
-        await tx.insert(schema.files).values({
+      await tx.insert(schema.files).values(
+        copies.map((c) => ({
           id: c.fileId,
           ownerUserId: actor.userId,
-          purpose: 'portfolio',
+          purpose: 'portfolio' as const,
           storageKey: keys.incoming(c.fileId),
           mime: 'image/jpeg',
           sizeBytes: c.bytes,
           sha256: c.sha256,
-          moderationStatus: 'pending',
+          moderationStatus: 'pending' as const,
           uploadCompletedAt: new Date(),
-        });
-        const [img] = await tx
-          .insert(schema.portfolioImages)
-          .values({
+        })),
+      );
+      const images = await tx
+        .insert(schema.portfolioImages)
+        .values(
+          copies.map((c, at) => ({
             projectId: row!.id,
             fileId: c.fileId,
             caption: c.caption ? c.caption.slice(0, 300) : null,
-            sortOrder: i + 1,
-          })
-          .returning();
-        first ??= img!.id;
-      }
+            sortOrder: at + 1,
+          })),
+        )
+        .returning();
+      const first = images.find((img) => img.sortOrder === 1)?.id ?? null;
       await tx
         .update(schema.portfolioProjects)
         .set({ coverImageId: first })
@@ -260,13 +269,15 @@ export class PortfolioImportService {
 
     // After commit: the usual checks (scan, strip, derivatives, moderation). A lost enqueue heals
     // when the file is next touched; it is logged, never turned into an error.
-    for (const c of copies) {
-      try {
-        await this.media.add(PROCESS_FILE_JOB, { fileId: c.fileId }, { jobId: `j12-${c.fileId}` });
-      } catch (err) {
-        this.logger.warn({ fileId: c.fileId, error: (err as Error).name }, 'J-12 not enqueued');
-      }
-    }
+    await Promise.all(
+      copies.map((c) =>
+        this.media
+          .add(PROCESS_FILE_JOB, { fileId: c.fileId }, { jobId: `j12-${c.fileId}` })
+          .catch((err: unknown) =>
+            this.logger.warn({ fileId: c.fileId, error: (err as Error).name }, 'J-12 not enqueued'),
+          ),
+      ),
+    );
     return { portfolio_project_id: projectId, image_count: copies.length };
   }
 

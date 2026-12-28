@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, renderHook, screen } from '@testing-library/react-native';
 import type { PortfolioConsentOwn, PortfolioJobFacts } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ApiModule from '@/lib/api';
@@ -6,6 +6,7 @@ import type * as ClientModule from '@/lib/api/client';
 import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { IMPORT_COPY, STAGE_COPY } from '@/lib/portfolio-import';
 import { flush, isDisabled, wrap } from '../project-record/testing';
+import { useProject } from '@/lib/portfolio';
 import { ImportJobScreen } from './ImportJobScreen';
 import { ImportPermission, importPublishReason, JobFactsEditor, useJobFacts } from './JobFacts';
 
@@ -166,6 +167,15 @@ describe('HZ-04 import a finished job', () => {
       },
     });
     expect(router.replace).toHaveBeenCalledWith(`/pro/portfolio/${PORTFOLIO}?step=3`);
+    // The draft is already being read while its page opens, and the page uses that read.
+    const reads = () =>
+      mockRequest.mock.calls.filter(
+        ([p]) => p === `/professionals/me/portfolio-projects/${PORTFOLIO}`,
+      );
+    expect(reads()).toHaveLength(1);
+    renderHook(() => useProject(PORTFOLIO));
+    await flush();
+    expect(reads()).toHaveLength(1);
   });
 
   it('tells someone without a professional profile who the page is for', async () => {

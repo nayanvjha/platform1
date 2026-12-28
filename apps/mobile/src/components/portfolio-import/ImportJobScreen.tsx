@@ -23,7 +23,7 @@ import {
   shortDay,
 } from '@/lib/portfolio-import';
 import { usePortfolioWords } from '@/lib/portfolio-words';
-import { portfolioErrorCopy } from '@/lib/portfolio';
+import { portfolioErrorCopy, readProjectAhead } from '@/lib/portfolio';
 import { color, radius, size, space } from '@/theme';
 
 /**
@@ -143,7 +143,7 @@ function PhotoStep({ job, onBack }: { job: ImportableJob; onBack: () => void }) 
   const list = photos.data ?? [];
   const columns = width >= 600 ? 4 : 3;
   const tile = Math.floor(
-    (Math.min(width, 720) - 2 * space[16] - (columns - 1) * space[8]) / columns,
+    (Math.min(width, 720) - 2 * size.gutter - (columns - 1) * space[8]) / columns,
   );
 
   const toggle = (p: ImportableJobPhoto) =>
@@ -159,6 +159,7 @@ function PhotoStep({ job, onBack }: { job: ImportableJob; onBack: () => void }) 
         image_file_ids: chosen,
         ...(title.trim().length >= 3 ? { title: title.trim() } : {}),
       });
+      readProjectAhead(res.portfolio_project_id);
       router.replace(`/pro/portfolio/${res.portfolio_project_id}?step=3`);
     } catch (err) {
       toast(w(importRefusal(err) ?? portfolioErrorCopy(err)));
