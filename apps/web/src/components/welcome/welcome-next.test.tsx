@@ -48,6 +48,15 @@ describe('sign-in', () => {
     signedIn.done!(me(done));
     expect(push).toHaveBeenCalledWith(to);
   });
+
+  it.each([
+    ['/account/delete?confirmed=1', 'active', '/account/delete?confirmed=1'],
+    ['/ideas/1', 'deletion_pending', '/account/delete'],
+  ])('a leaving member, to %s (%s), goes to %s and is not welcomed', (next, status, to) => {
+    renderToStaticMarkup(<SignInPage next={next} welcome="/welcome" />);
+    signedIn.done!({ ...me(false), status });
+    expect(push).toHaveBeenCalledWith(to);
+  });
 });
 
 describe('the welcome page', () => {

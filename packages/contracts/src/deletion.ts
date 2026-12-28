@@ -21,8 +21,15 @@ export const DeletionPreview = z
   .strict();
 export type DeletionPreview = z.infer<typeof DeletionPreview>;
 
-/** POST /me/deletion-request body: the step-up code (08 §1.4). */
-export const DeletionRequestCreate = z.object({ otp_code: z.string().regex(/^\d{6}$/) }).strict();
+/**
+ * POST /me/deletion-request body: the step-up code (08 §1.4), or, for a member who signs in with
+ * Google and has no phone number, that they came back from Google in the last ten minutes. The
+ * server checks that itself; the word only says which proof to look for.
+ */
+export const DeletionRequestCreate = z.union([
+  z.object({ otp_code: z.string().regex(/^\d{6}$/) }).strict(),
+  z.object({ confirmed_with: z.literal('google') }).strict(),
+]);
 export type DeletionRequestCreate = z.infer<typeof DeletionRequestCreate>;
 
 /** POST /me/deletion-request response (201). Every session is revoked by this call. */

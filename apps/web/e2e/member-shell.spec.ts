@@ -64,6 +64,78 @@ test.describe('UX-08 member pages', () => {
     });
   }
 
+  test('a Google member reads what happens, proves it is them, and deletes the account', async ({
+    page,
+    context,
+  }) => {
+    await signIn(context);
+    await stubApi(page);
+    let asked: unknown = null;
+    await page.route(`${BASE}/api/v1/me`, (route) =>
+      route.fulfill({ json: { ...memberJson('homeowner'), phone_last2: null } }),
+    );
+    await page.route(`${BASE}/api/v1/me/deletion-preview`, (route) =>
+      route.fulfill({
+        json: {
+          grace_days: 14,
+          execute_after_if_requested_now: '2027-01-11T06:00:00.000Z',
+          open_conversations: 2,
+          upcoming_consultations: 0,
+          requested_consultations: 0,
+          is_professional: false,
+          published_projects: 0,
+          has_verified_email: false,
+        },
+      }),
+    );
+    await page.route(`${BASE}/api/v1/me/deletion-request`, (route) => {
+      asked = route.request().postDataJSON();
+      return route.fulfill({
+        status: 201,
+        json: {
+          request_id: uid(950),
+          status: 'pending',
+          requested_at: '2026-12-28T06:00:00.000Z',
+          execute_after: '2027-01-11T06:00:00.000Z',
+        },
+      });
+    });
+    // Google and the server's callback: straight back to the page that asked, on the new session.
+    await page.route(`${BASE}/api/v1/auth/google/start**`, (route) =>
+      route.fulfill({
+        status: 302,
+        headers: { location: new URL(route.request().url()).searchParams.get('next')! },
+      }),
+    );
+    const shot = async (name: string) => {
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+    };
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${BASE}/account/delete`);
+      await expect(page.getByText('First confirm with Google')).toBeVisible();
+      await noSerious(page, `delete at ${width}`);
+      await shot(`delete-1-${width}`);
+      await page.getByTestId('google-sign-in').click();
+      await page.getByLabel('I understand what happens').check();
+      await noSerious(page, `delete, proven, at ${width}`);
+      await shot(`delete-2-${width}`);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(over, `delete at ${width}`).toBeLessThanOrEqual(0);
+    }
+    expect(asked).toBeNull();
+    await page.getByRole('button', { name: 'Delete my account' }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Delete', exact: true })
+      .click();
+    await expect(page.getByText('It will be deleted on 11 January 2027.')).toBeVisible();
+    expect(asked).toEqual({ confirmed_with: 'google' });
+    await shot('delete-3-390');
+  });
+
   /** Evidence pictures, only when UX08_SHOTS names a folder. */
   const PICTURES = [
     { name: 'home', path: '/home', ready: 'Waiting on you' },

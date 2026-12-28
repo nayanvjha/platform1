@@ -6,10 +6,12 @@ import {
   type DeletionRestoreResult,
 } from '@tatva/contracts';
 import type { Request, Response } from 'express';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
+import type { ActorRequest } from '../../common/access/access.guard';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
+import { clearMemberCookies } from '../auth/web-auth.controller';
 import { DeletionService } from './deletion.service';
 
 /** Account deletion and restore (08 §2.2; A-20). */
@@ -19,6 +21,7 @@ export class DeletionController {
 
   @Get('deletion-preview')
   @Access({ realm: 'app', auth: 'session', states: ['active', 'suspended'], role: 'any' })
+  @WebSession()
   preview(@CurrentUser() actor: UserActor): Promise<DeletionPreview> {
     return this.deletion.preview(actor.userId);
   }
@@ -26,20 +29,27 @@ export class DeletionController {
   @Post('deletion-request')
   @HttpCode(201)
   @Access({ realm: 'app', auth: 'session', states: ['active', 'suspended'], role: 'any' })
+  @WebSession()
   @RateLimit({ id: 'L-11', limit: 3, windowS: 86_400, key: 'user' })
   async request(
     @CurrentUser() actor: UserActor,
     @Body(new ZodPipe(DeletionRequestCreate)) body: DeletionRequestCreate,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: Request,
+    @Req() req: ActorRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<DeletionRequest> {
     const result = await this.deletion.request(
-      { userId: actor.userId, ip: req.ip, userAgent: req.get('user-agent') },
-      body.otp_code,
+      {
+        userId: actor.userId,
+        sessionId: actor.sessionId,
+        ip: req.ip,
+        userAgent: req.get('user-agent'),
+      },
+      body,
       idempotencyKey,
     );
     res.status(result.status);
+    if (req.viaWebCookie) clearMemberCookies(res);
     if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
     return result.body;
   }

@@ -3,6 +3,7 @@ import {
   UUID_PATTERN,
   type DeletionPreview,
   type DeletionRequest,
+  type DeletionRequestCreate,
   type DeletionRestoreResult,
 } from '@tatva/contracts';
 import { type DbHandle, LIBRARY_HOLDER_USER_ID, schema } from '@tatva/db';
@@ -97,8 +98,8 @@ export class DeletionService {
   }
 
   async request(
-    caller: Caller,
-    otpCode: string,
+    caller: Caller & { sessionId: string },
+    proof: DeletionRequestCreate,
     idempotencyKey: string | undefined,
   ): Promise<{ status: number; body: DeletionRequest; replayed: boolean }> {
     // Checked before the code is spent, so a malformed or duplicate request does not burn it.
@@ -108,7 +109,11 @@ export class DeletionService {
     if (caller.userId === LIBRARY_HOLDER_USER_ID) throw new ApiError('FORBIDDEN');
     const open = await this.openRequest(caller.userId);
     if (open) throw this.alreadyPending(open.executeAfter);
-    await this.otp.verifyStepUp(caller.userId, 'deletion_request', otpCode, caller.ip);
+    if ('otp_code' in proof)
+      await this.otp.verifyStepUp(caller.userId, 'deletion_request', proof.otp_code, caller.ip);
+    // A note is only ever written for a session that Google's answer began.
+    else if (!(await this.sessions.takeGoogleProof(caller.sessionId)))
+      throw new ApiError('STEP_UP_REQUIRED');
     const graceDays = await this.graceDays();
 
     try {

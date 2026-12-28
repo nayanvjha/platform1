@@ -19,6 +19,9 @@ export interface ResolvedSession {
 const CACHE_TTL_S = 300;
 const LAST_SEEN_EVERY_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
+/** How long a return from Google stands as proof that the person at the browser is the member. */
+const GOOGLE_PROOF_S = 600;
+const googleProofKey = (sessionId: string) => `google-proof:${sessionId}`;
 
 /**
  * Member sessions (08 §1.2 with the native amendment MVP-D-114): an opaque 256-bit token held in
@@ -145,6 +148,21 @@ export class SessionService {
   async endPlanted(token: string | null | undefined): Promise<void> {
     const planted = token ? await this.resolve(token) : null;
     if (planted) await this.revoke(planted.sessionId, 'rotation');
+  }
+
+  /** Notes that this session began with a return from Google just now. */
+  async noteGoogleProof(token: string): Promise<void> {
+    const session = await this.resolve(token);
+    if (!session) return;
+    // Without the note the member is only asked to go to Google again.
+    await this.valkey
+      .set(googleProofKey(session.sessionId), '1', 'EX', GOOGLE_PROOF_S)
+      .catch(() => undefined);
+  }
+
+  /** Uses up the note, once. A role switch starts a new session, which never has one. */
+  async takeGoogleProof(sessionId: string): Promise<boolean> {
+    return (await this.valkey.getdel(googleProofKey(sessionId)).catch(() => null)) === '1';
   }
 
   /** Revokes every live session of a user; returns how many were revoked. */

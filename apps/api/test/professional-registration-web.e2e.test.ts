@@ -114,7 +114,7 @@ describe('HZ-01 registration with the web cookie', () => {
   });
 
   it('a route without the marker still ignores the cookie (401)', async () => {
-    const res = await webGet(h, m, '/api/v1/me/deletion-preview');
+    const res = await webGet(h, m, '/api/v1/verification/requirements');
     expect(res.status).toBe(401);
   });
 });
