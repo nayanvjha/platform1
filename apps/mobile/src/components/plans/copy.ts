@@ -22,6 +22,7 @@ export const PLAN_APP = {
   listLoading: 'Loading your home plans',
   error: 'Your plan could not be opened. Try again.',
   listError: 'Your home plans could not be loaded. Try again.',
+  listOffline: "You're offline. Connect to see your home plans.",
   tryAgain: 'Try again',
   offline: "You're offline",
   /** 063: said with the version and its time under the drawing. */

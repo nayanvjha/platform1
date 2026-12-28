@@ -933,6 +933,33 @@ describe('the connection changes while the plan is on screen (063)', () => {
     act(() => emitConnection(on, on));
     await flush();
   };
+
+  it('with nothing kept, the list and a plan ask for a connection and claim no saved copy', async () => {
+    const down = () => Promise.reject(new NetworkError('req-1', false));
+    serve({
+      '/home-projects?archived=false&limit=50': down,
+      '/plans': down,
+      [`/plans/${PLAN_ID}`]: down,
+    });
+    forgetPlans();
+    for (const [page, words] of [
+      [<PlanListScreen key="list" />, PLAN_APP.listOffline],
+      [<PlanViewerScreen key="plan" id={PLAN_ID} />, PLAN_APP.offlineNoCache],
+    ] as const) {
+      const { unmount } = show(
+        <>
+          {page}
+          <OfflineBanner />
+        </>,
+      );
+      await connect(false);
+      expect(screen.getByText(words)).toBeTruthy();
+      expect(screen.queryByTestId('offline-strip')).toBeNull();
+      expect(screen.queryByText(/saved on this phone/)).toBeNull();
+      unmount();
+    }
+  });
+
   const waits = (id: string) =>
     (screen.getByTestId(id).props.accessibilityState as { disabled?: boolean }).disabled === true;
   const ACTIONS = ['viewer-edit-plan', 'ask-about-plan', 'open-samples', 'open-review'];
