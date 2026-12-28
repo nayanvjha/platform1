@@ -398,6 +398,7 @@ export const AiAllowanceEntry = z
     limit: z.number().int().min(0),
     used: z.number().int().min(0),
     remaining: z.number().int().min(0),
+    /** The warning shows at this many left, or fewer. */
     warn_at: z.number().int().min(0),
     period_days: z.number().int().min(1),
     next_free_at: isoInstant,
@@ -1314,6 +1315,7 @@ export const AiLimitsSetting = z.partialRecord(
     .object({
       count: z.number().int().min(0),
       period_days: z.number().int().min(1).max(366),
+      /** Uses made when the warning starts (18 of 20). The API answers it as uses left (2). */
       warn_at: z.number().int().min(0).default(2),
       /**
        * AHS-P02.8 (`ai.limits.part_model.repairs`): automatic repairs per person turn. Read for

@@ -171,6 +171,13 @@ interface ConsentHolding {
  * at the cap cannot both pass. Text runs reserve their estimate as image runs do. The lock covers the
  * read and the insert only, never a provider call.
  */
+/**
+ * AI-10 FR-2: `ai.limits` keeps `warn_at` as uses made (18 of 20); the apps compare it with uses
+ * left, so it is sent as uses left (2).
+ */
+const warnAtLeft = (limit: { count: number; warn_at: number }) =>
+  Math.max(0, limit.count - limit.warn_at);
+
 @Injectable()
 export class AiGatewayService {
   constructor(
@@ -322,7 +329,7 @@ export class AiGatewayService {
       const used = await this.usedInPeriod(actor.userId, capability, limit.period_days);
       entry.remaining = Math.max(0, limit.count - used.count);
       entry.reset_at = used.resetAt.toISOString();
-      entry.warn_at = limit.warn_at;
+      entry.warn_at = warnAtLeft(limit);
     }
     return entry;
   }
@@ -353,7 +360,7 @@ export class AiGatewayService {
         const used = await this.usedInPeriod(actor.userId, c, limit.period_days);
         entry.remaining = Math.max(0, limit.count - used.count);
         entry.reset_at = used.resetAt.toISOString();
-        entry.warn_at = limit.warn_at;
+        entry.warn_at = warnAtLeft(limit);
       }
       capabilities[c] = entry;
     }
@@ -810,7 +817,7 @@ export class AiGatewayService {
         limit: limit.count,
         used: Math.min(used.count, limit.count),
         remaining: Math.max(0, limit.count - used.count),
-        warn_at: limit.warn_at,
+        warn_at: warnAtLeft(limit),
         period_days: limit.period_days,
         next_free_at: used.resetAt.toISOString(),
       });
