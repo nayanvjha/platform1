@@ -112,6 +112,13 @@ img {
   top: var(--tv-space-16);
 }
 
+/* UX-08: on a touch screen every control is at least 48 px, as in the phone app; 44 with a pointer. */
+@media (pointer: coarse) {
+  :root {
+    --tv-target-min: 48px;
+  }
+}
+
 /* Type roles (06 §4.2). Titles switch to the desktop scale at 1024 px through the tokens. */
 .t-display,
 .t-title-1,
