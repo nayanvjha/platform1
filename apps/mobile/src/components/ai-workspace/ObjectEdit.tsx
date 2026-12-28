@@ -509,6 +509,7 @@ export function useObjectEdit({
             testID="object-note"
             tone="danger"
             title={note}
+            body={note === C.locked || note === C.lockedWhole ? t('ws.lock.where') : undefined}
             action={
               chainFull ? (
                 <WsButton

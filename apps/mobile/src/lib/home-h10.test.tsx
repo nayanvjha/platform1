@@ -261,6 +261,13 @@ describe('H-10 Home, door tiles (70.1)', () => {
     expect(screen.getByRole('link', { name: 'Pro 1, Interior Designer, sample' })).toBeTruthy();
     expect(screen.getAllByText('Sample')).toHaveLength(1);
     expect(screen.getByText('Professionals near Sector 56')).toBeTruthy();
+    // "Every professional" would be untrue right under a sample.
+    expect(screen.queryByText('Our team checks every professional before they appear.')).toBeNull();
+    expect(
+      screen.getByText(
+        'Profiles marked Sample are examples. Our team checks everyone else before they appear.',
+      ),
+    ).toBeTruthy();
   });
 
   it('no saved area: the area card, and the list for all of Gurugram', async () => {

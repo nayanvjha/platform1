@@ -1,4 +1,5 @@
 import {
+  Me,
   OPEN_PROJECT_STATUSES,
   type ConversationDetail,
   type Message,
@@ -8,7 +9,7 @@ import { containsPhoneNumber } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { refreshBell } from '@/lib/notifications';
-import { offerPushPrompt, setOpenThread } from '@/lib/push';
+import { offerPushPrompt, setOpenThread, type Side } from '@/lib/push';
 import {
   KeyboardAvoidingView,
   Linking,
@@ -20,6 +21,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { track } from '@/lib/analytics';
+import { api } from '@/lib/api';
 import { useAuth, useSignedInName } from '@/lib/auth';
 import { useAppFlags } from '@/lib/boards';
 import { formatDay, formatTime, threadDayLabel } from '@/lib/dates';
@@ -38,6 +40,7 @@ import { BottomSheet, useToast } from '../Overlays';
 import { Banner, claimOfflineBanner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { firstName } from '../discovery/copy';
+import { ROLE_PROMPT } from '../notifications/copy';
 import { MENU } from '../safety/copy';
 import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
 import { useBlockReport } from '../safety/useBlockReport';
@@ -62,6 +65,44 @@ import {
   SystemLine,
 } from './ThreadParts';
 import { startJobHref } from '@/lib/project-routes';
+
+/**
+ * A message notice says nothing of which side it is for, so someone with both roles can open a
+ * conversation of the other one. It is not a lost connection: it offers the switch, then opens.
+ */
+function WrongSide({ to, onSwitched }: { to: Side; onSwitched: () => void }) {
+  const { setMe } = useAuth();
+  const [switching, setSwitching] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const go = async () => {
+    setSwitching(true);
+    setFailed(false);
+    try {
+      setMe(
+        await api.request('/me/active-role', { method: 'PATCH', body: { role: to }, schema: Me }),
+      );
+      onSwitched();
+    } catch {
+      setFailed(true);
+      setSwitching(false);
+    }
+  };
+  return (
+    <EmptyState
+      icon="account"
+      title={THREAD.wrongSide(ROLE_PROMPT.tag(to))}
+      body={failed ? THREAD.wrongSideFailed : THREAD.wrongSideBody}
+      action={
+        <Button
+          label={ROLE_PROMPT.confirm(to)}
+          loading={switching}
+          loadingLabel={ROLE_PROMPT.switching}
+          onPress={() => void go()}
+        />
+      }
+    />
+  );
+}
 
 /** How close to the end counts as "at the bottom" (points). */
 const BOTTOM_SLACK = 48;
@@ -147,6 +188,20 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
                 onPress={() => router.replace('/messages')}
               />
             }
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (thread.status === 'wrong_side' && me) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <AppBar variant="back" onBack={back} />
+        <View style={styles.center}>
+          <WrongSide
+            to={me.active_role === 'professional' ? 'homeowner' : 'professional'}
+            onSwitched={thread.reload}
           />
         </View>
       </SafeAreaView>
