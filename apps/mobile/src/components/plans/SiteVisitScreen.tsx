@@ -1,7 +1,7 @@
 import type { SiteVisitDetail } from '@tatva/contracts';
 import { SITE_BASIS_WORDS, SITE_MEASURE_GUIDANCE, SITE_OPEN_WALL_WORDS } from '@tatva/design';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { FilterChip } from '@/components/Display';
@@ -37,16 +37,28 @@ import { SiteWallSketch } from './SiteWallSketch';
  */
 export const SITE_VISIT_COPY = {
   loading: 'Opening the visit',
+  keptReading: (mm: number) =>
+    `Kept: ${mm.toLocaleString('en-IN')} mm. Type a new length to change it.`,
   offline:
     'You are offline. Your measurements stay on this phone. Send them when you are connected.',
 } as const;
 
 type PhotoState = 'waiting' | 'uploading' | 'sent' | 'failed';
 
+type WallReading = VisitDraft[string];
+const blank = (id: string): WallReading => ({
+  element_id: id,
+  measured_mm: null,
+  note: '',
+  photo_file_ids: [],
+  pending: [],
+});
+
 export function SiteVisitScreen({ visitId }: { visitId: string }) {
   const [detail, setDetail] = useState<SiteVisitDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<VisitDraft>({});
+  const kept = useRef<VisitDraft>({});
   const [index, setIndex] = useState(0);
   const [text, setText] = useState('');
   const [feet, setFeet] = useState(false);
@@ -55,6 +67,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   const [said, setSaid] = useState<string | null>(null);
   /** The room chip picked for a wall an older app read: used once the wall is measured again. */
   const [picked, setPicked] = useState<Record<string, string>>({});
+  const [top, setTop] = useState(0);
   const offline = useOffline();
 
   const [attempt, setAttempt] = useState(0);
@@ -76,6 +89,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
           };
         if (!live) return;
         setError(null);
+        kept.current = merged;
         setDraft(merged);
         setDetail(d);
       } catch (e) {
@@ -94,7 +108,11 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
     };
   }, [visitId, attempt]);
 
-  const update = (next: VisitDraft) => {
+  // One wall at a time, on what is kept now: a photo that finishes late must not undo a reading
+  // entered while it was on its way.
+  const update = (id: string, change: (w: WallReading) => WallReading) => {
+    const next = { ...kept.current, [id]: change(kept.current[id] ?? blank(id)) };
+    kept.current = next;
     setDraft(next);
     visitDrafts.write(visitId, next);
   };
@@ -114,13 +132,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
     );
   const walls = detail.walls;
   const wall = walls[Math.min(index, walls.length - 1)]!;
-  const entry = draft[wall.wall_id] ?? {
-    element_id: wall.wall_id,
-    measured_mm: null,
-    note: '',
-    photo_file_ids: [],
-    pending: [],
-  };
+  const entry = draft[wall.wall_id] ?? blank(wall.wall_id);
   // PS-03 (FR-1, FR-3, FR-8, FR-9): with a server that reads the basis, a wall on a closed room is
   // read inside face from the room chip picked; an open wall is centre to centre or skipped.
   const supported = detail.measurement_basis_supported === true;
@@ -132,48 +144,51 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   const measured = typed ?? entry.measured_mm;
   const diff =
     measured !== null ? differenceOf(drawnMm, measured, detail.limits.tolerance_mm) : null;
+  // What is typed counts at once: it is sent with the rest without pressing Next wall first.
+  const read = (w: WallReading): WallReading =>
+    typed === null ? w : { ...w, measured_mm: typed, room_id: room?.room_id ?? null };
+  const live = typed === null ? draft : { ...draft, [wall.wall_id]: read(entry) };
+  const last = index >= walls.length - 1;
   const blocker = offline
     ? SITE_VISIT_COPY.offline
-    : sendBlocker(draft, detail.limits.photos_min_per_wall);
+    : sendBlocker(live, detail.limits.photos_min_per_wall);
 
   const addPhoto = async () => {
     const picked = await pickRoomPhoto('camera');
     if (!picked || picked === 'denied') return;
     const key = picked.uri;
-    const pending = { ...entry, pending: [...entry.pending, key] };
-    update({ ...draft, [wall.wall_id]: pending });
+    update(wall.wall_id, (w) => ({ ...w, pending: [...w.pending, key] }));
     setPhotoState((s) => ({ ...s, [key]: 'uploading' }));
     try {
       const up = await uploadFile(picked, 'site_photo');
       setPhotoState((s) => ({ ...s, [key]: 'sent' }));
-      update({
-        ...draft,
-        [wall.wall_id]: {
-          ...pending,
-          pending: pending.pending.filter((p) => p !== key),
-          photo_file_ids: [...pending.photo_file_ids, up.fileId],
-        },
-      });
+      update(wall.wall_id, (w) => ({
+        ...w,
+        pending: w.pending.filter((p) => p !== key),
+        photo_file_ids: [...w.photo_file_ids, up.fileId],
+      }));
     } catch {
       setPhotoState((s) => ({ ...s, [key]: 'failed' }));
     }
   };
 
   const next = () => {
-    const value = readLength(text, feet);
-    if (value !== null)
-      update({
-        ...draft,
-        [wall.wall_id]: { ...entry, measured_mm: value, room_id: room?.room_id ?? null },
-      });
+    if (typed !== null) update(wall.wall_id, read);
     setText('');
-    setIndex((i) => Math.min(i + 1, walls.length - 1));
+    if (last) return;
+    setIndex(index + 1);
+    // The next wall is read from its name and sketch, not from where this one was left.
+    setTop((n) => n + 1);
   };
 
   const send = async () => {
     setBusy(true);
+    if (typed !== null) {
+      update(wall.wall_id, read);
+      setText('');
+    }
     try {
-      await siteVisitApi.save(visitId, draft, supported);
+      await siteVisitApi.save(visitId, kept.current, supported);
       const done = await siteVisitApi.submit(visitId);
       visitDrafts.clear(visitId);
       setSaid(
@@ -189,6 +204,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   return (
     <PushedScreen
       title={`Site visit: ${detail.plan_title}`}
+      topOn={top}
       footer={
         <Button
           label={busy ? 'Sending' : 'Send the measurements'}
@@ -200,7 +216,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
     >
       <Text variant="caption" tone="secondary">
         Version {detail.visit.version}, asked by {detail.owner_first_name}.{' '}
-        {progressWords(draft, walls.length)}
+        {progressWords(live, walls.length)}
       </Text>
       <Text variant="title3">
         Wall {index + 1} of {walls.length}
@@ -228,7 +244,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
                 setPicked((p) => ({ ...p, [wall.wall_id]: o.room_id }));
                 // An older reading was not taken from this room: it stays as read.
                 if (!olderReading(wall, entry))
-                  update({ ...draft, [wall.wall_id]: { ...entry, room_id: o.room_id } });
+                  update(wall.wall_id, (w) => ({ ...w, room_id: o.room_id }));
               }}
               testID={`site-visit-room-${o.room_id}`}
             />
@@ -254,7 +270,9 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
         keyboardType={feet ? 'default' : 'number-pad'}
         value={text}
         onChangeText={setText}
-        placeholder={entry.measured_mm ? String(entry.measured_mm) : undefined}
+        {...(entry.measured_mm !== null && typed === null
+          ? { helper: SITE_VISIT_COPY.keptReading(entry.measured_mm) }
+          : {})}
       />
       {diff ? (
         <Text
@@ -287,10 +305,10 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
                 accessibilityRole="button"
                 style={styles.target}
                 onPress={() =>
-                  update({
-                    ...draft,
-                    [wall.wall_id]: { ...entry, pending: entry.pending.filter((p) => p !== uri) },
-                  })
+                  update(wall.wall_id, (w) => ({
+                    ...w,
+                    pending: w.pending.filter((p) => p !== uri),
+                  }))
                 }
               >
                 <Text>Try the photo again</Text>
@@ -305,9 +323,9 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
         optional
         maxLength={300}
         value={entry.note}
-        onChangeText={(note) => update({ ...draft, [wall.wall_id]: { ...entry, note } })}
+        onChangeText={(note) => update(wall.wall_id, (w) => ({ ...w, note }))}
       />
-      <Button label="Next wall" variant="secondary" onPress={next} />
+      <Button label={last ? 'Keep this wall' : 'Next wall'} variant="secondary" onPress={next} />
       {said ? <Banner tone="info" title={said} /> : null}
       <Button label="Back to the plan list" variant="tertiary" onPress={() => router.back()} />
     </PushedScreen>
