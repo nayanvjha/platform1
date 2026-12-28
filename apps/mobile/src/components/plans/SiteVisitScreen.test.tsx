@@ -196,6 +196,23 @@ it('says a kept reading in words, and opens the next wall from its top', async (
   expect(screen.queryByText(/^Kept:/)).toBeNull();
 });
 
+it('after Send says so in place of the form, with nothing left to press or change', async () => {
+  await show();
+  fireEvent.press(send());
+  await settle();
+  expect(screen.getByText(SITE_VISIT_COPY.sentTitle)).toBeTruthy();
+  expect(screen.getByText(/1 wall matched, 0 outside the tolerance\./)).toBeTruthy();
+  expect(screen.getByText(/^Wall 1, Bedroom and Kitchen: 3,960 mm$/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Send the measurements' })).toBeNull();
+  expect(screen.queryByLabelText(/^Measured length/)).toBeNull();
+});
+
+it('a visit already sent opens as sent', async () => {
+  await show({ ...detail(), visit: { version: 3, status: 'submitted' } });
+  expect(screen.getByText(SITE_VISIT_COPY.sentTitle)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Send the measurements' })).toBeNull();
+});
+
 it('says why it was refused, and speaks of signal only when the call never arrived', async () => {
   await show();
   const refused = (code: string) => new ApiError(code as never, 422, 'req-1');

@@ -88,7 +88,8 @@ it('offers no apply to another person, for a plan that moved on, or where a redr
   screen.unmount();
   await show({ proposals: [proposal('c', 'needs_redraw'), proposal('d', 'ambiguous')] });
   expect(screen.queryByTestId('site-correction-apply')).toBeNull();
-  expect(screen.getAllByText(C.redraw)).toHaveLength(2);
+  // Only the wall that needs it: a wall to measure again is not one to redraw.
+  expect(screen.getAllByText(C.redraw)).toHaveLength(1);
 });
 
 it('shows a loading row while the corrections of a visit are worked out', async () => {

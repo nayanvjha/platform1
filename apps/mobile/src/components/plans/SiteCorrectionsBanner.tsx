@@ -36,6 +36,7 @@ export const SITE_CORRECTION_COPY = {
   stale: 'The plan changed after this visit, so these corrections cannot be applied to it.',
   applied: 'New version saved: corrected from the site visit.',
   failed: 'The correction was not applied. Check your connection and try again.',
+  refused: 'The correction was not applied: it no longer fits this plan. Open the plan again.',
   tryAgain: 'Try again',
   loading: 'Loading the site visit corrections',
   offline: 'Connect to see them and apply them.',
@@ -118,8 +119,8 @@ export function SiteCorrectionsBanner({
         setConfirming(null);
         onApplied();
         setAttempt((a) => a + 1);
-      } catch {
-        setSaid(SITE_CORRECTION_COPY.failed);
+      } catch (e) {
+        setSaid(e instanceof ApiError ? SITE_CORRECTION_COPY.refused : SITE_CORRECTION_COPY.failed);
       } finally {
         setBusy(false);
       }
@@ -154,7 +155,9 @@ export function SiteCorrectionsBanner({
     );
   if (loading && !preview)
     return (
+      // Its own key: Android kept this label on the view the loaded corrections were drawn in.
       <View
+        key="loading"
         accessible
         accessibilityLabel={SITE_CORRECTION_COPY.loading}
         testID="site-corrections-loading"
@@ -175,7 +178,7 @@ export function SiteCorrectionsBanner({
       />
     );
   return (
-    <View style={styles.wrap} testID="site-corrections">
+    <View key="loaded" style={styles.wrap} testID="site-corrections">
       <Banner
         tone="info"
         title={n ? SITE_CORRECTION_COPY.ready(n) : SITE_CORRECTION_COPY.older(older.length)}
@@ -200,7 +203,7 @@ export function SiteCorrectionsBanner({
                 Measured {p.measured_inside_mm.toLocaleString('en-IN')} mm inside, drawn{' '}
                 {p.drawn_inside_mm.toLocaleString('en-IN')} mm. {p.reason}
               </Text>
-              {p.outcome !== 'apply_side_move' ? (
+              {p.outcome === 'ambiguous' ? null : p.outcome === 'needs_redraw' ? (
                 <Button
                   label={SITE_CORRECTION_COPY.redraw}
                   variant="secondary"

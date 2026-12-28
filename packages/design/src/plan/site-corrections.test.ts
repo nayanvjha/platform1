@@ -155,6 +155,31 @@ describe('proposeSiteCorrections (PS-03)', () => {
     expect(prop!.command).toBeNull();
   });
 
+  it('opposite walls: one side move when they agree, measure again when they do not', () => {
+    const p = room();
+    const nodes = new Map(p.nodes.map((n) => [n.id, n]));
+    const [near, far] = p.walls.filter((w) => nodes.get(w.a)!.y_mm === nodes.get(w.b)!.y_mm);
+    const roomId = p.rooms[0]!.id;
+    const read = (id: string, measured_mm: number) => ({
+      element_id: id,
+      measured_mm,
+      photos: 1,
+      basis: 'inside_face' as const,
+      room_id: roomId,
+    });
+    const outcomes = (a: number, b: number) =>
+      proposeSiteCorrections(p, [read(near!.id, a), read(far!.id, b)], 20).map((x) => x.outcome);
+    // Both 120 mm longer: the same one move is right for both.
+    expect(outcomes(3890, 3890)).toEqual(['apply_side_move', 'apply_side_move']);
+    // One matches the plan, one is 120 mm longer: no straight move is right for both.
+    expect(outcomes(3770, 3890)).toEqual(['ambiguous']);
+    const [clash] = proposeSiteCorrections(p, [read(near!.id, 3770), read(far!.id, 3890)], 20);
+    expect(clash!.command).toBeNull();
+    expect(clash!.reason).toMatch(/measured as 3,770 mm, so both cannot be right/);
+    // Both off, by different amounts: neither is offered.
+    expect(outcomes(3800, 3890)).toEqual(['ambiguous', 'ambiguous']);
+  });
+
   it('a move that would change the room next door needs a redraw', () => {
     // Three rooms in a row: both end sides of the middle room are shared with a neighbour.
     let p = createBlankPlan('TEST row');

@@ -41,6 +41,9 @@ export const SITE_VISIT_COPY = {
     `Kept: ${mm.toLocaleString('en-IN')} mm. Type a new length to change it.`,
   offline:
     'You are offline. Your measurements stay on this phone. Send them when you are connected.',
+  sentTitle: 'Measurements sent',
+  sentBody: (owner: string) => `${owner} can see them on the plan. They can no longer be changed.`,
+  back: 'Back to the plan list',
 } as const;
 
 /**
@@ -91,6 +94,8 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   const [photoState, setPhotoState] = useState<Record<string, PhotoState>>({});
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
+  /** The server's count after Send; a visit opened again says so by its status. */
+  const [sent, setSent] = useState<string | null>(null);
   /** The room chip picked for a wall an older app read: used once the wall is measured again. */
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [top, setTop] = useState(0);
@@ -156,6 +161,29 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
         </View>
       </PushedScreen>
     );
+  if (sent !== null || detail.visit.status === 'submitted')
+    return (
+      <PushedScreen title={`Site visit: ${detail.plan_title}`} topOn={top + 1}>
+        <View accessibilityLiveRegion="polite" testID="site-visit-sent">
+          <Banner
+            tone="success"
+            title={SITE_VISIT_COPY.sentTitle}
+            message={[sent, SITE_VISIT_COPY.sentBody(detail.owner_first_name)]
+              .filter(Boolean)
+              .join(' ')}
+          />
+        </View>
+        {detail.walls.map((w, i) => {
+          const r = draft[w.wall_id];
+          return r && r.measured_mm !== null ? (
+            <Text key={w.wall_id}>
+              {`Wall ${i + 1}${w.rooms.length ? `, ${w.rooms.join(' and ')}` : ''}: ${r.measured_mm.toLocaleString('en-IN')} mm`}
+            </Text>
+          ) : null;
+        })}
+        <Button label={SITE_VISIT_COPY.back} variant="secondary" onPress={() => router.back()} />
+      </PushedScreen>
+    );
   const walls = detail.walls;
   const wall = walls[Math.min(index, walls.length - 1)]!;
   const entry = draft[wall.wall_id] ?? blank(wall.wall_id);
@@ -209,6 +237,7 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
 
   const send = async () => {
     setBusy(true);
+    setSaid(null);
     if (typed !== null) {
       update(wall.wall_id, read);
       setText('');
@@ -217,8 +246,8 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
       await siteVisitApi.save(visitId, kept.current, supported);
       const done = await siteVisitApi.submit(visitId);
       visitDrafts.clear(visitId);
-      setSaid(
-        `Sent. ${done.verified_count} wall${done.verified_count === 1 ? '' : 's'} matched, ${done.outside_count} outside the tolerance.`,
+      setSent(
+        `${done.verified_count} wall${done.verified_count === 1 ? '' : 's'} matched, ${done.outside_count} outside the tolerance.`,
       );
     } catch (e) {
       setSaid(notSentWords(e, detail.owner_first_name));
@@ -232,12 +261,19 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
       title={`Site visit: ${detail.plan_title}`}
       topOn={top}
       footer={
-        <Button
-          label={busy ? 'Sending' : 'Send the measurements'}
-          onPress={() => void send()}
-          disabled={Boolean(blocker) || busy}
-          {...(blocker ? { reason: blocker } : {})}
-        />
+        <View style={styles.send}>
+          {said ? (
+            <View accessibilityLiveRegion="polite">
+              <Banner tone="warning" title={said} />
+            </View>
+          ) : null}
+          <Button
+            label={busy ? 'Sending' : 'Send the measurements'}
+            onPress={() => void send()}
+            disabled={Boolean(blocker) || busy}
+            {...(blocker ? { reason: blocker } : {})}
+          />
+        </View>
       }
     >
       <Text variant="caption" tone="secondary">
@@ -352,13 +388,13 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
         onChangeText={(note) => update(wall.wall_id, (w) => ({ ...w, note }))}
       />
       <Button label={last ? 'Keep this wall' : 'Next wall'} variant="secondary" onPress={next} />
-      {said ? <Banner tone="info" title={said} /> : null}
-      <Button label="Back to the plan list" variant="tertiary" onPress={() => router.back()} />
+      <Button label={SITE_VISIT_COPY.back} variant="tertiary" onPress={() => router.back()} />
     </PushedScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  send: { gap: space[8] },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
