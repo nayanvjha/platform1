@@ -70,7 +70,13 @@ import { flowRequest, generateStep, pictureCountLine } from './PhotoFlows';
 import { WsScreen, leave, useWorkspaceAi, workspaceHref } from './WorkspaceScreens';
 import { MoodboardPieces } from './MoodboardPieces';
 import { LookReferences } from './ReferenceTools';
-import { allowanceLine, conceptCap, generateRequest, refusalOf } from './workspace-model';
+import {
+  allowanceLine,
+  conceptCap,
+  effectiveConcepts,
+  generateRequest,
+  refusalOf,
+} from './workspace-model';
 import { sampleLabel } from './samples';
 import { WsButton, WsChips, WsNote, WsText } from './ws-kit';
 
@@ -752,7 +758,7 @@ function ProjectSteps({
                     {
                       label: COPY.picturesLabel,
                       value: pictureCountLine(
-                        conceptCap(p, features),
+                        effectiveConcepts(draft, conceptCap(p, features)),
                         twoStepJob(job, photoTools) ? 2 : 1,
                       ),
                     },

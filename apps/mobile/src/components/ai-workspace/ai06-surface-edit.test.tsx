@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { STAGE_SIDE } from './MaskEditor';
 import {
   SURFACE_COPY,
   colourName,
@@ -284,15 +285,15 @@ describe('AI-06 surfaces and light: marking and the result', () => {
     press('surface-mark');
     act(() => {
       fireEvent(screen.getByTestId('ws-mask-stage'), 'layout', {
-        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 300 } },
+        nativeEvent: { layout: { x: 0, y: 0, width: 400 + 2 * STAGE_SIDE, height: 300 } },
       });
     });
     act(() => {
       fireGestureHandler(getByGestureTestId('ws-mask-paint'), [
-        { state: State.BEGAN, x: 100, y: 150 },
-        { state: State.ACTIVE, x: 100, y: 150 },
-        { x: 300, y: 150 },
-        { state: State.END, x: 300, y: 150 },
+        { state: State.BEGAN, x: STAGE_SIDE + 100, y: 150 },
+        { state: State.ACTIVE, x: STAGE_SIDE + 100, y: 150 },
+        { x: STAGE_SIDE + 300, y: 150 },
+        { state: State.END, x: STAGE_SIDE + 300, y: 150 },
       ]);
     });
     press('surface-mark-done');

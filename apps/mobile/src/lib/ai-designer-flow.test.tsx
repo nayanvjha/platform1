@@ -339,6 +339,27 @@ describe('AI-01 DesignerFlow', () => {
     expect(calls('POST', `/workspace/projects/${WS_PROJECT}/generations`)).toHaveLength(0);
   });
 
+  it('the last step says how many pictures the run it starts will make', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'go', job: 'redesign' });
+    serve({
+      flags: {
+        ai: 'on',
+        ai_workspace: 'on',
+        ai_redesign: 'on',
+        redesign_variations: 'on',
+        mvx_ai_designer_entry: 'on',
+        mvx_ai_modes: 'on',
+      },
+    });
+    show(<DesignerRoute />);
+    await flush();
+    // The design allows up to 4, and nobody chose a number, so the run makes 3.
+    expect(screen.getByText('This makes 3 pictures.')).toBeTruthy();
+    await press(screen.getByTestId('designer-go'));
+    const [sent] = calls('POST', `/workspace/projects/${WS_PROJECT}/generations`);
+    expect((sent![1] as { body: { concepts: number } }).body.concepts).toBe(3);
+  });
+
   it('a kept draft whose design is gone drops the draft and starts from the photo', async () => {
     mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'look', job: 'redesign' });
     serve(
