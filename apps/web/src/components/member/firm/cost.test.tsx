@@ -107,7 +107,7 @@ describe('the cost sheet', () => {
     draw();
     const before = total();
     await press(/^Add the amount of Small parts/);
-    expect(text()).toContain('What they cost you on this job in rupees');
+    expect(text()).toContain('Your price for them on this job in rupees');
     expect(text()).not.toContain('All work of the firm');
     await set(rate(), '2,500');
     await press(/^Save the amount/);

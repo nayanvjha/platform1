@@ -455,7 +455,7 @@ function RateForm({
       <Field
         label={
           lump
-            ? 'What they cost you on this job in rupees, before GST'
+            ? 'Your price for them on this job in rupees, before GST'
             : `Your rate in rupees ${each(line.unit)}, before GST`
         }
         inputMode="decimal"
