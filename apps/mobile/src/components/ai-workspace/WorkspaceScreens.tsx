@@ -44,6 +44,7 @@ import { RedesignShareSheet } from '@/components/ai/RedesignShareSheet';
 import { useAiConsent } from '@/components/ai/useAiConsent';
 import { NotSetUp } from '@/components/NotSetUp';
 import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
+import { ProjectChip } from '@/components/projects/ProjectChip';
 import { useAttachToProject } from '@/components/projects/SaveToProject';
 import { UseInProject } from '@/components/projects/UseInProject';
 import { aiRecordsOn } from '@/lib/ai-selections';
@@ -1426,6 +1427,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           }
           onDetails={
             sel.image?.ai && target?.outputId ? () => setDetailsFor(target.outputId) : undefined
+          }
+          filedIn={
+            // INT-01 FR-5: the home project this design is filed in, and the way back to it.
+            p.home_project_id ? <ProjectChip projectId={p.home_project_id} /> : undefined
           }
           useInProject={
             recordsOn && targetVersion?.made_with_ai && review !== 'held' ? (

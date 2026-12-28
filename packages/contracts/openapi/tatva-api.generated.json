@@ -73990,6 +73990,13 @@
               "additionalProperties": false
             },
             "maxItems": 20
+          },
+          "home_project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         },
         "required": [

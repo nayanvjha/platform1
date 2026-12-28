@@ -17,7 +17,11 @@ let mockFlags: Record<string, { state: 'on' | 'off' }> = {};
 let mockProject: unknown = null;
 let mockRole = 'homeowner';
 const mockWs: Record<string, unknown> = {};
+const mockChip = jest.fn((_: string) => null);
 
+jest.mock('@/components/projects/ProjectChip', () => ({
+  ProjectChip: ({ projectId }: { projectId: string }) => mockChip(projectId),
+}));
 jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
 jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
 jest.mock('@/lib/auth', () => ({
@@ -53,6 +57,7 @@ async function open(
   press = 'ws-edit-region',
   runs: ReturnType<typeof wsRun>[] = [],
   flags: string[] = [],
+  home?: string | null,
 ) {
   mockFlags = {
     ai_workspace: { state: 'on' },
@@ -64,6 +69,7 @@ async function open(
     current_version_id: made.id,
     runs,
     edits_state: 'on',
+    ...(home === undefined ? {} : { home_project_id: home }),
   });
   Object.assign(mockWs, {
     status: 'ready',
@@ -95,6 +101,18 @@ async function open(
   if (press) fireEvent.press(screen.getByTestId(press));
 }
 const there = (id: string) => screen.queryByTestId(id, { includeHiddenElements: true }) !== null;
+
+describe('INT-01 FR-5: the home project a finished design is filed in', () => {
+  it.each([
+    ['is named', 'home-1', ['home-1']],
+    ['is left out for a design in no project', null, []],
+    ['is left out when the server says nothing', undefined, []],
+  ])('%s', async (_, home, want) => {
+    mockChip.mockClear();
+    await open('off', '', [], [], home);
+    expect([...new Set(mockChip.mock.calls.map(([id]) => id))]).toEqual(want);
+  });
+});
 
 describe('AI-05 on the design screen', () => {
   it('Edit opens "Edit one object" while its switch is on', async () => {

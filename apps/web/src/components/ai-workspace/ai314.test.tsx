@@ -32,6 +32,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: nav.push, replace: nav.replace, back: vi.fn() }),
 }));
 
+vi.mock('@/components/member/ProjectContextChip', () => ({
+  ProjectContextChip: ({ projectId }: { projectId: string }) => <i data-project={projectId} />,
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -264,6 +268,22 @@ describe('AI3-14 project steps (pure)', () => {
           features({ design_brief: 'on' }),
         ),
       ).toBeNull();
+  });
+});
+
+describe('INT-01 FR-5: the home project a finished design is filed in', () => {
+  const HOME = ID(77);
+  it.each([
+    ['named while the switch is on', HOME, 'on', [HOME]],
+    ['not named while it is off', HOME, 'off', []],
+    ['not named for a design in no project', null, 'on', []],
+  ] as const)('%s', async (_, home, state, want) => {
+    await open(
+      project({ home_project_id: home }),
+      features({ ...BASE, studio_ux: 'on', mvx_project_context: state }),
+    );
+    const shown = [...host.querySelectorAll('[data-project]')];
+    expect(shown.map((e) => e.getAttribute('data-project'))).toEqual(want);
   });
 });
 

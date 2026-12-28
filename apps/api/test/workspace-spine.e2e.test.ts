@@ -197,6 +197,32 @@ describe('spine link on create', () => {
     expect((await links(homeId)).find((r) => r.id === rows[0]!.id)!.deleted_at).not.toBeNull();
   });
 
+  it('says which home project a design is filed in, only to an app that reads it (INT-01 FR-5)', async () => {
+    const read = async (id: string, feature?: string) => {
+      const ask = api('get', `/workspace/projects/${id}`, owner.token);
+      if (feature) void ask.set(HEADER.clientFeatures, feature);
+      return WorkspaceProject.parse((await ask.expect(200)).body);
+    };
+    const filed = await create(owner, {
+      source_photo_set_id: await roomSet(owner),
+      home_project_id: homeId,
+    }).expect(201);
+    const loose = await create(owner, { source_photo_set_id: await roomSet(owner) }).expect(201);
+    expect((await read(filed.body.id, CLIENT_FEATURE.designProject)).home_project_id).toBe(homeId);
+    expect((await read(loose.body.id, CLIENT_FEATURE.designProject)).home_project_id).toBeNull();
+    // The same photo in two projects: each design still names the one it was started in.
+    const set2 = await roomSet(owner);
+    const other = HomeProjectDetail.parse(
+      (await api('post', '/home-projects', owner.token).send({ name: 'Second' }).expect(201)).body,
+    ).id;
+    for (const home of [homeId, other]) {
+      const made = await create(owner, { source_photo_set_id: set2, home_project_id: home });
+      expect((await read(made.body.id, CLIENT_FEATURE.designProject)).home_project_id).toBe(home);
+    }
+    // An installed app parses a design strictly, so it is never sent the new key.
+    expect(await read(filed.body.id)).not.toHaveProperty('home_project_id');
+  });
+
   it('lets an editor link; a viewer and a stranger get 404 and nothing is made', async () => {
     const ok = WorkspaceProject.parse(
       (
