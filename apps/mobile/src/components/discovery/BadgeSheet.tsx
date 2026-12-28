@@ -9,18 +9,22 @@ import { color, size, space } from '@/theme';
 
 /** HZ-11 FR-3: what one badge means, the numbers behind it, and when it was given. */
 export function BadgeSheet({ badge, onClose }: { badge: TrustBadge | null; onClose: () => void }) {
+  // The sheet leaves with its words still in it.
+  const [last, setLast] = useState(badge);
+  if (badge && badge !== last) setLast(badge);
+  const b = badge ?? last;
   return (
-    <BottomSheet visible={badge !== null} onClose={onClose} title={badge?.label ?? ''}>
-      {badge ? (
+    <BottomSheet visible={badge !== null} onClose={onClose} title={b?.label ?? ''} quick>
+      {b ? (
         <View style={styles.sheet}>
-          <Text variant="body">{badge.meaning}</Text>
-          {badge.basis.map((line) => (
+          <Text variant="body">{b.meaning}</Text>
+          {b.basis.map((line) => (
             <Text key={line.label} variant="body">
               {line.label}: {line.value}
             </Text>
           ))}
           <Text variant="small" tone="secondary">
-            Given by Tatva on {badgeDay(badge.granted_at)}. Badges cannot be bought.
+            Given by Tatva on {badgeDay(b.granted_at)}. Badges cannot be bought.
           </Text>
         </View>
       ) : null}
