@@ -211,7 +211,8 @@ export const RESULTS = {
   failed: "We couldn't run this search.", // PROPOSED
   failedBody: 'Check your connection and try again.',
   keptFailed: "We couldn't refresh results. Try again.",
-  seenOne: (sample = false) => `You've seen the 1 ${sample ? '' : 'verified '}professional.`, // PROPOSED
+  seenOne: (sample = false) =>
+    sample ? "You've seen the 1 professional." : "You've seen the 1 verified professional.", // PROPOSED
   seenAll: (n: number, samples = false) =>
     `You've seen all ${n} ${samples ? '' : 'verified '}professionals.`, // PROPOSED
   years: (n: number) => `${n}+ years`,
