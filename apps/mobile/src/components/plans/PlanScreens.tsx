@@ -66,6 +66,14 @@ export function PlanListScreen() {
     () => Promise.all([plansApi.projects(), plansApi.list()]),
     'plans',
   );
+  // Back from a plan that was saved, or a new one: the version and time shown here are read again.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reload();
+      focused.current = true;
+    }, [reload]),
+  );
   const groups = useMemo(() => (data ? groupPlans(data[0].items, data[1].items) : []), [data]);
   const site = planStudioWebAddress();
   const canCreate = planOnPhoneOn(useFeatures());
@@ -83,7 +91,7 @@ export function PlanListScreen() {
           {PLAN_APP.viewOnly}
         </Text>
       )}
-      {error ? (
+      {error && !data ? (
         <View style={styles.block}>
           <Text variant="bodyLg">{PLAN_APP.listError}</Text>
           <Button label={PLAN_APP.tryAgain} variant="secondary" onPress={reload} />
