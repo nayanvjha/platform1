@@ -34,6 +34,9 @@ const JOINING = new Set(
   ).split(' '),
 );
 
+/** Said when budget words hold no amount, so that they are not dropped in silence (FR-7). */
+export const BUDGET_WITHOUT_AMOUNT = 'a budget with no amount';
+
 /** Null when nothing in the sentence is a filter: it is then a plain search for the words. */
 export function directorySentence(answer: SentenceAnswer): DirectorySentence | null {
   const scoped = answer.scope_chips ?? [];
@@ -65,6 +68,8 @@ export function directorySentence(answer: SentenceAnswer): DirectorySentence | n
     languages,
     rest,
     notUsed: [
+      // "low budget" names a price band for ideas; professionals are listed by amounts only.
+      ...(!band && answer.chips.some((c) => c.kind === 'budget') ? [BUDGET_WITHOUT_AMOUNT] : []),
       ...otherTrades.map((t) => t.label),
       ...answer.chips.filter((c) => !used.has(c.kind)).map((c) => c.label),
     ],

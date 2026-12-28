@@ -43,6 +43,27 @@ describe('PT-06 FR-4: a sentence for the directory', () => {
     });
   });
 
+  it('says that budget words with no amount are not used, and only then', () => {
+    const trade = {
+      key: 'trade' as const,
+      value: 'interior-designers',
+      label: 'Interior Designer',
+    };
+    // The staging answer to "interior designer low budget", 28 Dec 2026.
+    const answer = {
+      chips: [
+        { kind: 'trade', slug: 'interior-designers', label: 'Interior Designer' },
+        { kind: 'budget', slug: 'essential', label: 'Essential' },
+      ],
+      not_understood: [],
+    };
+    expect(directorySentence({ ...answer, scope_chips: [trade] })?.notUsed).toEqual([
+      'a budget with no amount',
+    ]);
+    const band = { key: 'budget_band' as const, value: '5_to_15l', label: '5 to 15 lakh' };
+    expect(directorySentence({ ...answer, scope_chips: [trade, band] })?.notUsed).toEqual([]);
+  });
+
   it('is a plain search when the words name no filter, as a person’s name does', () => {
     expect(
       directorySentence({
