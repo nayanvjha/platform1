@@ -81,6 +81,7 @@ export function useRegionEdit({
   askConsent,
   reloadAi,
   onCompare,
+  onShown,
   photoTools = false,
 }: {
   /** AHS-P08.5: the outside-the-mark line on a finished edit (only while `ahs_photo_tools` is on). */
@@ -92,6 +93,8 @@ export function useRegionEdit({
   reloadAi: () => void;
   /** Show compare between the new version and the one it was made from. */
   onCompare: () => void;
+  /** The new picture is on the page: the sheet the change was asked from comes off it. */
+  onShown?: () => void;
 }): RegionEditApi {
   const history = useMaskHistory();
   const [base, setBase] = useState<string | null>(null);
@@ -154,6 +157,7 @@ export function useRegionEdit({
       setHandled(watchedEdit.id);
       if (!watchedEdit.current_moved) {
         ws.select({ kind: 'version', versionId: watchedEdit.result_version_id });
+        onShown?.();
         history.clear();
         setInstruction('');
       }

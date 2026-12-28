@@ -821,6 +821,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     (ws.project?.runs ?? []).flatMap((r) => madeConcepts(r).map((x) => x.output_id)).join(','),
   );
   // ARD 09: "Change one part" (region edit mode); its selection lives here, not in the sheet.
+  // A preview or a new version is ready: the sheet it was asked from comes off the picture.
+  const [previewsShown, setPreviewsShown] = useState(0);
   const edit = useRegionEdit({
     ws,
     online: !offline,
@@ -828,10 +830,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     askConsent: ai.askConsent,
     reloadAi: ai.reload,
     onCompare: () => setCompare(true),
+    onShown: () => setPreviewsShown((n) => n + 1),
     photoTools: photoToolsOn(features),
   });
-  // A preview is ready beside its original: the sheet it was asked from comes off the picture.
-  const [previewsShown, setPreviewsShown] = useState(0);
   const comparePreview = (on: boolean) => {
     setCompare(on);
     if (on) setPreviewsShown((n) => n + 1);
@@ -909,6 +910,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   if (chatNew && chatMade) {
     setChatSeen(chatMade);
     setChatReady(chatNew);
+    setPreviewsShown((n) => n + 1);
     setCompare(false);
     ws.select({ kind: 'version', versionId: chatNew });
   }

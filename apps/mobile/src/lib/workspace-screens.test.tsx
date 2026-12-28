@@ -2129,11 +2129,17 @@ describe('RR-5: chat first on the phone', () => {
     });
     await openProject();
     expect(screen.queryByRole('button', { name: 'Compare with previous' })).toBeNull();
+    const sheet = () => screen.getByTestId('ws-sheet-handle');
+    for (let n = 0; n < 3 && sheet().props.accessibilityLabel !== 'Show fewer settings'; n++)
+      await press(sheet());
+    expect(sheet().props.accessibilityLabel).toBe('Show fewer settings');
     act(() => {
       jest.advanceTimersByTime(5000);
     });
     await flush();
     expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+    // The sheet the change was asked from comes off the new picture.
+    expect(sheet().props.accessibilityLabel).toBe('Show more settings');
     jest.useRealTimers();
   });
 });
