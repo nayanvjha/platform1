@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SURFACE_COPY, designMoodboard, moodboardColours } from './index';
+import { SURFACE_COPY, designMoodboard, moodboardColours, projectColours } from './index';
 
 /** Paint makers sold in India, and the shapes their shade codes take ("8456", "L124", "0912-P"). */
 const BRANDS =
@@ -47,5 +47,16 @@ describe("a moodboard's colours for a surface (AI-06 FR-2)", () => {
   it('opens on the moodboard the design takes pictures from', () => {
     expect(designMoodboard({ references: [{}, { source: { document_id: 'b' } }] })).toBe('b');
     expect(designMoodboard({ references: [{ source: {} }] })).toBeNull();
+  });
+});
+
+describe('the project colours beside a surface', () => {
+  const run = (...palette: string[]) => ({ concepts: [{ palette }] });
+  it('shows one swatch for shades that look the same, and keeps the ones that do not', () => {
+    const p = {
+      runs: [run('#34353A', '#e8e1d3'), run('#35363b', '#8a6a3f')],
+      references: [{ analysis: { palette: ['#34353a', '#5b6b52'] } }, { analysis: null }],
+    };
+    expect(projectColours(p)).toEqual(['#34353a', '#e8e1d3', '#8a6a3f', '#5b6b52']);
   });
 });

@@ -1505,7 +1505,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           tools={
             sel.image?.ai && target && toolsOn(features).length > 0 ? (
               <PictureTools
-                key={target.outputId ?? targetVersion?.id}
+                // Beside "Use in project", which is keyed by the version alone.
+                key={`tools-${target.outputId ?? targetVersion?.id}`}
                 pictureId={(target.outputId ?? targetVersion?.id)!}
                 disabled={readOnly || review === 'held'}
                 withConsent={ai.withConsent}

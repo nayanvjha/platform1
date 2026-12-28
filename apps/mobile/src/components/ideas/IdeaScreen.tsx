@@ -642,7 +642,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
                 accessibilityRole="link"
                 accessibilityLabel={DETAIL.seeProject}
                 onPress={() => router.push(projectHref)}
-                hitSlop={space[12]}
+                hitSlop={space[16]}
               >
                 <Text variant="caption" tone="link">
                   {DETAIL.projectMore(positions.length - 1)}

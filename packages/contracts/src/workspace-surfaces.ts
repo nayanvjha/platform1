@@ -1,6 +1,6 @@
 import { AI_CONCEPT_LABEL } from './ai-label';
 import { z } from './zod';
-import { colourName } from './colour-names';
+import { colourName, deltaE76 } from './colour-names';
 import { STYLE_SPECS } from './style-specs';
 import {
   EditKind,
@@ -554,7 +554,11 @@ export const draftWords = (
   ...(lightChosen(d) ? [surfaceLightWords(d.light)] : []),
 ];
 
-/** The colours already in the project: its designs' palettes, then its inspiration pictures'. */
+/** Two colours closer than this (CIE76) look like one swatch shown twice. Our own choice. */
+const SAME_SWATCH = 5;
+
+/** The colours already in the project: its designs' palettes, then its inspiration pictures'. A
+ * shade that looks the same as one already in the row is left out. */
 export function projectColours(p: {
   runs: readonly { concepts: readonly { palette: readonly string[] }[] }[];
   references: readonly { analysis: { palette: readonly string[] } | null }[];
@@ -563,7 +567,11 @@ export function projectColours(p: {
     ...p.runs.flatMap((r) => r.concepts.flatMap((k) => k.palette)),
     ...p.references.flatMap((r) => r.analysis?.palette ?? []),
   ].map((h) => h.toLowerCase());
-  return [...new Set(all)].slice(0, 12);
+  const row: string[] = [];
+  for (const hex of all)
+    if (row.length < 12 && !row.some((kept) => kept === hex || deltaE76(kept, hex) < SAME_SWATCH))
+      row.push(hex);
+  return row;
 }
 
 /** How many colours a moodboard gives the picker: as many as the project's own row. */
