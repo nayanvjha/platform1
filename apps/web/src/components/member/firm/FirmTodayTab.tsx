@@ -1,6 +1,12 @@
 'use client';
 
-import type { Firm, FirmToday, FirmTodayItem, FirmTodayKind } from '@tatva/contracts';
+import {
+  firmRoleCan,
+  type Firm,
+  type FirmToday,
+  type FirmTodayItem,
+  type FirmTodayKind,
+} from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
 import { useCallback } from 'react';
@@ -30,6 +36,16 @@ const WORDS: Record<
     go: 'Make a new version',
     tab: 'proposal',
   },
+  quote_wrong: {
+    says: (c) => `Something in the quote for ${c} is wrong`,
+    go: 'Correct it',
+    tab: 'proposal',
+  },
+  check_quote: {
+    says: (c) => `The quote for ${c} needs your firm’s check`,
+    go: 'Check the quote',
+    tab: 'proposal',
+  },
   check_brief: {
     says: (c) => `Check what ${c} asked for`,
     go: 'Check the brief',
@@ -48,15 +64,34 @@ const things = (n: number) =>
 export function FirmTodayTab({
   firm,
   onJobs,
+  onClients,
   read = firmClient.today,
 }: {
   firm: Firm;
   onJobs: () => void;
+  onClients: () => void;
   read?: (firmId: string) => Promise<MemberResult<FirmToday>>;
 }) {
   const { data, wait } = useFirmRead(useCallback(() => read(firm.id), [read, firm.id]));
   if (!data) return wait;
   const { items, with_clients: away } = data;
+  if (!data.has_jobs && firmRoleCan(firm.role, 'price.write'))
+    return (
+      <section className={styles.tight} aria-labelledby="today-title">
+        <h2 id="today-title" className="t-title-2">
+          Begin with a client
+        </h2>
+        <p>
+          Add them, start their job and paste what they wrote. You get a design, its cost and a
+          proposal. Nothing is sent to them.
+        </p>
+        <div>
+          <button type="button" className={buttonClass('primary')} onClick={onClients}>
+            Add your first client
+          </button>
+        </div>
+      </section>
+    );
   return (
     <section className={styles.tight} aria-labelledby="today-title">
       <h2 id="today-title" className="t-title-2">

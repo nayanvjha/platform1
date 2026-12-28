@@ -102,6 +102,26 @@ describe('the firm’s page', () => {
     expect(host.querySelector('[role=alert]')!.textContent).toBe('That job already has another quote, and this proposal cannot stand beside it.'); // prettier-ignore
   });
 
+  it('gives no link before the firm has checked the quote, and says who it waits for', () => {
+    draw(fakeDesk({ check: 'needed' }));
+    expect(text()).toContain('Your firm has not checked it yet');
+    expect(text()).not.toContain('Waiting for your client');
+    expect(button(/^Copy link/)).toBeUndefined();
+    expect(host.querySelector('[data-testid="proposal-check"] a')!.textContent).toBe('Check the quote'); // prettier-ignore
+  });
+
+  it('says when the person who checked it found something wrong', () => {
+    draw(fakeDesk({ check: 'wrong' }));
+    expect(text()).toContain('Something in it is wrong');
+    expect(host.querySelector('[data-testid="proposal-check"] a')!.textContent).toBe('See what is wrong'); // prettier-ignore
+  });
+
+  it.each([null, 'right'] as const)('gives the link when the check is %s', (check) => {
+    draw(fakeDesk({ check }));
+    expect(text()).toContain('Waiting for your client');
+    expect(button(/^Copy link/)).toBeDefined();
+  });
+
   it('says when a yes is out of date, and shows a reader no form', () => {
     draw(fakeDesk({ since: true }), undefined, false);
     expect(text()).toContain('Your client’s yes is out of date');

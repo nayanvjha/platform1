@@ -111,6 +111,8 @@ export const ProposalSummary = z
     answers: z.array(ProposalAnswer),
     /** The firm wrote the agreement down itself; nobody answered on the link. */
     recorded_by_firm: z.boolean(),
+    /** The firm's own check, without which no client gets it. Null where no check is asked for. */
+    check: z.enum(['needed', 'right', 'wrong']).nullable(),
   })
   .strict();
 export type ProposalSummary = z.infer<typeof ProposalSummary>;

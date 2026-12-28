@@ -8,6 +8,10 @@ export const FirmTodayKind = z.enum([
   'proposal_expired',
   /** The design moved on after its newest proposal. */
   'design_moved_on',
+  /** Proposed, and the person who checked it found something wrong. */
+  'quote_wrong',
+  /** Proposed, and nobody of the firm has checked it, so the client cannot get it yet. */
+  'check_quote',
   /** The client's words are in, and nothing is designed yet. */
   'check_brief',
   /** Designed, and never proposed. */
@@ -34,6 +38,8 @@ export const FirmToday = z
     items: z.array(FirmTodayItem).max(100),
     /** Proposals that wait on a client, so on nobody in the firm. */
     with_clients: z.number().int().min(0),
+    /** The firm has a job of any age. A firm without one is shown where to begin. */
+    has_jobs: z.boolean(),
   })
   .strict();
 export type FirmToday = z.infer<typeof FirmToday>;
