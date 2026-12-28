@@ -32,6 +32,40 @@ describe('the 3D view loads lazily (MVP-T52)', () => {
     act(() => root.unmount());
   });
 
+  it('says so and tries again when the code cannot be fetched; the page stays', async () => {
+    const { LOADED_LATER_COPY: C, loadedLater } = await import('./loaded-later');
+    let tries = 0;
+    let back = 0;
+    const Part = loadedLater<{ onBack?: () => void }>(
+      () =>
+        ++tries === 1
+          ? Promise.reject(new Error('ChunkLoadError'))
+          : Promise.resolve(() => createElement('div', { 'data-testid': 'part' })),
+      'Building',
+    );
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const button = (name: string) =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent === name)!;
+    await act(async () => {
+      root.render(createElement(Part, { onBack: () => (back += 1) }));
+      await Promise.resolve();
+    });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(C.failed);
+    act(() => button(C.back).click());
+    expect(back).toBe(1);
+    await act(async () => {
+      button(C.retry).click();
+      await Promise.resolve();
+    });
+    expect(tries).toBe(2);
+    expect(host.querySelector('[data-testid="part"]')).not.toBeNull();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    act(() => root.unmount());
+  });
+
   it('keeps three.js out of the modules that open Plan Studio', () => {
     // The editor, the compare view and the catalogue panels are in the first bundle. A value import
     // of View3D, furniture-models or three would pull three.js back into it (type imports are

@@ -67,6 +67,8 @@ const mockDismissTo = jest.fn<void, unknown[]>();
 const mockSegments = { current: ['plans'] as string[] };
 const mockRedirect = jest.fn<void, unknown[]>();
 let mockParams: Record<string, string> = {};
+/** What the screen on show runs when it comes back into view. */
+let mockFocused: () => void | (() => void) = () => undefined;
 jest.mock('expo-router', () => {
   const React = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -84,7 +86,10 @@ jest.mock('expo-router', () => {
     Stack: () => React.createElement('Text', null, 'plans-stack'),
     useLocalSearchParams: () => mockParams,
     useSegments: () => mockSegments.current,
-    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      mockFocused = cb;
+      React.useEffect(cb, [cb]);
+    },
   };
 });
 const mockAuth = {
@@ -246,6 +251,40 @@ describe('the list (DS-041 item 3)', () => {
     expect(screen.getByTestId('plans-empty').props.children).toMatch(
       /^Your home plans appear here\. Make one on a laptop or tablet/,
     );
+  });
+
+  it('back from a saved plan, reads the list again, and keeps it when that fails', async () => {
+    let version = 7;
+    let down = false;
+    serve({
+      '/home-projects?archived=false&limit=50': () =>
+        Promise.resolve({ items: [], next_cursor: null }),
+      '/plans': () =>
+        down
+          ? Promise.reject(new Error('down'))
+          : Promise.resolve({
+              items: [
+                {
+                  ...summary(PLAN_ID, 'Our home', null),
+                  current_version: version,
+                  scale_known: true,
+                },
+              ],
+            }),
+    });
+    show(<PlanListScreen />);
+    await flush();
+    const row = () => within(screen.getByTestId(`plan-row-${PLAN_ID}`));
+    expect(row().getByText(/Version 7/)).toBeTruthy();
+    version = 9;
+    act(() => void mockFocused());
+    await flush();
+    expect(row().getByText(/Version 9/)).toBeTruthy();
+    down = true;
+    act(() => void mockFocused());
+    await flush();
+    expect(row().getByText(/Version 9/)).toBeTruthy();
+    expect(screen.queryByText(PLAN_APP.listError)).toBeNull();
   });
 
   it('shows words while loading and a retry on error', async () => {

@@ -475,3 +475,39 @@ test.describe('Wall faces, joins, columns and areas (DS-014)', () => {
     await page.screenshot({ path: join(SHOTS14, 'quantities.png'), fullPage: true });
   });
 });
+
+// PS-01 (section 6): on a weak connection the 3D code may not arrive. The editor stays, says so and
+// tries again; it used to give way to the site's error page.
+test.describe('3D that cannot be fetched (PS-01)', () => {
+  test.skip(!process.env.PLAN_BEHAVIOUR, 'set PLAN_BEHAVIOUR=1 (and PLAN_STUDIO_E2E=on) to run');
+
+  test('the editor stays, Back to plan works and Try again opens 3D', async ({ page }) => {
+    await page.goto(`${BASE}/studio/plan?fixture=blank`, { waitUntil: 'load' });
+    await expect(page.getByText('Test plan', { exact: true })).toBeVisible();
+    await page.keyboard.press('r');
+    await drag(page, [0, 0], [4_000, 3_000]);
+    await page.keyboard.press('v');
+    await page.waitForLoadState('networkidle');
+
+    let cut = true;
+    await page.route(/\.js(\?|$)/, (r) => (cut ? r.abort() : r.continue()));
+    const open3d = () =>
+      page
+        .getByRole('group', { name: 'View' })
+        .getByRole('button', { name: '3D', exact: true })
+        .click();
+    const failed = page.getByRole('alert').filter({ hasText: '3D could not be loaded' });
+    await open3d();
+    await expect(failed).toBeVisible();
+    await page.screenshot({ path: join(OUT, '3d-could-not-load.png') });
+    await failed.getByRole('button', { name: 'Back to plan' }).click();
+    await expect(page.locator('polygon[data-kind="room"]')).toHaveCount(1);
+
+    await open3d();
+    await expect(failed).toBeVisible();
+    cut = false;
+    await failed.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
+    await expect(failed).toHaveCount(0);
+  });
+});

@@ -1,7 +1,6 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import styles from './studio.module.css';
+import { loadedLater } from './loaded-later';
 import { VIEW3D_COPY } from './View3DPresets';
 
 /**
@@ -10,11 +9,7 @@ import { VIEW3D_COPY } from './View3DPresets';
  * so it stays out of the bundle that opens Plan Studio. The same props as View3D; while the script
  * arrives it shows the 3D view's own loading words.
  */
-export const View3D = dynamic(() => import('./View3D').then((m) => m.View3D), {
-  ssr: false,
-  loading: () => (
-    <p className={styles.muted} role="status">
-      {VIEW3D_COPY['view3d.loading']}
-    </p>
-  ),
-});
+export const View3D = loadedLater(
+  () => import('./View3D').then((m) => m.View3D),
+  VIEW3D_COPY['view3d.loading'],
+);
