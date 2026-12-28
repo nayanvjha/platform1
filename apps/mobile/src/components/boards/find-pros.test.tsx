@@ -123,6 +123,8 @@ it('shows the reasons, refetches without a removed style, and says when nobody f
   await settle();
   expect(mockRequest.mock.calls[1]![1]!.body).toEqual({ board_id: mockBoard, style_ids: [] });
   expect(screen.getByText('No one fits this look yet')).toBeTruthy();
+  // With no style asked for, nobody was left out for style: the trade and place decide.
+  expect(screen.getByText('No listed professional matches this trade and place.')).toBeTruthy();
   // FR-8: only with nobody to show.
   fireEvent.press(screen.getByText('Tell us what you need'));
   expect(screen.getByText('What we will send')).toBeTruthy();

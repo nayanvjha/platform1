@@ -80,6 +80,11 @@ type Frame = { x: number; y: number; w: number; h: number };
 type Zoom = { scale: number; x: number; y: number };
 
 const ZOOM_MAX = 4;
+/**
+ * Room on each side of the picture. Android takes a stroke that starts at the screen's edge as Back,
+ * and a wall usually starts at the picture's edge, so the picture never touches the screen's.
+ */
+export const STAGE_SIDE = space[32];
 const clampZoom = (z: number) => Math.max(1, Math.min(ZOOM_MAX, z));
 
 /** Where a picture of this aspect sits inside the stage when fitted ("contain"). */
@@ -292,7 +297,10 @@ export function MaskEditor({
   const [zoom, setZoom] = useState<Zoom>({ scale: 1, x: 0, y: 0 });
   const [zoomBase, setZoomBase] = useState<Zoom>({ scale: 1, x: 0, y: 0 });
   const [live, setLive] = useState<Live>(null);
-  const rect = useMemo(() => fittedRect(box, aspect), [box, aspect]);
+  const rect = useMemo(() => {
+    const inside = fittedRect({ w: Math.max(0, box.w - 2 * STAGE_SIDE), h: box.h }, aspect);
+    return { ...inside, x: inside.x + STAGE_SIDE };
+  }, [box, aspect]);
 
   // The stroke being drawn lives in one input object (not React state); the screen sees it once
   // per animation frame. The gesture callbacks call it, and it always has the latest props.
@@ -453,14 +461,16 @@ export function MaskEditor({
             ]}
             testID="ws-mask-zoom"
           >
-            <PrivateImage
-              fileId={fileId}
-              label={label}
-              style={s.image}
-              resizeMode="contain"
-              onSize={(w, h) => setAspect(w / h)}
-              states={{ failed: t('ws.canvas.image_failed'), retry: t('ws.canvas.image_retry') }}
-            />
+            <View style={s.picture}>
+              <PrivateImage
+                fileId={fileId}
+                label={label}
+                style={s.image}
+                resizeMode="contain"
+                onSize={(w, h) => setAspect(w / h)}
+                states={{ failed: t('ws.canvas.image_failed'), retry: t('ws.canvas.image_retry') }}
+              />
+            </View>
             {rect.w > 0 && rect.h > 0 ? (
               <Svg
                 width={rect.w}
@@ -590,6 +600,7 @@ const s = StyleSheet.create({
     borderColor: c.surfaceInverse,
   },
   stage: { flex: 1, overflow: 'hidden', backgroundColor: c.bgSunken },
+  picture: { flex: 1, paddingHorizontal: STAGE_SIDE },
   image: { width: '100%', height: '100%', backgroundColor: c.bgSunken },
   layer: { position: 'absolute' },
   help: { paddingHorizontal: space[12], paddingVertical: space[4] },

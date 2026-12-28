@@ -46,7 +46,6 @@ const COPY = {
   budget: 'Nobody listed here has said they take this budget.',
   emptyTitle: 'No one fits this look yet',
   emptyBody: 'No listed professional matches this trade and place.',
-  noStyle: 'There is no style here to match.',
   shown: (n: number, total: number) => `Showing ${n} of ${total} professionals`,
   browse: 'Browse all professionals',
   anyCity: 'Any city',
@@ -280,7 +279,7 @@ export default function LookScreen() {
               <EmptyState
                 icon="people"
                 title={COPY.emptyTitle}
-                body={data.applied.styles.length ? COPY.emptyBody : COPY.noStyle}
+                body={COPY.emptyBody}
                 action={
                   <View style={styles.empty}>
                     <LookRequest

@@ -615,7 +615,8 @@ describe('the project behind the request', () => {
       screen.unmount();
       mockAuth = { state: { kind: 'signed_out' } };
       await show(<RequestConsultation slug="asha-rao" hidden={false} />);
-      expect(mockRequest).not.toHaveBeenCalled();
+      // The usage count goes out on its own timer, whoever is looking; only reads matter here.
+      expect(mockRequest.mock.calls.filter(([path]) => path !== '/events')).toEqual([]);
     });
 
     it('does not hold a finished form, or one whose project could not be read', async () => {
