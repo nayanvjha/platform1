@@ -6,6 +6,7 @@ import {
   BoardDetail,
   BoardItem,
   BoardList,
+  BoardSections,
   FiledItem,
   SaveSuggestion,
   SectionSuggestion,
@@ -103,9 +104,10 @@ type Saved = {
   message: string;
   /** Someone else's board: what this member added is taken off by its own route. */
   shared: boolean;
-  /** Set after a move: Undo puts it back here. */
-  from?: { id: string; name: string };
+  /** Set after a move: Undo puts it back here, in the place it had in its section. */
+  from?: { id: string; name: string; place: Place | null };
 };
+type Place = { section_id: string; before_item_id?: string };
 type Already = { boardId: string; boardName: string; itemId: string };
 type Wanted = { liked: BoardLikedAspect[]; note: string; inSection: boolean };
 type Result =
@@ -119,6 +121,24 @@ const patchBoard = (boardId: string, itemId: string, to: string) =>
     method: 'PATCH',
     body: { move_to_board_id: to },
   });
+/** Where an item sits on its board, read before a move so that Undo can put it back there. */
+async function readPlace(boardId: string, itemId: string): Promise<Place | null> {
+  const r = await memberFetch(`/boards/${boardId}/sections`, BoardSections);
+  const s = r.ok ? r.data.sections.find((x) => x.item_ids.includes(itemId)) : undefined;
+  if (!s) return null;
+  const next = s.item_ids[s.item_ids.indexOf(itemId) + 1];
+  return { section_id: s.id, ...(next ? { before_item_id: next } : {}) };
+}
+/** Puts a returned item where `readPlace` found it, at the section's end if its neighbour has gone. */
+async function putBack(boardId: string, itemId: string, place: Place): Promise<void> {
+  const to = (body: Place) =>
+    memberFetch(`/boards/${boardId}/items/move`, BoardSections, {
+      method: 'POST',
+      body: { item_ids: [itemId], ...body },
+    });
+  const r = await to(place);
+  if (!r.ok && place.before_item_id) await to({ section_id: place.section_id });
+}
 /**
  * FR-1: the project the page was opened for (`?project=`), whose board is proposed first. Read when
  * it is needed: this page is drawn on the server, and the address is the browser's.
@@ -432,6 +452,7 @@ export function SaveIdea({
     setError('');
     if (offline()) return setError(C.offline);
     setBusy(true);
+    const place = sections ? await readPlace(already.boardId, already.itemId) : null;
     const r = await patchBoard(already.boardId, already.itemId, to.id);
     setBusy(false);
     if (r.status === 401) return toSignIn({ liked, note, boardId: already.boardId, inSection });
@@ -455,7 +476,7 @@ export function SaveIdea({
       key: Date.now(),
       message: C.movedTo(to.name),
       shared: false,
-      from: { id: already.boardId, name: already.boardName },
+      from: { id: already.boardId, name: already.boardName, place },
     });
   }
 
@@ -466,6 +487,7 @@ export function SaveIdea({
     setConceptIn(null);
     if (s.from) {
       const back = await patchBoard(s.boardId, s.itemId, s.from.id);
+      if (back.ok && s.from.place) await putBack(s.from.id, s.itemId, s.from.place);
       return setSaid(back.ok ? C.movedBack(s.from.name) : C.moveUndoFailed);
     }
     const r = await memberFetch(

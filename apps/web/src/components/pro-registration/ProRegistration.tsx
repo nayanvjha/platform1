@@ -799,7 +799,7 @@ function RuleStep({ state, go }: { state: RegistrationState | null; go: (n: numb
       <p>No one pays to appear higher.</p>
       <p data-testid="draft-status">
         {state?.status === 'complete'
-          ? 'Your registration details are complete. Verification is the next step and comes later.'
+          ? 'Your registration details are complete. Tatva checks every profile before it is listed.'
           : 'Your registration is a draft. Only you can see it.'}
       </p>
       {missing.length > 0 ? (

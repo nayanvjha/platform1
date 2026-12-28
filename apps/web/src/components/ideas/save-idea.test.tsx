@@ -224,6 +224,33 @@ describe('SaveIdea (web save sheet)', () => {
       ]);
     });
 
+    it('Undo puts it back in its section, before the same neighbour or at the end', async () => {
+      const [SECTION, NEXT] = [ID(70), ID(71)];
+      twice(ok({}));
+      const base = memberFetch.getMockImplementation()!;
+      memberFetch.mockImplementation((p, s, i) => {
+        if (p === `/boards/${BOARD}/sections`)
+          return Promise.resolve(ok({ sections: [{ id: SECTION, item_ids: [ITEM, NEXT] }] }));
+        // The neighbour went meanwhile, so the first try is refused.
+        if (p === `/boards/${BOARD}/items/move`)
+          return Promise.resolve(
+            (i!.body as { before_item_id?: string }).before_item_id ? fail(404) : ok({}),
+          );
+        return base(p, s, i);
+      });
+      await toMove();
+      await press(C.undo);
+      expect(document.body.textContent).toContain(C.movedBack('My Pune flat'));
+      expect(writes().slice(3)).toEqual([
+        [
+          'POST',
+          `/boards/${BOARD}/items/move`,
+          { item_ids: [ITEM], section_id: SECTION, before_item_id: NEXT },
+        ],
+        ['POST', `/boards/${BOARD}/items/move`, { item_ids: [ITEM], section_id: SECTION }],
+      ]);
+    });
+
     it.each([
       [409, 'BOARD_ITEM_EXISTS', C.already('Study')],
       [422, 'BOARD_ITEM_LIMIT_REACHED', C.limit],

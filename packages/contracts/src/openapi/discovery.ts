@@ -10,6 +10,10 @@ import {
   ProfessionalCount,
   ProfessionalList,
   ProfessionalProfile,
+  SavedSearch,
+  SavedSearchCreate,
+  SavedSearchList,
+  SavedSearchListQuery,
   SearchProfessionalsBody,
   SitemapEntries,
   SitemapKind,
@@ -37,6 +41,8 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
   const sitemap = registry.register('SitemapEntries', SitemapEntries);
   const leadCreated = registry.register('LeadCreated', LeadCreated);
   const revision = registry.register('DiscoveryRevision', DiscoveryRevision);
+  const savedSearch = registry.register('SavedSearch', SavedSearch);
+  const savedSearches = registry.register('SavedSearchList', SavedSearchList);
 
   const tags = ['Discovery'];
   const optional: Record<string, string[]>[] = [{}, { session: [] }];
@@ -255,6 +261,54 @@ export function registerDiscovery(registry: OpenAPIRegistry, { error, requestIdH
       400: error('VALIDATION_FAILED'),
       403: error('CSRF_REJECTED (origin is not the website)'),
       429: error('Rate limited (L-25)'),
+    },
+  });
+
+  const session: Record<string, string[]>[] = [{ session: [] }];
+  registry.registerPath({
+    method: 'get',
+    path: '/me/saved-searches',
+    operationId: 'listSavedSearches',
+    summary: "Your saved directory searches (HZ-06); include=project adds each one's home project",
+    tags,
+    security: session,
+    request: { query: SavedSearchListQuery },
+    responses: {
+      200: ok('The saved searches and how many are allowed', savedSearches),
+      401: error('Signed out'),
+      404: error('The feature is off (mvx_saved_searches)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/me/saved-searches',
+    operationId: 'createSavedSearch',
+    summary: 'Save the directory filters under a name (HZ-06)',
+    tags,
+    security: session,
+    request: { body: json(SavedSearchCreate) },
+    responses: {
+      201: ok('Saved', savedSearch),
+      400: error('VALIDATION_FAILED'),
+      401: error('Signed out'),
+      404: error('The feature is off, or not one of your home projects'),
+      409: error('LIMIT_REACHED (10 saved searches)'),
+      429: error('Rate limited'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/me/saved-searches/{id}',
+    operationId: 'removeSavedSearch',
+    summary: 'Remove one of your saved searches (HZ-06)',
+    tags,
+    security: session,
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      204: { description: 'Removed', headers: requestIdHeader },
+      401: error('Signed out'),
+      404: error('The feature is off, or not one of your saved searches'),
+      429: error('Rate limited'),
     },
   });
 }
