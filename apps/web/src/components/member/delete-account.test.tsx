@@ -23,7 +23,8 @@ vi.mock('@/components/plan-studio/account/member-client', () => ({
   googleStartHref: (next: string) => `/start?next=${encodeURIComponent(next)}`,
 }));
 
-const { DELETE_COPY: C, DeleteAccount } = await import('./DeleteAccount');
+const { DeleteAccount } = await import('./DeleteAccount');
+const { DELETE_COPY: C } = await import('./delete-account-copy');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement;

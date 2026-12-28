@@ -114,6 +114,7 @@ test.describe('UX-08 member pages', () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`${BASE}/account/delete`);
       await expect(page.getByText('First confirm with Google')).toBeVisible();
+      await expect(page).toHaveTitle('Delete account | Tatva');
       await noSerious(page, `delete at ${width}`);
       await shot(`delete-1-${width}`);
       await page.getByTestId('google-sign-in').click();

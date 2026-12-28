@@ -17,8 +17,6 @@ import { DELETE_COPY as C } from './delete-account-copy';
 import { RowSkeleton } from './NotificationsList';
 import styles from './account.module.css';
 
-export { DELETE_COPY } from './delete-account-copy';
-
 const HERE = '/account/delete';
 const BACK_FROM_GOOGLE = `${HERE}?confirmed=1`;
 /** Who left for Google from this page, so a return as somebody else deletes nothing. */
