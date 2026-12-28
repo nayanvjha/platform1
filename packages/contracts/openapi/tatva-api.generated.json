@@ -6295,6 +6295,35 @@
                   "missing"
                 ]
               },
+              "lab_room_talk": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source",
+                        "row_rules"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "google_sign_in": {
                 "type": "object",
                 "properties": {
@@ -6551,6 +6580,7 @@
                     "lab_pilot_measure",
                     "lab_actuals",
                     "lab_room_walk",
+                    "lab_room_talk",
                     "google_sign_in"
                   ]
                 },
@@ -6781,6 +6811,7 @@
                     "lab_pilot_measure",
                     "lab_actuals",
                     "lab_room_walk",
+                    "lab_room_talk",
                     "google_sign_in",
                     null
                   ]
@@ -6990,6 +7021,7 @@
                       "lab_pilot_measure",
                       "lab_actuals",
                       "lab_room_walk",
+                      "lab_room_talk",
                       "google_sign_in"
                     ]
                   }
@@ -14260,7 +14292,8 @@
                             "image_to_video",
                             "furniture_spec",
                             "part_model",
-                            "search_parse"
+                            "search_parse",
+                            "room_talk"
                           ]
                         },
                         "status": {
@@ -29968,7 +30001,8 @@
                   "image_to_video",
                   "furniture_spec",
                   "part_model",
-                  "search_parse"
+                  "search_parse",
+                  "room_talk"
                 ]
               },
               "status": {
@@ -30386,7 +30420,8 @@
                         "image_to_video",
                         "furniture_spec",
                         "part_model",
-                        "search_parse"
+                        "search_parse",
+                        "room_talk"
                       ]
                     },
                     "status": {
@@ -62764,7 +62799,8 @@
               "image_to_video",
               "furniture_spec",
               "part_model",
-              "search_parse"
+              "search_parse",
+              "room_talk"
             ]
           },
           "status": {
@@ -81743,7 +81779,8 @@
               "image_to_video",
               "furniture_spec",
               "part_model",
-              "search_parse"
+              "search_parse",
+              "room_talk"
             ]
           },
           "status": {
@@ -89247,7 +89284,8 @@
                       "image_to_video",
                       "furniture_spec",
                       "part_model",
-                      "search_parse"
+                      "search_parse",
+                      "room_talk"
                     ]
                   },
                   "status": {

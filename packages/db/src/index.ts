@@ -26,3 +26,4 @@ export * from './trust-badges';
 export * from './community';
 export * from './firm-scope';
 export * from './firm-data';
+export * from './ai-credit';

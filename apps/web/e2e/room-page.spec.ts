@@ -81,9 +81,58 @@ for (const [name, viewport] of [
     await expect(page.getByText('is not drawn in 3D', { exact: false })).toBeHidden();
     await shot(page, `${name}-4-3d`);
     await stand.click();
+    const leave = page.getByRole('button', { name: 'Back to your plan' });
+    await expect(leave).toBeVisible({ timeout: 30_000 });
     await shot(page, `${name}-5-inside`);
+    await leave.click();
+    await expect(leave).toBeHidden();
     await page.getByRole('button', { name: 'Open version 1' }).click();
     await expect(price).toHaveText(before, { timeout: 30_000 });
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     expect(problems).toEqual([]);
+  });
+
+/** The line under an answer that Tatva AI did not give, and what is sent before a yes. */
+for (const [name, viewport] of [
+  ['desktop', { width: 1440, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+] as const)
+  test(`who answered, on a ${name}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    let live = 'limit';
+    await page.route('**/api/v1/room/step', async (route) => {
+      const { project, job } = route.request().postDataJSON() as {
+        project: Project | null;
+        job: RoomJob;
+      };
+      const done = await recordedStep(project, job);
+      if (job.do !== 'say') return route.fulfill({ json: done });
+      // An answer without a change, so that no sheet opens over the line.
+      const reply = { ...done.reply, kind: 'explained', text: 'It fits.', live };
+      await route.fulfill({ json: { project, reply } });
+    });
+    await page.setViewportSize(viewport);
+    await page.goto('http://localhost:3000/studio/room');
+    await page.getByLabel('Width, feet').fill('12');
+    await page.getByLabel('Length, feet').fill('14');
+    await page.getByRole('button', { name: 'Make my plan' }).click();
+    const ask = page.getByLabel('Ask or describe a change');
+    const said = async (words: string) => {
+      await ask.fill(words, { timeout: 30_000 });
+      await page.getByRole('button', { name: 'Ask', exact: true }).click();
+      await expect(ask).toHaveValue('', { timeout: 30_000 });
+    };
+    await said('almirah thodi badi karo');
+    await expect(page.getByText('has reached its limit for now')).toBeVisible();
+    await shot(page, `${name}-6-room-limit`);
+    live = 'consent';
+    await said('almirah thodi badi karo');
+    await page.getByRole('button', { name: 'Let Tatva AI read what I write' }).click();
+    await expect(page.getByText('Phone numbers and email', { exact: false })).toBeVisible();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await shot(page, `${name}-7-room-consent`);
+    await page.getByRole('button', { name: 'Not now' }).click();
+    live = 'used';
+    await said('almirah thodi badi karo');
+    await expect(page.getByText('built-in reader', { exact: false })).toBeHidden();
   });

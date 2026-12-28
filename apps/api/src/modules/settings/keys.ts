@@ -39,6 +39,8 @@ import {
   AiChecksSetting,
   AiMaxActiveRunsSetting,
   AiReaperSetting,
+  AiCreditsSetting,
+  AiModelsSetting,
   AiWorkflowsContextSetting,
   AiWorkspaceSettings,
   AiTimeoutsSetting,
@@ -785,4 +787,9 @@ export const SETTING = {
   backupDays: { key: 'deletion.backup_days', schema: z.number().int().min(0).max(3650) },
   /** Continue with Google on the web sign-in page (seed 533). */
   googleSignin: { key: 'features.google_signin', schema: FeatureSwitchSetting },
+  /** Tatva AI on a person's own room, for named testers (seed 534). */
+  labRoomTalkFeatures: { key: 'features.lab_room_talk', schema: FeatureSwitchSetting },
+  /** Seed 535: the credit of each provider account, and the results a model is chosen by. */
+  aiCredits: { key: 'ai.credits', schema: AiCreditsSetting },
+  aiModels: { key: 'ai.models', schema: AiModelsSetting },
 } as const;

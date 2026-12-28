@@ -36,6 +36,8 @@ const CLAUDE: ProviderTerms = {
 
 export const PROVIDER_TERMS: Readonly<Record<string, ProviderTerms>> = {
   anthropic: CLAUDE,
+  // The same API under the terms of the same provider, on another organization's key.
+  'anthropic-testers': CLAUDE,
   gemini: {
     route: 'Gemini API with a paid key (a free key has other terms)',
     trains: 'no',

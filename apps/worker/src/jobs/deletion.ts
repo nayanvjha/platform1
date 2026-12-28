@@ -833,6 +833,8 @@ async function eraseUser(
   // G-24: the credit history goes before the runs it names, then the balance.
   await tx`DELETE FROM credit_ledger WHERE user_id = ${userId}`;
   await tx`DELETE FROM credit_accounts WHERE user_id = ${userId}`;
+  // 0478: the money was spent, so the row stays, without whose it was.
+  await tx`UPDATE ai_credit_calls SET user_id = NULL, project = NULL WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_runs WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_usage WHERE user_id = ${userId}`;
   // EC-017 (D-EC-1710): the person's "Ask the supplier" enquiries go whole (messages cascade). A

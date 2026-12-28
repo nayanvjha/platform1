@@ -95,7 +95,8 @@ describe('admin RBAC matrix (P14.7-1)', () => {
     // PT-10 FR-6 adds the rights hold and the list of held cases (ops and super admin; all may read).
     // Firm support access adds three (support and super admin).
     // INT-03 FR-8 adds the look requests list and the status of one (every staff role).
-    expect(staffRoutes().length).toBe(249);
+    // The credit of each AI account adds one (ops and super admin, as the envelope).
+    expect(staffRoutes().length).toBe(250);
   });
 
   it('answers 401 with no session, and 401 for a member app session, on every staff route', async () => {

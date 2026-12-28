@@ -24,8 +24,10 @@ import {
   answeredCallPaise,
   appendWorkflowContext,
   buildWorkflowContext,
+  CreditRefused,
   OUTPUT_COPIES,
   OUTPUT_HOOKS,
+  paidBy,
   redactForLog,
   stripPii,
   validateOutput,
@@ -234,7 +236,9 @@ export const SETUP_REFUSALS: ReadonlySet<string> = new Set([
  */
 export function refusalCode(err: unknown): string | null {
   return err instanceof AiProviderError &&
-    (SETUP_REFUSALS.has(err.message) || /^provider_\d{3}$/.test(err.message))
+    (SETUP_REFUSALS.has(err.message) ||
+      err instanceof CreditRefused ||
+      /^provider_\d{3}$/.test(err.message))
     ? err.message + (err.providerCode ? ` ${err.providerCode}` : '')
     : null;
 }
@@ -258,6 +262,7 @@ export function mapError(err: unknown): RunFailure {
       case 'input_rejected':
         return new RunFailure('INPUT_REJECTED');
       case 'refused':
+        if (err instanceof CreditRefused) return new RunFailure('PROVIDER_UNAVAILABLE');
         // Only a registry or setup refusal means "not set up"; any other refusal is a bad request.
         return new RunFailure(
           SETUP_REFUSALS.has(err.message) ? 'NO_ADAPTER' : 'PROVIDER_BAD_REQUEST',
@@ -339,6 +344,16 @@ export const USE_RETURN_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
+  const [who] = await deps.sql<{ user_id: string; project_id: string | null }[]>`
+    SELECT user_id, project_id FROM ai_runs WHERE id = ${runId}`;
+  if (!who) return { status: 'skipped' };
+  // Every provider call of the run is counted for this person and project (packages/ai/src/credit.ts).
+  return paidBy({ userId: who.user_id, runId, project: who.project_id ?? undefined }, () =>
+    workAiJob(deps, runId),
+  );
+}
+
+async function workAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
   const { sql } = deps;
   const sleep = deps.sleep ?? defaultSleep;
   const [run] = await sql<RunRow[]>`

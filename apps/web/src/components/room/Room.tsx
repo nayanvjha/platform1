@@ -46,6 +46,7 @@ export function Room({
   run,
   note = null,
   foot,
+  under,
   whose = 'mine',
   readOnly = null,
   cost,
@@ -62,6 +63,8 @@ export function Room({
   /** A line under the drawing. */
   note?: string | null;
   foot?: ReactNode;
+  /** A line under what Tatva said. */
+  under?: ReactNode;
   whose?: 'mine' | 'client';
   /** Why nothing can be changed here, or null. */
   readOnly?: string | null;
@@ -212,6 +215,7 @@ export function Room({
               </p>
             ))}
             {reply ? <p>{cost === undefined ? words(reply.text) : onSheet(reply, v.n)}</p> : null}
+            {under}
           </div>
           {again}
           {readOnly ? <p className={styles.quiet}>{readOnly}</p> : null}

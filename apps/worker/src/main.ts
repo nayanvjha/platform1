@@ -11,6 +11,7 @@ import {
   createDb,
   firmOfScope,
   firmStamped,
+  creditDesk,
   readFirmAiState,
   runSpineIntegrityReport,
 } from '@tatva/db';
@@ -762,10 +763,16 @@ async function main(): Promise<void> {
   // ARD 03B: env carries ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY and FAL_KEY; each adapter
   // registers only with its own key.
   // For a firm, permission, provider terms and names are checked before every call.
-  const registry = createAiRegistry(env.APP_ENV, env, undefined, {
-    firm: () => firmOfScope(jobScope()),
-    state: (firmId) => readFirmAiState(aiDb.sql, firmId),
-  });
+  const registry = createAiRegistry(
+    env.APP_ENV,
+    env,
+    undefined,
+    {
+      firm: () => firmOfScope(jobScope()),
+      state: (firmId) => readFirmAiState(aiDb.sql, firmId),
+    },
+    creditDesk(aiDb.sql),
+  );
   const aiQueue = firmStamped(new Queue(AI_QUEUE, { connection }), jobScope);
   for (const name of [AI_RETENTION_JOB, AI_USAGE_RESET_JOB]) {
     await aiQueue.upsertJobScheduler(

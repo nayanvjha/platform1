@@ -22,6 +22,8 @@ export * from './pro-tools';
 export * from './adapters';
 export * from './anthropic';
 export * from './cost';
+export * from './credit';
+export * from './model-choice';
 export * from './strict-schema';
 export * from './gemini';
 export * from './openai-image';

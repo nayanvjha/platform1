@@ -1,6 +1,7 @@
 import {
   AiConcurrencySetting,
   AiLimitsInForce,
+  AiModelsSetting,
   AiProvidersSetting,
   AiReaperSetting,
   AiRetentionSetting,
@@ -12,6 +13,7 @@ import {
   readStoredSetting,
   type AiCapability,
 } from '@tatva/contracts';
+import { testedRoutes } from '@tatva/ai';
 import type { Sql } from 'postgres';
 import { z, type ZodType } from 'zod';
 
@@ -28,7 +30,15 @@ export async function readSetting<T>(
 }
 
 export const aiSettings = {
-  routes: (sql: Sql) => readSetting(sql, 'ai.routes', AiRoutesSetting).then((v) => v ?? {}),
+  /**
+   * The set routes, with the model that did best for its cost in our tests first (`ai.models`). Test
+   * results that cannot be read never stop a job: the set route answers.
+   */
+  routes: async (sql: Sql) =>
+    testedRoutes(
+      (await readSetting(sql, 'ai.routes', AiRoutesSetting)) ?? {},
+      await readSetting(sql, 'ai.models', AiModelsSetting).catch(() => undefined),
+    ),
   providers: (sql: Sql) =>
     readSetting(sql, 'ai.providers', AiProvidersSetting).then((v) => v ?? {}),
   timeouts: (sql: Sql) =>
@@ -108,6 +118,8 @@ export const DEFAULT_TIMEOUT_MS: Record<AiCapability, number> = {
   part_model: 90_000,
   // SMC-10: runs inline in the API; listed for the record only.
   search_parse: 90_000,
+  // Runs inline in the API; listed for the record only.
+  room_talk: 90_000,
 };
 
 /** One provider call never waits longer than this (prompt 09 section 7). */

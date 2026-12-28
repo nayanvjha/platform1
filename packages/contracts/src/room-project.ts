@@ -384,6 +384,8 @@ export interface Reply {
   conflicts: Conflict[];
   not_used: string[];
   runs: ToolRun[];
+  /** Who answered, while Tatva AI is on for this room (`RoomLiveState`). */
+  live?: 'used' | 'limit' | 'away' | 'consent';
 }
 
 /** What one step gives back. */

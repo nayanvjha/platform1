@@ -110,6 +110,7 @@ describe('route coverage', () => {
       'DELETE /api/v1/workspace/projects/:id/furniture-specs/:specId session',
       'DELETE /api/v1/workspace/projects/:id/memory/:memoryId session',
       'DELETE /api/v1/workspace/projects/:id/references/:refId session',
+      'GET /api/v1/admin/ai/credits staff',
       'GET /api/v1/admin/ai/envelope staff',
       'GET /api/v1/admin/ai/eval-runs staff',
       'GET /api/v1/admin/ai/eval-runs/:id/images/next staff',

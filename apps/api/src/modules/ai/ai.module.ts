@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { createAiRegistry } from '@tatva/ai';
-import { firmOfScope, readFirmAiState, type DbHandle } from '@tatva/db';
+import { firmOfScope, creditDesk, readFirmAiState, type DbHandle } from '@tatva/db';
 import { currentFirmScope } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
@@ -99,10 +99,17 @@ import { RoomPhotosService } from './rooms.service';
       provide: AI_REGISTRY,
       // For a firm, permission, provider terms and names are checked before every call.
       useFactory: (env: Env, db: DbHandle) =>
-        createAiRegistry(env.APP_ENV, env, undefined, {
-          firm: () => firmOfScope(currentFirmScope()),
-          state: (firmId) => readFirmAiState(db.sql, firmId),
-        }),
+        createAiRegistry(
+          env.APP_ENV,
+          env,
+          undefined,
+          {
+            firm: () => firmOfScope(currentFirmScope()),
+            state: (firmId) => readFirmAiState(db.sql, firmId),
+          },
+          // Every account that has a credit is held to it before each call, here and in the worker.
+          creditDesk(db.sql),
+        ),
       inject: [ENV, DB],
     },
   ],

@@ -114,8 +114,12 @@ describe('readStoredSetting: a row a newer release wrote', () => {
   it('a stored limit wins over the one in code, and the one in code is there without it', () => {
     const limit = { count: 5, period_days: 1, warn_at: 4 };
     const read = (stored: object) => readStoredSetting('ai.limits', AiLimitsInForce, stored);
-    expect(read({})).toEqual({ search_parse: { count: 100, period_days: 7, warn_at: 80 } });
-    expect(read({ search_parse: limit, later: limit })).toEqual({ search_parse: limit });
+    const room_talk = { count: 200, period_days: 7, warn_at: 160 };
+    expect(read({})).toEqual({
+      search_parse: { count: 100, period_days: 7, warn_at: 80 },
+      room_talk,
+    });
+    expect(read({ search_parse: limit, later: limit })).toEqual({ search_parse: limit, room_talk });
   });
 
   it('reports nothing when every name is known', () => {
