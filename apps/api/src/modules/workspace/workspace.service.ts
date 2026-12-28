@@ -314,6 +314,7 @@ export function workspaceCompiler(activePrompt: string | null): {
     : { promptVersion: WORKSPACE_PROMPT_VERSION, compilerVersion: WORKSPACE_COMPILER_VERSION };
 }
 import {
+  filedIn,
   firstSetRedesign,
   listProjects,
   mainPhoto,
@@ -1646,6 +1647,9 @@ export class WorkspaceService {
       chat_state: chatState,
       scene_state: sceneState,
       scene_projects: sceneProjects,
+      ...(clientHasFeature(CLIENT_FEATURE.designProject)
+        ? { home_project_id: await filedIn(this.db.sql, row) }
+        : {}),
     };
   }
 

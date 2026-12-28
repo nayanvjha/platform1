@@ -1356,6 +1356,10 @@ export function ProjectWorkspace({
       {sel.image?.ai && saveOutput ? (
         <ReportBlock key={saveOutput} target={{ type: 'ai_output', id: saveOutput }} />
       ) : null}
+      {/* INT-01 FR-5: the home project this design is filed in, and the way back to it. */}
+      {p.home_project_id && switchOn(features, 'mvx_project_context') ? (
+        <ProjectContextChip projectId={p.home_project_id} />
+      ) : null}
       {recordsOn && baseVersion?.made_with_ai && review !== 'held' ? (
         <UseInProject
           key={baseVersion.id}

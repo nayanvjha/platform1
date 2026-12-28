@@ -2013,6 +2013,11 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
   scene_state: z.enum(['on', 'off']).optional(),
   /** ARD 11: room designer projects made from this project, newest first (empty while off). */
   scene_projects: z.array(WorkspaceSceneProject).max(20).optional(),
+  /**
+   * INT-01 FR-5: the home project the design is filed in, or null. Only for a client that sent
+   * `CLIENT_FEATURE.designProject`.
+   */
+  home_project_id: id.nullable().optional(),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 

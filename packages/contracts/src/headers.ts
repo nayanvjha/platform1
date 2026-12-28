@@ -144,6 +144,11 @@ export const CLIENT_FEATURE = {
   lookNearby: 'look_nearby',
   /** QA-05: a milestone may carry `owner`. Installed builds parse a milestone strictly. */
   milestoneOwner: 'milestone_owner',
+  /**
+   * INT-01: a room design may carry `home_project_id`, the home project it is filed in. Installed
+   * builds parse a design strictly.
+   */
+  designProject: 'design_project',
 } as const;
 
 export const API_PREFIX = '/api/v1';

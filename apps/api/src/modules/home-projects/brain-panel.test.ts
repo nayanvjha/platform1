@@ -123,9 +123,17 @@ describe('Brain panel (INT-07)', () => {
         'Warm kitchen. Tatva AI concept, not measured',
       ],
       ['Brass tap', 'Product chosen by you'],
-      ['Cool kitchen', 'Tatva AI concept, not measured'],
+      ['Cool kitchen', 'Tatva AI concept, not measured. Not chosen'],
     ]);
     expect(items[0]!.evidence).toBe('generated');
+    // A product nobody picked says so too; where choices are not kept, nothing is claimed.
+    const details = (chosenRooms: typeof chosen | null) =>
+      buildPanel({ ...input, brain: { ...input.brain, chosen: chosenRooms } })
+        .sections.find((s) => s.key === 'selections')!
+        .items.map((i) => i.detail);
+    expect(details(chosen)).toContain('Product. Not chosen');
+    expect(details([])).toContain('Tatva AI concept, not measured. Not chosen');
+    expect(details(null).join()).not.toContain('Not chosen');
     // The professional is told nothing about it.
     const pro = buildPanel({ ...input, role: 'professional', brain: { ...input.brain, chosen } });
     expect(JSON.stringify(pro)).not.toContain('concept chosen');
