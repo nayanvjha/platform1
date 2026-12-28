@@ -138,7 +138,8 @@ const BarFace = memo(function BarShown({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityValue={value ? { text: value } : undefined}
+      // Android keeps the old words when a value is taken away, so an ended step is sent as empty.
+      accessibilityValue={value === undefined ? undefined : { text: value ?? '' }}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

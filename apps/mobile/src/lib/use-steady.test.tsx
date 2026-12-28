@@ -42,4 +42,15 @@ describe('the moodboard editor bars', () => {
     act(() => next(2));
     expect(mockDrawn).toEqual(['undo']);
   });
+
+  it('stop naming a step once it is undone', () => {
+    const bar = (value: string | null) => (
+      <BarButton icon="undo" label="Undo" value={value} onPress={() => undefined} />
+    );
+    render(bar('Moved Ivory'));
+    expect(screen.getByLabelText('Undo').props.accessibilityValue.text).toBe('Moved Ivory');
+    screen.rerender(bar(null));
+    // Sent as empty, not left out: Android would go on saying "Moved Ivory".
+    expect(screen.getByLabelText('Undo').props.accessibilityValue.text).toBe('');
+  });
 });
