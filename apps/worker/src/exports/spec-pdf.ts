@@ -76,7 +76,8 @@ export async function renderSpecPdf(input: SpecPdfInput, fonts: PdfFonts): Promi
   pdf.setTitle(`${input.title}, design specification`);
   pdf.setCreator('Tatva');
   pdf.setProducer('Tatva');
-  const spectral = await pdf.embedFont(fonts.spectral, { subset: true });
+  // Whole: pdf-lib's subsetting drops most of this font's letters (a title printed as "o").
+  const spectral = await pdf.embedFont(fonts.spectral, { subset: false });
   const plex = await pdf.embedFont(fonts.plex, { subset: true });
   const plexMedium = await pdf.embedFont(fonts.plexMedium, { subset: true });
   const [pw, ph] = A4;
