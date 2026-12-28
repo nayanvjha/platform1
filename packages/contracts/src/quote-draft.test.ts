@@ -180,6 +180,33 @@ describe('quote draft', () => {
     expect(texts()).toEqual(['Done: this date has passed.']);
   });
 
+  it('says once that many lines charge GST without a GSTIN, and leads to the business details', () => {
+    const ids = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+    const of = (n: number) =>
+      sendProblems(
+        { business_ready: true, needs_reason: false },
+        body({ lines: ids.slice(0, n).map((line_key) => ({ ...line, line_key })) }),
+        [],
+        {
+          issues: ids.slice(0, n).map((line_id) => ({
+            code: 'tax_on_unregistered_supplier' as const,
+            line_id,
+            message: 'Add your GSTIN before charging GST.',
+          })),
+        },
+        '',
+        '2026-12-23',
+      );
+    expect(of(3)).toEqual([
+      {
+        at: 'business',
+        text: '3 lines charge GST. Add your GSTIN first, or take GST off those lines.',
+      },
+    ]);
+    // One line still names itself and opens itself.
+    expect(of(1).map((p) => p.at)).toEqual([`line:${ids[0]}`]);
+  });
+
   it('lists what is open before a send, each with its place', () => {
     const all = sendProblems(
       { business_ready: false, needs_reason: true },

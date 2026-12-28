@@ -1,9 +1,9 @@
 import { Icon } from '@tatva/icons/native';
 import type { RedesignExport, RedesignExportKind } from '@tatva/contracts';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { redesignExportApi } from '@/lib/redesign';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
@@ -38,6 +38,8 @@ export function RedesignExportSheet({
   onClose: () => void;
 }) {
   const [state, setState] = useState<State>({ kind: 'starting' });
+  const [saving, setSaving] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const started = useRef<string | null>(null);
 
@@ -90,6 +92,7 @@ export function RedesignExportSheet({
     if (state.kind === 'preparing' || state.kind === 'ready')
       void redesignExportApi.remove(state.exp.id).catch(() => undefined);
     started.current = null;
+    setSaid(null);
     setState({ kind: 'starting' });
     onClose();
   };
@@ -119,6 +122,36 @@ export function RedesignExportSheet({
     }
   };
 
+  // Android's share menu has no "save": the member picks a folder (Pictures, for one) and the
+  // picture is written there. An iPhone's share sheet already offers Save Image.
+  const save = async () => {
+    if (state.kind !== 'ready' || !state.exp.url) return;
+    let folder: Directory;
+    try {
+      folder = await Directory.pickDirectoryAsync();
+    } catch {
+      return; // Closed without choosing.
+    }
+    setSaving(true);
+    setSaid(null);
+    const file = new File(Paths.cache, state.exp.file_name);
+    try {
+      if (file.exists) file.delete();
+      await File.downloadFileAsync(state.exp.url, file);
+      folder.createFile(state.exp.file_name, 'image/png').write(await file.bytes());
+      setSaid(EXPORT.saved);
+    } catch {
+      setSaid(EXPORT.notSaved);
+    } finally {
+      try {
+        if (file.exists) file.delete();
+      } catch {
+        // Nothing to forget.
+      }
+      setSaving(false);
+    }
+  };
+
   return (
     <BottomSheet visible={versionId !== null} onClose={close} title={EXPORT.title}>
       <View style={styles.sheet} accessibilityLiveRegion="polite">
@@ -144,7 +177,27 @@ export function RedesignExportSheet({
                 {EXPORT.size(state.exp.width, state.exp.height, state.exp.byte_size)}
               </Text>
             ) : null}
-            <Button label={EXPORT.share} onPress={() => void share()} loading={sharing} />
+            <Button
+              label={EXPORT.share}
+              onPress={() => void share()}
+              loading={sharing}
+              disabled={saving}
+            />
+            {Platform.OS === 'android' ? (
+              <Button
+                label={EXPORT.save}
+                variant="secondary"
+                onPress={() => void save()}
+                loading={saving}
+                disabled={sharing}
+                testID="export-save"
+              />
+            ) : null}
+            {said ? (
+              <Text variant="small" testID="export-said">
+                {said}
+              </Text>
+            ) : null}
             <Button label={EXPORT.done} variant="tertiary" onPress={close} />
           </>
         ) : (

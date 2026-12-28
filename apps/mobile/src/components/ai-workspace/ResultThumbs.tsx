@@ -18,17 +18,23 @@ type Said = Pick<AiRunOutput, 'feedback' | 'feedback_text'>;
 
 export function ResultThumbs({
   runId,
-  outputId,
+  outputId: given,
+  fileId = null,
   disabled,
 }: {
   runId: string;
-  outputId: string;
+  /** Null for an edited look: its picture is found in the run that made it, by `fileId`. */
+  outputId: string | null;
+  fileId?: string | null;
   disabled: boolean;
 }) {
   const toast = useToast();
   const [said, setSaid] = useState<Record<string, Said>>({});
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [found, setFound] = useState<{ runId: string; fileId: string; id: string } | null>(null);
+  const outputId =
+    given ?? (found && found.runId === runId && found.fileId === fileId ? found.id : null);
 
   // What was said on an earlier visit. Unread, nothing is marked; anything said since stands.
   useEffect(() => {
@@ -36,6 +42,8 @@ export function ResultThumbs({
     aiApi.run(runId).then(
       (run) => {
         if (!here) return;
+        const mineNow = fileId ? run.outputs.find((o) => o.file_id === fileId) : undefined;
+        if (mineNow && fileId) setFound({ runId, fileId, id: mineNow.id });
         const before = Object.fromEntries(
           run.outputs.filter((o) => o.feedback).map((o) => [o.id, o]),
         );
@@ -46,18 +54,18 @@ export function ResultThumbs({
     return () => {
       here = false;
     };
-  }, [runId]);
+  }, [runId, fileId]);
 
-  const mine = said[outputId] ?? null;
+  const mine = outputId ? (said[outputId] ?? null) : null;
   const good = mine?.feedback === 'liked';
   const wrong = !!mine?.feedback && !good;
   const keep = (out: AiRunOutput) => {
-    setSaid((now) => ({ ...now, [outputId]: out }));
+    setSaid((now) => ({ ...now, [out.id]: out }));
     toast(t('ws.result.feedback_sent'));
   };
 
   async function like() {
-    if (good) return;
+    if (good || !outputId) return;
     setBusy(true);
     try {
       keep(await aiApi.updateOutput(runId, outputId, { feedback: 'liked', feedback_text: null }));
@@ -68,6 +76,7 @@ export function ResultThumbs({
     }
   }
 
+  if (!outputId) return null;
   return (
     <View style={s.row} testID="ws-thumbs">
       <IconButton

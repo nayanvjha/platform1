@@ -1589,9 +1589,14 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     ) : null;
   // AI-11: thumbs up and down, in sight beside Compare.
   const corner =
-    sel.image?.ai && target?.outputId && targetRun ? (
+    sel.image?.ai && target && targetRun && (target.outputId || targetVersion?.file_id) ? (
       <>
-        <ResultThumbs runId={targetRun} outputId={target.outputId} disabled={readOnly} />
+        <ResultThumbs
+          runId={targetRun}
+          outputId={target.outputId}
+          fileId={targetVersion?.file_id ?? null}
+          disabled={readOnly}
+        />
         {compareButton}
       </>
     ) : (

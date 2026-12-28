@@ -160,6 +160,29 @@ describe('thumbs on a Tatva AI picture (AI-11 walk steps 1 and 5)', () => {
   const up = () => screen.getByRole('button', { name: 'This is good' });
   const down = () => screen.getByRole('button', { name: 'Something is wrong' });
 
+  it('stand under an edited look too, on the picture its own run made', async () => {
+    jest.spyOn(aiApi, 'run').mockResolvedValue({
+      outputs: [
+        { id: 'edited-output', file_id: made.file_id, feedback: null, feedback_text: null },
+      ],
+    } as never);
+    const said = jest.spyOn(aiApi, 'updateOutput').mockResolvedValue({
+      id: 'edited-output',
+      feedback: 'liked',
+      feedback_text: null,
+    } as never);
+    await open('off', '');
+    await settle();
+    fireEvent.press(up());
+    await settle();
+    expect(said).toHaveBeenCalledWith(made.run_id, 'edited-output', {
+      feedback: 'liked',
+      feedback_text: null,
+    });
+    expect(up()).toBeSelected();
+    said.mockRestore();
+  });
+
   it('stand beside the label, 48 high, and not in More', async () => {
     await look(null);
     expect(within(screen.getByTestId('ws-canvas-line')).getByTestId('ws-thumbs')).toBeTruthy();

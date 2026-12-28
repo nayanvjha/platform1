@@ -34,6 +34,7 @@ export function FigureField<T>({
       label={label}
       value={typed ?? value}
       keyboardType="decimal-pad"
+      selectTextOnFocus
       testID={testID}
       error={wrong ? 'Enter a number, for example 1250.50.' : null}
       onChangeText={(t) => {

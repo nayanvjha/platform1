@@ -27,7 +27,7 @@ import {
   pinsOnLevel,
 } from '@/lib/plan-review';
 import { AT, homeDetail, homePlan, PLAN_ID, PROJECT_ID } from '@/lib/plan-test-fixtures';
-import { show } from '@/lib/testing/fixtures';
+import { emitConnection, show } from '@/lib/testing/fixtures';
 import { PLAN_REVIEW } from './copy';
 import { PlanReviewScreen } from './PlanReviewScreen';
 
@@ -606,6 +606,58 @@ describe('076 and 077: review a plan version on the phone', () => {
     expect(screen.getByText(PLAN_REVIEW.approvedNotice(3))).toBeTruthy();
     expect(screen.getByTestId('review-decisions')).toBeTruthy();
     expect(screen.queryByTestId('review-approve')).toBeNull();
+  });
+
+  describe('PS-05: a version with an error', () => {
+    const fault: PlanDetail = {
+      ...homeDetail(scene),
+      findings: [
+        {
+          rule_id: 'R1',
+          severity: 'error',
+          basis: 'geometric',
+          message: 'The bedroom has no door.',
+          element_ids: ['r1'],
+          source: null,
+          level_id: LEVEL,
+        },
+      ],
+    };
+    const gated = (on: boolean) => ({
+      detail: fault,
+      extra: { [`GET /app/features`]: flags({ project_spine: true, mvx_plan_approval_gate: on }) },
+    });
+
+    it('says what to fix at the press, asking nothing of the server', async () => {
+      serve(gated(true));
+      await open();
+      await press(screen.getByTestId('review-approve'));
+      expect(screen.getByTestId('gate-notice')).toBeTruthy();
+      expect(screen.getByText('The bedroom has no door.')).toBeTruthy();
+      expect(screen.queryByText(PLAN_REVIEW.approveConfirm)).toBeNull();
+      expect(calls('POST', `/home-projects/${PROJECT_ID}/approvals`)).toHaveLength(0);
+      // The kept findings may be out of date: a second press lets the server decide.
+      await press(screen.getByTestId('review-approve'));
+      expect(screen.getByText(PLAN_REVIEW.approveConfirm)).toBeTruthy();
+    });
+
+    it('asks as before while the switch is off', async () => {
+      serve(gated(false));
+      await open();
+      await press(screen.getByTestId('review-approve'));
+      expect(screen.queryByTestId('gate-notice')).toBeNull();
+      expect(screen.getByText(PLAN_REVIEW.approveConfirm)).toBeTruthy();
+    });
+  });
+
+  it('offline, Approve says it needs a connection and asks nothing', async () => {
+    serve({});
+    await open();
+    act(() => emitConnection(false, false));
+    await press(screen.getByTestId('review-approve'));
+    expect(screen.getByText(PLAN_REVIEW.needsConnection)).toBeTruthy();
+    expect(screen.queryByText(PLAN_REVIEW.approveConfirm)).toBeNull();
+    act(() => emitConnection(true, true));
   });
 
   it('ask for changes: posts the words on the whole plan, then records rejected', async () => {
