@@ -195,6 +195,38 @@ export function hitGridPath(grid: WorkspaceSegment['hit_grid'], w: number, h: nu
   return out.join('');
 }
 
+/** The outline of a hit grid as one SVG path: only the cell sides where on meets off. */
+export function hitGridOutline(grid: WorkspaceSegment['hit_grid'], w: number, h: number): string {
+  const bits = bitsOf(grid);
+  const { cols, rows } = grid;
+  const on = (r: number, c: number) =>
+    r >= 0 && c >= 0 && r < rows && c < cols && bits[r * cols + c] === 1;
+  const at = (n: number) => Math.round(n * 10) / 10;
+  const out: string[] = [];
+  // Along each line between cells, a run of sides is one stroke, so the path stays short.
+  const run = (
+    lines: number,
+    cells: number,
+    side: (l: number, c: number) => boolean,
+    across: boolean,
+  ) => {
+    for (let l = 0; l <= lines; l++)
+      for (let c = 0; c < cells; c++) {
+        if (!side(l, c)) continue;
+        const from = c;
+        while (c < cells && side(l, c)) c += 1;
+        out.push(
+          across
+            ? `M${at((from * w) / cols)} ${at((l * h) / rows)}H${at((c * w) / cols)}`
+            : `M${at((l * w) / cols)} ${at((from * h) / rows)}V${at((c * h) / rows)}`,
+        );
+      }
+  };
+  run(rows, cols, (r, c) => on(r - 1, c) !== on(r, c), true);
+  run(cols, rows, (c, r) => on(r, c - 1) !== on(r, c), false);
+  return out.join('');
+}
+
 /**
  * Whether the selection ends up covering nothing (painted and then all erased). Sampled on a coarse
  * grid once, when "Make this change" is pressed; the server checks the real mask.

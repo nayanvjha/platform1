@@ -251,6 +251,17 @@ describe('MaskEditor gestures', () => {
     expect(screen.queryByTestId('ws-mask-tool-tap')).toBeNull();
   });
 
+  it('outlines what can be tapped before the first tap, and only the edge of each object', () => {
+    const sofa = wsSegment('sofa', { c0: 0, r0: 1, c1: 1, r1: 2 }, 1);
+    mount([sofa]);
+    expect(screen.queryByTestId('ws-mask-outline-sofa')).toBeNull();
+    tool('tap');
+    // Four cells of 100 make one square: no line where they meet inside.
+    expect(screen.getByTestId('ws-mask-outline-sofa').props.d).toBe(
+      'M0 100H200M0 300H200M0 100V300M200 100V300',
+    );
+  });
+
   it('tap to select: hit grid picks the object; a second tap drops it', () => {
     // 4 x 3 grid: the sofa is the bottom-left 2 x 2 cells, the window the top-right 2 cells.
     const sofa = wsSegment('sofa', { c0: 0, r0: 1, c1: 1, r1: 2 }, 1);
