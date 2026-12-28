@@ -35,7 +35,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 5.5,
+        "runtime_ms": 6.1,
         "output_hash": "deb0a5a8",
         "deterministic": true
       },
@@ -64,8 +64,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.545,
         "scores": [76, 90],
-        "runtime_ms": 65.5,
-        "output_hash": "9a72a3e0",
+        "runtime_ms": 68.2,
+        "output_hash": "76a57f6a",
         "deterministic": true
       }
     },
@@ -100,7 +100,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 5.7,
+        "runtime_ms": 6.3,
         "output_hash": "376b41f9",
         "deterministic": true
       },
@@ -129,8 +129,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.625,
         "scores": [83, 95],
-        "runtime_ms": 61.6,
-        "output_hash": "a924b678",
+        "runtime_ms": 66.9,
+        "output_hash": "cba2fc30",
         "deterministic": true
       }
     },
@@ -165,7 +165,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 5.9,
+        "runtime_ms": 7.6,
         "output_hash": "9e3e35ce",
         "deterministic": true
       },
@@ -194,8 +194,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [90, 86, 87],
-        "runtime_ms": 90.8,
-        "output_hash": "d159c5f0",
+        "runtime_ms": 87.6,
+        "output_hash": "b5c2017a",
         "deterministic": true
       }
     },
@@ -230,7 +230,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 6.2,
+        "runtime_ms": 7.7,
         "output_hash": "12040c91",
         "deterministic": true
       },
@@ -259,8 +259,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [90, 75, 79],
-        "runtime_ms": 143.7,
-        "output_hash": "3b375226",
+        "runtime_ms": 151.5,
+        "output_hash": "b93261d4",
         "deterministic": true
       }
     },
@@ -295,7 +295,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [69],
-        "runtime_ms": 5.9,
+        "runtime_ms": 6.4,
         "output_hash": "a888e3d5",
         "deterministic": true
       },
@@ -324,8 +324,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.313,
         "scores": [85, 80, 84],
-        "runtime_ms": 127.5,
-        "output_hash": "88347441",
+        "runtime_ms": 132.9,
+        "output_hash": "4410d62f",
         "deterministic": true
       }
     },
@@ -360,7 +360,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.563,
         "scores": [89, 68],
-        "runtime_ms": 6.1,
+        "runtime_ms": 5.5,
         "output_hash": "814a83c",
         "deterministic": true
       },
@@ -389,8 +389,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.563,
         "scores": [88, 86],
-        "runtime_ms": 52.7,
-        "output_hash": "f1c6a728",
+        "runtime_ms": 57.7,
+        "output_hash": "20054518",
         "deterministic": true
       }
     },
@@ -425,7 +425,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [68],
-        "runtime_ms": 3.1,
+        "runtime_ms": 3.8,
         "output_hash": "6d0dc3c4",
         "deterministic": true
       },
@@ -454,8 +454,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.333,
         "scores": [88, 74, 85],
-        "runtime_ms": 89.4,
-        "output_hash": "3d8a0a86",
+        "runtime_ms": 99.4,
+        "output_hash": "51d45550",
         "deterministic": true
       }
     },
@@ -490,7 +490,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [77],
-        "runtime_ms": 6.2,
+        "runtime_ms": 6.7,
         "output_hash": "84eaa4c",
         "deterministic": true
       },
@@ -519,8 +519,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.409,
         "scores": [90, 77, 90],
-        "runtime_ms": 119.8,
-        "output_hash": "32eb34cd",
+        "runtime_ms": 122.9,
+        "output_hash": "3d67a675",
         "deterministic": true
       }
     },
@@ -555,7 +555,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [67],
-        "runtime_ms": 6.6,
+        "runtime_ms": 7.3,
         "output_hash": "40b2f9fc",
         "deterministic": true
       },
@@ -584,8 +584,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.478,
         "scores": [81, 77, 81],
-        "runtime_ms": 139.6,
-        "output_hash": "48ce9d5a",
+        "runtime_ms": 144.4,
+        "output_hash": "931d2db7",
         "deterministic": true
       }
     },
@@ -620,7 +620,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 6,
+        "runtime_ms": 7.7,
         "output_hash": "b7cde8e0",
         "deterministic": true
       },
@@ -649,8 +649,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.391,
         "scores": [86, 84, 90],
-        "runtime_ms": 145.7,
-        "output_hash": "d3e560c7",
+        "runtime_ms": 154.4,
+        "output_hash": "24590178",
         "deterministic": true
       }
     },
@@ -685,7 +685,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 6.7,
+        "runtime_ms": 7.1,
         "output_hash": "9903ee85",
         "deterministic": true
       },
@@ -714,8 +714,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.462,
         "scores": [81, 74, 79],
-        "runtime_ms": 155.3,
-        "output_hash": "3066427e",
+        "runtime_ms": 161.5,
+        "output_hash": "cac8e38a",
         "deterministic": true
       }
     },
@@ -750,7 +750,7 @@
         "site_ambiguous": 0,
         "min_distance": 0,
         "scores": [77, 77],
-        "runtime_ms": 7.1,
+        "runtime_ms": 7.7,
         "output_hash": "8f575d28",
         "deterministic": true
       },
@@ -779,8 +779,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.364,
         "scores": [78, 71, 84],
-        "runtime_ms": 146.5,
-        "output_hash": "25826cb",
+        "runtime_ms": 150.4,
+        "output_hash": "913f2d4d",
         "deterministic": true
       }
     },
@@ -815,7 +815,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 8.9,
+        "runtime_ms": 10.6,
         "output_hash": "b6dd75b9",
         "deterministic": true
       },
@@ -844,8 +844,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.675,
         "scores": [77, 82],
-        "runtime_ms": 123.1,
-        "output_hash": "3d4b798d",
+        "runtime_ms": 121.8,
+        "output_hash": "766a7ffd",
         "deterministic": true
       }
     },
@@ -880,7 +880,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [73],
-        "runtime_ms": 6.1,
+        "runtime_ms": 6.3,
         "output_hash": "9c54f6ca",
         "deterministic": true
       },
@@ -909,8 +909,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.414,
         "scores": [83, 78, 85],
-        "runtime_ms": 188,
-        "output_hash": "60cc373c",
+        "runtime_ms": 200.1,
+        "output_hash": "f2f13a0",
         "deterministic": true
       }
     },
@@ -945,7 +945,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [70],
-        "runtime_ms": 9.2,
+        "runtime_ms": 8.5,
         "output_hash": "af5c96b",
         "deterministic": true
       },
@@ -974,8 +974,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.571,
         "scores": [72, 66, 71],
-        "runtime_ms": 242.4,
-        "output_hash": "6fb44901",
+        "runtime_ms": 242,
+        "output_hash": "a3d822e0",
         "deterministic": true
       }
     },
@@ -1010,7 +1010,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 6.7,
+        "runtime_ms": 7.8,
         "output_hash": "5c914137",
         "deterministic": true
       },
@@ -1039,8 +1039,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [71, 71, 83],
-        "runtime_ms": 156.2,
-        "output_hash": "d122895b",
+        "runtime_ms": 155.1,
+        "output_hash": "5b8e0314",
         "deterministic": true
       }
     },
@@ -1075,7 +1075,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [79],
-        "runtime_ms": 3.3,
+        "runtime_ms": 4.2,
         "output_hash": "aced5899",
         "deterministic": true
       },
@@ -1104,8 +1104,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.471,
         "scores": [86, 76, 87],
-        "runtime_ms": 100.8,
-        "output_hash": "a39bcc99",
+        "runtime_ms": 98.3,
+        "output_hash": "8cc6cf66",
         "deterministic": true
       }
     },
@@ -1140,7 +1140,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [65],
-        "runtime_ms": 5.2,
+        "runtime_ms": 4.2,
         "output_hash": "463d0223",
         "deterministic": true
       },
@@ -1169,8 +1169,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.45,
         "scores": [87, 81, 82],
-        "runtime_ms": 93.2,
-        "output_hash": "d1132415",
+        "runtime_ms": 92.5,
+        "output_hash": "66a7c693",
         "deterministic": true
       }
     },
@@ -1205,7 +1205,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [70],
-        "runtime_ms": 6.2,
+        "runtime_ms": 5,
         "output_hash": "19ffaa32",
         "deterministic": true
       },
@@ -1234,8 +1234,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.577,
         "scores": [89, 84, 90],
-        "runtime_ms": 115.3,
-        "output_hash": "d401cb20",
+        "runtime_ms": 116.9,
+        "output_hash": "91ca3bde",
         "deterministic": true
       }
     },
@@ -1270,7 +1270,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 5.8,
+        "runtime_ms": 4.4,
         "output_hash": "93e40ad1",
         "deterministic": true
       },
@@ -1299,8 +1299,8 @@
         "site_ambiguous": 0,
         "min_distance": 0.389,
         "scores": [87, 83, 87],
-        "runtime_ms": 79.3,
-        "output_hash": "a708ebea",
+        "runtime_ms": 82.3,
+        "output_hash": "bedf0f3f",
         "deterministic": true
       }
     },
@@ -1340,7 +1340,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [67],
-        "runtime_ms": 6.8,
+        "runtime_ms": 7.9,
         "output_hash": "cae61fd1",
         "deterministic": true
       },
@@ -1369,7 +1369,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.4,
         "scores": [88, 86, 86],
-        "runtime_ms": 80.9,
+        "runtime_ms": 83.1,
         "output_hash": "f4576b8a",
         "deterministic": true
       }
@@ -1410,7 +1410,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [72],
-        "runtime_ms": 5.7,
+        "runtime_ms": 6,
         "output_hash": "127572f7",
         "deterministic": true
       },
@@ -1439,7 +1439,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.455,
         "scores": [88, 88, 86],
-        "runtime_ms": 85.6,
+        "runtime_ms": 88.3,
         "output_hash": "76ff9af9",
         "deterministic": true
       }
@@ -1480,7 +1480,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [75],
-        "runtime_ms": 6.8,
+        "runtime_ms": 7.5,
         "output_hash": "e28fce12",
         "deterministic": true
       },
@@ -1509,7 +1509,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.44,
         "scores": [81, 75, 85],
-        "runtime_ms": 141.8,
+        "runtime_ms": 151.1,
         "output_hash": "9ff06b94",
         "deterministic": true
       }
@@ -1550,7 +1550,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 5.5,
+        "runtime_ms": 5.8,
         "output_hash": "539d65f4",
         "deterministic": true
       },
@@ -1579,7 +1579,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [88, 88, 84],
-        "runtime_ms": 82.5,
+        "runtime_ms": 86.6,
         "output_hash": "fb70832d",
         "deterministic": true
       }
@@ -1620,7 +1620,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 5.2,
+        "runtime_ms": 5.3,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -1649,7 +1649,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.385,
         "scores": [90, 83, 95],
-        "runtime_ms": 76.7,
+        "runtime_ms": 81.2,
         "output_hash": "852cd8e9",
         "deterministic": true
       }
@@ -1690,7 +1690,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 9.4,
+        "runtime_ms": 10.9,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -1719,7 +1719,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.605,
         "scores": [78, 76, 80],
-        "runtime_ms": 141,
+        "runtime_ms": 149.2,
         "output_hash": "fa06a836",
         "deterministic": true
       }
@@ -1789,7 +1789,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.438,
         "scores": [83, 77, 82],
-        "runtime_ms": 100.7,
+        "runtime_ms": 106.1,
         "output_hash": "96610cf8",
         "deterministic": true
       }
@@ -1859,7 +1859,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.429,
         "scores": [76, 74, 80],
-        "runtime_ms": 77.7,
+        "runtime_ms": 84.5,
         "output_hash": "5b7ee62e",
         "deterministic": true
       }
@@ -1929,7 +1929,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.364,
         "scores": [95, 76, 83],
-        "runtime_ms": 74.8,
+        "runtime_ms": 78.7,
         "output_hash": "19e77dcb",
         "deterministic": true
       }
@@ -1999,7 +1999,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [72, 82, 65],
-        "runtime_ms": 69.4,
+        "runtime_ms": 73.8,
         "output_hash": "750ceabf",
         "deterministic": true
       }
@@ -2069,7 +2069,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.45,
         "scores": [89, 91, 85],
-        "runtime_ms": 136.8,
+        "runtime_ms": 146,
         "output_hash": "162dfa3c",
         "deterministic": true
       }
@@ -2139,7 +2139,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [88, 79, 79],
-        "runtime_ms": 108,
+        "runtime_ms": 113.5,
         "output_hash": "a964564e",
         "deterministic": true
       }
@@ -2209,7 +2209,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.474,
         "scores": [87, 86, 85],
-        "runtime_ms": 112.6,
+        "runtime_ms": 114.8,
         "output_hash": "bd85b65e",
         "deterministic": true
       }
@@ -2279,7 +2279,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.517,
         "scores": [81, 81, 80],
-        "runtime_ms": 162.3,
+        "runtime_ms": 168.2,
         "output_hash": "f6e0e7b0",
         "deterministic": true
       }
@@ -2320,7 +2320,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 4.8,
+        "runtime_ms": 6.6,
         "output_hash": "3951f7f0",
         "deterministic": true
       },
@@ -2349,7 +2349,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.5,
         "scores": [89, 86],
-        "runtime_ms": 50.3,
+        "runtime_ms": 51.6,
         "output_hash": "2537f967",
         "deterministic": true
       }
@@ -2390,7 +2390,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 7.2,
+        "runtime_ms": 7.4,
         "output_hash": "eb8f222c",
         "deterministic": true
       },
@@ -2419,7 +2419,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.633,
         "scores": [82, 73, 86],
-        "runtime_ms": 158.5,
+        "runtime_ms": 168.7,
         "output_hash": "363f3361",
         "deterministic": true
       }
@@ -2460,7 +2460,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 4,
+        "runtime_ms": 4.4,
         "output_hash": "376b41f9",
         "deterministic": true
       },
@@ -2489,7 +2489,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.6,
         "scores": [86, 92],
-        "runtime_ms": 46.5,
+        "runtime_ms": 47.4,
         "output_hash": "ce7baa7b",
         "deterministic": true
       }
@@ -2530,7 +2530,7 @@
         "site_ambiguous": 0,
         "min_distance": null,
         "scores": [],
-        "runtime_ms": 8.5,
+        "runtime_ms": 10.2,
         "output_hash": "7a1d909a",
         "deterministic": true
       },
@@ -2559,7 +2559,7 @@
         "site_ambiguous": 0,
         "min_distance": 0.559,
         "scores": [75, 72, 76],
-        "runtime_ms": 173,
+        "runtime_ms": 177.2,
         "output_hash": "383fe5d8",
         "deterministic": true
       }
@@ -2856,8 +2856,8 @@
       "site_ambiguous": 0,
       "min_distance": 0,
       "refusals_as_expected_share": 0.529,
-      "runtime_median_ms": 5.9,
-      "runtime_p95_ms": 9.2,
+      "runtime_median_ms": 6.3,
+      "runtime_p95_ms": 10.6,
       "determinism_share": 1
     },
     "v2": {
@@ -2880,8 +2880,8 @@
       "site_ambiguous": 0,
       "min_distance": 0.313,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 100.7,
-      "runtime_p95_ms": 173,
+      "runtime_median_ms": 99.4,
+      "runtime_p95_ms": 177.2,
       "determinism_share": 1
     },
     "v1_comparable": {
@@ -2904,8 +2904,8 @@
       "site_ambiguous": 0,
       "min_distance": 0,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 6.1,
-      "runtime_p95_ms": 9.2,
+      "runtime_median_ms": 6.3,
+      "runtime_p95_ms": 8.5,
       "determinism_share": 1
     },
     "v2_comparable": {
@@ -2928,8 +2928,8 @@
       "site_ambiguous": 0,
       "min_distance": 0.313,
       "refusals_as_expected_share": 1,
-      "runtime_median_ms": 115.3,
-      "runtime_p95_ms": 242.4,
+      "runtime_median_ms": 116.9,
+      "runtime_p95_ms": 242,
       "determinism_share": 1
     }
   },
@@ -2993,7 +2993,7 @@
     {
       "name": "Runtime p95 per brief (Node, machine-specific)",
       "target": "under 2,000 ms",
-      "value": "173 ms",
+      "value": "177.2 ms",
       "met": true,
       "hard": false
     }
@@ -3323,7 +3323,7 @@
         "score_mean": 79,
         "main_score_mean": 82.7,
         "conflicts": 7,
-        "output_hash": "b88db649"
+        "output_hash": "6a9d0265"
       },
       {
         "fixture_id": "vg-site-40x60-north-follow",
@@ -3398,10 +3398,10 @@
         "options": 3,
         "hard_findings": 0,
         "vastu_match_mean": 100,
-        "score_mean": 83.3,
-        "main_score_mean": 78.8,
+        "score_mean": 83,
+        "main_score_mean": 78.2,
         "conflicts": 0,
-        "output_hash": "b287cfaa"
+        "output_hash": "49807d3a"
       },
       {
         "fixture_id": "vg-site-40x60-east-follow",
@@ -3663,8 +3663,8 @@
         "options": 19,
         "hard_findings": 0,
         "vastu_match_mean": 75.8,
-        "score_mean": 80.5,
-        "main_score_mean": 81.6
+        "score_mean": 80.4,
+        "main_score_mean": 81.5
       },
       {
         "mode": "practical",

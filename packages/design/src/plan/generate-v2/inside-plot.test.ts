@@ -1,6 +1,6 @@
 import type { PlanScene } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BRIEF, generateHome, wallGeoms } from '../../index';
+import { DEFAULT_BRIEF, generateHome, wallGeoms, validatePlan } from '../../index';
 
 /** The outside of the outer walls: how wide and deep the home is on the ground. */
 function outside(scene: PlanScene) {
@@ -52,8 +52,12 @@ describe('a home drawn from a plot size alone', () => {
         { engine: 'v2' },
       );
       if (!r.ok) throw new Error('refused');
-      for (const o of r.options)
+      for (const o of r.options) {
         expect(outside(o.scene)).toEqual({ width: w, depth: d, left: 0, top: 0 });
+        expect(o.scene.plot?.width.value_mm).toBe(w);
+        expect(o.scene.plot?.depth.value_mm).toBe(d);
+        expect(validatePlan(o.scene).filter((f) => f.rule_id === 'PL-GEO-05')).toEqual([]);
+      }
     }
   });
 });

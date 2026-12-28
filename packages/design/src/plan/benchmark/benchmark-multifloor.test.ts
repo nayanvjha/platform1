@@ -115,21 +115,21 @@ const MF_INT7_OPENING_CAP_HASHES: Readonly<Record<string, string>> = Object.free
  * Every no-site layout changed on purpose (mf18 still refuses, on the rooms' area); fixtures with a site hold.
  */
 const MF_INSIDE_PLOT_HASHES: Readonly<Record<string, string>> = Object.freeze({
-  'mf01-g1-two-kitchens': 'c37c0a91',
-  'mf02-g1-two-kitchens-large': '6bf199d9',
-  'mf03-g1-one-kitchen': 'e53774ec',
-  'mf04-g1-one-kitchen-study': 'e5191769',
-  'mf05-duplex': '715890ae',
-  'mf06-duplex-open-kitchen': '98d3964',
-  'mf07-duplex-elders': '511d746f',
-  'mf08-g1-elders': 'f6cb9e32',
-  'mf09-g2': '9571e411',
-  'mf10-g2-three-kitchens': 'fa8a0932',
-  'mf11-external-two-kitchens': 'a945f696',
-  'mf12-external-rooms-above': 'c3df06f9',
-  'mf13-either-stair': '577b10a0',
+  'mf01-g1-two-kitchens': 'de65168c',
+  'mf02-g1-two-kitchens-large': 'e13b929b',
+  'mf03-g1-one-kitchen': '45f84cb1',
+  'mf04-g1-one-kitchen-study': 'f1e05e77',
+  'mf05-duplex': 'ef0b2507',
+  'mf06-duplex-open-kitchen': '5fb785bb',
+  'mf07-duplex-elders': '928319a6',
+  'mf08-g1-elders': '81c8bc5c',
+  'mf09-g2': '6d27013',
+  'mf10-g2-three-kitchens': '29fbad04',
+  'mf11-external-two-kitchens': '85c53ff7',
+  'mf12-external-rooms-above': '22226337',
+  'mf13-either-stair': 'b4ddf47f',
   'mf18-refuse-tight-g2': '1ffc5ffa',
-  'mf20-worst-g2': '50f0ec60',
+  'mf20-worst-g2': '171c6cfc',
 });
 
 describe('multi-floor no-site output is byte-identical after BF-042', () => {

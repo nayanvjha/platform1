@@ -403,6 +403,20 @@ export function makeFrame(
   };
 }
 
+/** The plot a new scene records: the site's bounding box, else the size the person gave. Not the
+ * frame, which is the outer walls' centre line inside it. */
+export function plotSize(
+  brief: Pick<PlanBrief, 'plot_width_mm' | 'plot_depth_mm'>,
+  site: PlanSite | null | undefined,
+): { width_mm: number; depth_mm: number } {
+  return site
+    ? {
+        width_mm: Math.max(...site.plot.map((p) => p.x_mm)),
+        depth_mm: Math.max(...site.plot.map((p) => p.y_mm)),
+      }
+    : { width_mm: Math.round(brief.plot_width_mm), depth_mm: Math.round(brief.plot_depth_mm) };
+}
+
 export type StrategyKey = 'A' | 'B' | 'C';
 
 export interface StrategySpec {
