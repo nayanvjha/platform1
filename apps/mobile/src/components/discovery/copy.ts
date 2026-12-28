@@ -361,7 +361,7 @@ const HOME_EN = {
   near: (locality: string, samples = false) =>
     `${samples ? 'Professionals' : 'Verified professionals'} near ${locality}`,
   inGurugram: (samples = false) =>
-    `${samples ? 'Professionals' : 'Verified professionals'} in Gurugram`,
+    samples ? 'Professionals in Gurugram' : 'Verified professionals in Gurugram',
   reason: 'They work in your area.', // PROPOSED
   seeAll: 'See all',
   empty: (locality: string) => `We're still verifying professionals near ${locality}.`,
