@@ -86,13 +86,14 @@ export function AuditSearch({
               <th scope="col">Who</th>
               <th scope="col">Action</th>
               <th scope="col">Object</th>
+              <th scope="col">What changed</th>
               <th scope="col">Reason</th>
             </tr>
           </thead>
           <tbody>
             {page.data.length === 0 ? (
               <tr>
-                <td colSpan={5}>No rows match.</td>
+                <td colSpan={6}>No rows match.</td>
               </tr>
             ) : null}
             {page.data.map((r) => (
@@ -101,6 +102,7 @@ export function AuditSearch({
                 <td>{`${r.actor_type}${r.actor_id ? ` ${r.actor_id.slice(0, 8)}` : ''}`}</td>
                 <td>{r.action}</td>
                 <td>{`${r.entity_type}${r.entity_id ? ` ${r.entity_id.slice(0, 8)}` : ''}`}</td>
+                <td>{r.change ?? ''}</td>
                 <td>{r.reason ?? ''}</td>
               </tr>
             ))}

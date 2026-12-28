@@ -227,13 +227,12 @@ describe('From Tatva AI on the web project page', () => {
     });
     expect(host.querySelectorAll('details')).toHaveLength(1);
     const facts = host.querySelector(`[data-testid="selection-facts-${ID(20)}"]`)!;
-    for (const words of [
-      'Style: Japandi',
-      'What stays: Strict',
-      'Walls in paint, your choice',
-      `${AI_CONCEPT_LABEL}. Not to scale. 19 Dec 2026`,
-    ])
+    for (const words of ['Style: Japandi', 'What stays: Strict', 'Walls in paint, your choice'])
       expect(facts.textContent).toContain(words);
+    // FR-2: the dated mark stands on the card, once, without opening anything.
+    const dated = `${AI_CONCEPT_LABEL}. Not to scale. 19 Dec 2026`;
+    expect(host.textContent.split(dated)).toHaveLength(2);
+    expect(facts.textContent).not.toContain(dated);
     expect(facts.querySelector('img')!.getAttribute('src')).toBe(
       `/api/v1/home-projects/${P.id}/assets/${ID(30)}/image?variant=thumb&of=source`,
     );

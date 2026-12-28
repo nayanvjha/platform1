@@ -218,7 +218,12 @@ export function ReviewSummaryBlock({ summary }: { summary: ReviewSummary }) {
         ? ([5, 4, 3, 2, 1] as const).map((s) => {
             const c = summary.distribution[String(s) as '1'];
             return (
-              <Row key={s} gap={8} accessible accessibilityLabel={`${s} stars, ${c}`}>
+              <Row
+                key={s}
+                gap={8}
+                accessible
+                accessibilityLabel={`${s === 1 ? '1 star' : `${s} stars`}, ${c}`}
+              >
                 <Text variant="small" style={styles.barLabel}>
                   {s}
                 </Text>

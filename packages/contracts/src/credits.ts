@@ -269,6 +269,8 @@ export const AdminAuditRow = z
     entity_type: z.string(),
     entity_id: z.uuid().nullable(),
     reason: z.string().nullable(),
+    /** QA-09: what a settings change did ("mvx_pro_claims: off to on"); null on every other row. */
+    change: z.string().nullable().optional(),
   })
   .strict();
 export const AdminAuditPage = z

@@ -150,7 +150,7 @@ function Stars({ value }: { value: number }) {
     >
       <span aria-hidden="true">{'★'.repeat(value)}</span>
       <span aria-hidden="true" className={styles.starsOff}>
-        {'★'.repeat(5 - value)}
+        {'☆'.repeat(5 - value)}
       </span>
     </span>
   );
@@ -168,7 +168,7 @@ function AnswerCounts({ counts }: { counts: ReviewSummary['answer_counts'] }) {
       <ul className={shared.tags}>
         {ticked.map((k) => (
           <li key={k} className={shared.tag}>
-            {REVIEW_ANSWER_LABELS[k]}: <span className={shared.num}>{counts[k]}</span>
+            <span className={shared.num}>{`${REVIEW_ANSWER_LABELS[k]}: ${counts[k]}`}</span>
           </li>
         ))}
       </ul>
@@ -229,7 +229,7 @@ export function ReviewsSection({
             const pct = summary.review_count ? Math.round((c / summary.review_count) * 100) : 0;
             return (
               <li key={n} className={styles.bar}>
-                <span className="t-small">{n} stars</span>
+                <span className="t-small">{n === 1 ? '1 star' : `${n} stars`}</span>
                 <span className={styles.track} aria-hidden="true">
                   <span className={styles.fill} style={{ width: `${pct}%` }} />
                 </span>

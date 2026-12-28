@@ -57,6 +57,9 @@ describe('EC-A-01 Feature status (EC-003)', () => {
     expect(out).toContain(NEED_LABEL.ai_key);
     expect(out).toContain('Environment default');
     expect(out).toContain('No change recorded');
+    // QA-09 section 6: the stored value stands beside what it comes to.
+    expect(out).toContain('Stored');
+    expect(out).toContain('Not set<');
     // Local, staging, production.
     expect(out.match(/<td[^>]*>On<\/td>/g)?.length).toBe(2);
     expect(out.match(/<td[^>]*>Off<\/td>/g)?.length).toBe(1);

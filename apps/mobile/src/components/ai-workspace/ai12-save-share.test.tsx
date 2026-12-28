@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AI_CONCEPT_LABEL, AI_SELECTION_COPY } from '@tatva/contracts';
+import { AI_CONCEPT_LABEL, SAVE_SHARE_COPY } from '@tatva/contracts';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SaveShareSheet, saveShareRows } from './SaveShareSheet';
@@ -111,9 +111,7 @@ describe('AI-12 SaveShareSheet', () => {
       />,
     );
     await flush();
-    expect(screen.getByTestId('ws-saveshare-offline').props.children).toBe(
-      AI_SELECTION_COPY.offline,
-    );
+    expect(screen.getByTestId('ws-saveshare-offline').props.children).toBe(SAVE_SHARE_COPY.offline);
     fireEvent.press(screen.getByTestId('ws-saveshare-share-button'));
     expect(f.onShare).not.toHaveBeenCalled();
   });

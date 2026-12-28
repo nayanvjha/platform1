@@ -17,9 +17,10 @@ export const SAVE_SHARE_COPY = {
   noneOpen: 'Nothing of this design is shared now.',
   /** FR-10: said wherever sharing stops. */
   copiesStay: 'Copies already sent are not removed.',
+  offline: 'You are offline. Connect to save, share or download this picture.',
   ask: 'Ask a professional',
   askSays:
-    'See professionals for this look. On your request, tick this picture to send it. It is a concept picture, not a plan.',
+    'See professionals for this look. Check what they will see before you send it. It is a concept picture, not a plan.',
   /** FR-10: deleting one picture of a design. */
   remove: 'Delete this picture',
   removeSays: 'Takes it off this design and your home project, and stops its links.',

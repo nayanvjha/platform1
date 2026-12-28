@@ -100,6 +100,27 @@ describe('console reads (G-25)', () => {
     }
   });
 
+  it("says which switch a settings change moved, and never another setting's value (QA-09)", async () => {
+    const entry = (key: string, before: object | number, after: object | number, reason: string) =>
+      h.db.sql`
+        INSERT INTO audit_log (actor_type, action, entity_type, reason, before, after)
+        VALUES ('system', 'settings.update', 'setting', ${reason},
+                ${JSON.stringify({ key, value: before })}::text::jsonb, ${JSON.stringify({ key, value: after })}::text::jsonb)`;
+    const flags = (on: boolean) => ({ overrides: { mvx_pro_claims: on } });
+    await entry('features.flags', flags(false), flags(true), 'TEST switch on');
+    await entry('ai.budget', 5, 9, 'TEST budget');
+    const page = AdminAuditPage.parse(
+      (
+        await get(superAdmin, '/audit?action=settings.update&limit=20')
+          .set('X-Action-Reason', 'switch history')
+          .expect(200)
+      ).body,
+    );
+    const changeOf = (reason: string) => page.data.find((r) => r.reason === reason)?.change;
+    expect(changeOf('TEST switch on')).toBe('mvx_pro_claims: off to on');
+    expect(changeOf('TEST budget')).toBe('ai.budget');
+  });
+
   it('lists failed jobs, refuses acting while the switch is off, and discards or refuses a retry with a reason, audited', async () => {
     const post = (path: string) =>
       request(h.app.getHttpServer())

@@ -61,6 +61,11 @@
   gap: var(--tv-space-8);
 }
 
+.answers ul {
+  margin: 0;
+  padding: 0;
+}
+
 .reviews {
   list-style: none;
   margin: 0;

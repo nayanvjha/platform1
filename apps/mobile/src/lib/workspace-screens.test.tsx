@@ -1998,6 +1998,44 @@ describe('RR-5: chat first on the phone', () => {
     expect(sent[0]![1]!.body).toMatchObject({ text: 'Make the sofa beige' });
   });
 
+  it('PT-10 FR-1: an edited look can be reported, saved, shared and deleted', async () => {
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false });
+    const v2 = wsVersion(2, {
+      kind: 'ai_edit',
+      made_with_ai: true,
+      source_version_id: v1.id,
+      run_id: wsId(77),
+      is_current: true,
+    });
+    serve(
+      {
+        project: wsProject({ versions: [v1, v2], current_version_id: v2.id, runs: [] }),
+        flags: {
+          ai: 'on',
+          ai_workspace: 'on',
+          ai_redesign: 'on',
+          sharing: 'on',
+          mvx_ai_save_share: 'on',
+        },
+      },
+      {
+        [`GET /ai/runs/${wsId(77)}`]: () =>
+          Promise.resolve({ outputs: [{ id: wsId(78), file_id: v2.file_id }] }),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-save-share-open'));
+    expect(screen.getByTestId('ws-saveshare-remove')).toBeTruthy();
+    expect(screen.getByTestId('ws-saveshare-share')).toBeTruthy();
+    // A moodboard starts from an idea's own picture, so an edited look does not offer it.
+    expect(screen.queryByTestId('ws-saveshare-moodboard')).toBeNull();
+    await press(screen.getByText('Report this design'));
+    await flush();
+    expect(calls('GET', `/ai/runs/${wsId(77)}`)).toHaveLength(1);
+    expect(screen.getByText('Report this Tatva AI design')).toBeTruthy();
+  });
+
   it('a picture in the thread shows that version on the canvas', async () => {
     const v1 = wsVersion(1, { kind: 'original', made_with_ai: false, is_current: true });
     const v2 = wsVersion(2, { kind: 'ai_edit', source_version_id: v1.id });

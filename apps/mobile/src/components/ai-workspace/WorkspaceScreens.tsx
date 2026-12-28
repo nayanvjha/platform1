@@ -49,7 +49,7 @@ import { useAttachToProject } from '@/components/projects/SaveToProject';
 import { UseInProject } from '@/components/projects/UseInProject';
 import { aiRecordsOn } from '@/lib/ai-selections';
 import { Skeleton } from '@/components/States';
-import { useAiAllowance, useAiStatus, useTypicalSeconds } from '@/lib/ai';
+import { aiApi, useAiAllowance, useAiStatus, useTypicalSeconds } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
 import { featureOn, featureState, useFeatures, type Features } from '@/lib/features';
 import {
@@ -754,6 +754,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   );
   // T2-3: "Make the moodboard" from the selected concept; opens the board once made.
   const moodToast = useToast();
+  const findingReport = useRef(false);
   const [makingBoard, setMakingBoard] = useState(false);
   const makeMoodboard = (outputId: string) => {
     if (makingBoard) return;
@@ -1297,6 +1298,23 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     chatOn: p.chat_state === 'on',
   });
   const targetVersion = target?.version ?? null;
+  // An edited look is made by its own run, not by an idea, so the page does not hold its picture's
+  // id. PT-10 FR-1: Report asks the run for it, on the press.
+  const reportEdited = async (version: RedesignVersion, runId: string) => {
+    if (findingReport.current) return;
+    findingReport.current = true;
+    try {
+      const made = await aiApi.run(runId);
+      const output = made.outputs.find((o) => o.file_id === version.file_id);
+      if (!output) throw new Error('no picture for this version');
+      report.open(reportAiOutput(runId, output.id, `${p.title}, ${nameOf(version)}`));
+    } catch {
+      moodToast(t('ws.result.report_failed'));
+    } finally {
+      findingReport.current = false;
+    }
+  };
+  const editedRun = target && !target.outputId ? (targetVersion?.run_id ?? null) : null;
   // The run that made this picture, for what is said about it (052).
   const targetRun =
     p.runs.find((r) => madeConcepts(r).some((c) => c.output_id === target?.outputId))?.run_id ??
@@ -1478,7 +1496,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                       ),
                     ),
                 }
-              : undefined
+              : sel.image?.ai && targetVersion && editedRun
+                ? { onOpen: () => void reportEdited(targetVersion, editedRun) }
+                : undefined
           }
           shop={
             shopOn && sel.image?.ai && target?.outputId
@@ -1486,7 +1506,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               : undefined
           }
           saveShare={
-            saveShareOn && sel.image?.ai && target?.outputId
+            saveShareOn && sel.image?.ai && (target?.outputId || targetVersion)
               ? { onOpen: () => setSaveShareOpen(true) }
               : undefined
           }
@@ -2098,7 +2118,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           });
         }}
       />
-      {saveShareOpen && target?.outputId ? (
+      {saveShareOpen && target && (target.outputId || targetVersion) ? (
         <SaveShareSheet
           rows={saveShareRows({
             saved: actions.save === 'saved',
@@ -2127,10 +2147,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                     setExporting(targetVersion.id);
                   }
                 : null,
-            onMoodboard: () => {
-              setSaveShareOpen(false);
-              makeMoodboard(target.outputId!);
-            },
+            onMoodboard: target.outputId
+              ? () => {
+                  setSaveShareOpen(false);
+                  makeMoodboard(target.outputId!);
+                }
+              : null,
             onAsk:
               targetVersion && featureOn(features, 'mvx_look_search')
                 ? () => {

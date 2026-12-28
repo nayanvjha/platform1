@@ -32,6 +32,7 @@ export const FEATURES_COPY = {
   no: 'No',
   noKeyNeeded: 'No key needed',
   never: 'No change recorded',
+  notStored: 'Not set',
 } as const;
 
 export const ENV_LABEL: Record<FlagEnv, string> = {
@@ -103,6 +104,12 @@ export function flagColumns(byId: Map<string, string>): Column<AdminFeatureFlag>
           ))}
         </>
       ),
+    },
+    {
+      // QA-09 section 6: a switch can be stored on and still be off here, because of what it needs.
+      key: 'stored',
+      label: 'Stored',
+      render: (f) => (f.override === null ? FEATURES_COPY.notStored : onOff(f.override)),
     },
     {
       key: 'why',

@@ -101,13 +101,21 @@ describe('HZ-07 sections', () => {
     expect(html(<ReviewsSection reviews={null} />)).toBe('');
   });
 
+  it('draws a four star review with one outline star, and says "1 star"', () => {
+    const page = reviewsOf(1, null);
+    const out = html(<ReviewsSection reviews={{ ...page, data: [review(1, 4)] }} />);
+    expect(out).toContain('>★★★★<');
+    expect(out).toMatch(/>☆</);
+    expect(out).toContain('>1 star<');
+  });
+
   it('the tick answers show only as counts, never on one review (HZ-05 FR-2)', () => {
     const page = reviewsOf(5, 5);
     page.summary.answer_counts = { on_time: 4, on_budget: 2, clean_site: 0 };
     const out = html(<ReviewsSection reviews={page} />);
     expect(out).toContain('What homeowners ticked');
-    expect(out).toMatch(/On time: <span[^>]*>4<\/span>/);
-    expect(out).toMatch(/Kept to budget: <span[^>]*>2<\/span>/);
+    expect(out).toMatch(/On time: 4<\//);
+    expect(out).toMatch(/Kept to budget: 2<\//);
     expect(out).not.toContain('Clean site');
     expect(out.match(/On time/g)).toHaveLength(1);
     page.summary.answer_counts = { on_time: 0, on_budget: 0, clean_site: 0 };

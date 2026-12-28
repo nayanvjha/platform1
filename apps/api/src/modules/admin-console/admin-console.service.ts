@@ -30,6 +30,7 @@ import {
 } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
+import { settingChange } from './setting-change';
 
 const iso = (d: Date | string) => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
 
@@ -335,7 +336,9 @@ export class AdminConsoleService {
   async auditLog(staff: StaffActor, q: AdminAuditQuery, reason: string): Promise<AdminAuditPage> {
     return this.db.db.transaction(async (tx) => {
       const rows = (await tx.execute(sql`
-        SELECT id::text AS id, created_at, actor_type::text AS actor_type, actor_id, action, entity_type, entity_id, reason
+        SELECT id::text AS id, created_at, actor_type::text AS actor_type, actor_id, action, entity_type, entity_id, reason,
+               CASE WHEN entity_type = 'setting' THEN before END AS before,
+               CASE WHEN entity_type = 'setting' THEN after END AS after
           FROM audit_log
          WHERE (${q.actor_id ?? null}::uuid IS NULL OR actor_id = ${q.actor_id ?? null}::uuid)
            AND (${q.action ?? null}::text IS NULL OR action = ${q.action ?? null}::text)
@@ -353,6 +356,8 @@ export class AdminConsoleService {
         entity_type: string;
         entity_id: string | null;
         reason: string | null;
+        before: { key?: unknown; value?: unknown } | null;
+        after: { key?: unknown; value?: unknown } | null;
       }[];
       await this.audit.write(tx, {
         actor: { actorType: 'staff', actorId: staff.staffId, reason },
@@ -369,7 +374,11 @@ export class AdminConsoleService {
       });
       const page = rows.slice(0, q.limit);
       return {
-        data: page.map((r) => ({ ...r, created_at: iso(r.created_at) })),
+        data: page.map(({ before, after, ...r }) => ({
+          ...r,
+          created_at: iso(r.created_at),
+          change: settingChange(before, after),
+        })),
         next_cursor: rows.length > q.limit ? (page[page.length - 1]?.id ?? null) : null,
       };
     });
