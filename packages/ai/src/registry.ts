@@ -6,6 +6,7 @@ import {
   type AiRoute,
   type AiRoutesSetting,
 } from '@tatva/contracts';
+import { metered, type CreditDesk } from './credit';
 import {
   FirmAiRefused,
   guardedForFirm,
@@ -80,8 +81,10 @@ export class AiRegistry {
     adapters: AiProvider[],
     /** Absent only where no firm's work can come (scripts and unit tests). */
     private readonly guard?: FirmGuard,
+    /** Minds the credit of each account before every call; absent only in scripts and unit tests. */
+    desk?: CreditDesk,
   ) {
-    for (const a of adapters) this.adapters.set(a.name, a);
+    for (const a of adapters) this.adapters.set(a.name, desk ? metered(a, desk) : a);
   }
 
   names(): string[] {

@@ -339,6 +339,8 @@ export const FeatureFlagId = z.enum([
   'lab_pilot_measure',
   'lab_actuals',
   'lab_room_walk',
+  // Tatva AI on a person's own room, for named testers.
+  'lab_room_talk',
   // Continue with Google, beside the phone code.
   'google_sign_in',
 ]);
@@ -2602,6 +2604,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['lab_room_page'],
     testingDefault: false,
     note: '"Stand inside" in the 3D view of /studio/room opens the planned room full screen, with daylight and evening light worked out on the person\'s own device. A device that cannot show it gets the plain 3D view. No server work and no picture service. Off: the plain 3D view, and nothing more is downloaded. Off everywhere (seed 532).',
+  },
+  {
+    id: 'lab_room_talk',
+    title: 'Tatva AI reads what a person says about their room',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('lab_room_talk')],
+    requires: ['lab_room_page', 'ai'],
+    testingDefault: false,
+    note: 'On /studio/room a signed-in tester who agreed to Tatva AI writes in their own words, Hindi and English mixed too. Tatva’s room service checks and prices every change, and a change still waits for a yes. It also needs the capability room_talk and its route, and a credit in ai.credits for the account that the route names (none in the seed): one sum in all, until a date, for the people named there as testers; each call is held against it before it is made. At a limit, without an answer or without consent, the built-in reader answers and the page says so. Never for a room in a firm’s job or a guest. Off: the built-in reader, as before. Seeded off everywhere (seed 534).',
   },
   {
     id: 'google_sign_in',

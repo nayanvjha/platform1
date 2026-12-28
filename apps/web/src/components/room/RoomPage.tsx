@@ -5,6 +5,7 @@ import { Button } from '@tatva/ui-web/ui/Button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeepLine } from './KeepLine';
 import { useKeptRoom } from './kept-room';
+import { LiveLine } from './LiveLine';
 import { Room } from './Room';
 import { serverEngine, whyOf, type Engine, type Failed, type Job } from './room-engine';
 import { currentVersion, keepRoom, loadRoom, said } from './room-model';
@@ -181,6 +182,7 @@ export function RoomPage({
             ? 'This plan was also changed in Plan Studio. That version stays in the plan’s history; a change here starts from the room you see.'
             : null
         }
+        under={<LiveLine live={reply?.live} fetcher={fetcher} />}
         foot={
           <>
             <KeepLine

@@ -2777,6 +2777,7 @@ export const ALL_TABLES = [
   'firm_quote_counters',
   'firm_support_access',
   'firm_job_approvals',
+  'ai_credit_calls',
   'intelligence_projects',
   'intelligence_versions',
   'intelligence_rate_books',
@@ -2873,6 +2874,8 @@ export const aiCapability = pgEnum('ai_capability', [
   'part_model',
   // SMC-10 (0212): reading a search sentence.
   'search_parse',
+  // A message about a person's own room.
+  'room_talk',
 ]);
 export const aiRunStatus = pgEnum('ai_run_status', [
   'queued',
@@ -2963,6 +2966,24 @@ export const aiRuns = pgTable('ai_runs', {
   creditPrice: integer('credit_price'),
   // W0.05 (0092): the model that answered when a fallback route answered (callCapability).
   answeredModel: text('answered_model'),
+});
+
+/** 0478: one row for each call to an account that has a credit; numbers and ids only. */
+export const aiCreditCalls = pgTable('ai_credit_calls', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  account: text('account').notNull(),
+  capability: aiCapability('capability').notNull(),
+  modelId: text('model_id').notNull(),
+  runId: uuid('run_id').references(() => aiRuns.id, { onDelete: 'set null' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  project: text('project'),
+  pictures: smallint('pictures').notNull().default(0),
+  heldPaise: integer('held_paise').notNull(),
+  costPaise: integer('cost_paise'),
+  tokensIn: integer('tokens_in').notNull().default(0),
+  tokensOut: integer('tokens_out').notNull().default(0),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+  settledAt: tstz('settled_at'),
 });
 
 export const aiRunOutputs = pgTable('ai_run_outputs', {

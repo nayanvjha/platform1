@@ -393,3 +393,61 @@ describe('a look chosen from pictures', () => {
     expect(kept().versions).toHaveLength(1);
   }, 30_000);
 });
+
+describe('who answered', () => {
+  const kept = async () => (await work(null, { do: 'start', words: startWords(START) })).project;
+  const answers = (live: NonNullable<room.Reply['live']>): Engine => ({
+    run: async (p, job) => {
+      const r = await work(p, job);
+      return { ...r, reply: { ...r.reply, live } };
+    },
+  });
+  beforeEach(async () => localStorage.setItem('tatva-room-1', JSON.stringify(await kept())));
+  afterEach(leave);
+  const say = async () => {
+    await until(price);
+    await press('Make the wardrobe 1 ft narrower');
+    await until(dialog);
+  };
+
+  it('says nothing when Tatva AI answered, and why when the built-in reader did', async () => {
+    await show(<RoomPage engine={answers('used')} />);
+    await say();
+    expect(document.body.textContent).not.toMatch(/built-in reader/);
+    await leave();
+    await show(<RoomPage engine={answers('limit')} />);
+    await say();
+    expect(document.body.textContent).toMatch(/reached its limit for now, so the built-in/);
+  }, 40_000);
+
+  it('says what is sent before a person agrees, and asks no more after "Not now"', async () => {
+    const sent: string[] = [];
+    const notice = crypto.randomUUID();
+    const fetcher = ((url: string, init?: RequestInit) => {
+      sent.push(`${init?.method ?? 'GET'} ${url.replace(/^.*\/api\/v1/, '')}`);
+      return Promise.resolve(
+        Response.json({
+          enabled: true,
+          paused: false,
+          consent: { required: true, given_at: null, notice_id: notice, notice_version: '1' },
+          active_run_id: null,
+          capabilities: {},
+          data_processing_regions: [],
+        }),
+      );
+    }) as typeof fetch;
+    await show(<RoomPage engine={answers('consent')} fetcher={fetcher} />);
+    await say();
+    await press('Let Tatva AI read what I write');
+    expect(document.body.textContent).toMatch(/this room, its prices and what you wrote/);
+    expect(sent.filter((x) => /consent|status/.test(x))).toEqual([]);
+    await press('Agree and continue');
+    await until(() => sent.some((x) => x === 'GET /ai/status') || null);
+    // The stand-in's answer to the second call is no consent, so nothing is claimed.
+    await until(() => document.querySelector('[role="alert"]'));
+    expect(sent).toContain('POST /me/consents');
+    expect(document.body.textContent).not.toMatch(/Thank you/);
+    await press('Not now');
+    expect(document.body.textContent).not.toMatch(/Tatva AI read/);
+  }, 40_000);
+});

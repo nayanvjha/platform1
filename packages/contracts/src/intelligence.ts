@@ -221,6 +221,45 @@ export const RoomStepDone = z
   .strict();
 export type RoomStepDone = z.infer<typeof RoomStepDone>;
 
+/**
+ * The same `say` step with Tatva AI, one question to the model at a time. The API asks the
+ * private engine service what to ask the model, asks it, and hands the answer back until the message
+ * is done. `turn` is the engine's own record of a message in work; the API only carries it.
+ */
+export const RoomLiveAsk = z.union([
+  z.object({ project: IntelligenceProject, words: roomWords }).strict(),
+  z.object({ turn: z.looseObject({ project: IntelligenceProject }), answer: z.unknown() }).strict(),
+]);
+export type RoomLiveAsk = z.infer<typeof RoomLiveAsk>;
+export const RoomLiveDone = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('ask'),
+      system: z.string(),
+      text: z.string(),
+      turn: z.looseObject({ project: IntelligenceProject }),
+      /** The model got stuck: a stronger one goes on, where there is one. */
+      stronger: z.literal(true).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('done'),
+      result: RoomStepDone,
+    })
+    .strict(),
+  /** Nothing came of it, so the built-in reader answers. */
+  z.object({ kind: z.literal('none') }).strict(),
+]);
+export type RoomLiveDone = z.infer<typeof RoomLiveDone>;
+/**
+ * Who answered a message, in `reply.live` of `POST /room/step` while Tatva AI is on for this room:
+ * the model, or the built-in reader because a limit is reached, because the service did not answer,
+ * or because the person has not agreed to Tatva AI. Absent when Tatva AI has no part in the room.
+ */
+export const RoomLiveState = z.enum(['used', 'limit', 'away', 'consent']);
+export type RoomLiveState = z.infer<typeof RoomLiveState>;
+
 /** A room's plan and its finish, to be drawn in 3D. */
 export const RoomDrawingAsk = z.object({ scene: PlanScene, finish: z.string().max(40) }).strict();
 export type RoomDrawingAsk = z.infer<typeof RoomDrawingAsk>;

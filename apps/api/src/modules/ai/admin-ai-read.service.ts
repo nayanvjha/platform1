@@ -21,7 +21,13 @@ import { iso, isoOrNull } from './sql-values';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The real adapters the platform knows (packages/ai/src/adapters.ts); `fake` only in local and test. */
-export const KNOWN_ADAPTERS = ['anthropic', 'gemini', 'openai-image', 'fal'] as const;
+export const KNOWN_ADAPTERS = [
+  'anthropic',
+  'anthropic-testers',
+  'gemini',
+  'openai-image',
+  'fal',
+] as const;
 
 /**
  * Event detail keys that could carry member text, provider instructions or signed links. They never

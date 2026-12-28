@@ -769,6 +769,7 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   part_model: { title: 'Furniture parts', noun: 'proposal' },
   // SMC-10: never listed in history (the API leaves it out); the record needs every capability.
   search_parse: { title: 'Search by sentence', noun: 'search' },
+  room_talk: { title: 'Your room', noun: 'answer' },
 };
 
 /**

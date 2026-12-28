@@ -46,6 +46,7 @@ describe('fake output guard (D-EC-02, EC-003)', () => {
 
 const ALL_KEYS = {
   ANTHROPIC_API_KEY: 'k-a',
+  ANTHROPIC_TESTER_API_KEY: 'k-t',
   GEMINI_API_KEY: 'k-g',
   OPENAI_API_KEY: 'k-o',
   FAL_KEY: 'k-f',
@@ -55,11 +56,15 @@ describe('ARD 03B registration and features', () => {
   it('registers each real adapter only with its own key; none on staging without keys', () => {
     expect(aiAdapterNames('staging', {})).toEqual([]);
     expect(aiAdapterNames('staging', { ANTHROPIC_API_KEY: 'k' })).toEqual(['anthropic']);
+    expect(aiAdapterNames('staging', { ANTHROPIC_TESTER_API_KEY: 'k' })).toEqual([
+      'anthropic-testers',
+    ]);
     expect(aiAdapterNames('staging', { GEMINI_API_KEY: 'k' })).toEqual(['gemini']);
     expect(aiAdapterNames('staging', { OPENAI_API_KEY: 'k' })).toEqual(['openai-image']);
     expect(aiAdapterNames('staging', { FAL_KEY: 'k' })).toEqual(['fal']);
     expect(aiAdapterNames('staging', ALL_KEYS)).toEqual([
       'anthropic',
+      'anthropic-testers',
       'gemini',
       'openai-image',
       'fal',
@@ -69,7 +74,13 @@ describe('ARD 03B registration and features', () => {
     );
     expect(aiAdapterNames('staging', ALL_KEYS)).not.toContain('fake');
     expect(aiAdapterNames('production', ALL_KEYS)).not.toContain('fake');
-    expect(REAL_ADAPTERS).toEqual(['anthropic', 'gemini', 'openai-image', 'fal']);
+    expect(REAL_ADAPTERS).toEqual([
+      'anthropic',
+      'anthropic-testers',
+      'gemini',
+      'openai-image',
+      'fal',
+    ]);
   });
 
   it('every adapter publishes a valid features descriptor matching ADAPTER_FEATURES', () => {
@@ -77,6 +88,7 @@ describe('ARD 03B registration and features', () => {
     expect(adapters.map((a) => a.name)).toEqual([
       'fake',
       'anthropic',
+      'anthropic-testers',
       'gemini',
       'openai-image',
       'fal',
@@ -88,7 +100,7 @@ describe('ARD 03B registration and features', () => {
       if (f.ops.includes('segment')) expect(typeof a.segment).toBe('function');
     }
     expect(ADAPTER_FEATURES.fal!.trains_on_inputs).toBe(true);
-    for (const n of ['fake', 'anthropic', 'gemini', 'openai-image'])
+    for (const n of ['fake', 'anthropic', 'anthropic-testers', 'gemini', 'openai-image'])
       expect(ADAPTER_FEATURES[n]!.trains_on_inputs).toBe(false);
   });
 

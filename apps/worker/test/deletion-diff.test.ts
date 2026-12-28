@@ -796,6 +796,9 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id, status, stage, file_id)
             VALUES (${version!.id}, ${project!.id}, ${erased}, 'ready', 'ready', ${png!.id})`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
+  // 0478: what a call cost stays, without whose it was.
+  await sql`INSERT INTO ai_credit_calls (account, capability, model_id, user_id, project, held_paise)
+            VALUES ('made-up', 'room_talk', 'm', ${erased}, 'their-room', 10)`;
   // G-24 (0082): their balance and their credit history go with the account.
   await sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${erased}, 3)`;
   await sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key)
@@ -1176,6 +1179,11 @@ describe('the deletion diff (D-TC-111)', () => {
     expect((await countsFor(other, ['reports.reporter_user_id']))['reports.reporter_user_id']).toBe(
       1,
     );
+  });
+
+  it('keeps what a Tatva AI call cost, without whose it was (0478)', async () => {
+    const rows = await temp.sql`SELECT user_id, project, held_paise FROM ai_credit_calls`;
+    expect(rows).toEqual([{ user_id: null, project: null, held_paise: 10 }]);
   });
 
   it('takes their words off a board that stays, and leaves the others there (0404)', async () => {
