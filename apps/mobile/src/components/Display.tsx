@@ -577,10 +577,15 @@ export function Tabs<T extends string>({
         }}
         style={styles.tab}
       >
-        <Text variant="label" tone={active ? 'primary' : 'secondary'}>
-          {t.label}
-        </Text>
-        <View style={[styles.tabLine, active && styles.tabLineOn]} />
+        {({ pressed }) => (
+          <>
+            <Text variant="label" tone={active || pressed ? 'primary' : 'secondary'}>
+              {t.label}
+            </Text>
+            {/* Under the finger at once: what the tab opens can take a moment to draw. */}
+            <View style={[styles.tabLine, (active || pressed) && styles.tabLineOn]} />
+          </>
+        )}
       </Pressable>
     );
   });
