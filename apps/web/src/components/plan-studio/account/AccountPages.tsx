@@ -69,11 +69,16 @@ export function SignInPage({
         google={{ next, outcome: google }}
         onSignedIn={(me) =>
           router.push(
-            welcome && (!me.onboarding.name_done || !me.onboarding.role_done)
-              ? next === '/'
-                ? welcome
-                : `${welcome}?next=${encodeURIComponent(next)}`
-              : next,
+            // Nothing else opens to a member who is leaving, and the welcome is not for them.
+            next.startsWith('/account/delete')
+              ? next
+              : me.status === 'deletion_pending'
+                ? '/account/delete'
+                : welcome && (!me.onboarding.name_done || !me.onboarding.role_done)
+                  ? next === '/'
+                    ? welcome
+                    : `${welcome}?next=${encodeURIComponent(next)}`
+                  : next,
           )
         }
       />
