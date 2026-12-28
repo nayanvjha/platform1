@@ -11,6 +11,7 @@ import type {
 } from '@tatva/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useOnline } from '@/components/ui/useOnline';
+import { countWord } from './count-word';
 import { useServerFileLine } from './export-hash-line';
 import styles from './studio.module.css';
 
@@ -283,7 +284,7 @@ export function DrawingSheetsCard({
           download={view.exp.file_name}
           onClick={() => delivered(view.exp.id)}
         >
-          {`Download (${view.exp.page_count ?? 0} sheets)`}
+          {`Download (${countWord(view.exp.page_count ?? 0, 'sheet')})`}
         </a>
       ) : null}
       {view.kind === 'running' ? (

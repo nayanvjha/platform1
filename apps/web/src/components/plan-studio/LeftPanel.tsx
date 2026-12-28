@@ -1,5 +1,6 @@
 'use client';
 
+import { countWord } from './count-word';
 import { useScaleGateOn } from './furniture-flag';
 import type { PlanFinding, PlanScene, PlanStatusStep } from '@tatva/contracts';
 import {
@@ -704,7 +705,7 @@ function Versions({
                 <br />
                 <span
                   className={styles.caption}
-                >{`${new Date(v.at).toLocaleString('en-IN')} · ${v.scene.rooms.length} rooms, ${v.scene.walls.length} walls`}</span>
+                >{`${new Date(v.at).toLocaleString('en-IN')} · ${countWord(v.scene.rooms.length, 'room')}, ${countWord(v.scene.walls.length, 'wall')}`}</span>
               </span>
             </div>
             <div className={styles.row}>

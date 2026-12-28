@@ -35,7 +35,7 @@
    "element_ids": [
     "w5"
    ],
-   "message": "1 wall length rest on a Tatva AI estimate or the wall finder. Confirm them before anything is built.",
+   "message": "1 wall length was worked out by Tatva, not measured. Confirm it before anything is built.",
    "rule_id": "PL-MEAS-01",
    "severity": "info",
    "source": null

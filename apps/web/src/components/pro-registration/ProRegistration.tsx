@@ -196,7 +196,11 @@ export function ProRegistration({ initialStep }: { initialStep?: string }) {
       <h1 className="t-title-1" tabIndex={-1} ref={heading} data-testid="step-heading">
         {HEADINGS[meta.id]}
       </h1>
-      <p className={styles.help}>Everything here is self-declared. Only you can see this draft.</p>
+      <p className={styles.help}>
+        {load.state?.status === 'complete'
+          ? 'Everything here is self-declared. If your profile is listed, people can see these details.'
+          : 'Everything here is self-declared. Only you can see this draft.'}
+      </p>
       {waiting.length > 0 ? (
         <Banner tone="info" icon="status-info" title={waitingText(waiting)} />
       ) : null}
@@ -795,7 +799,7 @@ function RuleStep({ state, go }: { state: RegistrationState | null; go: (n: numb
       <p>No one pays to appear higher.</p>
       <p data-testid="draft-status">
         {state?.status === 'complete'
-          ? 'Your registration details are complete. Verification is the next step and comes later.'
+          ? 'Your registration details are complete. Tatva checks every profile before it is listed.'
           : 'Your registration is a draft. Only you can see it.'}
       </p>
       {missing.length > 0 ? (
