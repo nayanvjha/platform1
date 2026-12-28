@@ -79,8 +79,8 @@ describe('AI-10 AiUsageScreen', () => {
       screen.getByText(/You have used all 10 designs\. More free up on .*14 Jan/),
     ).toBeTruthy();
     expect(screen.getByText('See my saved designs')).toBeTruthy();
-    expect(screen.getByText(/^Used 1\. /)).toBeTruthy();
-    expect(screen.getByText(/^No design was used\. /)).toBeTruthy();
+    expect(screen.getByText(/^Used 1 design\. /)).toBeTruthy();
+    expect(screen.getByText(/^No edit was used\. /)).toBeTruthy();
   });
   it('offers a retry when nothing can be read', async () => {
     wrap(<AiUsageScreen />);

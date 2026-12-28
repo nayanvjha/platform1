@@ -53,9 +53,14 @@ describe('AI-10 allowance words', () => {
 
   it('says what a run used', () => {
     const run = { run_id: 'x', capability: 'room_redesign', at: '', uses: 1 } as const;
-    expect(usageLine({ ...run, use: 'used' })).toBe('Used 1');
+    expect(usageLine({ ...run, use: 'used' })).toBe('Used 1 design');
     expect(usageLine({ ...run, use: 'returned' })).toBe('No design was used');
     expect(usageLine({ ...run, use: 'pending' })).toBe('Being made');
+    // Counted apart from the designs left, so it says so.
+    const edit = { ...run, capability: 'room_edit' } as const;
+    expect(usageLine({ ...edit, use: 'used' })).toBe('Used 1 edit');
+    expect(usageLine({ ...edit, uses: 3, use: 'used' })).toBe('Used 3 edits');
+    expect(usageLine({ ...edit, use: 'returned' })).toBe('No edit was used');
   });
 
   it('names no price, plan, pack or payment, never bare "AI", and has no em dash', () => {

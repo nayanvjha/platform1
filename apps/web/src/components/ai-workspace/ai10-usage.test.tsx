@@ -67,9 +67,9 @@ describe('the usage page', () => {
     await show(<UsageView />);
     expect(host.querySelector('[data-usage-left]')).not.toBeNull();
     expect(host.querySelector('[data-usage-left] svg')).toBeNull();
-    expect(host.querySelector('[data-usage-run="used"]')?.textContent).toContain('Used 1');
+    expect(host.querySelector('[data-usage-run="used"]')?.textContent).toContain('Used 1 design');
     expect(host.querySelector('[data-usage-run="returned"]')?.textContent).toContain(
-      'No design was used',
+      'No edit was used',
     );
   });
 

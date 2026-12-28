@@ -29,7 +29,8 @@ export const AI_USAGE_COPY = {
   costGenerate: 'This uses 1 design.',
   recent: 'Recent',
   empty: 'Your designs will appear here.',
-  used: (n: number) => `Used ${n}`,
+  used: (n: number, noun: string) => `Used ${n} ${noun}`,
+  noneUsed: (noun: string) => `No ${noun} was used`,
   returned: 'No design was used',
   pending: 'Being made',
   kinds: { room_redesign: 'Room design', room_edit: 'Edit', image_generate: 'Picture' },
@@ -71,12 +72,14 @@ export function limitLine(e: Pick<AiAllowanceEntry, 'capability' | 'limit'>, day
     : `You have used all ${e.limit} ${many}. More free up on ${day}.`;
 }
 
-export const usageLine = (r: AiMemberUsage['runs'][number]): string =>
-  r.use === 'pending'
-    ? AI_USAGE_COPY.pending
-    : r.use === 'returned'
-      ? AI_USAGE_COPY.returned
-      : AI_USAGE_COPY.used(r.uses);
+/** What one run used, in its own noun: an edit is counted apart from the designs left. */
+export function usageLine(r: AiMemberUsage['runs'][number]): string {
+  const [one, many] = AI_USAGE_COPY.nouns[r.capability] ?? ['use', 'uses'];
+  if (r.use === 'pending') return AI_USAGE_COPY.pending;
+  return r.use === 'returned'
+    ? AI_USAGE_COPY.noneUsed(one)
+    : AI_USAGE_COPY.used(r.uses, r.uses === 1 ? one : many);
+}
 
 /** FR-9: one sentence with one next thing to do, for each way a run can make nothing. */
 export const AI_FAILURE_COPY: Record<Exclude<AiFailureKind, 'limit_reached'>, string> = {
