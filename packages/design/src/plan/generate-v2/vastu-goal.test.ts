@@ -22,10 +22,11 @@ import { scoreLayout } from './score';
 const SLOW = { timeout: 600_000 };
 
 /** v2 output hashes of fixtures with Vastu off, as committed on `main` 2d9b844 before BF-192
- * (`benchmark/reports/plan-v2.json`). */
+ * (`benchmark/reports/plan-v2.json`). The two with no site: as of 29 Dec 2026, when the outer walls
+ * moved inside the plot. */
 const OFF_HASHES: Record<string, string> = {
-  'r03-2bhk-default': 'a4890183',
-  'r08-3bhk-default': '93370d63',
+  'r03-2bhk-default': 'b5c2017a',
+  'r08-3bhk-default': '3d67a675',
   's01-rect-top': 'f4576b8a',
   'l04-lshape-3bhk': '750ceabf',
   'c01-corner-2bhk': '2537f967',

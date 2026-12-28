@@ -121,12 +121,41 @@ const BF195_VASTU_HASHES: Readonly<Record<string, string>> = Object.freeze({
   'r12-3bhk-open-vastu-w': '62fb076f',
 });
 
+/**
+ * 29 Dec 2026: with no site, the outer walls' outer faces stand on the size the person gave. Their
+ * centre lines did, so every home came out one outer wall (230 mm) wider and deeper than its plot.
+ * Every no-site layout changed on purpose, no refusal did; fixtures with a site hold.
+ */
+const INSIDE_PLOT_HASHES: Readonly<Record<string, string>> = Object.freeze({
+  'r01-1bhk-small': '76a57f6a',
+  'r02-1bhk-open': 'cba2fc30',
+  'r03-2bhk-default': 'b5c2017a',
+  'r04-2bhk-vastu-n': 'b93261d4',
+  'r05-2bhk-elders': '4410d62f',
+  'r06-2bhk-wide': '20054518',
+  'r07-2bhk-narrow': '51d45550',
+  'r08-3bhk-default': '3d67a675',
+  'r09-3bhk-vastu-e': '931d2db7',
+  'r10-3bhk-wfh': '24590178',
+  'r11-3bhk-large': 'cac8e38a',
+  'r12-3bhk-open-vastu-w': '913f2d4d',
+  'r13-4bhk': '766a7ffd',
+  'r14-4bhk-family': 'f2f13a0',
+  'r15-4bhk-vastu-s': 'a3d822e0',
+  'r16-4bhk-large': '5b8e0314',
+  'r17-1bhk-vastu-s': '8cc6cf66',
+  'r18-2bhk-foyer-w': '66a7c693',
+  'r19-3bhk-children-n': '91ca3bde',
+  'r20-2bhk-house': 'bedf0f3f',
+});
+
 describe('no-site output is byte-identical after BF-042', () => {
   it.each(fixtures.filter((f) => !f.site).map((f) => [f.id]))('%s', (id) => {
     expect(NO_SITE_HASH_BEFORE_BF042[id]).toBeDefined();
     const r = runPlanBenchmark({ only: [id], repeat: false }).results[0]!;
     expect(r.v2.output_hash).toBe(
-      BF195_VASTU_HASHES[id] ??
+      INSIDE_PLOT_HASHES[id] ??
+        BF195_VASTU_HASHES[id] ??
         BF192_VASTU_HASHES[id] ??
         BF045_VENTILATOR_HASHES[id] ??
         BF044_ELDERS_HASHES[id] ??
@@ -139,6 +168,11 @@ describe('no-site output is byte-identical after BF-042', () => {
         .filter((f) => !f.site && !f.expect_refusal)
         .map((f) => f.id)
         .sort(),
+    );
+  });
+  it('walls inside the plot changed every no-site fixture with a layout, and no refusal', () => {
+    expect(Object.keys(INSIDE_PLOT_HASHES).sort()).toEqual(
+      Object.keys(BF045_VENTILATOR_HASHES).sort(),
     );
   });
   it('BF-192 changed only the no-site fixtures with Vastu on', () => {

@@ -24,7 +24,7 @@ afterEach(() => {
   host.remove();
 });
 
-const req = plotted(30, 40, 3);
+const req = plotted(31, 41, 3);
 const three = stateFor(req).list!;
 
 describe('CompareView', () => {

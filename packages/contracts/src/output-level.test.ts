@@ -129,6 +129,19 @@ describe('PS-05 FR-8: the words every plan surface prints', () => {
     expect(planLabel({ ...at, hasApproval: true }).output_level).toBe(4);
   });
 
+  it("a plan Tatva's rules have read is not told that nothing is checked", () => {
+    const ruled = planLabel({ planStatus: 'rule_checked', scaleKnown: true });
+    expect(ruled.output_level).toBe(2);
+    expect(ruled.hint).toContain("Checked by Tatva's rules, not by a professional.");
+    expect(ruled.hint).not.toContain('nothing is checked');
+    expect(planLabel({ planStatus: 'user_edited', scaleKnown: true }).hint).toContain(
+      'nothing is checked yet',
+    );
+    expect(planLabel({ planStatus: 'rule_checked', scaleKnown: false }).hint).toContain(
+      'scale was never set',
+    );
+  });
+
   it('says the sizes were not measured at every level, and what was not checked', () => {
     const two = planLabel({ planStatus: 'user_edited', scaleKnown: false, version: 7 });
     expect(planLabelLines(two)).toEqual([

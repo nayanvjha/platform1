@@ -36,7 +36,12 @@ export async function planVersionLevel(
 }
 
 /** PS-05 (FR-8): the one line under the level words; above level 2 it also says "not measured". */
-export function planHint(level: OutputLevelResult, scene: PlanScene): string {
+export function planHint(
+  level: OutputLevelResult,
+  scene: PlanScene,
+  status: string | null,
+): string {
   const note = unscaledNote(level, scaleKnown(scene));
-  return note ? `${note}. ${outputLevelHint(level)}` : outputLevelHint(level);
+  const hint = outputLevelHint(level, status);
+  return note ? `${note}. ${hint}` : hint;
 }

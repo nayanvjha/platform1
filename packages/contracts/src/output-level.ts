@@ -66,8 +66,17 @@ export function outputLevelLabel(r: OutputLevelResult): string {
     : OUTPUT_LEVEL_LABELS[r.output_level];
 }
 
-/** The one-line hint for a read (PS-05 FR-7), matching `outputLevelLabel`. */
-export function outputLevelHint(r: OutputLevelResult): string {
+/** Level 2 for a plan Tatva's rules have read: its level's own words say nothing is checked. */
+export const RULE_CHECKED_HINT =
+  "A layout with sizes. Sizes may be estimates. Checked by Tatva's rules, not by a professional.";
+
+/**
+ * The one-line hint for a read (PS-05 FR-7), matching `outputLevelLabel`. `planStatus` when the
+ * caller has it: a level says less than the plan's own status about what was checked.
+ */
+export function outputLevelHint(r: OutputLevelResult, planStatus?: string | null): string {
+  if (planStatus === 'rule_checked' && r.output_level_reason === OUTPUT_LEVEL_REASONS.estimated)
+    return RULE_CHECKED_HINT;
   return r.output_level === 2 && r.output_level_reason === OUTPUT_LEVEL_REASONS.notScaled
     ? OUTPUT_LEVEL_NOT_SCALED_HINT
     : OUTPUT_LEVEL_HINTS[r.output_level];
@@ -219,7 +228,7 @@ export function planLabel(input: {
   return {
     ...read,
     label: outputLevelLabel(read),
-    hint: unread ? APPROVAL_UNREAD_HINT : outputLevelHint(read),
+    hint: unread ? APPROVAL_UNREAD_HINT : outputLevelHint(read, input.planStatus),
     sizes: unscaledNote(read, input.scaleKnown),
     version: input.version ? `Plan version ${input.version}.` : null,
     notChecked: PLAN_NOT_CHECKED,

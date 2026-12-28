@@ -94,6 +94,7 @@ import {
   combinedCap,
   type Frame,
   makeFrame,
+  plotSize,
   toLocal,
   toWorld,
   V2_STRATEGIES,
@@ -631,9 +632,8 @@ function assemble(
   seed: number,
 ): PlanScene {
   const site = input.site;
-  const plotW = site ? Math.max(...site.plot.map((q) => q.x_mm)) : frame.W;
-  const plotD = site ? Math.max(...site.plot.map((q) => q.y_mm)) : frame.D;
-  const blank = createBlankPlan(name, { width_mm: plotW, depth_mm: plotD, source: 'user' });
+  const plot = plotSize(input.brief, site);
+  const blank = createBlankPlan(name, { ...plot, source: 'user' });
   let plan: PlanScene = {
     ...blank,
     facing: frame.topFacing,
@@ -644,8 +644,8 @@ function assemble(
           site,
           plot: {
             ...blank.plot!,
-            width: planLength(plotW, 'user'),
-            depth: planLength(plotD, 'user'),
+            width: planLength(plot.width_mm, 'user'),
+            depth: planLength(plot.depth_mm, 'user'),
           },
         }
       : {}),
@@ -1197,9 +1197,7 @@ export function generatePlansMultiFloor(
     : fps;
   // BF-192: Vastu as a goal on the ground floor (null when off: the search is unchanged).
   const goal = (() => {
-    const plotW = site ? Math.max(...site.plot.map((q) => q.x_mm)) : frame.W;
-    const plotD = site ? Math.max(...site.plot.map((q) => q.y_mm)) : frame.D;
-    const blank = createBlankPlan(name, { width_mm: plotW, depth_mm: plotD, source: 'user' });
+    const blank = createBlankPlan(name, { ...plotSize(brief, site), source: 'user' });
     return makeVastuGoal(
       brief,
       frame,

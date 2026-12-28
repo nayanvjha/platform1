@@ -210,7 +210,17 @@ describe('plan studio API', () => {
           .set(bearer(ho.token))
           // BF-043: v1 (the setting's default here) shows no layout with a room under its
           // minimum, so this asks for v2, the engine `generateHome` defaults to.
-          .send({ brief: { ...DEFAULT_BRIEF, bedrooms: 3, bathrooms: 2 }, engine: 'v2' })
+          // One outer wall (230 mm) over the default plot, so all three layouts have room inside it.
+          .send({
+            brief: {
+              ...DEFAULT_BRIEF,
+              bedrooms: 3,
+              bathrooms: 2,
+              plot_width_mm: DEFAULT_BRIEF.plot_width_mm + 230,
+              plot_depth_mm: DEFAULT_BRIEF.plot_depth_mm + 230,
+            },
+            engine: 'v2',
+          })
           .expect(200)
       ).body,
     );
