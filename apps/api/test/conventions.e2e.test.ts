@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { ErrorEnvelope } from '@tatva/contracts';
 import type { Redis } from 'ioredis';
 import request from 'supertest';
@@ -122,7 +123,11 @@ describe('rate limits (08 §1.13)', () => {
 
   it('fails open when Valkey is unreachable', async () => {
     const valkey = h.app.get<Redis>(VALKEY);
+    // The socket closes a moment after disconnect(): waiting for it means the request really meets a
+    // closed connection, and connect() is never refused with "already connected" (main, 28 Dec 2026).
+    const closed = once(valkey, 'end');
     valkey.disconnect();
+    await closed;
     await request(server()).get('/api/v1/test/ping').expect(200);
     await valkey.connect();
   });
