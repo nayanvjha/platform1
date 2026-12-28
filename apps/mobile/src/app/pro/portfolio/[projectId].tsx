@@ -1588,8 +1588,6 @@ function DetailsStep({
         options={ROOMS}
         onChange={(v) => onChange({ room_type: v as RoomType })}
       />
-      {/* P-14 Ideas tagging (MB-4): absent while features.canvas is off. */}
-      <IdeasTagging projectId={project.id} images={project.images} />
       <Select
         label="Locality"
         optional
@@ -1633,6 +1631,9 @@ function DetailsStep({
           {description.length}/{DESCRIPTION_MAX}
         </Text>
       </View>
+      {/* P-14 Ideas tagging (MB-4): absent while features.canvas is off.
+          Below the fields: it arrives a moment later and must not move them.  */}
+      <IdeasTagging projectId={project.id} images={project.images} />
       <Checkbox
         label={RIGHTS_CONFIRMATION}
         checked={form.rights}

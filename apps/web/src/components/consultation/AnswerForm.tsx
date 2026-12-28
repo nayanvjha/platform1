@@ -1,9 +1,11 @@
 'use client';
 
-import type {
-  ConsultationRequest,
-  ConsultationRespond,
-  ConsultationWindow,
+import {
+  type ConsultationRequest,
+  type ConsultationRespond,
+  type ConsultationWindow,
+  consultationPartFor,
+  consultationPartsLeft,
 } from '@tatva/contracts';
 import { useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
@@ -31,7 +33,9 @@ export function AnswerForm({
   onRequest: (r: ConsultationRequest) => void;
 }) {
   const [date, setDate] = useState('');
-  const [part, setPart] = useState<ConsultationWindow['part']>('morning');
+  const [pickedPart, setPart] = useState<ConsultationWindow['part']>('morning');
+  // A part of today that is over gives way to the next one.
+  const part = consultationPartFor(date, pickedPart);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const today = todayInIndia();
@@ -81,7 +85,8 @@ export function AnswerForm({
         style={{ alignItems: 'flex-end' }}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!date || date < today) setError(CONSULT_COPY.pastDay);
+          if (!date || date < today || !consultationPartsLeft(date).includes(part))
+            setError(CONSULT_COPY.pastDay);
           else void answer({ action: 'propose', request_id: request.id, window: { date, part } });
         }}
         noValidate
@@ -103,7 +108,7 @@ export function AnswerForm({
             value={part}
             onChange={(e) => setPart(e.target.value as ConsultationWindow['part'])}
           >
-            {(Object.keys(PART_LABELS) as ConsultationWindow['part'][]).map((p) => (
+            {consultationPartsLeft(date).map((p) => (
               <option key={p} value={p}>
                 {PART_LABELS[p]}
               </option>

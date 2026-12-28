@@ -291,6 +291,30 @@ describe('the consultation form', () => {
     });
   });
 
+  it('offers only the parts of today that are still to come', async () => {
+    // 28 Dec 2026, 13:00 in India: the morning is over.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T07:30:00Z') });
+    try {
+      await show(true);
+      const press = (text: string) =>
+        act(async () => {
+          [...host.querySelectorAll('button')].find((b) => b.textContent === text)!.click();
+          await settle();
+        });
+      const picker = () =>
+        [...host.querySelectorAll('select')].find((x) => x.querySelector('[value=evening]'))!;
+      const parts = () => [...picker().options].map((o) => o.value);
+      await press(CONSULT_COPY.addTime);
+      await press('Today');
+      expect(parts()).toEqual(['afternoon', 'evening']);
+      expect(picker().value).toBe('afternoon');
+      await press('Tomorrow');
+      expect(parts()).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('offers Today, Tomorrow, Weekend and another date for a time (HZ-09 section 6)', async () => {
     await show(true);
     const press = (text: string) =>
@@ -304,12 +328,12 @@ describe('the consultation form', () => {
     await press(CONSULT_COPY.addTime);
     const days = consultationDays(todayInIndia());
     expect(host.querySelector('input[type=date]')).toBeNull();
-    await press(days[2]!.label);
+    await press(days.at(-1)!.label);
     await press(CONSULT_COPY.addTime);
     // Every time has its own days: the last is the second time's.
     await act(async () => {
       [...host.querySelectorAll('button')]
-        .filter((b) => b.textContent === days[1]!.label)
+        .filter((b) => b.textContent === days.at(-2)!.label)
         .at(-1)!
         .click();
       await settle();
@@ -328,7 +352,7 @@ describe('the consultation form', () => {
     await change(host.querySelector<HTMLInputElement>('input[type=date]')!, later);
     await submit();
     expect(create.mock.calls[0]![0].windows).toEqual([
-      { date: days[2]!.date, part: 'morning' },
+      { date: days.at(-1)!.date, part: 'morning' },
       { date: later, part: 'morning' },
     ]);
   });
