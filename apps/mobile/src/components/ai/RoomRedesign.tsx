@@ -307,14 +307,31 @@ function RedesignSetup({
   );
 }
 
+/** A design kept on the homeowner side, opened while viewing as a professional. */
+function HomeownerSide() {
+  const { state } = useAuth();
+  const [switching, setSwitching] = useState(false);
+  return (
+    <TaskScreen title={REDESIGN.appBar}>
+      <ErrorState
+        variant="not-available"
+        title={REDESIGN.roleTitle}
+        message={REDESIGN.roleBody}
+        action={<Button label={REDESIGN.roleSwitch} onPress={() => setSwitching(true)} />}
+      />
+      {switching && state.kind === 'signed_in' ? (
+        <RoleSwitchSheet visible onClose={() => setSwitching(false)} me={state.me} />
+      ) : null}
+    </TaskScreen>
+  );
+}
+
 function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string) => void }) {
   const features = useFeatures();
   const matching = featureState(features, 'product_matching') !== 'off';
   const lookOn = featureOn(features, 'mvx_look_search');
   const [r, setR] = useState<Redesign | null>(null);
   const [failed, setFailed] = useState<false | 'read' | 'gone' | 'role'>(false);
-  const { state: auth } = useAuth();
-  const [switching, setSwitching] = useState(false);
   const [selected, setSelected] = useState(0);
   const [sheet, setSheet] = useState<'part' | 'whole' | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -405,21 +422,7 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
       </TaskScreen>
     );
   }
-  if (failed === 'role') {
-    return (
-      <TaskScreen title={REDESIGN.appBar}>
-        <ErrorState
-          variant="not-available"
-          title={REDESIGN.roleTitle}
-          message={REDESIGN.roleBody}
-          action={<Button label={REDESIGN.roleSwitch} onPress={() => setSwitching(true)} />}
-        />
-        {switching && auth.kind === 'signed_in' ? (
-          <RoleSwitchSheet visible onClose={() => setSwitching(false)} me={auth.me} />
-        ) : null}
-      </TaskScreen>
-    );
-  }
+  if (failed === 'role') return <HomeownerSide />;
   if (failed) {
     return (
       <TaskScreen title={REDESIGN.appBar}>
