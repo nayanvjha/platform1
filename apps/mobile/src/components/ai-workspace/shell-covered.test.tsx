@@ -44,3 +44,44 @@ it('hides the page and its bar from a screen reader only while the sheet is full
   act(() => sheet!.rest());
   expect(screen.getByText('The picture', reach)).toBeTruthy();
 });
+
+it('lifts a resting sheet to half when the panel has something to show, and never lowers a full one', () => {
+  let sheet: ShellControls | null = null;
+  const shell = (key: string | null) => (
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <GestureHandlerRootView>
+        <WorkspaceShell
+          topBar={null}
+          canvas={null}
+          sheetRaiseKey={key}
+          settings={(c) => {
+            sheet = c;
+            return <Text>Sofa</Text>;
+          }}
+          generate={null}
+        />
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
+  );
+  const snap = () =>
+    (screen.getByTestId('ws-sheet-handle').props.accessibilityValue as { text: string }).text;
+  const view = render(shell(null));
+  const resting = snap();
+  view.rerender(shell('object sofa'));
+  const half = snap();
+  expect(half).not.toBe(resting);
+  expect(screen.getByText('Sofa', { includeHiddenElements: false })).toBeTruthy();
+  act(() => sheet!.openFull());
+  const full = snap();
+  expect(full).not.toBe(half);
+  view.rerender(shell('object rug'));
+  expect(snap()).toBe(full);
+  act(() => sheet!.rest());
+  view.rerender(shell(null));
+  expect(snap()).toBe(resting);
+});

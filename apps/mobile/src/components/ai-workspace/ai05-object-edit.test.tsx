@@ -8,7 +8,7 @@ import {
   type WorkspaceProject,
   type WorkspaceSegment,
 } from '@tatva/contracts';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { wsId, wsProject, wsVersion } from '@/lib/testing/workspace-fixtures';
 import { editRefusalOf } from './edit-model';
 import { useObjectEdit } from './ObjectEdit';
@@ -107,12 +107,14 @@ function Flow({
     <View>
       <Pressable testID="open" onPress={() => api.start(base)} />
       {pc.canvas}
-      {pc.settings()}
+      <Text testID="raise">{pc.raise}</Text>
+      {pc.settings(openFull)}
       {pc.footer}
       {pc.overlay}
     </View>
   );
 }
+const openFull = jest.fn();
 const flush = () =>
   act(async () => {
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
@@ -163,6 +165,22 @@ describe('AI-05 edit one object on the phone', () => {
     });
   });
 
+  it('a chosen object raises the panel with its actions first; words open it fully', async () => {
+    openFull.mockClear();
+    await open();
+    expect(screen.getByTestId('raise')).toHaveTextContent('');
+    expect(screen.getByTestId('ws-mask-help')).toHaveTextContent('Tap an object to select it.');
+    radio('Sofa');
+    expect(screen.getByTestId('raise')).toHaveTextContent('object sofa');
+    expect(screen.getByTestId('ws-mask-help')).toHaveTextContent('Chosen: Sofa');
+    const order = screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel as string);
+    expect(order.indexOf(C.verbs.remove)).toBeLessThan(order.indexOf('Sofa'));
+    radio(C.verbs.remove);
+    expect(openFull).not.toHaveBeenCalled();
+    radio(C.verbs.replace);
+    expect(openFull).toHaveBeenCalledTimes(1);
+  });
+
   it('finds an object by its name, without marking it, and says when there is none', async () => {
     await open();
     fireEvent.changeText(screen.getByTestId('object-name'), 'piano');
@@ -196,6 +214,8 @@ describe('AI-05 edit one object on the phone', () => {
     expect(screen.getByText(C.label)).toBeTruthy();
     expect(ws.restore).not.toHaveBeenCalled();
     await press('object-apply');
+    // "Applied" with its Undo comes into sight by itself.
+    expect(screen.getByTestId('raise')).toHaveTextContent(new RegExp(C.applied));
     expect(ws.restore).toHaveBeenLastCalledWith(result.id);
     await press('object-undo');
     expect(ws.restore).toHaveBeenLastCalledWith(base.id);
@@ -223,7 +243,9 @@ describe('AI-05 edit one object on the phone', () => {
     });
     radio('Rug');
     radio(C.verbs.remove);
-    expect(screen.getByTestId('object-locked')).toBeTruthy();
+    expect(screen.getByTestId('object-locked')).toHaveTextContent(
+      /You chose to keep this part.*Keep parts and redesign the rest/,
+    );
     await press('object-preview');
     expect(ws.startEdit).not.toHaveBeenCalled();
   });
@@ -250,7 +272,7 @@ describe('AI-05 edit one object on the phone', () => {
   it('says the lighting is locked, where the light is changed', () => {
     const r = { status: 409, code: 'INVALID_STATE', details: { reason: 'locked_light' } };
     expect(editRefusalOf(r)).toMatchObject({
-      text: 'The lighting is locked. Unlock it to change the light.',
+      text: 'You chose to keep the lighting. Take it out of your kept parts to change the light.',
     });
   });
 

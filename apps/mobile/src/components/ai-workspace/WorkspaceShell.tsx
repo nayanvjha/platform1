@@ -77,6 +77,7 @@ export function WorkspaceShell({
   footerAvoidsKeyboard = false,
   sheetFollowsEnd = false,
   sheetFollowKey,
+  sheetRaiseKey = null,
 }: {
   topBar: ReactNode;
   canvas: ReactNode;
@@ -94,6 +95,8 @@ export function WorkspaceShell({
   sheetFollowsEnd?: boolean;
   /** The member's own newest message; a new one brings the conversation down to it. */
   sheetFollowKey?: string | undefined;
+  /** AI-05: a new value lifts a resting sheet to half, because the panel has something to show. */
+  sheetRaiseKey?: string | null;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -118,6 +121,12 @@ export function WorkspaceShell({
     setSnap((now) => (now === 'full' ? 'half' : now));
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, []);
+  // Set while drawing, so the sheet never shows one frame at rest with a chosen object in it.
+  const [raised, setRaised] = useState<string | null>(null);
+  if (raised !== sheetRaiseKey) {
+    setRaised(sheetRaiseKey);
+    if (sheetRaiseKey && snap === 'peek') setSnap('half');
+  }
   const page = useMemo(
     () => ({ gesture: Gesture.Native(), lock: setLocked, mark, show }),
     [mark, show],

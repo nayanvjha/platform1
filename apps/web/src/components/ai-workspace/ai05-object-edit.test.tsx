@@ -277,7 +277,7 @@ describe('AI-05 edit one object on the web', () => {
   it('says the lighting is locked, where the light is changed', () => {
     const r = { status: 409, code: 'INVALID_STATE', details: { reason: 'locked_light' } };
     expect(editRefusalOf(r)).toMatchObject({
-      text: 'The lighting is locked. Unlock it to change the light.',
+      text: 'You chose to keep the lighting. Take it out of your kept parts to change the light.',
     });
   });
 

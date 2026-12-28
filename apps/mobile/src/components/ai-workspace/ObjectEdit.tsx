@@ -71,6 +71,8 @@ export interface ObjectEditPieces {
   overlay: ReactNode;
   settings: (openFull?: () => void) => ReactNode;
   footer: ReactNode;
+  /** Changes when the panel has something to show: a chosen object, or what a move did. */
+  raise: string | null;
 }
 
 export function useObjectEdit({
@@ -161,7 +163,14 @@ export function useObjectEdit({
   function pieces(p: WorkspaceProject): ObjectEditPieces {
     const version = p.versions.find((v) => v.id === trail[at]) ?? null;
     if (!version)
-      return { open: false, canvas: null, overlay: null, settings: () => null, footer: null };
+      return {
+        open: false,
+        canvas: null,
+        overlay: null,
+        settings: () => null,
+        footer: null,
+        raise: null,
+      };
 
     const segView = segmentsView(p.segments, version.id);
     const items = segView === 'ready' ? (p.segments?.items ?? []) : [];
@@ -327,14 +336,18 @@ export function useObjectEdit({
       />
     );
 
-    const verbs = (
+    const verbs = (openFull?: () => void) => (
       <WsSection title={only ? objectName(only) : selection ? C.marked : C.title}>
         <WsChips
           testID="object-verbs"
           label={C.title}
           options={OBJECT_VERBS.map((v) => ({ value: v, label: C.verbs[v] }))}
           value={verb ?? (NONE as ObjectVerb)}
-          onChange={(v) => choose(() => setVerb(v))}
+          onChange={(v) => {
+            choose(() => setVerb(v));
+            // The words box is under these, out of reach on a half-open sheet.
+            if (v !== 'remove') openFull?.();
+          }}
         />
         {verb && verb !== 'remove' ? (
           <>
@@ -378,6 +391,8 @@ export function useObjectEdit({
 
     const picker = (openFull?: () => void) => (
       <>
+        {/* First, so the four actions are in sight as soon as an object is chosen. */}
+        {selection ? verbs(openFull) : null}
         <WsText variant="small" tone="secondary">
           {C.intro}
         </WsText>
@@ -428,7 +443,6 @@ export function useObjectEdit({
             ) : null}
           </>
         )}
-        {selection ? verbs : null}
         <WsButton
           testID="object-more"
           label={C.more}
@@ -509,7 +523,9 @@ export function useObjectEdit({
             }
           />
         ) : null}
-        {locked ? <WsNote testID="object-locked" title={C.locked} /> : null}
+        {locked ? (
+          <WsNote testID="object-locked" title={C.locked} body={t('ws.lock.where')} />
+        ) : null}
         {edit && editFailed(edit) ? (
           <WsNote
             testID="object-failed"
@@ -607,7 +623,8 @@ export function useObjectEdit({
         </View>
       ) : null;
 
-    return { open: true, canvas: running ? null : canvas, overlay, settings, footer };
+    const raise = said ? `said ${at} ${said}` : only ? `object ${only}` : null;
+    return { open: true, canvas: running ? null : canvas, overlay, settings, footer, raise };
   }
 
   return { start, pieces };

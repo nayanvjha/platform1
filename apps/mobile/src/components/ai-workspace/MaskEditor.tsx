@@ -15,7 +15,7 @@
  * and the phone going offline.
  */
 
-import type { WorkspaceSegment } from '@tatva/contracts';
+import { objectName, type WorkspaceSegment } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
@@ -30,6 +30,7 @@ import {
   boxFrom,
   canAdd,
   finishStroke,
+  hitGridOutline,
   hitGridPath,
   keepPoint,
   segmentAt,
@@ -363,6 +364,22 @@ export function MaskEditor({
   const byLabel = useMemo(() => new Map(segments.map((s) => [s.label, s])), [segments]);
   const short = Math.min(rect.w, rect.h);
   const tapReady = segments.length > 0 && segmentRunId !== null;
+  const outlines = useMemo(
+    () =>
+      tool === 'tap' && tapReady && rect.w > 0 && rect.h > 0
+        ? segments.map((x) => ({ label: x.label, d: hitGridOutline(x.hit_grid, rect.w, rect.h) }))
+        : [],
+    [tool, tapReady, segments, rect.w, rect.h],
+  );
+  const chosen = ops.flatMap((op) =>
+    op.type === 'segment' && byLabel.has(op.label) ? [objectName(op.label)] : [],
+  );
+  const help =
+    tool !== 'tap'
+      ? t('ws.edit.help')
+      : chosen.length > 0
+        ? t('ws.edit.tap_chosen', { names: chosen.join(', ') })
+        : t('ws.edit.tap_help');
   const shownTools = TOOLS.filter((x) => x.tool !== 'tap' || tapReady);
 
   return (
@@ -450,7 +467,7 @@ export function MaskEditor({
           accessible
           accessibilityRole="image"
           accessibilityLabel={label}
-          accessibilityHint={tool === 'tap' ? t('ws.edit.tap_help') : t('ws.edit.help')}
+          accessibilityHint={help}
         >
           <View
             style={[
@@ -541,6 +558,17 @@ export function MaskEditor({
                   fill={c.scrim}
                   mask="url(#ws-mask)"
                 />
+                {/* What can be tapped is seen before the first tap (AI-05 walk 1). */}
+                {outlines.map((o) => (
+                  <Path
+                    key={o.label}
+                    testID={`ws-mask-outline-${o.label}`}
+                    d={o.d}
+                    stroke={workspaceAccent.gold}
+                    strokeWidth={size.hairline * 2}
+                    fill="none"
+                  />
+                ))}
                 {live?.kind === 'box' ? (
                   <Rect
                     testID="ws-mask-live-box"
@@ -560,7 +588,7 @@ export function MaskEditor({
       </GestureDetector>
       <View style={s.help}>
         <WsText variant="caption" tone="onInverse" testID="ws-mask-help">
-          {tool === 'tap' ? t('ws.edit.tap_help') : t('ws.edit.help')}
+          {help}
         </WsText>
       </View>
     </View>

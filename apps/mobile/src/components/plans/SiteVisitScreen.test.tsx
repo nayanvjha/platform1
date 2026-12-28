@@ -7,23 +7,31 @@ import { SITE_VISIT_COPY, SiteVisitScreen } from './SiteVisitScreen';
 /** PS-03 section 6 and FR-2 on the visit screen. Every length is a TEST FIXTURE. */
 let mockOffline = false;
 const mockDetail = jest.fn<Promise<unknown>, []>();
-const mockSave = jest.fn(() => Promise.resolve({}));
+const mockSave = jest.fn<Promise<object>, [string, Record<string, object>]>(() =>
+  Promise.resolve({}),
+);
+const mockPick = jest.fn<Promise<unknown>, []>();
+const mockUpload = jest.fn<Promise<unknown>, []>();
+const mockTop = jest.fn<void, [number | undefined]>();
 const mockWrite = jest.fn<void, [string, Record<string, { room_id?: string | null }>]>();
 jest.mock('expo-file-system', () => ({ File: class {}, Paths: { document: '' } }));
 jest.mock('expo-router', () => ({ router: { back: jest.fn() } }));
-jest.mock('@/lib/room-photo', () => ({ pickRoomPhoto: jest.fn() }));
-jest.mock('@/lib/upload', () => ({ uploadFile: jest.fn() }));
+jest.mock('@/lib/room-photo', () => ({ pickRoomPhoto: () => mockPick() }));
+jest.mock('@/lib/upload', () => ({ uploadFile: () => mockUpload() }));
 jest.mock('@/components/States', () => ({
   ...jest.requireActual<typeof StatesModule>('@/components/States'),
   useOffline: () => mockOffline,
 }));
 jest.mock('@/components/PushedScreen', () => ({
-  PushedScreen: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => (
-    <>
-      {children}
-      {footer}
-    </>
-  ),
+  PushedScreen: (p: { children: ReactNode; footer?: ReactNode; topOn?: number }) => {
+    mockTop(p.topOn);
+    return (
+      <>
+        {p.children}
+        {p.footer}
+      </>
+    );
+  },
 }));
 jest.mock('@/lib/site-visit', () => ({
   ...jest.requireActual<typeof SiteVisitModule>('@/lib/site-visit'),
@@ -34,7 +42,7 @@ jest.mock('@/lib/site-visit', () => ({
   },
   siteVisitApi: {
     detail: () => mockDetail(),
-    save: () => mockSave(),
+    save: (id: string, d: Record<string, object>) => mockSave(id, d),
     submit: () => Promise.resolve({ verified_count: 1, outside_count: 0 }),
   },
 }));
@@ -134,4 +142,52 @@ it('leaves a reading that names its room as it is', async () => {
   await show(detail({ measured_mm: 3770, basis: 'inside_face', room_id: 'r1' }));
   expect(screen.getByText('Drawn: 3,770 mm, inside to inside from Bedroom')).toBeTruthy();
   expect(screen.queryByText(/older app/)).toBeNull();
+});
+
+const length = (mm: string) => fireEvent.changeText(screen.getByLabelText(/^Measured length/), mm);
+
+it('counts what is typed at once, and sends it from the last wall without another press', async () => {
+  const d = detail();
+  await show({
+    ...d,
+    walls: [d.walls[0]],
+    limits: { ...d.limits, photos_min_per_wall: 0 },
+    measurements: [],
+  });
+  expect(screen.getByText('Measure at least one wall first.')).toBeTruthy();
+  length('3770');
+  expect(screen.queryByText('Measure at least one wall first.')).toBeNull();
+  expect(screen.getByText(/1 of 1 wall measured/)).toBeTruthy();
+  fireEvent.press(send());
+  await settle();
+  expect(mockSave.mock.calls.at(-1)![1].w1).toMatchObject({ measured_mm: 3770, room_id: 'r1' });
+});
+
+it('a photo that arrives late leaves the reading entered meanwhile', async () => {
+  let arrive: (v: object) => void = () => undefined;
+  mockPick.mockResolvedValue({ uri: 'file://one' });
+  mockUpload.mockReturnValue(new Promise((r) => (arrive = r)));
+  await show({ ...detail(), measurements: [] });
+  fireEvent.press(screen.getByRole('button', { name: 'Add a photo' }));
+  await settle();
+  length('3770');
+  fireEvent.press(screen.getByRole('button', { name: 'Next wall' }));
+  await act(async () => {
+    arrive({ fileId: 'late' });
+    await Promise.resolve();
+  });
+  expect(mockWrite.mock.calls.at(-1)![1].w1).toMatchObject({
+    measured_mm: 3770,
+    photo_file_ids: ['late'],
+    pending: [],
+  });
+});
+
+it('says a kept reading in words, and opens the next wall from its top', async () => {
+  await show();
+  expect(screen.getByText('Kept: 3,960 mm. Type a new length to change it.')).toBeTruthy();
+  const before = mockTop.mock.lastCall![0]!;
+  fireEvent.press(screen.getByRole('button', { name: 'Next wall' }));
+  expect(mockTop.mock.lastCall![0]).toBe(before + 1);
+  expect(screen.queryByText(/^Kept:/)).toBeNull();
 });

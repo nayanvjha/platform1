@@ -10,7 +10,7 @@ import { API_BASE_URL } from './config';
  * founder (MVP-D-046, D-P3-27).
  */
 const PAGES = 'https://tatvaenvironment.com';
-const onPages = (path: string) => /^\/(legal|help)(\/|$)/.test(path);
+const onPages = (path: string) => /^\/(legal|help|trust)(\/|$)/.test(path);
 const SITE =
   (process.env.EXPO_PUBLIC_SITE_URL || process.env.EXPO_PUBLIC_PUBLIC_WEB_URL || '').replace(
     /\/+$/,

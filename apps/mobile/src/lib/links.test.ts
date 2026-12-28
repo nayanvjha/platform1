@@ -1,6 +1,6 @@
 import type * as Links from './links';
 
-// Phone walk 29 Dec 2026: the web app answers 404 for /legal and /help; Tatva's website serves them.
+// Phone walk 29 Dec 2026: the web app answers 404 for /legal, /help/sign-in and /trust; Tatva's website serves them.
 const load = (env: Record<string, string>): typeof Links => {
   const before = { ...process.env };
   Object.assign(process.env, { EXPO_PUBLIC_SITE_URL: '', EXPO_PUBLIC_PUBLIC_WEB_URL: '' }, env);
@@ -12,7 +12,14 @@ const load = (env: Record<string, string>): typeof Links => {
   return links;
 };
 
-const PAGES = ['/legal/terms', '/legal/privacy', '/legal/grievance', '/help', '/help/sign-in'];
+const PAGES = [
+  '/legal/terms',
+  '/legal/privacy',
+  '/legal/grievance',
+  '/help',
+  '/help/sign-in',
+  '/trust',
+];
 
 it.each([
   ['nothing set', {}],
