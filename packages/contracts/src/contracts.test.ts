@@ -505,6 +505,7 @@ describe('openapi', () => {
       '/plans/{id}/cabinets/cut-list.csv',
       '/plans/{id}/cabinets/fill',
       '/plans/{id}/cabinets/hardware.csv',
+      '/plans/{id}/exports',
       '/plans/{id}/exports/a3-set',
       '/plans/{id}/exports/cabinet-schedule',
       '/plans/{id}/exports/glb',

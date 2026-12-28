@@ -1,5 +1,5 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
-import { CreateA3Set, CreatePartExport, PlanExport } from '../plan-export';
+import { CreateA3Set, CreatePartExport, PlanExport, PlanExportList } from '../plan-export';
 import { z } from '../zod';
 
 interface Helpers {
@@ -18,6 +18,26 @@ export function registerPlanExports(
 ) {
   const json = (schema: z.ZodType) => ({ content: { 'application/json': { schema } } });
   const planExport = registry.register('PlanExport', PlanExport);
+  registry.registerPath({
+    method: 'get',
+    path: '/plans/{id}/exports',
+    operationId: 'listPlanExports',
+    summary:
+      'The finished drawing files of a plan that are still kept, newest first, each with whether it matches the plan as saved now',
+    tags: ['Plans'],
+    security: [{ session: [] }],
+    request: { params: z.object({ id: z.uuid() }) },
+    responses: {
+      200: {
+        description: 'The files the member may open',
+        headers: requestIdHeader,
+        ...json(registry.register('PlanExportList', PlanExportList)),
+      },
+      401: error('UNAUTHENTICATED'),
+      404: error('NOT_FOUND (no such plan, or exports are switched off)'),
+      429: error('RATE_LIMITED'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: '/plans/{id}/exports/a3-set',

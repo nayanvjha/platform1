@@ -1155,3 +1155,69 @@ describe('provenance words (`06` section 6)', () => {
     expect(roomRows(guess, planUnits(guess)).every((r) => r.estimated)).toBe(true);
   });
 });
+
+describe('the drawing files made from the plan (PS-04 AC-9)', () => {
+  const FILES = `/plans/${PLAN_ID}/exports`;
+  const file = (n: number, version: number, matches: boolean | null) => ({
+    id: `00000000-0000-4000-8000-0000000b16${n}0`,
+    kind: 'sheets',
+    version,
+    file_name: `Our house, drawing sheets v${version} A3.pdf`,
+    matches,
+    created_at: AT,
+  });
+  const serveFiles = (read: () => Promise<unknown>, more: Routes = {}) =>
+    serve({
+      [`/plans/${PLAN_ID}`]: () => Promise.resolve(detail),
+      [`/plans/${PLAN_ID}/room-links`]: () => Promise.resolve({ items: [] }),
+      [FILES]: read,
+      ...more,
+    });
+  const open = async () => {
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    await flush();
+  };
+
+  it('says which file matches the plan and which was made from an earlier version', async () => {
+    serveFiles(() => Promise.resolve({ items: [file(1, 4, true), file(2, 3, false)] }));
+    await open();
+    expect(screen.getByText('Matches this plan.')).toBeTruthy();
+    expect(screen.getByText('Made from an earlier version 3.')).toBeTruthy();
+  });
+
+  it('with the label switched off it lists the file and claims nothing about it', async () => {
+    serveFiles(() => Promise.resolve({ items: [file(1, 3, null)] }));
+    await open();
+    expect(screen.getByText('Our house, drawing sheets v3 A3.pdf')).toBeTruthy();
+    expect(screen.queryByText(/Matches this plan|earlier version/)).toBeNull();
+  });
+
+  it.each([
+    ['no file', () => Promise.resolve({ items: [] })],
+    [
+      'drawing files switched off',
+      () => Promise.reject(new ApiError('NOT_FOUND', 404, 'not found')),
+    ],
+  ])('draws nothing with %s', async (_, read) => {
+    serveFiles(read);
+    await open();
+    expect(screen.queryByTestId('plan-files')).toBeNull();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+  });
+
+  it('opening one asks for a fresh link; a file no longer kept says so, and offline it waits', async () => {
+    const f = file(1, 4, true);
+    serveFiles(() => Promise.resolve({ items: [f] }), {
+      [`${FILES}/${f.id}`]: () => Promise.reject(new ApiError('NOT_FOUND', 404, 'not found')),
+    });
+    await open();
+    fireEvent.press(screen.getByLabelText(`Open ${f.file_name}`));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(`${FILES}/${f.id}`, expect.anything());
+    expect(screen.getByText(PLAN_APP.files.failed)).toBeTruthy();
+    act(() => emitConnection(false, false));
+    await flush();
+    expect(screen.getByText('Needs a connection')).toBeTruthy();
+  });
+});

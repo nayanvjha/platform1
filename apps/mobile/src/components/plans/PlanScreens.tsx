@@ -48,6 +48,7 @@ import { NEW_PLAN, PLAN_APP, STEP_WORDS } from './copy';
 import { PlanChecks } from './PlanChecks';
 import { SpatialPanel } from './SpatialPanel';
 import { PlanEstimate, type EstimateGroup } from './PlanEstimate';
+import { PlanFiles } from './PlanFiles';
 import { PlanIso } from './PlanIso';
 import { PlanLabel } from './PlanLabel';
 import { Plan3DViewer } from './Plan3DViewer';
@@ -552,6 +553,9 @@ function PlanViewer({
               )}
               furniture={featureOn(features, 'plan_app_furniture') ? SHOW_PIECES : undefined}
             />
+          ) : null}
+          {tab === 'plan' ? (
+            <PlanFiles planId={detail.id} version={detail.current_version} paused={paused} />
           ) : null}
           {tab === 'rooms' ? (
             <RoomList
