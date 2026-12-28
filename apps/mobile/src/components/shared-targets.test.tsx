@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppBar } from './AppBar';
 import { VerifiedLine } from './home/ProfessionalMore';
 import {
@@ -16,6 +16,7 @@ import { AreaPill } from './discovery/AreaPill';
 import { FilterChip, RemovableChip, Tabs } from './Display';
 import { IconButton } from './IconButton';
 import { OrderLine } from './ideas/OrderLine';
+import { color } from '@/theme';
 
 /** OX-8: the shared controls take touches over 48 dp, and a large button keeps its letters whole. */
 const noop = () => undefined;
@@ -26,6 +27,25 @@ describe('shared controls', () => {
     render(<IconButton icon="close" label="Close" onPress={noop} />);
     const b = screen.getByRole('button', { name: 'Close' });
     expect(Number(flat(b.props.style).height) + 2 * b.props.hitSlop).toBe(48);
+  });
+
+  it('a tab shows the press before what it opens is drawn (QA-06 FR-3)', () => {
+    const tabs = [
+      { key: 'ideas', label: 'Ideas' },
+      { key: 'boards', label: 'My boards' },
+    ];
+    render(<Tabs tabs={tabs} value="ideas" onChange={noop} testID="t" />);
+    const lines = () =>
+      screen
+        .getByTestId('t-boards')
+        .findAll((n) => flat(n.props.style).backgroundColor === color.actionPrimary);
+    expect(lines()).toHaveLength(0);
+    fireEvent(screen.getByTestId('t-boards'), 'responderGrant', {
+      persist: noop,
+      currentTarget: { measure: noop },
+      nativeEvent: { timestamp: 1, pageX: 1, pageY: 1 },
+    });
+    expect(lines().length).toBeGreaterThan(0);
   });
 
   it('chips are touched over 48', () => {

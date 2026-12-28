@@ -414,6 +414,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
             <Button
               label={CHANGES.accept}
               disabled={offline}
+              reason={offline ? ESTIMATE.offline : undefined}
               onPress={() => {
                 setError(null);
                 setSheet(true);
