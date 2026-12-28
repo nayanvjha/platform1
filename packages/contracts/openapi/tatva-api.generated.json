@@ -14330,6 +14330,13 @@
                             "null"
                           ],
                           "maxLength": 80
+                        },
+                        "cover_file_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
                         }
                       },
                       "required": [

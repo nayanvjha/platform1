@@ -43,6 +43,7 @@ import {
   HISTORY,
   type AiRole,
 } from './copy';
+import { PrivateImage } from './PrivateImage';
 import { openHref, RunRow, runPill, runPlace } from './RunRow';
 import { UsageMeter } from './UsageMeter';
 import { useAiConsent } from './useAiConsent';
@@ -124,6 +125,15 @@ function HistoryRow({
         {image ? (
           <View style={styles.thumb}>
             <Icon name="ai" size={size.iconMd} color={color.textTertiary} />
+            {run.cover_file_id ? (
+              <PrivateImage
+                fileId={run.cover_file_id}
+                variant="thumb"
+                style={StyleSheet.absoluteFill}
+                label={name.title}
+                spokenByParent
+              />
+            ) : null}
             <AITagCorner variant="icon" />
           </View>
         ) : (
