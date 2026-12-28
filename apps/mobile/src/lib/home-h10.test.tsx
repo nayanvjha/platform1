@@ -260,6 +260,7 @@ describe('H-10 Home, door tiles (70.1)', () => {
     await flush();
     expect(screen.getByRole('link', { name: 'Pro 1, Interior Designer, sample' })).toBeTruthy();
     expect(screen.getAllByText('Sample')).toHaveLength(1);
+    expect(screen.getByText('Professionals near Sector 56')).toBeTruthy();
   });
 
   it('no saved area: the area card, and the list for all of Gurugram', async () => {
@@ -282,7 +283,7 @@ describe('H-10 Home, door tiles (70.1)', () => {
     show(<HomeownerHome />);
     await flush();
     expect(screen.getByRole('header', { name: 'Welcome to Tatva, Ananya.' })).toBeTruthy();
-    expect(screen.getByText('Here are verified professionals who work in Gurugram.')).toBeTruthy();
+    expect(screen.getByText('Here are professionals who work in Gurugram.')).toBeTruthy();
   });
 
   it('one or two professionals: still the rail, without See all', async () => {

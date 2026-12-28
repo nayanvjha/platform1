@@ -1,5 +1,7 @@
 import {
+  CLIENT_FEATURE,
   ErrorEnvelope,
+  HEADER,
   HomeProjectDetail,
   ProjectMember,
   ShortlistCompare,
@@ -336,6 +338,20 @@ describe('shortlist', () => {
     expect(of(all, a.proId)).toMatchObject({ rating_avg: 4.25, review_count: 4 });
     // HZ-05 AC-3: no number from 2 reviews.
     expect(of(all, b.proId)).toMatchObject({ rating_avg: null, review_count: 2 });
+    // Which of them is a sample, only for a build that reads it: an older one parses strictly.
+    expect(all.every((f) => !('is_sample' in f))).toBe(true);
+    await h.db.sql`UPDATE professionals SET is_sample = true WHERE id = ${a.proId}`;
+    const named = ShortlistFaces.parse(
+      (
+        await as(owner.token)
+          .get(path)
+          .set(HEADER.clientFeatures, CLIENT_FEATURE.shortlistSample)
+          .expect(200)
+      ).body,
+    ).faces;
+    expect(of(named, a.proId)?.is_sample).toBe(true);
+    expect(of(named, b.proId)?.is_sample).toBe(false);
+    await h.db.sql`UPDATE professionals SET is_sample = false WHERE id = ${a.proId}`;
     // The same photo as their card in the directory: here the cover of their public project.
     expect(all.every((f) => f.photo === null || f.photo.url.length > 0)).toBe(true);
     // A viewer reads it too; a stranger learns nothing.

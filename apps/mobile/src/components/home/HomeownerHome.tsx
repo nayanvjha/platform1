@@ -229,7 +229,8 @@ export function HomeownerHome() {
         : HOME.line;
   const locality = feed?.near_you.locality ?? null;
   const cards = feed?.near_you.professionals ?? [];
-  const heading = locality ? HOME.near(locality.name) : HOME.inGurugram;
+  const samples = cards.some((c) => c.is_sample);
+  const heading = locality ? HOME.near(locality.name, samples) : HOME.inGurugram(samples);
 
   let near: ReactNode;
   if (read.status === 'loading' && !feed) {

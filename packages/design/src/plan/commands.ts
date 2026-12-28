@@ -380,7 +380,8 @@ const STRAIGHT_SIN = Math.sin((0.5 * Math.PI) / 180);
 /**
  * The corners that move with a wall. A wall drawn as several pieces in one straight line moves as
  * one: moving only the piece that was held would pull the next piece out of square, since both
- * share a corner. Sliding a wall along its own line moves that piece alone, as before.
+ * share a corner. A wall that only ends against the line, partway along and with no shared corner,
+ * brings that end with it. Sliding a wall along its own line moves that piece alone, as before.
  */
 export function straightRun(plan: PlanScene, id: string, dx: number, dy: number): Set<string> {
   const geoms = wallGeoms(plan);
@@ -389,6 +390,24 @@ export function straightRun(plan: PlanScene, id: string, dx: number, dy: number)
   const dir = geoms.get(id)?.dir;
   if (!dir || Math.abs(dx * dir.y - dy * dir.x) < 1) return run;
   const taken = new Set([id]);
+  const across = (w: PlanWall) => {
+    const d = geoms.get(w.id)?.dir;
+    return !!d && Math.abs(d.x * dir.y - d.y * dir.x) > STRAIGHT_SIN;
+  };
+  const crossing = new Set(plan.walls.filter(across).flatMap((w) => [w.a, w.b]));
+  /** The ends that stand against this wall: on its line or inside its thickness, on its level. */
+  const bringEnds = (w: PlanWall) => {
+    const g = geoms.get(w.id);
+    if (!g) return;
+    const level = wallLevelId(plan, w);
+    for (const n of plan.nodes) {
+      if (!crossing.has(n.id) || n.level_id !== level) continue;
+      const { t, off } = projectOnWall(g, { x: n.x_mm, y: n.y_mm });
+      const reach = w.thickness_mm / 2 + SNAP_TOLERANCE_MM;
+      if (t >= 0 && t <= g.length_mm && Math.abs(off) <= reach) run.add(n.id);
+    }
+  };
+  bringEnds(start);
   for (let grew = true; grew;) {
     grew = false;
     for (const w of plan.walls) {
@@ -398,6 +417,7 @@ export function straightRun(plan: PlanScene, id: string, dx: number, dy: number)
       taken.add(w.id);
       run.add(w.a);
       run.add(w.b);
+      bringEnds(w);
       grew = true;
     }
   }
