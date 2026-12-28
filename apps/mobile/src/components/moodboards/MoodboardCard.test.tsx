@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react-native';
+import type * as ReactNativeModule from 'react-native';
 import type { MoodboardCard as Card } from '@/lib/moodboards';
 import { MoodboardCard } from './MoodboardCard';
 
 jest.mock('../canvas/CanvasImage', () => {
-  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { View } = jest.requireActual<typeof ReactNativeModule>('react-native');
   return { CanvasImage: () => <View testID="cover-photo" /> };
 });
 
