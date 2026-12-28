@@ -2084,6 +2084,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
           load={loadShop}
           cacheKey={`shop:${projectId}:${shopFor}`}
           roomType={p.settings.room_type}
+          homeId={p.home_project_id ?? null}
           picture={shopPicture(p, shopFor)}
           onClose={() => setShopFor(null)}
           onOpenProduct={(id) => {

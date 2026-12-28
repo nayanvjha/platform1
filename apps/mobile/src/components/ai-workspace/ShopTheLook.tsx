@@ -38,6 +38,7 @@ import { useFeatureSnapshot } from '@/lib/features';
 import { readCache, writeCache } from '@/lib/offline-cache';
 import { aiRecordsOn, aiSelectionsApi } from '@/lib/ai-selections';
 import { productsApi } from '@/lib/products';
+import { projectChoices } from '@/lib/project-choices';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import { workspaceApi, type WsResult } from '@/lib/workspace';
 import { radius, size, space } from '@/theme';
@@ -69,6 +70,7 @@ export function ShopTheLookSheet({
   load,
   cacheKey,
   roomType = 'auto',
+  homeId = null,
   picture = null,
   onOpenProduct,
   onClose,
@@ -78,6 +80,8 @@ export function ShopTheLookSheet({
   cacheKey?: string;
   /** The kind of room in the picture: a product saved to a project is filed under it. */
   roomType?: WorkspaceRoomType;
+  /** The home this design is filed under, offered first. */
+  homeId?: string | null;
   picture?: ShopPicture | null;
   onOpenProduct: (productId: string) => void;
   onClose: () => void;
@@ -287,6 +291,7 @@ export function ShopTheLookSheet({
                         busy={asking}
                         spine={spine}
                         roomType={roomType}
+                        homeId={homeId}
                         problem={problem?.id === p.product.id ? problem.text : null}
                         onToggle={() =>
                           setOpenFor((v) => (v === p.product.id ? null : p.product.id))
@@ -322,6 +327,7 @@ function ProductRow({
   busy,
   spine,
   roomType,
+  homeId,
   problem,
   onToggle,
   onOpen,
@@ -334,6 +340,7 @@ function ProductRow({
   busy: boolean;
   spine: boolean;
   roomType: WorkspaceRoomType;
+  homeId: string | null;
   problem: string | null;
   onToggle: () => void;
   onOpen: () => void;
@@ -415,7 +422,12 @@ function ProductRow({
             onPress={onSave}
           />
           {spine ? (
-            <SaveToProject productId={card.id} roomType={roomType} offline={offline} />
+            <SaveToProject
+              productId={card.id}
+              roomType={roomType}
+              homeId={homeId}
+              offline={offline}
+            />
           ) : null}
           <WsButton
             testID={`ws-shop-ask-${card.id}`}
@@ -444,14 +456,16 @@ function ProductRow({
 function SaveToProject({
   productId,
   roomType,
+  homeId,
   offline,
 }: {
   productId: string;
   roomType: WorkspaceRoomType;
+  homeId: string | null;
   offline: boolean;
 }) {
   const records = aiRecordsOn(useFeatureSnapshot());
-  const [projects, setProjects] = useState<{ id: string; name: string }[] | null>(null);
+  const [projects, setProjects] = useState<ReturnType<typeof projectChoices> | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   // Kept per project, so a retry after a lost answer adds the product once.
@@ -482,9 +496,12 @@ function SaveToProject({
     setSaid(null);
     setBusy(true);
     try {
-      const mine = (await spineApi.projects()).data
-        .filter((p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'))
-        .map((p) => ({ id: p.id, name: p.name }));
+      const mine = projectChoices(
+        (await spineApi.projects()).data.filter(
+          (p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'),
+        ),
+        homeId,
+      );
       if (mine.length === 0) setSaid(C.noProjects);
       else if (mine.length === 1) await save(mine[0]!);
       else setProjects(mine);
@@ -508,7 +525,7 @@ function SaveToProject({
         <WsChips
           label={C.chooseProject}
           value=""
-          options={projects.map((p) => ({ value: p.id, label: p.name }))}
+          options={projects.map((p) => ({ value: p.id, label: p.label }))}
           disabled={busy}
           onChange={(id) => {
             const p = projects.find((x) => x.id === id);

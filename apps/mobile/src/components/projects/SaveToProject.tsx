@@ -2,6 +2,7 @@ import type { ProjectAssetCreate, SpineProject } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { useRef, useState } from 'react';
 import { SPINE_COPY, spineApi } from '@/lib/project-spine';
+import { projectChoices } from '@/lib/project-choices';
 import { JOURNEY_BOARD } from '../boards/journey-copy';
 import { Button } from '../Button';
 import { ListRow } from '../Display';
@@ -38,7 +39,9 @@ export function useAttachToProject() {
   };
 }
 
-function useProjectPicker(saveInto: (p: SpineProject, key: string) => Promise<string>) {
+function useProjectPicker(
+  saveInto: (p: { id: string; name: string }, key: string) => Promise<string>,
+) {
   const [visible, setVisible] = useState(false);
   const [projects, setProjects] = useState<SpineProject[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -57,7 +60,7 @@ function useProjectPicker(saveInto: (p: SpineProject, key: string) => Promise<st
       () => setProjects([]),
     );
   };
-  const save = (p: SpineProject) =>
+  const save = (p: { id: string; name: string }) =>
     saveInto(p, key).then(
       (said) => {
         setVisible(false);
@@ -70,11 +73,11 @@ function useProjectPicker(saveInto: (p: SpineProject, key: string) => Promise<st
     <BottomSheet visible={visible} onClose={() => setVisible(false)} title={SPINE_COPY.pickProject}>
       {projects === null ? <Text tone="secondary">Loading your projects</Text> : null}
       {projects?.length === 0 ? <Text tone="secondary">{SPINE_COPY.noProjectToSave}</Text> : null}
-      {(projects ?? []).map((p) => (
+      {projectChoices(projects ?? []).map((p) => (
         <ListRow
           key={p.id}
           icon="project"
-          title={p.name}
+          title={p.label}
           onPress={() => void save(p)}
           testID={`pick-${p.id}`}
         />
