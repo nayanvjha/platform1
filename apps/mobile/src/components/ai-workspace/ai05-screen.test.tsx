@@ -122,6 +122,17 @@ describe('AI-05 on the design screen', () => {
     expect(there('ws-edit-apply')).toBe(false);
   });
 
+  // With the photo tools on (as on the test server), "Continue from this" stands in for the menu row.
+  it.each([
+    ['on', true],
+    ['off', false],
+  ] as const)('Continue from this follows the same switch: %s', async (state, objects) => {
+    await open(state, 'ws-continue', [], ['ahs_photo_tools']);
+    expect(there('ws-edit-region')).toBe(false);
+    expect(there('object-panel')).toBe(objects);
+    expect(there('ws-edit-apply')).toBe(!objects);
+  });
+
   it('Edit opens the editor it always had while the switch is off', async () => {
     await open('off');
     expect(there('object-panel')).toBe(false);

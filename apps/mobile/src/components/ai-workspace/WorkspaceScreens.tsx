@@ -1340,14 +1340,19 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     p.runs.find((r) => madeConcepts(r).some((c) => c.output_id === target?.outputId))?.run_id ??
     targetVersion?.run_id ??
     null;
+  // Every way into changing one part of a picture opens the same editor ("Change one part" in More,
+  // or the main row's "Continue from this" that stands in for it).
+  const openEditor = (version: RedesignVersion) => {
+    setCompare(false);
+    if (objectsOn && version.made_with_ai) objectEdit.start(version);
+    else edit.start(version);
+  };
   const editEntry =
     editTarget && p.edits_state !== 'off' && !editPieces.open
       ? {
           notSetUp: p.edits_state === 'not_set_up',
           onEdit: () => {
-            setCompare(false);
-            if (objectsOn && editTarget.made_with_ai) objectEdit.start(editTarget);
-            else edit.start(editTarget);
+            openEditor(editTarget);
           },
         }
       : undefined;
@@ -1446,8 +1451,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   onContinue:
                     continueBase && p.edits_state !== 'off'
                       ? () => {
-                          setCompare(false);
-                          edit.start(continueBase);
+                          openEditor(continueBase);
                         }
                       : null,
                 }
