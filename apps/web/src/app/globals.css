@@ -115,7 +115,7 @@ img {
 /* UX-08: on a touch screen every control is at least 48 px, as in the phone app; 44 with a pointer. */
 @media (pointer: coarse) {
   :root {
-    --tv-target-min: 48px;
+    --tv-target-min: var(--tv-space-48);
   }
 }
 
