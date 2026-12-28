@@ -252,10 +252,12 @@ export function counterpartName(d: ConversationDetail): string {
 }
 
 /**
- * FR-6 and AC-6: 12 seconds between refreshes, so a reply shows within 15 of being posted. After ten
- * minutes with nothing new and nobody touching the page it is 60.
+ * How long until the next refresh. 4 seconds while the thread is in use, so a reply sent in the app shows
+ * here within 5 (UX-08, INT-08); 12 after two quiet minutes (FR-6 and AC-6: within 15 of being posted);
+ * 60 after ten minutes with nothing new and nobody touching the page.
  */
-export const refreshDelay = (quietMs: number) => (quietMs >= 10 * 60_000 ? 60_000 : 12_000);
+export const refreshDelay = (quietMs: number) =>
+  quietMs >= 10 * 60_000 ? 60_000 : quietMs >= 2 * 60_000 ? 12_000 : 4_000;
 
 /**
  * A room design sent into the conversation arrives as words with its address. Only Tatva's own

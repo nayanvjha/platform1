@@ -33,7 +33,7 @@ import {
  * HZ-09 FR-6 (web): the one conversation thread. The consultation request sits at the top with where
  * it stands, then the messages, then the reply box. Call links open, plans open on the web, a board or
  * brief is named; anything else reads as its plain line. Read and reply only; other inbox features stay with UX-08. Refreshes
- * every 12 seconds while the tab is visible, every 60 once the page has been left alone (`refreshDelay`),
+ * every 4 seconds while the tab is visible and in use, slower once the page is left alone (`refreshDelay`),
  * and at once when the person comes back to it.
  */
 export function ThreadPage({
