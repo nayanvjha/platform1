@@ -13,7 +13,7 @@ import {
   PlanShareToken,
 } from '@tatva/contracts';
 import { findingsShown } from '@tatva/design';
-import type { DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
@@ -243,10 +243,8 @@ export class PlanSharesService {
         SELECT id FROM users
          WHERE phone = ${phone} AND deleted_at IS NULL AND status IN ('active', 'suspended')
          LIMIT 1`)) as unknown as { id: string }[];
-      if (found) {
-        // A blocked pair (either way) cannot be invited: the generic not-found answer.
-        if (await blockedBetween(tx, me, found.id)) throw new ApiError('NOT_FOUND');
-      }
+      // A blocked pair waits under the number, as one with no account does, and reaches nobody.
+      const reach = found && !(await blockedBetween(tx, me, found.id)) ? found : null;
       const existing = (await tx.execute(sql`
         SELECT 1 FROM plan_members
          WHERE plan_id = ${planId} AND status IN ('invited', 'active')
@@ -254,10 +252,10 @@ export class PlanSharesService {
          LIMIT 1`)) as unknown as unknown[];
       if (existing.length) throw new ApiError('PLAN_MEMBER_EXISTS');
       const [row] = (await tx.execute(
-        found
+        reach
           ? sql`
             INSERT INTO plan_members (plan_id, user_id, role, invited_by)
-            VALUES (${planId}, ${found.id}, ${body.role}, ${me})
+            VALUES (${planId}, ${reach.id}, ${body.role}, ${me})
             RETURNING id, plan_id, user_id, role, status, NULL::text AS phone_last4, created_at`
           : sql`
             INSERT INTO plan_members (plan_id, invited_phone_hash, invited_phone_last4, role, invited_by)
@@ -265,9 +263,9 @@ export class PlanSharesService {
             RETURNING id, plan_id, user_id, role, status, NULL::text AS phone_last4, created_at`,
       )) as unknown as MemberRow[];
       const member = row!;
-      if (found) {
+      if (reach) {
         await this.notifications.emit(tx, {
-          userId: found.id,
+          userId: reach.id,
           copy: NTF.planShared(firstName(owner?.name) ?? 'Someone', plan.id),
           entity: { type: 'home_plan', id: plan.id },
           dedupeKey: `planinvite:${member.id}`,
@@ -363,6 +361,8 @@ export class PlanSharesService {
       UPDATE plan_members m SET user_id = ${userId}, invited_phone_hash = NULL, invited_phone_last4 = NULL
        WHERE m.invited_phone_hash = ${hash} AND m.user_id IS NULL AND m.status = 'invited'
          AND NOT EXISTS (SELECT 1 FROM home_plans p WHERE p.id = m.plan_id AND p.owner_user_id = ${userId})
+         AND NOT EXISTS (SELECT 1 FROM users me WHERE me.id = ${userId}
+                          AND ${sql.raw(blockedBetweenSql('m.invited_by', 'me.id'))})
          AND NOT EXISTS (SELECT 1 FROM plan_members o
                           WHERE o.plan_id = m.plan_id AND o.user_id = ${userId}
                             AND o.status IN ('invited', 'active'))`);

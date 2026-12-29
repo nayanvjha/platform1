@@ -616,6 +616,23 @@ describe('invitations, leaving and removal', () => {
       await as(owner.token).del(`/home-projects/${projectId}/members/${m.id}`).expect(204);
   });
 
+  it('a person who blocked the owner reads as any other number and hears nothing', async () => {
+    const away = await memberFactory(h, '97523')('Omar Khan', 'homeowner');
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                    VALUES (${away.userId}, ${owner.userId})`;
+    const m = ProjectMember.parse((await invite('9752300000', 'viewer').expect(201)).body);
+    expect(m).toMatchObject({ status: 'invited', first_name: null, phone_last4: '0000' });
+    const mine = SpineProjectList.parse(
+      (await as(away.token).get('/me/projects').expect(200)).body,
+    );
+    expect(mine.data).toEqual([]);
+    await as(away.token).post(`/me/project-invites/${m.id}/accept`).expect(404);
+    const told = await h.db.sql`
+      SELECT 1 FROM notifications WHERE user_id = ${away.userId} AND event_code = 'NTF-86'`;
+    expect(told).toHaveLength(0);
+    await as(owner.token).del(`/home-projects/${projectId}/members/${m.id}`).expect(204);
+  });
+
   it('the member limit refuses with MEMBER_LIMIT_REACHED', async () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM project_members WHERE project_id = ${projectId} AND status IN ('invited', 'active')`;

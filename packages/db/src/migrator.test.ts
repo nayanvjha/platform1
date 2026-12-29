@@ -375,6 +375,8 @@ describe('migrations', () => {
       // Tatva AI on a person's own room, and the credit every AI call is held to.
       '0477',
       '0478',
+      // PT-05: an invitation to a board by number waits for that number.
+      '0479',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });

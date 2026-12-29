@@ -638,6 +638,7 @@ async function eraseUser(
   // PT-05 (0220): their places on other members' boards go; activity lines keep the change but no
   // longer name them (the subject id in `detail` is dropped with it).
   await tx`DELETE FROM board_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
+  await tx`DELETE FROM board_number_invites WHERE invited_by = ${userId}`;
   // PT-05 (0404): their comments there keep their rows with no words and no author, as moodboard comments.
   await tx`
     UPDATE board_comments SET body = NULL, deleted_at = coalesce(deleted_at, now()), author_user_id = NULL
