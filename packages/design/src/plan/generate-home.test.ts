@@ -568,3 +568,34 @@ describe('BF-045: generated bathroom ventilators', () => {
     expect(checked).toBeGreaterThan(0);
   });
 });
+
+describe('one bathroom fewer, before one bedroom fewer', () => {
+  const plot = (w: number, d: number, over: Partial<PlanBrief> = {}) => ({
+    ...DEFAULT_BRIEF,
+    plot_width_mm: Math.round(w * 304.8),
+    plot_depth_mm: Math.round(d * 304.8),
+    ...over,
+  });
+
+  it('20 by 40 ft with 2 bedrooms and 2 bathrooms: the first suggestion keeps both bedrooms and works', () => {
+    const brief = plot(20, 40, { bedrooms: 2, bathrooms: 2 });
+    const r = generateHome(brief, null, { engine: 'v2' });
+    if (r.ok || !('cannot_fit' in r)) throw new Error('expected a refusal');
+    const [first] = r.cannot_fit!.relax_suggestions;
+    expect(first).toMatchObject({
+      kind: 'remove_extra',
+      label: 'Ask for 1 bathroom instead of 2.',
+      brief_patch: { bathrooms: 1 },
+    });
+    expect(r.suggestion).toBe(first!.label);
+    expect(generateHome({ ...brief, ...first!.brief_patch }, null, { engine: 'v2' }).ok).toBe(true);
+  });
+
+  it('is not said when one bathroom fewer does not fit either', () => {
+    const r = generateHome(plot(20, 45, { bedrooms: 3, bathrooms: 2 }), null, { engine: 'v2' });
+    if (r.ok || !('cannot_fit' in r)) throw new Error('expected a refusal');
+    expect(r.cannot_fit!.relax_suggestions.map((s) => s.label)).not.toContain(
+      'Ask for 1 bathroom instead of 2.',
+    );
+  });
+});
