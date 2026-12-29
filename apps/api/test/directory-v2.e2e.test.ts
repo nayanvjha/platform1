@@ -267,6 +267,13 @@ describe('HZ-06 directory v2', () => {
       'Nobody here lists Bhopal as a place they work, so these are from other places.',
     );
     expect(split.meta!.result_count).toBe(split.data.length);
+    // A person's or firm's name beside the city is still found.
+    await h.db
+      .sql`UPDATE professionals SET business_name = 'Rawat Interiors' WHERE id = ${pros.c.id}`;
+    const named = DirectoryList.parse((await dir({ q: 'rawat bhopal' }).expect(200)).body);
+    expect(named.data.map((c) => c.slug)).toEqual([pros.c.slug]);
+    expect(named.meta!.filter_lines[0]).toMatch(/^Nobody here lists Bhopal/);
+    await h.db.sql`UPDATE professionals SET business_name = NULL WHERE id = ${pros.c.id}`;
     // With no trade there is nothing to answer from elsewhere.
     expect((await dir({ q: 'bhopal' }).expect(200)).body.data).toEqual([]);
     // The city alone.

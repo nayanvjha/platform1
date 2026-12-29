@@ -179,9 +179,9 @@ export class DirectoryService {
         if ((await countMatches(sql, there)) > 0) filter = there;
         else {
           nobodyIn = cityName(place.slugs[0]!);
-          // The phone sends "plumber Noida" as the trade and "noida": those words alone match nobody,
-          // so the trade is answered from other places, as it is when both are in the words.
-          if (filter.categoryId) filter = { ...there, citySlugs: null };
+          // The city's own name matches nobody then, so what is left is answered from other places:
+          // the other words, or the trade when the phone sent "plumber Noida" as Plumber and "noida".
+          if (place.rest || filter.categoryId) filter = { ...there, citySlugs: null };
         }
       }
       if (body.count_only) return { count: await countMatches(sql, filter) };

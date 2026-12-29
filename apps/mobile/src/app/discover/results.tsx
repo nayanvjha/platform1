@@ -4,7 +4,7 @@ import {
   normaliseSearchText,
   type CategoryRef,
 } from '@tatva/contracts';
-import { cityName, citySlug, nobodyInCityLine } from '@tatva/core';
+import { cityInSearch, cityName, citySlug, nobodyInCityLine } from '@tatva/core';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -78,6 +78,10 @@ const TRADE_SUGGESTIONS = 6;
 const AREA_LIMIT = 5;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A city typed in the words is where to look, so an area or city chosen before it steps aside. */
+const forWords = (f: Filters, words: string): Filters =>
+  cityInSearch(words) ? { ...f, localityIds: [], city: null } : f;
 
 /** Ids from H-30 (trade and area). The search text never travels in a route (MVP-D-077). */
 function filtersFrom(params: { category?: string; locality?: string; years?: string }): Filters {
@@ -263,10 +267,11 @@ export default function ResultsScreen() {
         )
       : [];
     if (!stillMine()) return;
-    if (!sentence) return run(filters, words);
+    const base = forWords(filters, words);
+    if (!sentence) return run(base, words);
     const { filters: next, rest } = applySentence(
       sentence,
-      filters,
+      base,
       { trades: trades.value ?? [], areas: localities.value ?? [], styles },
       { areas: AREA_LIMIT, styles: STYLE_LIMIT },
     );
@@ -279,7 +284,7 @@ export default function ResultsScreen() {
     if (!field.sendable || locked) return;
     const words = normaliseSearchText(text);
     if (reads && isSentence(words)) void readAndRun(words);
-    else run(filters, words);
+    else run(forWords(filters, words), words);
   };
   // A sentence brought by the scope switch waits for the lists its filters are chosen from.
   const listsReady =
