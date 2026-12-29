@@ -1,5 +1,5 @@
 import type { OpenAPIRegistry, ResponseConfig } from '@asteasolutions/zod-to-openapi';
-import { VisualSearchRequest, VisualSearchResult } from '../visual-search';
+import { VisualSearchRequest, VisualSearchResult, VisualSearchStatus } from '../visual-search';
 import type { z } from '../zod';
 
 interface Helpers {
@@ -17,6 +17,23 @@ export function registerVisualSearch(
   { error, requestIdHeader }: Helpers,
 ) {
   const result = registry.register('VisualSearchResult', VisualSearchResult);
+  registry.registerPath({
+    method: 'get',
+    path: '/ideas/visual-search',
+    operationId: 'getVisualSearch',
+    summary: 'PT-07: whether this person may search by photo (FR-9: staff accounts first)',
+    tags: ['Ideas'],
+    security: [{ session: [] }],
+    responses: {
+      200: {
+        description: 'This person may search by photo',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: VisualSearchStatus as z.ZodType } },
+      },
+      401: error('Signed out'),
+      404: error('Visual search off, or not open to this person'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: '/ideas/visual-search',

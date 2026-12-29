@@ -44,6 +44,8 @@ export interface SiteFeatures {
   searchV2?: true;
   /** PT-06: Professionals is a scope of its own once the directory is on (`mvx_directory_v2`). */
   searchPros?: true;
+  /** PT-07: search by photo (`mvx_visual_search`, with web sign-in). Present only while on. */
+  photoSearch?: true;
   /** SMC-26: the home journey card (`smc_journey`, which needs the project spine). */
   journey: boolean;
   /** SMC-26: "Convert to plan" on a project's canvas: every switch the canvas asks for is on. */
@@ -177,6 +179,9 @@ export function siteFeaturesFrom(
         }
       : {}),
     describeSearch: on('inspiration_feed') && (flags?.flags.smc_nl_search?.state ?? 'off') === 'on',
+    ...(signIn && (flags?.flags.mvx_visual_search?.state ?? 'off') === 'on'
+      ? { photoSearch: true as const }
+      : {}),
     journey: (flags?.flags.smc_journey?.state ?? 'off') === 'on',
     canvasToPlan:
       planOn &&

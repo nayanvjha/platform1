@@ -1,3 +1,5 @@
+import { VISUAL_SEARCH_COPY } from '@tatva/contracts';
+import { useVisualSearchAvailable } from '@/lib/visual-search';
 import {
   IdeaDetail,
   PortfolioProjectPublic,
@@ -118,6 +120,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   const flags = useAppFlags();
   const features = useFeatures();
   const lookOn = featureOn(features, 'mvx_look_search');
+  const byPhoto = useVisualSearchAvailable();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { state } = useAuth();
@@ -730,6 +733,18 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
                 toProject.open();
               }}
               testID="idea-to-project"
+            />
+          ) : null}
+          {byPhoto ? (
+            <ListRow
+              title={VISUAL_SEARCH_COPY.title}
+              icon="camera"
+              disabled={offline}
+              onPress={() => {
+                setMenu(false);
+                router.push('/find-look');
+              }}
+              testID="idea-find-look"
             />
           ) : null}
           {canHide ? (

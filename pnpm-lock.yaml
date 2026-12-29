@@ -514,6 +514,12 @@ importers:
       '@tatva/core':
         specifier: workspace:*
         version: link:../core
+      onnxruntime-node:
+        specifier: ^1.31.1
+        version: 1.31.1
+      sharp:
+        specifier: ^0.35.5
+        version: 0.35.5(@types/node@22.20.4)
       zod:
         specifier: ^4.6.7
         version: 4.6.7

@@ -434,3 +434,11 @@ export const FIRM_EXPORT_ATTEMPTS = 2;
 export const FIRM_EXPORT_PREFIX = 'exports/firm-data/';
 /** One empty object per deleted firm. After a backup is restored it says which firms to delete again. */
 export const FIRM_ERASED_PREFIX = 'erased/firms/';
+
+/** PT-07: its own queue, so one picture is encoded at a time and nothing else waits behind it. */
+export const VISUAL_EMBED_QUEUE = 'visual-embed';
+export const VISUAL_EMBED_BACKFILL_JOB = 'visual-embed-backfill';
+export interface VisualEmbedBackfillData {
+  /** At most this many pictures in this run; all of them when absent. */
+  limit?: number;
+}

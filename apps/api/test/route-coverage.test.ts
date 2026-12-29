@@ -403,6 +403,7 @@ describe('route coverage', () => {
       'GET /api/v1/ideas/:id/related optional',
       'GET /api/v1/ideas/recently-viewed session',
       'GET /api/v1/ideas/trending optional',
+      'GET /api/v1/ideas/visual-search session',
       'GET /api/v1/internal/realtime/canvas/:id optional',
       'GET /api/v1/legal/notices/current none',
       'GET /api/v1/locations none',

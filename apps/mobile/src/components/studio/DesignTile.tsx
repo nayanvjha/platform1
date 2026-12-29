@@ -56,12 +56,12 @@ export function designItem(
 /**
  * One library design as a masonry item (TC3.3, D-TC-48): the photo with its title, the source name
  * in place of the maker, one kind tag ("Sample" instead on a seed design), and the spoken name
- * "{title}, from {source}". No save control: library designs cannot be saved to a board (D-TC-49).
+ * "{title}, from {source}". The Studio feed passes no save control; "Find this look" does (PT-07).
  * The image is Tatva's own public address for the file, never an external URL.
  */
 export function libraryItem(
   d: LibraryDesign,
-  opts: { onPress: () => void; onMore?: () => void },
+  opts: { onPress: () => void; onMore?: () => void; onSave?: () => void },
 ): MasonryItem {
   const img = d.image;
   // A concept always says so, on the tile and aloud, even beside "Sample" (PT-02 FR-6).
@@ -85,6 +85,7 @@ export function libraryItem(
         name={STUDIO.libraryTileLabel(d.title, d.source_name, d.is_seed)}
         width={width}
         onPress={opts.onPress}
+        onSave={opts.onSave}
         onMore={opts.onMore}
       />
     ),

@@ -7,6 +7,8 @@ export const WorkerEnv = z
   .object({
     APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
     DATABASE_URL: z.string().url(),
+    /** PT-07: the image encoder (ONNX), as on the API. Unset means the library is not embedded. */
+    VISUAL_SEARCH_MODEL_PATH: z.string().min(1).optional(),
     /**
      * MB-8: the `tatva_ai` login for the AI jobs (prompt 09 section 7, "the worker's AI jobs run as
      * tatva_ai"). Optional: without it the AI jobs use DATABASE_URL (local and test).

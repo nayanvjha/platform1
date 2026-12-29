@@ -10,7 +10,8 @@ import { SearchField } from '@/components/SearchField';
 import { Text } from '@/components/Text';
 import { recheckConnection } from '@/lib/connection';
 import { useScreenOffline } from '@/lib/screen-offline';
-import { useFeatures } from '@/lib/features';
+import { featureOn, useFeatures } from '@/lib/features';
+import { FindLookEntry } from '@/components/visual-search/FindLookEntry';
 import {
   productsSearchable,
   recentHits,
@@ -289,6 +290,7 @@ export function UniversalSearchScreen() {
             caption={tooShort ? SEARCH_COPY.tooShort : undefined}
           />
         </View>
+        {featureOn(features, 'mvx_visual_search') ? <FindLookEntry disabled={offline} /> : null}
       </View>
       <ScopeSwitch
         value={inBoards ? 'boards' : 'all'}
