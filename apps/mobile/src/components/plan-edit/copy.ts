@@ -285,6 +285,8 @@ export const PLAN_3D = localised({
 export const PLAN_SCALE = localised({
   en: {
     title: 'Not scaled yet',
+    /** Above the plan, since the way to set it sits under the drawing. */
+    below: 'Not scaled yet. See what to do under the plan.',
     /** The row that stays once the scale is set, in the website's words. */
     isSet: 'Scale set from a length you typed',
     a11ySet: 'Scale: set from a length you typed.',

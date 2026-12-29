@@ -1772,6 +1772,7 @@ describe('PS-02: the scale of a traced plan', () => {
     expect(screen.getByText('You picked 400 px, you typed 3,000 mm.')).toBeTruthy();
     await press(screen.getByTestId('plan-scale-set'));
     expect(screen.queryByTestId('plan-scale')).toBeNull();
+    expect(screen.queryByText(PLAN_SCALE.below)).toBeNull();
     expect(screen.getByText(PLAN_SCALE.done)).toBeTruthy();
     // FR-3: the row stays, in the website's words.
     expect(screen.getByText('Scale set from a length you typed')).toBeTruthy();
@@ -1779,6 +1780,8 @@ describe('PS-02: the scale of a traced plan', () => {
 
     await press(screen.getByTestId('plan-edit-undo'));
     expect(screen.getByTestId('plan-scale')).toBeTruthy();
+    // The panel sits under the drawing, so a line above it says so.
+    expect(screen.getByText(PLAN_SCALE.below)).toBeTruthy();
     expect(screen.queryByTestId('plan-scale-set-row')).toBeNull();
     await press(screen.getByTestId('plan-edit-redo'));
     await press(screen.getByTestId('plan-edit-save'));
