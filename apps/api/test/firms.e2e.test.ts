@@ -391,6 +391,21 @@ const ownerMember = async () =>
   )!.id;
 
 describe('staff', () => {
+  it('a person who blocked the inviter reads as any other number and is not asked', async () => {
+    const away = await k.homeowner('Away Person', 'homeowner');
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                    VALUES (${away.userId}, ${staff.owner.userId})`;
+    const r = await post(staff.owner, `/firms/${firmId}/members`, {
+      phone: await phoneOf(away),
+      role: 'designer',
+    }).expect(201);
+    const m = FirmMember.parse(r.body);
+    expect(m).toMatchObject({ name: null, status: 'invited' });
+    expect(FirmList.parse((await get(away, '/firms').expect(200)).body).invites).toEqual([]);
+    await post(away, `/firm-invites/${m.id}/accept`).expect(404);
+    await h.db.sql`DELETE FROM firm_members WHERE id = ${m.id}`;
+  });
+
   it('never says whether an invited number has an account, or whose it is', async () => {
     const known = await k.homeowner('Known Invitee', 'homeowner');
     const a = await post(staff.owner, `/firms/${firmId}/members`, {

@@ -6,7 +6,7 @@ import type {
   ProjectMemberPatch,
   ProjectMemberRole,
 } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import type { UserActor } from '../../common/access/current-user.decorator';
@@ -22,6 +22,10 @@ import { SettingsService } from '../settings/settings.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectAccess } from './project-access';
 
+/** Rows `m` whose inviter and `userId` have no block between them, either way. */
+const NOT_BLOCKED_BY = (userId: string) =>
+  sql`NOT EXISTS (SELECT 1 FROM users me WHERE me.id = ${userId}
+                   AND ${sql.raw(blockedBetweenSql('m.invited_by', 'me.id'))})`;
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] || null;
 
@@ -146,8 +150,8 @@ export class ProjectMembersService {
         SELECT id FROM users
          WHERE phone = ${phone} AND deleted_at IS NULL AND status IN ('active', 'suspended')
          LIMIT 1`)) as unknown as { id: string }[];
-      if (found && (await blockedBetween(tx, me, found.id)))
-        throw new ApiError('PROJECT_NOT_FOUND');
+      // A blocked pair waits under the number, as one with no account does, and reaches nobody.
+      const reach = found && !(await blockedBetween(tx, me, found.id)) ? found : null;
       const existing = (await tx.execute(sql`
         SELECT 1 FROM project_members
          WHERE project_id = ${projectId} AND status IN ('invited', 'active')
@@ -155,16 +159,16 @@ export class ProjectMembersService {
          LIMIT 1`)) as unknown as unknown[];
       if (existing.length) throw new ApiError('PLAN_MEMBER_EXISTS');
       const [row] = (await tx.execute(
-        found
+        reach
           ? sql`INSERT INTO project_members (project_id, user_id, role, invited_by)
-                VALUES (${projectId}, ${found.id}, ${body.role}, ${me}) RETURNING id`
+                VALUES (${projectId}, ${reach.id}, ${body.role}, ${me}) RETURNING id`
           : sql`INSERT INTO project_members (project_id, invited_phone_hash, invited_phone_last4, role, invited_by)
                 VALUES (${projectId}, ${hash}, ${phone.slice(-4)}, ${body.role}, ${me}) RETURNING id`,
       )) as unknown as { id: string }[];
       const id = row!.id;
-      if (found) {
+      if (reach) {
         await this.notifications.emit(tx, {
-          userId: found.id,
+          userId: reach.id,
           copy: NTF.projectInvited(firstName(owner?.name) ?? 'Someone'),
           entity: { type: 'home_project', id: projectId },
           dedupeKey: `projectinvite:${id}`,
@@ -267,6 +271,7 @@ export class ProjectMembersService {
       UPDATE project_members m SET user_id = ${userId}, invited_phone_hash = NULL, invited_phone_last4 = NULL
        WHERE m.invited_phone_hash = ${hash} AND m.user_id IS NULL AND m.status = 'invited'
          AND NOT EXISTS (SELECT 1 FROM home_projects hp WHERE hp.id = m.project_id AND hp.owner_user_id = ${userId})
+         AND ${NOT_BLOCKED_BY(userId)}
          AND NOT EXISTS (SELECT 1 FROM project_members o
                           WHERE o.project_id = m.project_id AND o.user_id = ${userId}
                             AND o.status IN ('invited', 'active'))`);

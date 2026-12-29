@@ -131,10 +131,7 @@ describe('POST /boards/search (PT-06 FR-8)', () => {
     await call('post', `/${b}/members`).send({ phone: u!.phone, role: 'viewer' }).expect(200);
     // Invited is not yet a member.
     expect(await search('rattan', friend)).toEqual([]);
-    const [m] = await h.db.sql<{ n: number }[]>`
-      UPDATE board_members SET status = 'active', accepted_at = now() WHERE board_id = ${b} AND user_id = ${friend.userId}
-      RETURNING 1 AS n`;
-    expect(m?.n).toBe(1);
+    await call('post', `/invitations/${b}/accept`, friend).expect(200);
     const seen = await search('rattan', friend);
     expect(seen).toMatchObject([
       { board_id: b, shared: true, total_items: 1, items: [{ text: 'Rattan lamp' }] },

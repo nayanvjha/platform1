@@ -376,7 +376,14 @@ describe('invitations and roles (DS-059 items 1, 3, 4, 11, 12)', () => {
     await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
                     VALUES (${stranger.userId}, ${owner.userId})`;
     try {
-      await invite(plan.id, phoneOf(4), 'viewer').expect(404);
+      // The answer is the one any number gets, and the person never hears of it.
+      const m = PlanMember.parse((await invite(plan.id, phoneOf(4), 'viewer').expect(201)).body);
+      expect(m).toMatchObject({ status: 'invited', first_name: null, pending_account: true });
+      const mine = SharedPlanList.parse(
+        (await as(stranger.token).get('/api/v1/plans/shared-with-me').expect(200)).body,
+      );
+      expect(mine.items.map((i) => i.plan_id)).not.toContain(plan.id);
+      await as(owner.token).del(`/api/v1/plans/${plan.id}/members/${m.id}`).expect(204);
     } finally {
       await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${stranger.userId}`;
     }

@@ -1715,6 +1715,19 @@ export const boardMembers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.boardId, t.userId] })],
 );
+/** PT-05 (0479): an invitation by phone number, until that number answers; the hash only. */
+export const boardNumberInvites = pgTable('board_number_invites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  boardId: uuid('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' }),
+  phoneHash: text('phone_hash').notNull(),
+  role: boardMemberRole('role').notNull(),
+  invitedBy: uuid('invited_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: tstz('created_at').notNull().defaultNow(),
+});
 /** PT-05 part 2 (0228): seven-day view-only invite links; the token's hash only. */
 export const boardInviteLinks = pgTable('board_invite_links', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -1937,8 +1950,9 @@ export const M10_BOARD_TABLES = [
   'board_items',
   'board_sections',
   'board_shares',
-  // PT-05 (0220): collaborators and the activity list.
+  // PT-05 (0220, 0479): collaborators, invitations by number and the activity list.
   'board_members',
+  'board_number_invites',
   'board_activity',
   // PT-05 part 2 (0228): seven-day invite links.
   'board_invite_links',
