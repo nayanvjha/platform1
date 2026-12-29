@@ -96,6 +96,11 @@ export interface CreateRunInput {
    * `params.spec_id` but kept out of the input hash, so the same settings still dedupe.
    */
   specId?: string;
+  /**
+   * QA-03 FR-2: facts the server adds to the stored `params` for the record only. Kept out of the
+   * input hash, so a press sent twice is still one run when such a fact changes in between.
+   */
+  recordParams?: Record<string, unknown>;
   /** ARD 03C: sha256 of the compiled instruction (`ai_runs.instruction_hash`). */
   instructionHash?: string;
   /**
@@ -541,7 +546,7 @@ export class AiGatewayService {
                              project_id, negative_prompt, mask_file_id, base_version_id, credit_price)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
                 ${route.model_id}, ${route.region}, ${promptVersion}, ${hash},
-                ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
+                ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...input.recordParams, ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
                 ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
                 ${input.nonce ?? null}, ${input.seed ?? null}, ${input.specId ?? null},
                 ${input.instructionHash ?? null}, ${reserved},

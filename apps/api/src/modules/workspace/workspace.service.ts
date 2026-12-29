@@ -938,6 +938,7 @@ export class WorkspaceService {
     // AHS-P06.5 part 2: only compiler 14 states the tool and the base kind (the switch is on here,
     // or `photoToolSettings` dropped both).
     checkRedesignTools(content, compiler.compilerVersion);
+    const palettes = await this.references.moodboardPalettes(actor, refs.moodboards);
     const started = await this.redesigns.startForWorkspace(actor, {
       projectId,
       setId: project.source_photo_set_id,
@@ -964,6 +965,8 @@ export class WorkspaceService {
           ? { regenerate: true }
           : {}),
       },
+      // QA-03 FR-2: the colours those moodboards showed when Go was pressed.
+      ...(palettes.length ? { recordParams: { moodboard_palettes: palettes } } : {}),
       ...(refs.images.length ? { memberReferences: refs.images } : {}),
       promptVersion: compiler.promptVersion,
       choices: {
