@@ -27,7 +27,7 @@
 }
 
 .area {
-  border: var(--tv-border-width-indicator) solid var(--tv-action-primary);
+  border: var(--tv-border-width-indicator) solid var(--tv-action-primary-bg);
 }
 
 .handle {
@@ -46,7 +46,7 @@
   margin: auto;
   border: var(--tv-border-width-indicator) solid var(--tv-surface-card);
   border-radius: var(--tv-radius-round);
-  background: var(--tv-action-primary);
+  background: var(--tv-action-primary-bg);
   content: '';
 }
 
@@ -67,9 +67,9 @@
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--tv-action-primary);
-  background: var(--tv-action-primary);
-  color: var(--tv-surface-card);
+  border-color: var(--tv-action-primary-bg);
+  background: var(--tv-action-primary-bg);
+  color: var(--tv-action-primary-text);
 }
 
 .grid {

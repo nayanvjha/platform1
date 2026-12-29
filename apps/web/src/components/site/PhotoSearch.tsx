@@ -15,7 +15,6 @@ import {
   type VisualSearchCrop,
   type VisualSearchHit,
 } from '@tatva/contracts';
-import { ROOM_LABEL } from '@tatva/core';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
 import {
@@ -155,7 +154,14 @@ function values(hits: readonly VisualSearchHit[], of: (h: VisualSearchHit) => Vi
   return [...new Map(hits.flatMap(of).map((c) => [c.slug, c])).values()];
 }
 
-export function PhotoSearch({ save }: { save: boolean }) {
+export function PhotoSearch({
+  save,
+  roomNames,
+}: {
+  save: boolean;
+  /** Room labels, from the server page: this file stays clear of `@tatva/core`. */
+  roomNames: Readonly<Record<string, string>>;
+}) {
   const [available, setAvailable] = useState(false);
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
   const [rect, setRect] = useState<VisualSearchCrop>(CROP_START);
@@ -291,7 +297,9 @@ export function PhotoSearch({ save }: { save: boolean }) {
           {chips(
             'room',
             values(hits, (h) =>
-              h.design.room ? [{ slug: h.design.room, name: ROOM_LABEL[h.design.room] }] : [],
+              h.design.room
+                ? [{ slug: h.design.room, name: roomNames[h.design.room] ?? h.design.room }]
+                : [],
             ),
           )}
           {chips(

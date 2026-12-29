@@ -206,6 +206,8 @@ export function SaveIdea({
 
   /** FR-8: the save waits in this tab while the visitor signs in, then is done on this page. */
   function toSignIn(draft?: SaveDraft) {
+    // A library design has no idea page to return to, and its search is not kept: back to search.
+    if (libraryDesign) return window.location.assign(signInFor('/search'));
     keepPendingSave(ideaId, draft);
     const project = pageProject();
     window.location.assign(

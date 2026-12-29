@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ROOM_LABEL } from '@tatva/core';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
 import { BoardsSearch } from '@/components/site/BoardsSearch';
@@ -102,7 +103,7 @@ export default async function SearchPage({
         </form>
         {f.searchV2 ? <ScopeLinks scope={scope} scopes={scopes} q={q} field="site-q" /> : null}
       </header>
-      {byPhoto ? <PhotoSearch save={f.saveV2 === true} /> : null}
+      {byPhoto ? <PhotoSearch save={f.saveV2 === true} roomNames={ROOM_LABEL} /> : null}
       {f.describeSearch && scope !== 'professionals' ? (
         <DescribeSearch products={f.productSearch} {...(f.searchV2 ? { scoped: true } : {})} />
       ) : null}

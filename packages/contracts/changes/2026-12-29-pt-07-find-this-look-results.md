@@ -5,3 +5,6 @@
 optional `room`, and `GET /ideas/visual-search` says whether this person may use it. Both are
 web-session routes. No installed client reads this path, so the shape change breaks nothing. The
 switch `mvx_visual_search` stays off.
+
+The crop box arithmetic (`dragRect`, `CROP_START`, `CROP_STEP`, `CROP_MIN_SIDE`) is exported here
+so the phone and the website share it.

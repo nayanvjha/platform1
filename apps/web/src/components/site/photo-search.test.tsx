@@ -65,7 +65,7 @@ const pick = async (file: File) => {
 };
 const mount = async (status: unknown = { ok: true, data: { available: true } }) => {
   memberFetch.mockResolvedValueOnce(status);
-  act(() => root.render(<PhotoSearch save />));
+  act(() => root.render(<PhotoSearch save roomNames={{ living: 'Living room' }} />));
   await flush();
 };
 const jpeg = () => new File(['x'], 'room.jpg', { type: 'image/jpeg' });
