@@ -164,7 +164,8 @@ async function readAloud(page: Page, label: string, within?: 'dialog') {
     return all;
   };
 
-  const spoken = nodes.filter((n) => !n.ignored);
+  // The list comes level by level; reading order is parent, then its children in turn.
+  const spoken = nodes[0] ? holds(nodes[0]) : [];
   const dialogs = spoken.filter(isDialog);
   const read = within ? dialogs.flatMap(holds) : spoken;
   const faults: string[] = [];
