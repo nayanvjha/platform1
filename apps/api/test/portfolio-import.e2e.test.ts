@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   ErrorEnvelope,
   HEADER,
@@ -305,6 +305,15 @@ describe('import, consent and publish (FR-2 to FR-5)', () => {
       true,
     );
     expect(rows.some((r) => photos.includes(r.id))).toBe(false);
+    // The copy is the photo itself, and the record beside it describes those bytes.
+    for (const r of rows) {
+      const [file] = await h.db.sql<{ storage_key: string; sha256: string; size: number }[]>`
+        SELECT storage_key, sha256, size_bytes::int AS size FROM files WHERE id = ${r.id}`;
+      const stored = await k.kit.files.storage.read(file!.storage_key, 1_000_000);
+      expect(stored.equals(JPEG)).toBe(true);
+      expect(file!.size).toBe(stored.length);
+      expect(file!.sha256).toBe(createHash('sha256').update(stored).digest('hex'));
+    }
     const f = await facts(id);
     expect(f.source_job).toEqual({
       id: closedJob,
