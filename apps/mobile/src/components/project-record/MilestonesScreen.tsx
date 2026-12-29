@@ -1,3 +1,5 @@
+import { wrongSideTitle, FIXED_LINE } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import { unstagedLine, type Milestone, type Project } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
@@ -23,7 +25,6 @@ import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { color, radius, size, space } from '@/theme';
 import { milestoneApi, sameStages, STAGE_REFRESH_MS, statusText } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
-import { FIXED_LINE } from './copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JOB } from './job-copy';
@@ -126,7 +127,13 @@ export function MilestonesScreen({ id }: { id: string }) {
           </>
         ) : (
           <View style={styles.center}>
-            {load.problem.kind === 'not_found' ? (
+            {load.problem.kind === 'wrong_side' ? (
+              <WrongSide
+                to={load.problem.to}
+                title={wrongSideTitle(load.problem.to)}
+                onSwitched={reload}
+              />
+            ) : load.problem.kind === 'not_found' ? (
               <ErrorState
                 variant="not-available"
                 title={MILESTONE.notFoundTitle}

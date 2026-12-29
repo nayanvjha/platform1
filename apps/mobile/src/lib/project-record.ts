@@ -19,6 +19,7 @@ import {
   ProjectActivityPage,
   FORMER_PROFESSIONAL_NAME,
 } from '@tatva/contracts';
+import type { Side } from './push';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { api, ApiError, NetworkError } from './api';
@@ -201,6 +202,8 @@ export type RecordProblem =
   | { kind: 'fee_option' }
   /** PS-02: the job's plan has no scale, so no sizes were filled. */
   | { kind: 'plan_not_scaled' }
+  /** The job is on the reader's other side: it opens once they switch to `to`. */
+  | { kind: 'wrong_side'; to: Side }
   | { kind: 'failed' };
 
 export function recordProblemOf(err: unknown): RecordProblem {
@@ -210,6 +213,10 @@ export function recordProblemOf(err: unknown): RecordProblem {
   switch (err.code) {
     case 'NOT_FOUND':
       return { kind: 'not_found' };
+    case 'ROLE_REQUIRED':
+      return d.required_role === 'homeowner' || d.required_role === 'professional'
+        ? { kind: 'wrong_side', to: d.required_role }
+        : { kind: 'failed' };
     case 'ESTIMATE_STALE':
       return { kind: 'stale' };
     case 'BLOCKED_TEXT':

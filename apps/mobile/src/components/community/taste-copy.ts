@@ -3,7 +3,8 @@ import { localised } from '@/lib/i18n';
 
 /**
  * PT-01 and PT-02 words (FR-8, AC-6): every room and style tile label has its own string key here,
- * so the Hindi review can translate them; a style the taxonomy adds later falls back to its own
+ * so the Hindi review can read them (the Hindi here is a draft, shown only with the preview Language
+ * row); a style the taxonomy adds later falls back to its own
  * name until it has a key. Product copy follows the naming rule; no em dashes.
  */
 export const TASTE = localised({
@@ -57,6 +58,55 @@ export const TASTE = localised({
     cardNever: 'Do not show again',
     selected: 'selected',
   } as const,
+  hi: {
+    stepTitle: 'आप क्या ढूँढ रहे हैं?',
+    stepIntro: 'अपनी पसंद के कमरे और स्टाइल चुनें। इनसे हम सिर्फ़ आपके आइडिया का क्रम तय करते हैं।',
+    privacy: 'सिर्फ़ आपके आइडिया का क्रम तय करने के लिए। किसी और को कभी नहीं दिखता।',
+    rooms: 'कमरे',
+    styles: 'स्टाइल',
+    trades: 'आपका काम',
+    count: (n: number, min: number) => (n < min ? `${n} चुने, कम से कम ${min} चुनें` : `${n} चुने`),
+    full: (max: number) => `${max} चुने, इससे ज़्यादा नहीं चुन सकते`,
+    continue: 'आगे बढ़ें',
+    skip: 'छोड़ें',
+    back: 'वापस',
+    finish: 'पूरा करें',
+    cityTitle: 'आपका घर कहाँ है?',
+    cityLabel: 'अपना शहर खोजें',
+    cityNone: 'इस नाम का कोई शहर नहीं मिला',
+    budgetTitle: 'बजट का अंदाज़ा',
+    roleProfessional: 'मैं प्रोफेशनल हूँ, मुझे आइडिया चाहिए',
+    roleHomeowner: 'मुझे अपने घर के लिए आइडिया चाहिए',
+    loading: 'विकल्प लोड हो रहे हैं',
+    loadFailedTitle: 'विकल्प लोड नहीं हो सके',
+    loadFailedMessage: 'आपकी पसंद सुरक्षित है। फिर कोशिश करें।',
+    offline: 'आप ऑफ़लाइन हैं। पसंद बदलने के लिए इंटरनेट से जुड़ें।',
+    savedOffline: 'ऑनलाइन आने पर सहेजा जाएगा',
+    saveFailed: 'सहेजा नहीं जा सका। आपकी पसंद सुरक्षित है।',
+    saved: 'आपकी पसंद सहेज ली गई',
+    yourTaste: 'आपकी पसंद',
+    notSet: 'तय नहीं',
+    chosenCount: (n: number) => `${n} चुने`,
+    cityGroup: 'शहर',
+    budgetGroup: 'बजट का अंदाज़ा',
+    seeFewerGroup: 'ये आपको कम दिखते हैं',
+    none: 'अभी कुछ नहीं',
+    remove: (label: string) => `${label} हटाएँ`,
+    stopSeeingFewer: (label: string) => `${label} फिर से देखें`,
+    change: 'मेरी पसंद बदलें',
+    reset: 'मेरी पसंद मिटाएँ',
+    resetTitle: 'आपकी पसंद मिटाएँ?',
+    resetBody: 'आपकी हर पसंद, शहर, बजट का अंदाज़ा और "कम दिखाएँ" वाले जवाब मिटा दिए जाएँगे।',
+    resetConfirm: 'मिटाएँ',
+    resetDone: 'आपकी पसंद मिटा दी गई',
+    keepThree: 'कम से कम 3 चुने रखें, या अपनी पसंद मिटाएँ',
+    cardTitle: 'हमें अपनी पसंद बताएँ',
+    cardBody: 'कुछ कमरे और स्टाइल चुनें, आइडिया में वही पहले दिखेंगे।',
+    cardAction: 'मेरी पसंद चुनें',
+    cardDismiss: 'अभी नहीं',
+    cardNever: 'फिर न दिखाएँ',
+    selected: 'चुना हुआ',
+  },
 });
 
 /** FR-1 room tiles (12), each with its own key. */
@@ -75,6 +125,20 @@ export const TASTE_ROOM = localised({
     foyer: 'Foyer',
     utility: 'Utility',
   } satisfies Record<TasteRoom, string>,
+  hi: {
+    living: 'लिविंग रूम',
+    bedroom: 'बेडरूम',
+    master_bedroom: 'मास्टर बेडरूम',
+    kids_bedroom: 'बच्चों का बेडरूम',
+    kitchen: 'रसोई',
+    dining: 'डाइनिंग रूम',
+    bathroom: 'बाथरूम',
+    balcony: 'बालकनी',
+    study: 'स्टडी',
+    pooja: 'पूजा कक्ष',
+    foyer: 'प्रवेश',
+    utility: 'यूटिलिटी',
+  },
 });
 
 /** FR-1 style tiles: the taxonomy's styles, each with its own key (AC-6). */
@@ -98,6 +162,25 @@ export const TASTE_STYLE: Record<string, string> = localised({
     'contemporary-classic': 'Contemporary classic',
     biophilic: 'Biophilic',
   },
+  hi: {
+    'warm-modern': 'वॉर्म मॉडर्न',
+    japandi: 'जापांडी',
+    contemporary: 'कंटेम्पररी',
+    'contemporary-indian': 'कंटेम्पररी भारतीय',
+    'modern-indian': 'मॉडर्न भारतीय',
+    'contemporary-luxury': 'कंटेम्पररी लग्ज़री',
+    scandinavian: 'स्कैंडिनेवियन',
+    minimal: 'मिनिमल',
+    'mid-century-modern': 'मिड-सेंचुरी मॉडर्न',
+    industrial: 'इंडस्ट्रियल',
+    mediterranean: 'मेडिटेरेनियन',
+    'traditional-indian': 'पारंपरिक भारतीय',
+    transitional: 'ट्रांज़िशनल',
+    'art-deco': 'आर्ट डेको',
+    rustic: 'रस्टिक',
+    'contemporary-classic': 'कंटेम्पररी क्लासिक',
+    biophilic: 'बायोफिलिक',
+  },
 });
 
 /** FR-2: the four HZ-01 bands plus "Not sure". */
@@ -109,6 +192,13 @@ export const TASTE_BUDGET = localised({
     '40l_plus': '40 lakh and above',
     not_sure: 'Not sure',
   } satisfies Record<TasteBudgetBand, string>,
+  hi: {
+    under_5l: '5 लाख से कम',
+    '5_to_15l': '5 से 15 लाख',
+    '15_to_40l': '15 से 40 लाख',
+    '40l_plus': '40 लाख और ज़्यादा',
+    not_sure: 'पक्का नहीं',
+  },
 });
 
 export const styleLabel = (slug: string, fallback?: string) =>
@@ -139,4 +229,27 @@ export const FEED_WHY = localised({
     undo: 'Undo',
     seeFewerFailed: 'Could not save that. Try again.',
   } as const,
+  hi: {
+    why: 'यह मुझे क्यों दिख रहा है',
+    seeFewer: 'ऐसे आइडिया कम दिखाएँ',
+    whyTitle: 'यह आपको क्यों दिखता है',
+    becauseStyle: (style: string) => `क्योंकि आपको ${style} पसंद है`,
+    becauseRoom: (room: string) => `आपकी पसंद का कमरा: ${room}`,
+    followed: 'उस प्रोफेशनल से, जिसे आप फ़ॉलो करते हैं',
+    inCity: (city: string) => `आपके शहर ${city} से`,
+    different: 'कुछ अलग',
+    notPersonal: 'आपके आइडिया नए से पुराने क्रम में हैं। इसे बदलने के लिए अपनी पसंद चुनें।',
+    changeTaste: 'मेरी पसंद बदलें',
+    rulePersonal: 'पहले आपकी पसंद, फिर सबसे नया काम। आइडिया में दिखने के लिए कोई पैसे नहीं देता।',
+    rulePublished: 'सबसे नया काम पहले। आइडिया में दिखने के लिए कोई पैसे नहीं देता।',
+    whyFailed: 'वजह लोड नहीं हो सकी। फिर कोशिश करें।',
+    seeFewerTitle: 'इसमें क्या ठीक नहीं है?',
+    notMyStyle: 'मेरा स्टाइल नहीं',
+    wrongRoom: 'गलत कमरा',
+    tooExpensive: 'बहुत महँगा',
+    alreadySeen: 'पहले देख चुके हैं',
+    seeingFewer: 'अब ऐसे आइडिया कम दिखेंगे',
+    undo: 'वापस लें',
+    seeFewerFailed: 'सहेजा नहीं जा सका। फिर कोशिश करें।',
+  },
 });

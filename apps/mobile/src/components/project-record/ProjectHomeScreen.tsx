@@ -1,3 +1,5 @@
+import { wrongSideTitle, EDITOR, HEAD, HOME_SCREEN, START } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import { JobReviewCard } from '@/components/reviews/JobReviewCard';
 import {
   FORMER_PROFESSIONAL_NAME,
@@ -35,7 +37,6 @@ import {
 import { color, size, space } from '@/theme';
 import { ACTIVITY } from './activity-copy';
 import { APPROVALS } from './approvals-copy';
-import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
@@ -264,7 +265,13 @@ export function ProjectHomeScreen({
       <SafeAreaView style={styles.safe}>
         <AppBar variant="back" title={barTitle} onBack={back} />
         <View style={styles.center}>
-          {notFound ? (
+          {load.problem.kind === 'wrong_side' ? (
+            <WrongSide
+              to={load.problem.to}
+              title={wrongSideTitle(load.problem.to)}
+              onSwitched={reload}
+            />
+          ) : notFound ? (
             <ErrorState
               variant="not-available"
               title={copy.HOME_SCREEN.notFoundTitle}

@@ -151,7 +151,7 @@ export function IntentStep({
       title={INTENT_COPY.title}
       lead={changing || fromHome ? undefined : <ProgressSteps step={4} total={5} />}
       onBack={back}
-      banner={offline ? <ScreenOfflineBanner message="Your answers are kept." /> : null}
+      banner={offline ? <ScreenOfflineBanner message={INTENT_COPY.kept} /> : null}
       footerEdge
       footer={
         <>
@@ -160,7 +160,7 @@ export function IntentStep({
             label={changing ? INTENT_COPY.save : INTENT_COPY.continue}
             onPress={() => void next()}
             loading={saving}
-            loadingLabel="Saving"
+            loadingLabel={INTENT_COPY.saving}
             disabled={!answers?.intent || offline}
             reason={
               offline ? INTENT_COPY.offline : !answers?.intent ? INTENT_COPY.choose : undefined

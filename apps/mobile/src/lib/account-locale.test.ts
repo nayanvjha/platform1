@@ -13,7 +13,7 @@ jest.mock('expo-secure-store', () => ({
 }));
 
 const kept = new Map<string, string>();
-const account = { locale: 'en-IN' };
+const account = { id: 'asha', locale: 'en-IN' };
 const request = api.request as jest.Mock;
 const store = SecureStore as jest.Mocked<typeof SecureStore>;
 
@@ -92,9 +92,24 @@ describe('the language on the account', () => {
     const g = globalThis as unknown as { __DEV__: boolean };
     const dev = g.__DEV__;
     g.__DEV__ = false;
-    await syncAccountLocale({ locale: 'hi-IN' });
+    await syncAccountLocale({ id: 'asha', locale: 'hi-IN' });
     g.__DEV__ = dev;
     expect(activeLocale()).toBe('en');
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it("does not hand the last person's language to the next one who signs in", async () => {
+    await syncAccountLocale(account);
+    await choose('hi');
+    const ravi = { id: 'ravi', locale: 'en-IN' };
+    await syncAccountLocale(ravi);
+    expect(activeLocale()).toBe('en');
+    // Read again on every return to the app: still nothing sent to the second account.
+    await syncAccountLocale(ravi);
+    expect(request).toHaveBeenCalledTimes(1);
+    // The first person signs in again and has their own choice back.
+    await syncAccountLocale(account);
+    expect(activeLocale()).toBe('hi');
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });

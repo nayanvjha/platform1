@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { useToast } from '@/components/Overlays';
-import { ProgressSteps } from '@/components/ProgressSteps';
+import { PROGRESS, ProgressSteps } from '@/components/ProgressSteps';
 import { PushedScreen } from '@/components/PushedScreen';
 import { SearchField } from '@/components/SearchField';
 import { ErrorState, useOffline } from '@/components/States';
@@ -334,7 +334,7 @@ export function TasteStep({
         {hosted ? (
           <ProgressSteps step={5} total={5} />
         ) : (
-          <View style={sheet.dots} accessibilityLabel={`Step ${page} of 2`}>
+          <View style={sheet.dots} accessibilityLabel={PROGRESS.step(page, 2)}>
             <View style={[sheet.dot, sheet.dotOn]} />
             <View style={[sheet.dot, page === 2 ? sheet.dotOn : null]} />
           </View>

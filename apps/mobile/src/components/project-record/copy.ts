@@ -1,3 +1,5 @@
+import type { Side } from '@/lib/push';
+import { ROLE_PROMPT } from '@/components/notifications/copy';
 /**
  * Copy for the project record, Part 1 (Track A PR-1, PR1.3), from the sheet
  * DESIGN/02-DESIGN-SHEETS/src/tatva-project-record.html. Rules (33-PROJECT-RECORD/02 section 3, D-PR1-23):
@@ -583,3 +585,7 @@ export const CARD_JOB: typeof CARD = {
   cancelledClosed: 'Job cancelled: account closed',
   updated: 'Job updated',
 };
+
+/** A job opened from the other side, such as from a notice; the panel under it offers the switch. */
+export const wrongSideTitle = (to: Side): string =>
+  `This job is on your ${ROLE_PROMPT.tag(to)} side`;

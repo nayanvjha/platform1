@@ -1,3 +1,5 @@
+import { wrongSideTitle } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import {
   ISSUE_DETAIL_MAX,
   ISSUE_RESOLUTION_MAX,
@@ -114,6 +116,12 @@ export function IssueDetailScreen({ id, issueId }: { id: string; issueId: string
         <View style={load.kind === 'loading' ? styles.pad : styles.center}>
           {load.kind === 'loading' ? (
             <Skeleton preset="lines" lines={8} />
+          ) : load.problem.kind === 'wrong_side' ? (
+            <WrongSide
+              to={load.problem.to}
+              title={wrongSideTitle(load.problem.to)}
+              onSwitched={reload}
+            />
           ) : load.problem.kind === 'not_found' ? (
             <ErrorState
               variant="not-available"
