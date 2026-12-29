@@ -62,6 +62,8 @@ function Grip({
   const start = useRef({ rect, x: 0, y: 0 });
   const grant = (e: GestureResponderEvent) => {
     start.current = { rect, x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+    // Keeps the page's own scrolling from taking over a drag up or down (Android).
+    return true;
   };
   const move = (e: GestureResponderEvent) => {
     const from = start.current;

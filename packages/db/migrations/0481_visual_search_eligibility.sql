@@ -3,8 +3,9 @@
 --
 -- `visual_search_eligible` is the one rule, read by the API and the worker: a library design that
 -- `library_designs_eligible` shows a member today, under a licence with allowed_ai_features, in an
--- active Studio category, with a display derivative. Professionals' portfolio photos are not in it
--- (D-SMC-11, waiting on counsel).
+-- active Studio category, with a display derivative. Professionals' portfolio photos are not in it.
+-- The view only says what could be used: nothing is indexed, library pictures included, until counsel
+-- records D-SMC-11 and the founder records D-VD-02.
 --
 -- The triggers delete a picture's vector in the same transaction that removes, withdraws,
 -- un-licenses or blocks it. They do nothing while `file_embeddings` does not exist (a database

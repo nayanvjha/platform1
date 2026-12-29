@@ -160,6 +160,22 @@ describe('the way in', () => {
     expect(mockPush).toHaveBeenCalledWith('/find-look');
   });
 
+  it('the route draws nothing for a person the server does not open it to (FR-9)', async () => {
+    mockFeatures = { mvx_visual_search: ON };
+    mockRequest.mockRejectedValue(new ApiError('NOT_FOUND', 404, 'r'));
+    render(<FindLookRoute />);
+    await flush();
+    expect(mockRequest.mock.calls.map(([p]) => p)).toContain('/ideas/visual-search');
+    expect(screen.queryByRole('button', { name: 'Gallery' })).toBeNull();
+  });
+
+  it('the route opens for a person it is open to', async () => {
+    mockRequest.mockResolvedValue({ available: true });
+    render(<FindLookRoute />);
+    await flush();
+    expect(screen.getByRole('button', { name: 'Gallery' })).toBeTruthy();
+  });
+
   it('the route draws nothing of it while the switch is off', () => {
     mockFeatures = {};
     render(<FindLookRoute />);
@@ -276,6 +292,12 @@ describe('the area (AC-8)', () => {
     expect(mockPrepare.mock.calls[0]![0]).toMatchObject({
       crop: { x: 0.1, y: 0.1, w: 0.75, h: 0.8 },
     });
+  });
+
+  it('holds the page still during a drag, so Android scrolling cannot take it over', async () => {
+    await toCrop();
+    const grant = screen.getByTestId('crop-br').props.onResponderGrant as (e: unknown) => unknown;
+    expect(grant({ nativeEvent: { pageX: 0, pageY: 0 } })).toBe(true);
   });
 
   it('drags the area with a finger', async () => {

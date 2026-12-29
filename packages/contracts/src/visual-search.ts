@@ -9,7 +9,8 @@ import { z } from './zod';
  * never kept.
  *
  * Only content library designs whose licence allows Tatva AI features are ever indexed or returned.
- * Professionals' portfolio photos are not (waiting on counsel, D-SMC-11).
+ * Professionals' portfolio photos are not. Nothing is indexed anywhere, library pictures included,
+ * until counsel records D-SMC-11 and the founder records D-VD-02 (the model and its licence).
  *
  * With the switch on, only the accounts in `analytics.internal_user_ids` (our own) may use it, until
  * the switch row also says `"members": true` (FR-9). Own path and shapes.

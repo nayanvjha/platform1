@@ -169,6 +169,8 @@ export function PhotoSearch({
   const [pick, setPick] = useState<VisualChipPick>({});
   const [wrong, setWrong] = useState(false);
   const inputId = useId();
+  // Only the newest search may answer: a new photo makes an answer still on its way out of date.
+  const seq = useRef(0);
 
   useEffect(() => {
     let live = true;
@@ -188,6 +190,7 @@ export function PhotoSearch({
     const ok = PHOTO_TYPES.includes(file.type) && file.size <= PHOTO_MAX_BYTES;
     setWrong(!ok);
     if (!ok) return;
+    seq.current += 1;
     setPhoto({ file, url: URL.createObjectURL(file) });
     setRect(CROP_START);
     setState({ at: 'crop' });
@@ -195,17 +198,21 @@ export function PhotoSearch({
 
   const search = async (area: VisualSearchCrop | null) => {
     if (!photo) return;
+    const mine = ++seq.current;
     setState({ at: 'searching' });
     let image: string;
     try {
       image = await preparePhoto(photo.file, area);
     } catch {
-      return setState({ at: 'problem', message: C.failed });
+      if (mine === seq.current) setState({ at: 'problem', message: C.failed });
+      return;
     }
+    if (mine !== seq.current) return;
     const res = await memberFetch('/ideas/visual-search', VisualSearchResult, {
       method: 'POST',
       body: { mime: 'image/jpeg', image_base64: image },
     });
+    if (mine !== seq.current) return;
     if (res.ok) {
       setPick({});
       return setState({ at: 'results', hits: res.data.data });

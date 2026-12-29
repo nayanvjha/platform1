@@ -108,6 +108,18 @@ describe('the website photo search', () => {
     expect(drawPlan(200, 100, null)).toMatchObject({ dw: 200, dh: 100 });
   });
 
+  it('a new photo drops the answer still on its way for the old one', async () => {
+    await mount();
+    await pick(jpeg());
+    let answer: (v: unknown) => void = () => undefined;
+    memberFetch.mockReturnValueOnce(new Promise((r) => (answer = r)));
+    await click('Search');
+    await pick(jpeg());
+    answer(results([hit('a', 'Teak corner', 'Teak')]));
+    await flush();
+    expect(text()).not.toContain('Teak corner');
+  });
+
   it('refuses a file that is not a photo', async () => {
     await mount();
     await pick(new File(['x'], 'a.gif', { type: 'image/gif' }));

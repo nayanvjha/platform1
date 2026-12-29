@@ -1,10 +1,11 @@
 import { Redirect } from 'expo-router';
 import { FindLookScreen } from '@/components/visual-search/FindLookScreen';
-import { featureOn, useFeatures, useFeaturesLoaded } from '@/lib/features';
+import { useFeaturesLoaded } from '@/lib/features';
+import { useVisualSearchAccess } from '@/lib/visual-search';
 
-/** PT-07 "Find this look" (SCR-13). Gone while the switch is off; the server holds FR-9 itself. */
+/** PT-07 "Find this look" (SCR-13). Gone while the switch is off or this person may not use it (FR-9). */
 export default function FindLookRoute() {
-  const on = featureOn(useFeatures(), 'mvx_visual_search');
-  if (!useFeaturesLoaded()) return null;
-  return on ? <FindLookScreen /> : <Redirect href="/search" />;
+  const access = useVisualSearchAccess();
+  if (!useFeaturesLoaded() || access === null) return null;
+  return access ? <FindLookScreen /> : <Redirect href="/search" />;
 }

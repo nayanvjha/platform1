@@ -49,24 +49,28 @@ export async function searchByPhoto(
 }
 
 /**
- * Whether to show the way in: the switch is on, the person is signed in, and the server says they
- * may use it (FR-9: our own accounts first, so the switch alone is not enough).
+ * Whether this person may use it: the switch is on, they are signed in, and the server says so
+ * (FR-9: our own accounts first, so the switch alone is not enough). `null` while it is being asked.
  */
-export function useVisualSearchAvailable(): boolean {
+export function useVisualSearchAccess(): boolean | null {
   const on = featureOn(useFeatures(), 'mvx_visual_search');
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? (state.me?.id ?? null) : null;
-  const [allowed, setAllowed] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ me: string; ok: boolean } | null>(null);
   useEffect(() => {
     if (!on || !me) return;
     let live = true;
     api.request('/ideas/visual-search', { schema: VisualSearchStatus }).then(
-      () => live && setAllowed(me),
-      () => live && setAllowed(null),
+      () => live && setAnswer({ me, ok: true }),
+      () => live && setAnswer({ me, ok: false }),
     );
     return () => {
       live = false;
     };
   }, [on, me]);
-  return on && me !== null && allowed === me;
+  if (!on || !me) return false;
+  return answer?.me === me ? answer.ok : null;
 }
+
+/** Whether to draw a way in: nothing shows until the server has said yes. */
+export const useVisualSearchAvailable = (): boolean => useVisualSearchAccess() === true;
