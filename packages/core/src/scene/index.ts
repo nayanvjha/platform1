@@ -578,7 +578,12 @@ const TEXT_COLOURS = new Set([
 
 /** A board label as canvas text: the board's fonts and sizes mapped onto the canvas's own words. */
 export function labelProps(p: BoardPlacementLike): Record<string, unknown> {
-  const size = p.size === 'title' || p.size === 'display' ? 'l' : p.size === 'eyebrow' ? 's' : 'm';
+  const size =
+    p.size === 'title' || p.size === 'display'
+      ? 'l'
+      : p.size === 'eyebrow' || p.size === 'caption'
+        ? 's'
+        : 'm';
   const align =
     p.align === 'centre' || p.align === 'center'
       ? 'centre'

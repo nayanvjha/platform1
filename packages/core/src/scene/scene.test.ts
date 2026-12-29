@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  labelProps,
   absoluteRect,
   align,
   applyOps,
@@ -211,6 +212,18 @@ describe('field merge', () => {
 });
 
 describe('A4 board mapping', () => {
+  it('keeps a small board label small, so its second line still fits its box', () => {
+    const size = (s: string) =>
+      labelProps({ id: 'p', kind: 'label', x: 0, y: 0, w: 88, h: 36, text: 'Walls', size: s }).size;
+    expect(['title', 'heading', 'body', 'caption', 'eyebrow'].map(size)).toEqual([
+      'l',
+      'm',
+      'm',
+      's',
+      's',
+    ]);
+  });
+
   it('one frame of the page size; items become images or products, labels text; unknown kinds skipped', () => {
     let n = 0;
     const { elements, skipped } = boardToElements(
