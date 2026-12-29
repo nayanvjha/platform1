@@ -360,7 +360,11 @@ function ToastSurface({
           )}
         </View>
       ) : action && !('length' in action) ? (
-        button(action, action.onPress)
+        // Pressed, it has done its work: "Discarded." must not stay over a row that is back.
+        button(action, () => {
+          onDone();
+          action.onPress();
+        })
       ) : null}
     </View>
   );

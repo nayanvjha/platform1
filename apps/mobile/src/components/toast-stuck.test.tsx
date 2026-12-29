@@ -68,6 +68,13 @@ describe('a message is never lost', () => {
     expect(shown).toHaveBeenCalled();
   });
 
+  it('leaves as soon as its one button is pressed', () => {
+    open('/second');
+    fireEvent.press(screen.getByTestId('say'));
+    fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByText('Discarded.')).toBeNull();
+  });
+
   it('gives way to the next one even when the end of its fade is never reported', () => {
     open('/second');
     const never = { start: () => {}, stop: () => {}, reset: () => {} };
