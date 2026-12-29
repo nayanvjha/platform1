@@ -11,14 +11,24 @@ import { Banner, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
-import { keepRoomsOn, looksOn, roomHref, shownVersion, useBedroom, walkOn } from '@/lib/bedroom';
+import {
+  keepRoomsOn,
+  looksOn,
+  quotationOn,
+  roomHref,
+  sendOn,
+  shownVersion,
+  useBedroom,
+  walkOn,
+} from '@/lib/bedroom';
 import { useOfflineGate } from '@/lib/connection';
 import { useFeatures } from '@/lib/features';
 import { projectHref } from '@/lib/project-routes';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { color, radius, space } from '@/theme';
 import { ChangeSheet } from './ChangeSheet';
-import { KEEP, ROOM, SHUT, WHY } from './copy';
+import { KEEP, NEXT, ROOM, SHUT, WHY } from './copy';
+import { LiveLine } from './LiveLine';
 import { Looks } from './Looks';
 import { Room3D } from './Room3D';
 import { RoomPlan } from './RoomPlan';
@@ -218,6 +228,7 @@ export function RoomScreen({ id }: { id?: string }) {
           {bedroom.inFeet(reply.text)}
         </Text>
       ) : null}
+      <LiveLine live={reply?.live} />
       {room.proposal ? null : again}
       <View style={styles.chips}>
         {chips.map((c) => (
@@ -306,6 +317,20 @@ export function RoomScreen({ id }: { id?: string }) {
             label={KEEP.openProject}
             variant="tertiary"
             onPress={() => router.push(projectHref(kept.project_id))}
+          />
+        ) : null}
+        {kept.in === 'account' && kept.state === 'saved' && sendOn(features) ? (
+          <Button
+            label={NEXT.send}
+            variant="tertiary"
+            onPress={() => router.push(`/room/send?id=${encodeURIComponent(room.id)}`)}
+          />
+        ) : null}
+        {kept.in === 'account' && kept.state === 'saved' && quotationOn(features) ? (
+          <Button
+            label={NEXT.quotation}
+            variant="tertiary"
+            onPress={() => router.push(`/room/quotation?id=${encodeURIComponent(room.id)}`)}
           />
         ) : null}
         <Button

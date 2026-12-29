@@ -1,5 +1,6 @@
 import {
   ACCESSIBILITY_COPY,
+  FIRM_WORDS,
   HomeownerProfile,
   Me,
   ProfessionalSelf,
@@ -228,6 +229,7 @@ function AccountSettings({ me }: { me: Me }) {
   ) : null;
   // G-10: Projects and Library rows, behind `features.project_spine` (the five tabs are unchanged).
   const features = useFeatures();
+  const firms = featureOn(features, 'lab_firms');
   const checklistOn = featureOn(features, 'mvx_pro_completeness');
   const quotesOn = featureOn(features, 'quotation_studio');
   const spine = spineOn(features);
@@ -426,14 +428,18 @@ function AccountSettings({ me }: { me: Me }) {
   ) : null;
 
   // What the member has made stays apart from settings; the group goes when every row is switched off.
+  const firmRow = firms ? (
+    <ListRow key="firm" title={FIRM_WORDS.title} dense={pro} onPress={() => router.push('/firm')} />
+  ) : null;
   const workGroup =
-    jobsRow || aiDesignsRow || roomDesignsRow || homePlansRow || spineRows ? (
+    jobsRow || aiDesignsRow || roomDesignsRow || homePlansRow || spineRows || firmRow ? (
       <RowGroup title="Your work">
         {jobsRow}
         {spineRows}
         {aiDesignsRow}
         {roomDesignsRow}
         {homePlansRow}
+        {firmRow}
       </RowGroup>
     ) : null;
 

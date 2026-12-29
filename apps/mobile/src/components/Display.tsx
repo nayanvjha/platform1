@@ -488,11 +488,14 @@ export function FilterChip({
   onPress,
   single = false,
   disabled = false,
+  spoken,
   testID,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** Read out in place of the label, where two rows hold the same words. */
+  spoken?: string;
   single?: boolean;
   /** The page says why (061: offline). */
   disabled?: boolean;
@@ -509,7 +512,7 @@ export function FilterChip({
       }}
       // Only when it is: React Native widens the spoken state as soon as the prop is given.
       {...(disabled ? { disabled } : {})}
-      accessibilityLabel={label}
+      accessibilityLabel={spoken ?? label}
       onPress={onPress}
       // Drawn at 44; the gap between chips leaves room for a 48 touch area.
       hitSlop={space[2]}
