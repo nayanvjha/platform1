@@ -155,7 +155,13 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   if (!detail)
     return (
       <PushedScreen title="Site visit">
-        <View accessible accessibilityLabel={SITE_VISIT_COPY.loading} testID="site-visit-loading">
+        {/* Its own key: Android kept this label on the view the loaded visit was drawn in. */}
+        <View
+          key="loading"
+          accessible
+          accessibilityLabel={SITE_VISIT_COPY.loading}
+          testID="site-visit-loading"
+        >
           <Skeleton preset="image" />
           <Skeleton />
         </View>
