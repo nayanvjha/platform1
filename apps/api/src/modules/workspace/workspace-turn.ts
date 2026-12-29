@@ -337,6 +337,12 @@ const askIntent = (question: string, options?: string[]): TurnIntent => ({
   ...(options?.length ? { options } : {}),
 });
 
+/** The member's own words as a button that sends them again, when they fit on one. */
+const againOption = (words = ''): string[] => {
+  const said = words.trim();
+  return said && said.length <= 40 && !/[<>\n]/.test(said) ? [said] : [];
+};
+
 /** Runs one turn. Never throws for a provider failure: the reply says so and nothing is used up. */
 export async function workspaceTurn(input: WorkspaceTurnInput): Promise<WorkspaceTurnOutcome> {
   const usage = { tokens_in: 0, tokens_out: 0, cost_paise: 0 };
@@ -561,7 +567,7 @@ export async function workspaceTurn(input: WorkspaceTurnInput): Promise<Workspac
       result = await use('request_segments', () => input.tools.request_segments(segmentsFor));
       if (result.ok) {
         reply = TURN_SEGMENTS_STARTED;
-        intent = askIntent(TURN_SEGMENTS_STARTED);
+        intent = askIntent(TURN_SEGMENTS_STARTED, againOption(input.memberWords));
         status = 'planned';
       } else {
         reply = TURN_UNKNOWN_LABEL_QUESTION;
