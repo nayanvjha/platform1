@@ -32,12 +32,15 @@ class CountingFake extends FakeAdapter {
   inFlight = 0;
   peak = 0;
   requests: ImageEditRequest[] = [];
+  /** Runs once every picture is being drawn, as when a member presses Cancel then. */
+  drawing: (() => Promise<unknown>) | null = null;
   override async editImage(req: ImageEditRequest) {
     this.requests.push(req);
     this.inFlight += 1;
     this.peak = Math.max(this.peak, this.inFlight);
     try {
       await new Promise((r) => setTimeout(r, 30));
+      await this.drawing?.();
       return await super.editImage(req);
     } finally {
       this.inFlight -= 1;
@@ -276,6 +279,23 @@ describe('output checks in the run', () => {
     const check2 = (await events(id)).find((e) => e.step === 'check:2')!;
     expect(check2.outcome).toBe('CHECK_FAILED');
     expect(JSON.stringify(check2.detail)).toContain('"blank":false');
+  });
+
+  it('Cancel while the pictures are being drawn: none is stored and the use goes back', async () => {
+    const { id } = await workspaceRun({});
+    const before = await usage();
+    fake.drawing = () =>
+      temp.sql`UPDATE ai_runs SET cancel_requested_at = coalesce(cancel_requested_at, now()) WHERE id = ${id}`;
+    const out = await runAiJob(deps(), id);
+    fake.drawing = null;
+    expect(fake.peak).toBeGreaterThan(1);
+    expect(out).toMatchObject({ status: 'cancelled', error_code: 'CANCELLED' });
+    expect(await usage()).toBe(before);
+    const [n] = await temp.sql<{ outputs: number; versions: number; returned: string | null }[]>`
+      SELECT (SELECT count(*)::int FROM ai_run_outputs WHERE run_id = ${id}) AS outputs,
+             (SELECT count(*)::int FROM redesign_versions WHERE run_id = ${id}) AS versions,
+             (SELECT progress->>'use_returned' FROM ai_runs WHERE id = ${id}) AS returned`;
+    expect(n).toEqual({ outputs: 0, versions: 0, returned: 'true' });
   });
 
   it('every concept failing returns the use once (acceptance 4)', async () => {

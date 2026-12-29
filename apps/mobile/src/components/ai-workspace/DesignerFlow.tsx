@@ -571,12 +571,13 @@ function ProjectSteps({
     setProblem(why.text || COPY.startFailed);
   }
 
+  const twoSteps = modes && twoStepJob(job, photoTools);
   const footer =
     step === 'go' ? (
       <>
         {allowed ? (
           <WsText variant="small" tone="secondary" testID="designer-allowance">
-            {allowanceLine(allowed)}
+            {allowanceLine(allowed, twoSteps ? COPY.twoStepCost : undefined)}
           </WsText>
         ) : null}
         {allowanceLoad?.kind === 'failed' ? (
@@ -588,7 +589,7 @@ function ProjectSteps({
             }
           />
         ) : null}
-        {modes && twoStepJob(job, photoTools) ? (
+        {twoSteps && !allowed ? (
           <WsText variant="small" tone="secondary" testID="designer-two-steps">
             {COPY.twoStepCost}
           </WsText>

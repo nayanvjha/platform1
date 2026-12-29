@@ -40,7 +40,7 @@ import { readWorkflowContextSetting, sqlWorkflowContextLoader } from '@tatva/db'
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { chargeRun } from './credits';
-import { storeAiOutput, type StoredAiOutput } from '../media/ai-output';
+import { AiRunCancelled, storeAiOutput, type StoredAiOutput } from '../media/ai-output';
 import { moderateAiOutput } from '../media/ai-output-moderation';
 import type { ImageModerator } from '../media/moderation';
 import {
@@ -245,6 +245,7 @@ export function refusalCode(err: unknown): string | null {
 
 export function mapError(err: unknown): RunFailure {
   if (err instanceof RunFailure) return err;
+  if (err instanceof AiRunCancelled) return new RunFailure('CANCELLED', 'cancelled');
   if (err instanceof AiProviderError) {
     switch (err.kind) {
       case 'policy':
