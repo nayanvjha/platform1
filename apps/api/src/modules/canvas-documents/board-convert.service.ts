@@ -51,36 +51,6 @@ export function gridPlacements(itemIds: readonly string[]): scene.BoardPlacement
 }
 
 type NewElement = Omit<scene.SceneElement, 'version'>;
-const TEXT_COLOURS = new Set([
-  'ink',
-  'muted',
-  'accent',
-  'sage',
-  'clay',
-  'sand',
-  'sky',
-  'rose',
-  'white',
-]);
-
-/** A board label as canvas text: the board's fonts and sizes mapped onto the canvas's own words. */
-export function labelProps(p: scene.BoardPlacementLike): Record<string, unknown> {
-  const size = p.size === 'title' || p.size === 'display' ? 'l' : p.size === 'eyebrow' ? 's' : 'm';
-  const align =
-    p.align === 'centre' || p.align === 'center'
-      ? 'centre'
-      : p.align === 'right'
-        ? 'right'
-        : 'left';
-  return {
-    text: (p.text ?? '').slice(0, 5000),
-    font: p.font === 'spectral' || p.font === 'display' ? 'display' : 'body',
-    size,
-    colour: p.colour && TEXT_COLOURS.has(p.colour) ? p.colour : 'ink',
-    align,
-  };
-}
-
 /**
  * MB-01 (`mvx_moodboard_entry`): an old board becomes its moodboard on first open, once. The same
  * mapping as the J-56 batch job (`apps/worker/src/content/canvas-board-migration.ts`, through
@@ -263,7 +233,7 @@ export class BoardConvertService {
         locked: false,
       };
       if (p.kind === 'label') {
-        made.push({ ...base, type: 'text', props: labelProps(p) });
+        made.push({ ...base, type: 'text', props: scene.labelProps(p) });
         continue;
       }
       if (p.kind !== 'item' || !p.item_id || !present.has(p.item_id)) {
