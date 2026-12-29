@@ -257,7 +257,10 @@ export const SiteCorrectionPreview = z
     /** The version the visit's submit wrote; apply needs it to still be the current version. */
     result_version: z.number().int().min(1),
     current_version: z.number().int().min(1),
-    /** The plan moved on since the visit: apply would answer 409 `PLAN_SITE_VERSION_STALE`. */
+    /**
+     * The plan moved on since the visit: apply would answer 409 `PLAN_SITE_VERSION_STALE`. Versions
+     * that only applied this visit's own corrections do not count.
+     */
     stale: z.boolean(),
     /** Only the plan owner may apply (FR-6). */
     can_apply: z.boolean(),

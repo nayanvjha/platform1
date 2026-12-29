@@ -26,6 +26,8 @@ import { space } from '@/theme';
 export const SITE_CORRECTION_COPY = {
   ready: (n: number) => `Site visit corrections ready (${n})`,
   readyBody: 'Your professional measured walls that differ from the plan.',
+  /** Two walls that one move settles, for example the two long walls of a room. */
+  sameMove: (n: number) => `This one change settles ${n} measured walls.`,
   show: 'Show the corrections',
   hide: 'Hide the corrections',
   apply: 'Apply',
@@ -167,8 +169,16 @@ export function SiteCorrectionsBanner({
     );
   if (!visit) return said ? <Banner tone="success" title={said} /> : null;
   const older = olderDifferences(visit);
-  const proposals = preview?.proposals ?? [];
+  const all = preview?.proposals ?? [];
+  // Opposite walls that agree ask for the same move: one change, said once.
+  const sameAs = (a: SiteCorrectionProposal, b: SiteCorrectionProposal) =>
+    Boolean(a.move && b.move) &&
+    a.room_id === b.room_id &&
+    a.move?.side === b.move?.side &&
+    a.move?.delta_mm === b.move?.delta_mm;
+  const proposals = all.filter((p, i) => all.findIndex((q) => q === p || sameAs(q, p)) === i);
   const n = proposals.length;
+  const canApply = !preview?.stale && proposals.some((p) => p.outcome === 'apply_side_move');
   if (n + older.length === 0)
     return (
       <Banner
@@ -181,7 +191,9 @@ export function SiteCorrectionsBanner({
     <View key="loaded" style={styles.wrap} testID="site-corrections">
       <Banner
         tone="info"
-        title={n ? SITE_CORRECTION_COPY.ready(n) : SITE_CORRECTION_COPY.older(older.length)}
+        title={
+          canApply ? SITE_CORRECTION_COPY.ready(n) : SITE_CORRECTION_COPY.older(n + older.length)
+        }
         message={SITE_CORRECTION_COPY.readyBody}
         action={
           <Button
@@ -202,6 +214,9 @@ export function SiteCorrectionsBanner({
               <Text variant="caption" tone="secondary">
                 Measured {p.measured_inside_mm.toLocaleString('en-IN')} mm inside, drawn{' '}
                 {p.drawn_inside_mm.toLocaleString('en-IN')} mm. {p.reason}
+                {all.filter((q) => sameAs(p, q)).length > 1
+                  ? ` ${SITE_CORRECTION_COPY.sameMove(all.filter((q) => sameAs(p, q)).length)}`
+                  : ''}
               </Text>
               {p.outcome === 'ambiguous' ? null : p.outcome === 'needs_redraw' ? (
                 <Button

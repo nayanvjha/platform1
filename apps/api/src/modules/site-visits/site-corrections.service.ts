@@ -130,24 +130,52 @@ export class SiteCorrectionsService {
     }));
   }
 
-  /** FR-6: read only. Proposals on the measured geometry, for the visit's owner or visitor. */
+  /** How a version made by `apply` begins its note. */
+  private static noteStart(v: VisitRow): string {
+    return `Corrected from site visit by ${v.visitor_name_snapshot}, `;
+  }
+
+  /**
+   * The plan moved on since the visit. Versions that only applied this visit's own corrections do
+   * not count: the owner applies one, then the next, and each is worked out on what the last left.
+   */
+  private async movedOn(runner: Runner, v: VisitRow & { result_version: number }) {
+    if (v.current_version === v.result_version) return false;
+    const start = SiteCorrectionsService.noteStart(v);
+    const [own] = (await runner.execute(sql`
+      SELECT count(*)::int AS n FROM home_plan_versions
+       WHERE plan_id = ${v.plan_id} AND version > ${v.result_version}
+         AND version <= ${v.current_version} AND kind = 'save'
+         AND left(note, ${start.length}::int) = ${start}`)) as unknown as { n: number }[];
+    return own!.n !== v.current_version - v.result_version;
+  }
+
+  /**
+   * FR-6: read only, for the visit's owner or visitor. A correction the plan as it stands no longer
+   * needs is left out, so one that was applied is not listed as still to do.
+   */
   async preview(actor: UserActor, visitId: string): Promise<SiteCorrectionPreview> {
     await this.assertOn();
     const v = await this.visit(this.db, actor.userId, visitId);
     SiteCorrectionsService.submitted(v);
-    const scene = await this.scene(this.db, v.plan_id, v.version);
-    const proposals = proposeSiteCorrections(
-      scene,
-      await this.readings(this.db, visitId),
-      v.tolerance_mm,
-    );
+    const readings = await this.readings(this.db, visitId);
+    const measured = await this.scene(this.db, v.plan_id, v.version);
+    let scene = measured;
+    let proposals = proposeSiteCorrections(measured, readings, v.tolerance_mm);
+    if (v.current_version !== v.result_version) {
+      const found = new Set(proposals.map((p) => p.id));
+      scene = await this.scene(this.db, v.plan_id, v.current_version);
+      proposals = proposeSiteCorrections(scene, readings, v.tolerance_mm).filter((p) =>
+        found.has(p.id),
+      );
+    }
     return {
       visit_id: v.id,
       plan_id: v.plan_id,
       measured_version: v.version,
       result_version: v.result_version,
       current_version: v.current_version,
-      stale: v.current_version !== v.result_version,
+      stale: await this.movedOn(this.db, v),
       can_apply: v.owner_user_id === actor.userId,
       owner_warning: SITE_CORRECTION_OWNER_WARNING,
       proposals: proposals.map((p) => toContract(scene, p)),
@@ -175,7 +203,7 @@ export class SiteCorrectionsService {
       const v = await this.visit(tx, me, body.visit_id);
       if (v.plan_id !== planId || v.owner_user_id !== me) throw new ApiError('NOT_FOUND');
       SiteCorrectionsService.submitted(v);
-      if (plan.current_version !== v.result_version)
+      if (await this.movedOn(tx, { ...v, current_version: plan.current_version }))
         throw new ApiError('PLAN_SITE_VERSION_STALE', { current_version: plan.current_version });
       const readings = await this.readings(tx, v.id);
       let scene = await this.scene(tx, planId, plan.current_version);
@@ -214,8 +242,7 @@ export class SiteCorrectionsService {
             proposal_id: id,
           });
       }
-      const note =
-        `Corrected from site visit by ${v.visitor_name_snapshot}, ${day(new Date())}`.slice(0, 200);
+      const note = `${SiteCorrectionsService.noteStart(v)}${day(new Date())}`.slice(0, 200);
       const saved = await this.plans.saveIn(tx, actor, planId, {
         base_version: plan.current_version,
         scene,
