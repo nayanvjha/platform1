@@ -342,6 +342,25 @@ describe('directory v2 screens', () => {
     expect(screen.getByLabelText('Search professionals').props.value).toBe('delhi');
   });
 
+  it.each([
+    ['as a sentence', SENTENCE, true, true],
+    ['as plain words', 'rawat delhi', false, true],
+    ['with no city in it', 'rawat', false, false],
+  ])('a city typed %s takes the place of the area chosen before', async (_n, words, reads, off) => {
+    mockScoped = true;
+    mockReads = reads;
+    mockParams = { run: '1' };
+    answerSentences();
+    handOffFilters({ ...NO_FILTERS, localityIds: [id(7)] });
+    render(screenOf());
+    await settle();
+    fireEvent.changeText(screen.getByLabelText('Search professionals'), words);
+    fireEvent(screen.getByLabelText('Search professionals'), 'submitEditing');
+    await settle();
+    const last = asks().at(-1) as Record<string, unknown>;
+    expect('locality' in last).toBe(!off);
+  });
+
   it('PT-06 FR-7: the budget chip comes before the city, in sight before the row is scrolled', async () => {
     mockScoped = true;
     answerSentences();

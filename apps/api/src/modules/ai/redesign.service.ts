@@ -290,6 +290,8 @@ export class RoomRedesignService {
       instruction?: string;
       /** ARD 06: compiler 2 runs store the controls; the worker compiles and makes the spec. */
       workspaceParams?: Record<string, unknown>;
+      /** QA-03 FR-2: stored with the run and never read by it (`recordParams` of the gateway). */
+      recordParams?: Record<string, unknown>;
       promptVersion?: string;
       choices: {
         description: string;
@@ -333,6 +335,7 @@ export class RoomRedesignService {
       prebuilt: {
         instruction: input.instruction,
         workspaceParams: input.workspaceParams,
+        recordParams: input.recordParams,
         promptVersion: input.promptVersion,
         specId: input.specId,
         nonce: input.nonce,
@@ -358,6 +361,7 @@ export class RoomRedesignService {
       prebuilt?: {
         instruction?: string;
         workspaceParams?: Record<string, unknown>;
+        recordParams?: Record<string, unknown>;
         promptVersion?: string;
         specId?: string;
         nonce: string;
@@ -379,6 +383,7 @@ export class RoomRedesignService {
         inputFileIds,
         ...(refs.length ? { referenceFileIds: refs } : {}),
         parentRunId: input.parentRunId ?? undefined,
+        ...(prebuilt?.recordParams ? { recordParams: prebuilt.recordParams } : {}),
         params: {
           concepts: choices.variations,
           // ARD 06: a compiler 2 workspace run carries its controls, not an instruction.

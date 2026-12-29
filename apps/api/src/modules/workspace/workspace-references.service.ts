@@ -8,6 +8,7 @@ import {
   REFERENCE_WORDS_FIELD,
   ReferenceSource,
   canEditReferenceWords,
+  moodboardColours,
   referenceRoleLimit,
   referenceWordTags,
   type IdeaReferenceRights,
@@ -24,6 +25,7 @@ import {
 import { referenceAnalysisIssues, type AiRegistry } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import { type Storage } from '@tatva/storage';
+import { sql } from 'drizzle-orm';
 import type { TransactionSql } from 'postgres';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -34,7 +36,7 @@ import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { iso, pgArray } from '../ai/sql-values';
 import { IdeasService } from '../ideas/ideas.service';
-import { projectRoleCan } from '../projects/project-access';
+import { projectRoleCan, viewableProjects } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -692,6 +694,43 @@ export class WorkspaceReferencesService {
       });
     }
     return { references, images, asWords, moodboards };
+  }
+
+  /**
+   * QA-03 FR-2: the colours each of these moodboards shows now, by the rule the picker on the phone
+   * and the web uses, read here and never taken from the request. A moodboard the member can no
+   * longer open (deleted, or off its project) gives none.
+   */
+  async moodboardPalettes(
+    actor: UserActor,
+    documentIds: string[],
+  ): Promise<{ document_id: string; colours: string[] }[]> {
+    if (documentIds.length === 0) return [];
+    const me = actor.userId;
+    const docs = (await this.db.db.execute(sql`
+      SELECT d.id FROM canvas_documents d
+       WHERE d.id = ANY (${pgArray(documentIds)}::uuid[]) AND d.deleted_at IS NULL
+         AND ((d.project_id IS NULL AND d.owner_user_id = ${me})
+              OR d.project_id IN (${viewableProjects(me)}))
+       ORDER BY d.id`)) as unknown as { id: string }[];
+    if (docs.length === 0) return [];
+    const swatches = await this.db.sql<{ document_id: string; hidden: boolean; props: unknown }[]>`
+      SELECT document_id, hidden, props FROM canvas_elements
+       WHERE document_id = ANY (${pgArray(docs.map((d) => d.id))}::uuid[]) AND type = 'swatch'
+         AND deleted_at IS NULL
+       ORDER BY z, id`;
+    return docs.map((d) => ({
+      document_id: d.id,
+      colours: moodboardColours(
+        swatches
+          .filter((s) => s.document_id === d.id)
+          .map((s) => ({
+            type: 'swatch',
+            hidden: s.hidden,
+            props: json<Record<string, unknown>>(s.props) ?? {},
+          })),
+      ),
+    }));
   }
 
   private async imageFeatures(): Promise<ProviderFeatures | null> {

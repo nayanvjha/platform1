@@ -1,6 +1,6 @@
 import { DirectoryList, ProfessionalList } from '@tatva/contracts';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -61,6 +61,11 @@ beforeAll(async () => {
       .sql`INSERT INTO professional_styles (professional_id, style_id) VALUES (${pros.a.id}, ${style.id})`;
   await h.db.sql`INSERT INTO professional_rates (professional_id, basis, amount_min_paise)
                  VALUES (${pros.a.id}, 'per_sqft', 150000), (${pros.a.id}, 'per_project', 9000000)`;
+});
+
+// The searches of this file share one address: one test's never use up another's limit.
+beforeEach(async () => {
+  await h.valkey.flushdb();
 });
 
 afterAll(async () => {
@@ -253,6 +258,24 @@ describe('HZ-06 directory v2', () => {
     expect(none.meta!.filter_lines).toEqual([
       'Nobody here lists Bhopal as a place they work, so these are from other places.',
     ]);
+    // The phone sends the trade as a filter and leaves only the city in the words.
+    const split = DirectoryList.parse(
+      (await dir({ q: 'bhopal', category: 'carpenters', limit: 50 }).expect(200)).body,
+    );
+    expect(split.data.length).toBeGreaterThan(1);
+    expect(split.meta!.filter_lines[0]).toBe(
+      'Nobody here lists Bhopal as a place they work, so these are from other places.',
+    );
+    expect(split.meta!.result_count).toBe(split.data.length);
+    // A person's or firm's name beside the city is still found.
+    await h.db
+      .sql`UPDATE professionals SET business_name = 'Rawat Interiors' WHERE id = ${pros.c.id}`;
+    const named = DirectoryList.parse((await dir({ q: 'rawat bhopal' }).expect(200)).body);
+    expect(named.data.map((c) => c.slug)).toEqual([pros.c.slug]);
+    expect(named.meta!.filter_lines[0]).toMatch(/^Nobody here lists Bhopal/);
+    await h.db.sql`UPDATE professionals SET business_name = NULL WHERE id = ${pros.c.id}`;
+    // With no trade there is nothing to answer from elsewhere.
+    expect((await dir({ q: 'bhopal' }).expect(200)).body.data).toEqual([]);
     // The city alone.
     expect(slugs((await dir({ q: 'ranchi' }).expect(200)).body)).toEqual([pros.b.slug]);
     // A business named after the city, working elsewhere, is still found by its name.
