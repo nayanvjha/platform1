@@ -161,6 +161,7 @@ const existingItem = (details: Record<string, unknown>): string | null => {
  */
 export function SaveIdea({
   ideaId,
+  libraryDesign = false,
   title,
   roomType,
   sections,
@@ -169,6 +170,8 @@ export function SaveIdea({
   concept = false,
 }: {
   ideaId: string;
+  /** PT-07: `ideaId` is a library design (its Studio design id), saved as one. Signed in only. */
+  libraryDesign?: boolean;
   title: string;
   roomType: RoomType | null;
   /** `smc_board_sections` with `mvx_save_v2`: propose and file into the room's section. */
@@ -306,7 +309,9 @@ export function SaveIdea({
       AddBoardItemResult,
       {
         method: 'POST',
-        body: { kind: 'idea', portfolio_image_id: ideaId },
+        body: libraryDesign
+          ? { kind: 'library_design', design_id: ideaId }
+          : { kind: 'idea', portfolio_image_id: ideaId },
         headers: { 'Idempotency-Key': saveKey.current },
       },
     );

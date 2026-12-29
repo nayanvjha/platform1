@@ -1,0 +1,99 @@
+/* PT-07: the photo, its crop box and the look-alike results. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+}
+
+.stage {
+  position: relative;
+  align-self: flex-start;
+  max-width: 100%;
+  touch-action: none;
+}
+
+.photo {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+}
+
+.area,
+.handle {
+  position: absolute;
+  padding: 0;
+  background: transparent;
+  cursor: move;
+}
+
+.area {
+  border: var(--tv-border-width-indicator) solid var(--tv-action-primary);
+}
+
+.handle {
+  width: var(--tv-target-min);
+  height: var(--tv-target-min);
+  border: 0;
+  transform: translate(-50%, -50%);
+  cursor: grab;
+}
+
+/* The dot a person sees, inside the larger area a finger finds. */
+.handle::after {
+  display: block;
+  width: var(--tv-space-16);
+  height: var(--tv-space-16);
+  margin: auto;
+  border: var(--tv-border-width-indicator) solid var(--tv-surface-card);
+  border-radius: var(--tv-radius-round);
+  background: var(--tv-action-primary);
+  content: '';
+}
+
+.actions,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+}
+
+.chip {
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-control);
+  background: transparent;
+  color: var(--tv-text-primary);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--tv-action-primary);
+  background: var(--tv-action-primary);
+  color: var(--tv-surface-card);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--tv-space-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-4);
+}
+
+.picture {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--tv-radius-img);
+  object-fit: cover;
+}
+
+.meta {
+  color: var(--tv-text-secondary);
+}

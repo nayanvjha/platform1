@@ -4,11 +4,11 @@ import type * as ApiModule from '@/lib/api';
 import type * as BoardsModule from '@/lib/boards';
 import type * as FeaturesModule from '@/lib/features';
 import type * as UploadModule from '@/lib/upload';
+import { CROP_MIN_SIDE, CROP_START, dragRect } from '@tatva/contracts';
 import { ApiError, NetworkError } from '@/lib/api/client';
 import FindLookRoute from '@/app/find-look';
 import { UniversalSearchScreen } from '../search/UniversalSearchScreen';
 import { FindLookScreen, problemOf } from './FindLookScreen';
-import { dragRect, MIN_SIDE, START_RECT } from './RectCrop';
 
 /** PT-07 "Find this look" on the phone: the way in, the area, what is sent, and every state. */
 
@@ -172,7 +172,7 @@ describe('choosing and searching', () => {
     await toCrop();
     await press('Search');
     expect(mockPrepare).toHaveBeenCalledWith(
-      expect.objectContaining({ uri: PHOTO.uri, crop: START_RECT }),
+      expect.objectContaining({ uri: PHOTO.uri, crop: CROP_START }),
       false,
       512,
     );
@@ -261,9 +261,9 @@ describe('choosing and searching', () => {
 
 describe('the area (AC-8)', () => {
   it('stays inside the photo and never collapses', () => {
-    expect(dragRect(START_RECT, 'move', 1, -1)).toEqual({ x: 0.2, y: 0, w: 0.8, h: 0.8 });
-    expect(dragRect(START_RECT, 'tl', 1, 1)).toMatchObject({ w: MIN_SIDE, h: MIN_SIDE });
-    expect(dragRect(START_RECT, 'br', 1, 1)).toEqual({ x: 0.1, y: 0.1, w: 0.9, h: 0.9 });
+    expect(dragRect(CROP_START, 'move', 1, -1)).toEqual({ x: 0.2, y: 0, w: 0.8, h: 0.8 });
+    expect(dragRect(CROP_START, 'tl', 1, 1)).toMatchObject({ w: CROP_MIN_SIDE, h: CROP_MIN_SIDE });
+    expect(dragRect(CROP_START, 'br', 1, 1)).toEqual({ x: 0.1, y: 0.1, w: 0.9, h: 0.9 });
   });
 
   it('moves by step actions for a screen reader, on 48 dp corners', async () => {

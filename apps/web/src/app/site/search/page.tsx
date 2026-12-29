@@ -3,6 +3,7 @@ import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
 import { BoardsSearch } from '@/components/site/BoardsSearch';
 import { DescribeSearch } from '@/components/site/DescribeSearch';
+import { PhotoSearch } from '@/components/site/PhotoSearch';
 import { ScopeLinks } from '@/components/site/ScopeLinks';
 import { SearchCards } from '@/components/site/SearchCards';
 import scopeStyles from '@/components/site/search-scope.module.css';
@@ -60,6 +61,8 @@ export default async function SearchPage({
     // The popular words are rooms and styles, which find no professional.
     scope === 'professionals' ? [] : popularSearches(f),
   ]);
+  // PT-07: signed-in members only; the server still decides who may use it (FR-9).
+  const byPhoto = f.photoSearch && scope !== 'professionals' && (await signedIn(f));
   const hits =
     outcome.kind === 'results' ? outcome.groups.reduce((n, g) => n + g.hits.length, 0) : 0;
   return (
@@ -99,6 +102,7 @@ export default async function SearchPage({
         </form>
         {f.searchV2 ? <ScopeLinks scope={scope} scopes={scopes} q={q} field="site-q" /> : null}
       </header>
+      {byPhoto ? <PhotoSearch save={f.saveV2 === true} /> : null}
       {f.describeSearch && scope !== 'professionals' ? (
         <DescribeSearch products={f.productSearch} {...(f.searchV2 ? { scoped: true } : {})} />
       ) : null}

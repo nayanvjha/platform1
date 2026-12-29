@@ -4,6 +4,7 @@ import {
   VisualSearchStatus,
   type ImageCrop,
   type RoomType,
+  type VisualSearchCrop,
 } from '@tatva/contracts';
 import { File } from 'expo-file-system';
 import { useEffect, useState } from 'react';
@@ -17,16 +18,9 @@ import { prepareImage, type PickedImage } from './upload';
  * on the long edge on the phone; only that copy is sent, and its file is deleted straight after.
  */
 
-export interface LookRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 export async function searchByPhoto(
   picked: PickedImage,
-  rect: LookRect | null,
+  rect: VisualSearchCrop | null,
   room: RoomType | null,
 ): Promise<VisualSearchResult> {
   const prepared = await prepareImage(

@@ -1,10 +1,12 @@
 import {
+  CROP_START,
   narrowVisualHits,
   VISUAL_SEARCH_COPY as COPY,
   visualCountLine,
   type RoomType,
   type VisualChip,
   type VisualChipPick,
+  type VisualSearchCrop,
   type VisualSearchHit,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
@@ -25,9 +27,9 @@ import { ROOM_LABEL } from '@/lib/portfolio';
 import { useScreenOffline } from '@/lib/screen-offline';
 import { pickRoomPhoto } from '@/lib/room-photo';
 import type { PickedImage } from '@/lib/upload';
-import { searchByPhoto, type LookRect } from '@/lib/visual-search';
+import { searchByPhoto } from '@/lib/visual-search';
 import { color, size, space } from '@/theme';
-import { RectCrop, START_RECT } from './RectCrop';
+import { RectCrop } from './RectCrop';
 import { SavePhotoSheet } from './SavePhotoSheet';
 
 /**
@@ -73,7 +75,7 @@ export function FindLookScreen() {
   const flags = useAppFlags();
   const [step, setStep] = useState<Step>({ at: 'source' });
   const [photo, setPhoto] = useState<PickedImage | null>(null);
-  const [rect, setRect] = useState<LookRect>(START_RECT);
+  const [rect, setRect] = useState<VisualSearchCrop>(CROP_START);
   const [room, setRoom] = useState<RoomType | null>(null);
   const [pick, setPick] = useState<VisualChipPick>({});
   const [saving, setSaving] = useState(false);
@@ -85,11 +87,11 @@ export function FindLookScreen() {
     if (picked === 'denied') return setStep({ at: 'denied' });
     if (!picked) return;
     setPhoto(picked);
-    setRect(START_RECT);
+    setRect(CROP_START);
     setStep({ at: 'crop' });
   };
 
-  const search = async (area: LookRect | null) => {
+  const search = async (area: VisualSearchCrop | null) => {
     if (!photo) return;
     const mine = ++seq.current;
     setStep({ at: 'searching' });

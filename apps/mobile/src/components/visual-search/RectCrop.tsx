@@ -1,3 +1,9 @@
+import {
+  CROP_STEP,
+  dragRect,
+  type CropPart as Part,
+  type VisualSearchCrop as LookRect,
+} from '@tatva/contracts';
 import { useRef, useState } from 'react';
 import {
   Image,
@@ -7,7 +13,6 @@ import {
   type DimensionValue,
   type GestureResponderEvent,
 } from 'react-native';
-import type { LookRect } from '@/lib/visual-search';
 import { color, radius, size } from '@/theme';
 
 /**
@@ -16,39 +21,6 @@ import { color, radius, size } from '@/theme';
  * (AC-8). The profile crop sheet has fixed shapes only, so it does not fit a piece of furniture.
  */
 
-/** The smallest side of the rectangle, and one accessible step, as shares of the photo. */
-export const MIN_SIDE = 0.1;
-export const STEP = 0.05;
-export type Corner = 'tl' | 'tr' | 'bl' | 'br';
-export type Part = Corner | 'move';
-
-const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-const round = (n: number) => Math.round(n * 10_000) / 10_000;
-
-/** The rectangle after dragging `part` by a share of the photo; it never leaves the photo. */
-export function dragRect(r: LookRect, part: Part, dx: number, dy: number): LookRect {
-  if (part === 'move') {
-    return {
-      x: round(clamp(r.x + dx, 0, 1 - r.w)),
-      y: round(clamp(r.y + dy, 0, 1 - r.h)),
-      w: r.w,
-      h: r.h,
-    };
-  }
-  let left = r.x;
-  let top = r.y;
-  let right = r.x + r.w;
-  let bottom = r.y + r.h;
-  if (part === 'tl' || part === 'bl') left = clamp(left + dx, 0, right - MIN_SIDE);
-  else right = clamp(right + dx, left + MIN_SIDE, 1);
-  if (part === 'tl' || part === 'tr') top = clamp(top + dy, 0, bottom - MIN_SIDE);
-  else bottom = clamp(bottom + dy, top + MIN_SIDE, 1);
-  return { x: round(left), y: round(top), w: round(right - left), h: round(bottom - top) };
-}
-
-export const WHOLE_PHOTO: LookRect = { x: 0, y: 0, w: 1, h: 1 };
-export const START_RECT: LookRect = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
-
 const ACTIONS = [
   { name: 'left', label: 'Move left' },
   { name: 'right', label: 'Move right' },
@@ -56,10 +28,10 @@ const ACTIONS = [
   { name: 'down', label: 'Move down' },
 ];
 const DELTA: Record<string, [number, number]> = {
-  left: [-STEP, 0],
-  right: [STEP, 0],
-  up: [0, -STEP],
-  down: [0, STEP],
+  left: [-CROP_STEP, 0],
+  right: [CROP_STEP, 0],
+  up: [0, -CROP_STEP],
+  down: [0, CROP_STEP],
 };
 const NAME: Record<Part, string> = {
   tl: 'Top left corner of the area',
