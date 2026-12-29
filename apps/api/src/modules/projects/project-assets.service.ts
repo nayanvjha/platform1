@@ -31,6 +31,7 @@ import { DB } from '../../infra/infra.module';
 import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { versionSeenNumberSql } from '../ai/version-seen-number';
 import type { Runner } from '../conversations/conversation-views';
+import { NOT_BLOCKED } from '../boards/board-access';
 import { FilesService } from '../files/files.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planReachable } from '../plans/plan-access';
@@ -207,7 +208,36 @@ export class ProjectAssetsService {
     };
   }
 
+  /**
+   * A board saved to a shared project stays its owner's: someone else on the project can open it only
+   * when they are on the board too (the rule of `BoardAccess.accessible`). For them it reads as not
+   * available, so no page offers a board that answers 404.
+   */
+  private async openable<T extends AssetRow>(me: string, rows: T[]): Promise<T[]> {
+    const ids = rows.flatMap((r) =>
+      r.kind === 'board' && r.available && r.ref_id ? [r.ref_id] : [],
+    );
+    if (ids.length === 0) return rows;
+    const collab = await this.features.isOn('mvx_board_collab');
+    const open = (await this.db.execute(sql`
+      SELECT b.id FROM boards b
+       WHERE b.id IN (${sql.join(
+         ids.map((id) => sql`${id}::uuid`),
+         sql`, `,
+       )})
+         AND (b.owner_user_id = ${me} OR (${collab} AND EXISTS (
+           SELECT 1 FROM board_members m
+            WHERE m.board_id = b.id AND m.user_id = ${me} AND m.status = 'active' AND ${NOT_BLOCKED})))`)) as unknown as {
+      id: string;
+    }[];
+    const can = new Set(open.map((b) => b.id));
+    return rows.map((r) =>
+      r.kind === 'board' && r.ref_id && !can.has(r.ref_id) ? { ...r, available: false } : r,
+    );
+  }
+
   private async page(
+    me: string,
     runner: Runner,
     scope: SQL,
     q: ProjectAssetListQuery,
@@ -238,7 +268,7 @@ export class ProjectAssetsService {
     const data = rows.slice(0, limit);
     const last = data.at(-1);
     return {
-      data: data.map((r) => this.toAsset(r)),
+      data: (await this.openable(me, data)).map((r) => this.toAsset(r)),
       next_cursor: rows.length > limit && last ? encode(iso(last.created_at), last.id) : null,
       counts: Object.fromEntries(counts.map((c) => [c.kind, Number(c.n)])),
       viewer_role: viewerRole,
@@ -252,7 +282,7 @@ export class ProjectAssetsService {
   ): Promise<ProjectAssetList> {
     await this.assertOn();
     const head = await projectAccess(this.db, actor.userId, projectId, 'view');
-    return this.page(this.db, sql`a.project_id = ${projectId}`, q, head.role);
+    return this.page(actor.userId, this.db, sql`a.project_id = ${projectId}`, q, head.role);
   }
 
   /** `GET /me/library`: every live asset across the projects the member can view. */
@@ -263,7 +293,7 @@ export class ProjectAssetsService {
     const scope = project_id
       ? sql`a.project_id = ${project_id}`
       : sql`a.project_id IN (${viewableProjects(actor.userId)})`;
-    return this.page(this.db, scope, rest, null);
+    return this.page(actor.userId, this.db, scope, rest, null);
   }
 
   /** `GET /me/library/search` (039): the same items as the library, by a piece of their title. */
@@ -282,7 +312,10 @@ export class ProjectAssetsService {
       total: number;
     })[];
     return {
-      items: rows.map((r) => ({ asset: this.toAsset(r), project_name: r.project_name })),
+      items: (await this.openable(actor.userId, rows)).map((r) => ({
+        asset: this.toAsset(r),
+        project_name: r.project_name,
+      })),
       total: Number(rows[0]?.total ?? 0),
     };
   }
