@@ -142,7 +142,16 @@ describe('collaborative boards (PT-05)', () => {
            WHERE user_id = ${family.userId} AND event_code = 'NTF-65' AND entity_id = ${b}`
       )[0]!.n;
     await invite(b, { phone, role: 'viewer' }).expect(200);
+    const notice = async () =>
+      (
+        await h.db.sql<{ body: string | null; seen: boolean }[]>`
+          SELECT body, read_at IS NOT NULL AS seen FROM notifications
+           WHERE user_id = ${family.userId} AND event_code = 'NTF-65' AND entity_id = ${b}`
+      )[0];
+    expect(await notice()).toEqual({ body: 'Open Boards to accept or decline.', seen: false });
     await call('post', `/invitations/${b}/accept`, family).expect(200);
+    // Answered: the notice is read and stops asking.
+    expect(await notice()).toEqual({ body: null, seen: true });
     await call('delete', `/${b}/members/${family.userId}`).expect(204);
     await new Promise((r) => setTimeout(r, 15));
     await invite(b, { phone, role: 'viewer' }).expect(200);

@@ -94,6 +94,16 @@ export class NotificationService {
   }
 
   /**
+   * An invitation that was answered: its notice is read, and no longer says how to accept or decline.
+   * Whether they joined is on the project or board itself.
+   */
+  async answered(tx: Tx, userId: string, code: string, entityId: string): Promise<void> {
+    await tx.execute(sql`
+      UPDATE notifications SET read_at = coalesce(read_at, now()), body = NULL
+       WHERE user_id = ${userId} AND event_code = ${code} AND entity_id = ${entityId}`);
+  }
+
+  /**
    * Writes nothing when the notice comes from a member who is blocked by, or has blocked, the
    * recipient (11 principle 1.14, NQA-06, D-P10-13). System notices carry no actor and always go.
    */
