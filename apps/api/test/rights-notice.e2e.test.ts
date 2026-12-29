@@ -360,6 +360,15 @@ describe('a valid notice holds the content through its case (PT-10 FR-6)', () =>
         FROM removal_requests rr JOIN portfolio_projects pp ON pp.id = rr.target_id
        WHERE rr.id = ${id}`;
     expect(row).toEqual({ status: 'acknowledged', deleted: false });
+    // Its publisher reads that it is hidden; an app from before the field reads the old shape.
+    const mine = async (features?: string) => {
+      const req = request(k.server()).get('/api/v1/me/rights-cases').set(bearer(pro.token));
+      if (features) void req.set('x-tatva-client-features', features);
+      const { data } = MemberRightsCaseList.parse((await req.expect(200)).body);
+      return data.find((c) => c.id === id)!;
+    };
+    expect((await mine('rights_held')).held).toBe(true);
+    expect(await mine()).not.toHaveProperty('held');
     // Again: the same hold, and no second notice.
     expect((await hold(id).expect(200)).body).toEqual(first);
     const held = RemovalHoldList.parse((await admin('get', '/holds').expect(200)).body).data;

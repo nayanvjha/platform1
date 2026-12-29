@@ -78,6 +78,11 @@ export const MemberRightsCase = z
     received_at: isoInstant,
     /** When the member answered; null while they still can. */
     answered_at: isoInstant.nullable(),
+    /**
+     * True while the content is hidden for this case. Only for a client that lists `rights_held`:
+     * installed builds parse a case strictly.
+     */
+    held: z.boolean().optional(),
   })
   .strict();
 export type MemberRightsCase = z.infer<typeof MemberRightsCase>;

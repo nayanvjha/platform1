@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /** PT-10 part 3 on the web: decisions about my content. Every word is a TEST FIXTURE. */
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 type Reply = { ok: boolean; status: number; data?: unknown; code?: string };
-type Init = { method?: string; body?: unknown };
+type Init = { headers?: Record<string, string>; method?: string; body?: unknown };
 const memberFetch = vi.fn<(path: string, schema: unknown, init?: Init) => Promise<Reply>>();
 vi.mock('@/lib/member-api', () => ({
   memberFetch: (path: string, schema: unknown, init?: Init) => memberFetch(path, schema, init),
@@ -143,6 +143,17 @@ describe('complaints waiting for my answer (PT-10 FR-6)', () => {
     );
   });
   const posts = () => memberFetch.mock.calls.filter((c) => c[2]?.method === 'POST');
+
+  it('says what is hidden, and never "No decisions" beside it', async () => {
+    cases = { ok: true, status: 200, data: { data: [open({ held: true })] } };
+    list = { ok: true, status: 200, data: { data: [] } };
+    await show({ rights: true });
+    expect(host.textContent).toContain(RIGHTS_CASES.held);
+    expect(host.textContent).not.toContain(DECISIONS.empty);
+    expect(memberFetch.mock.calls.find((c) => c[0] === '/me/rights-cases')?.[2]?.headers).toEqual({
+      'x-tatva-client-features': 'rights_held',
+    });
+  });
 
   it('needs words and the ticked statement, then sends one answer', async () => {
     await show({ rights: true, decisions: false });

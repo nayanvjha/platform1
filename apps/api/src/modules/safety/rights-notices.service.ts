@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { removalDueAt } from '@tatva/core';
 import {
+  CLIENT_FEATURE,
   RIGHTS_NOTICE_RECEIVED_MESSAGE,
   type CounterNotice,
   type CounterNoticeSent,
@@ -15,6 +16,7 @@ import { sql } from 'drizzle-orm';
 import { AuditService } from '../../common/audit/audit.service';
 import { hmacHex } from '../../common/crypto';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
 import { SETTING } from '../settings/keys';
@@ -190,7 +192,7 @@ export class RightsNoticesService {
                        JOIN portfolio_projects pp ON pp.id = pi.project_id
                       WHERE pi.file_id = rr.target_id ORDER BY pp.created_at, pp.id LIMIT 1)
              END AS title,
-             rr.received_at, rr.counter_notice_at
+             rr.received_at, rr.counter_notice_at, rr.rights_held_at IS NOT NULL AS held
         FROM removal_requests rr
        WHERE rr.kind = 'rights_holder' AND rr.status <> 'resolved'
          AND ${removalOwnerSql('rr')} = ${userId}
@@ -201,7 +203,9 @@ export class RightsNoticesService {
       title: string | null;
       received_at: string | Date;
       counter_notice_at: string | Date | null;
+      held: boolean;
     }[];
+    const saysHeld = clientHasFeature(CLIENT_FEATURE.rightsHeld);
     return {
       data: rows.map((r) => ({
         id: r.id,
@@ -209,6 +213,7 @@ export class RightsNoticesService {
         title: r.title,
         received_at: new Date(r.received_at).toISOString(),
         answered_at: r.counter_notice_at ? new Date(r.counter_notice_at).toISOString() : null,
+        ...(saysHeld ? { held: r.held } : {}),
       })),
     };
   }

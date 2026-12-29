@@ -128,6 +128,7 @@ export const RIGHTS_CASES = {
   heading: 'Complaints about ownership',
   intro:
     'We received a complaint about who owns something of yours. You can answer once. Our team reads your answer with the complaint.',
+  held: 'Hidden from everyone else while we look at this complaint. It is not deleted.',
   received: (day: string) => `Received on ${day}`,
   answered: (day: string) => `You answered on ${day}. Our team is looking at it.`,
   empty: 'Nothing is waiting for your answer.',

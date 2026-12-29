@@ -158,6 +158,18 @@ describe('complaints waiting for my answer (PT-10 FR-6)', () => {
     await flush();
   };
 
+  it('says what is hidden, and never "No decisions" beside it', async () => {
+    cases = [open(7, { held: true }), open(8, { held: false })];
+    list = [];
+    await show({ rights: true });
+    expect(screen.getAllByText(RIGHTS_CASES.held)).toHaveLength(1);
+    expect(screen.queryByText(DECISIONS.empty)).toBeNull();
+    screen.unmount();
+    cases = [];
+    await show({ rights: true });
+    expect(screen.getByText(DECISIONS.empty)).toBeTruthy();
+  });
+
   it('is not read while its switch is off', async () => {
     await show();
     expect(mockRequest.mock.calls.map((c) => c[0])).toEqual(['/me/removals']);
