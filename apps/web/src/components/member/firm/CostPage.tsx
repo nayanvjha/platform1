@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  COST_LOT,
   firmRoleCan,
   formatInr,
   unitWords,
@@ -91,11 +92,14 @@ export function CostPage({
   );
 }
 
-const each = (u: string) => (u === 'nos' ? 'each' : `per ${unitWords(u)}`);
+const each = (u: string) =>
+  u === COST_LOT ? 'for this job' : u === 'nos' ? 'each' : `per ${unitWords(u)}`;
 const amount = (l: { quantity: number | null; unit: string }) =>
   l.quantity === null
     ? 'Not counted'
-    : `${l.quantity.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${unitWords(l.unit)}`;
+    : l.unit === COST_LOT
+      ? 'One amount'
+      : `${l.quantity.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${unitWords(l.unit)}`;
 const FROM: Record<CostRateFrom, string> = {
   project: 'Your rate for this project',
   firm: 'Your firm’s rate',
@@ -145,10 +149,11 @@ export function CostView({
     setError(null);
     const r = await api.setRate(body);
     if (r.ok) {
+      const what = body.rate_key.endsWith(`|${COST_LOT}`) ? 'amount' : 'rate';
       setData(r.data);
       setOpen(null);
       setSaid(
-        `${item}: ${body.rate_paise === null ? 'your rate is taken away' : 'your rate is saved'}. The total is now ${formatInr(r.data.sheet.total_paise)}.`,
+        `${item}: ${body.rate_paise === null ? `your ${what} is taken away` : `your ${what} is saved`}. The total is now ${formatInr(r.data.sheet.total_paise)}.`,
       );
     } else {
       setError(costProblem(r));
@@ -157,8 +162,8 @@ export function CostView({
     }
     setBusy(false);
   };
-  // What the plan does not count is named under "Not in this price", not as an empty line.
-  const counted = sheet.lines.filter((l) => l.from !== 'unknown');
+  // What the plan does not count shows as a line only where the firm can give one amount for it.
+  const counted = sheet.lines.filter((l) => l.from !== 'unknown' || (edit && l.unit === COST_LOT));
   const pieces = [...new Set(counted.map((l) => l.piece))];
   const needed = sheet.lines.filter((l) => l.from === 'needed').length;
   return (
@@ -404,10 +409,14 @@ function Line({
             type="button"
             className={buttonClass('tertiary', 'sm')}
             aria-expanded={open}
-            aria-label={`${l.rate_paise === null ? 'Add' : 'Change'} the rate of ${l.item}, ${l.piece}`}
+            aria-label={`${l.rate_paise === null ? 'Add' : 'Change'} the ${l.unit === COST_LOT ? 'amount' : 'rate'} of ${l.item}, ${l.piece}`}
             onClick={onOpen}
           >
-            {l.rate_paise === null ? 'Add a rate' : 'Change'}
+            {l.rate_paise !== null
+              ? 'Change'
+              : l.unit === COST_LOT
+                ? 'Add an amount'
+                : 'Add a rate'}
           </button>
         </td>
       ) : null}
@@ -432,6 +441,7 @@ function RateForm({
   const [text, setText] = useState(
     own_scope && line.rate_paise !== null ? String(line.rate_paise / 100) : '',
   );
+  const lump = line.unit === COST_LOT;
   const [scope, setScope] = useState<CostRatePut['scope']>(own_scope ?? 'project');
   const [wrong, setWrong] = useState<string | null>(null);
   const save = (e: FormEvent) => {
@@ -443,39 +453,51 @@ function RateForm({
   return (
     <form className={own.form} noValidate onSubmit={save} aria-label={`Rate of ${line.item}`}>
       <Field
-        label={`Your rate in rupees ${each(line.unit)}, before GST`}
+        label={
+          lump
+            ? 'Your price for them on this job in rupees, before GST'
+            : `Your rate in rupees ${each(line.unit)}, before GST`
+        }
         inputMode="decimal"
         autoFocus
         value={text}
         error={wrong}
-        helper={uses > 1 ? `It is used on ${lines(uses)} of this design.` : undefined}
+        helper={
+          lump
+            ? 'It covers everything named on this line, and your client no longer reads it as left out.'
+            : uses > 1
+              ? `It is used on ${lines(uses)} of this design.`
+              : undefined
+        }
         onChange={(e) => {
           setText(e.target.value);
           setWrong(null);
         }}
       />
-      <fieldset className={styles.options}>
-        <legend>Use it for</legend>
-        {(
-          [
-            ['project', 'This project only'],
-            ['firm', 'All work of the firm'],
-          ] as const
-        ).map(([value, label]) => (
-          <label key={value} className={styles.option}>
-            <input
-              type="radio"
-              name={`scope-${line.id}`}
-              checked={scope === value}
-              onChange={() => setScope(value)}
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
+      {lump ? null : (
+        <fieldset className={styles.options}>
+          <legend>Use it for</legend>
+          {(
+            [
+              ['project', 'This project only'],
+              ['firm', 'All work of the firm'],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className={styles.option}>
+              <input
+                type="radio"
+                name={`scope-${line.id}`}
+                checked={scope === value}
+                onChange={() => setScope(value)}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className={styles.actions}>
         <button type="submit" className={buttonClass('secondary')} disabled={busy}>
-          Save the rate
+          {lump ? 'Save the amount' : 'Save the rate'}
         </button>
         {own_scope ? (
           <button
@@ -484,7 +506,7 @@ function RateForm({
             disabled={busy}
             onClick={() => onSave(own_scope, null)}
           >
-            Take my rate away
+            {lump ? 'Take it away' : 'Take my rate away'}
           </button>
         ) : null}
         <button type="button" className={buttonClass('tertiary')} disabled={busy} onClick={onClose}>

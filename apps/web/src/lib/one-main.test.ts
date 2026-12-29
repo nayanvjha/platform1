@@ -14,6 +14,7 @@ const ALLOWED = [
   'app/console/not-found.tsx',
   'app/global-error.tsx',
   'app/not-found.tsx',
+  'components/AppFrame.tsx',
   'components/admin/AdminShell.tsx',
   'components/member/MemberShell.tsx',
   'components/plan-studio/phone3d/Phone3DPage.tsx',

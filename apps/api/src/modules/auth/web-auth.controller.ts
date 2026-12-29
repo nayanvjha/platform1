@@ -52,15 +52,16 @@ export const L_WEB_VERIFY = {
  * DS-008 (D-DS rows, REVIEW): the member cookie. `__Host-` forces host-only, Secure and `Path=/`,
  * so it never reaches the admin host or a subdomain. `SameSite=Lax`, not Strict, so a link from the
  * website or a text message opens `/studio/plan` signed in; the CSRF check covers writes.
+ * Without `expiresAt` the browser forgets the cookies when it closes.
  */
-export function setMemberCookies(res: Response, token: string, expiresAt: Date): void {
-  const maxAge = Math.max(0, expiresAt.getTime() - Date.now());
+export function setMemberCookies(res: Response, token: string, expiresAt: Date | null): void {
+  const age = expiresAt ? { maxAge: Math.max(0, expiresAt.getTime() - Date.now()) } : {};
   res.cookie(MEMBER_SESSION_COOKIE, token, {
     httpOnly: true,
     secure: true,
     sameSite: 'lax',
     path: '/',
-    maxAge,
+    ...age,
   });
   // Readable by the page's script on purpose: it sends the value back in `x-tatva-csrf`.
   res.cookie(CSRF_COOKIE, randomToken(), {
@@ -68,7 +69,7 @@ export function setMemberCookies(res: Response, token: string, expiresAt: Date):
     secure: true,
     sameSite: 'lax',
     path: '/',
-    maxAge,
+    ...age,
   });
 }
 

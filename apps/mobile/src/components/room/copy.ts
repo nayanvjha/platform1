@@ -11,6 +11,13 @@ export const ROOM = {
   length: 'Length',
   feet: (wall: string) => `${wall}, feet`,
   inches: (wall: string) => `${wall}, inches`,
+  where: 'Where are the door and the window?',
+  whereNoSize: 'Add both sizes and the room is drawn here. You can also leave this to Tatva.',
+  whereHelp:
+    'Pick the wall for each. Tatva puts it where it usually is on that wall, and assumes what you leave out.',
+  door: 'Door',
+  window: 'Window',
+  wall: { top: 'Top wall', right: 'Right wall', bottom: 'Bottom wall', left: 'Left wall' },
   needs: 'What should it have?',
   budget: 'What would you like to spend?',
   noBudget: 'I am not sure yet',
@@ -83,6 +90,29 @@ export const KEEP = {
     locked: 'This project or a part of its plan is locked, so your last change is not kept.',
     gone: 'This room is no longer in your projects.',
   } satisfies Record<KeptState, string>,
+} as const;
+
+/** What a kept room can be used for next. */
+export const NEXT = {
+  send: 'Send it to a professional',
+  sendTitle: 'Send your room',
+  quotation: 'Check a quotation',
+  sent: 'Designed room',
+  openSent: (version: number) => `Open the designed room, version ${version}`,
+  takenBack: 'The room sent here was taken back.',
+} as const;
+
+/** Who answered in the talk about a room. */
+export const LIVE = {
+  limit:
+    'Tatva AI has reached its limit for now, so the built-in reader answered. It does best with one change at a time, in simple words.',
+  away: 'Tatva AI did not answer just now, so the built-in reader did. It does best with one change at a time, in simple words.',
+  thanks: 'Thank you. Tatva AI reads your next message.',
+  builtIn: 'The built-in reader answered.',
+  let: 'Let Tatva AI read what I write',
+  sent: 'What is sent: this room, its prices and what you wrote about it. Phone numbers and email addresses are taken out first.',
+  where: 'It may be processed outside India.',
+  off: 'You can turn this off any time in Account.',
 } as const;
 
 export const CHANGE = {

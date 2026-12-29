@@ -103,6 +103,29 @@ describe('the cost sheet', () => {
     expect(text()).not.toContain('without a rate');
   });
 
+  it('takes one amount for the small parts of a piece, and no longer lists them as left out', async () => {
+    draw();
+    const before = total();
+    await press(/^Add the amount of Small parts/);
+    expect(text()).toContain('Your price for them on this job in rupees');
+    expect(text()).not.toContain('All work of the firm');
+    await set(rate(), '2,500');
+    await press(/^Save the amount/);
+    expect(server.calls[0]).toMatchObject({
+      rate_key: 'small parts the plan does not count|lot',
+      scope: 'project',
+      rate_paise: 250_000,
+      was_paise: null,
+    });
+    expect(total()).not.toBe(before);
+    expect(text()).toContain('your amount is saved');
+    expect(text()).not.toContain('Wardrobe: screws, cams and dowels');
+    await press(/^Change the amount of Small parts/);
+    await press(/^Take it away/);
+    expect(total()).toBe(before);
+    expect(text()).toContain('Wardrobe: screws, cams and dowels');
+  });
+
   it('takes a rate away again and is back at the example, marked as one', async () => {
     draw();
     const before = total();

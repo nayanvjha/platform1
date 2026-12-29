@@ -16,7 +16,8 @@ import { refreshFeatures, resetFeatures } from '@/lib/features';
 import { setCacheScope, wipeCache } from '@/lib/offline-cache';
 import { startChoices } from '@/lib/start-choices';
 import { emitConnection, show } from '@/lib/testing/fixtures';
-import { KEEP, LOOK, ROOM, SHUT, THREE_D } from './copy';
+import { CONSENT } from '../ai/copy';
+import { KEEP, LIVE, LOOK, NEXT, ROOM, SHUT, THREE_D } from './copy';
 import { KeptRooms } from './KeptRooms';
 // Three steps on one example room and its 3D shapes, as Tatva's server answered them.
 import fixture from '../../../../../packages/core/testing/bedroom-steps.json';
@@ -181,6 +182,47 @@ describe('a bedroom on the phone', () => {
     expect(screen.getByText(/Tatva assumed where the door and window are/)).toBeTruthy();
   });
 
+  it('puts the door and the window on the walls that were picked, never in one place', async () => {
+    await serve();
+    show(<RoomRoute />);
+    await screen.findByText(ROOM.whereNoSize);
+    fireEvent.changeText(screen.getByTestId('room-width-ft'), '7');
+    fireEvent.changeText(screen.getByTestId('room-length-ft'), '14');
+    const pick = (kind: 'door' | 'window', side: keyof typeof ROOM.wall) =>
+      fireEvent.press(screen.getByLabelText(`${ROOM[kind]}: ${ROOM.wall[side]}`));
+    pick('door', 'top');
+    pick('window', 'top');
+    fireEvent.press(screen.getByTestId('room-make'));
+    expect(screen.getByText(/in the same place on the top wall/)).toBeTruthy();
+    expect(sent('POST /room/step')).toHaveLength(0);
+    pick('window', 'left');
+    fireEvent.press(screen.getByTestId('room-make'));
+    await screen.findByTestId('room-total');
+    expect(sent('POST /room/step')[0]!.body!.job!.words).toMatch(
+      /The door on the top wall is 1084 mm from the left corner\. The window on the left wall is 1384 mm from the top corner\.$/,
+    );
+  });
+
+  it('says who answered, and asks once before Tatva AI reads what a person writes', async () => {
+    const live = (says: string) => () =>
+      Promise.resolve({ ...fixture.start, reply: { ...fixture.start.reply, live: says } });
+    await serve({
+      'POST /room/step': live('consent'),
+      'GET /ai/status': () => Promise.reject(new NetworkError('r', false)),
+    });
+    await start();
+    fireEvent.press(screen.getByText(LIVE.let));
+    expect(screen.getByText(LIVE.sent)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('room-live-agree'));
+    expect(await screen.findByText(CONSENT.failed)).toBeTruthy();
+    fireEvent.press(screen.getByText(CONSENT.notNow));
+    expect(screen.queryByText(LIVE.sent)).toBeNull();
+    await serve({ 'POST /room/step': live('limit') });
+    fireEvent.changeText(screen.getByTestId('room-ask'), 'A wider wardrobe');
+    fireEvent.press(screen.getByText(ROOM.askButton));
+    expect(await screen.findByText(LIVE.limit)).toBeTruthy();
+  });
+
   it('shows a change first, sends the room back whole, and changes only on a yes', async () => {
     await serve();
     await start();
@@ -259,6 +301,17 @@ describe('a bedroom on the phone', () => {
     expect(sent(`PUT /home-rooms/${ID}`).map((o) => o!.body!.revision)).toEqual([null, 1]);
     fireEvent.press(screen.getByText(KEEP.openProject));
     expect(router.push).toHaveBeenCalledWith(`/home-projects/${PROJECT}`);
+  });
+
+  it('sends a kept room or checks a quotation, each behind its switch and only once kept', async () => {
+    await serve({}, ['lab_room_page', 'lab_room_save', 'lab_send_room', 'lab_quote_check']);
+    await start();
+    expect(screen.queryByText(NEXT.send)).toBeNull();
+    fireEvent.press(screen.getByTestId('room-keep'));
+    fireEvent.press(await screen.findByText(NEXT.send));
+    expect(router.push).toHaveBeenLastCalledWith(`/room/send?id=${ID}`);
+    fireEvent.press(screen.getByText(NEXT.quotation));
+    expect(router.push).toHaveBeenLastCalledWith(`/room/quotation?id=${ID}`);
   });
 
   it('does not write over a change made on another device', async () => {

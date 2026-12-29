@@ -22,7 +22,7 @@ type Drawing = PhoneWalkToPage['drawing'];
 
 /**
  * "Stand inside": the website's own walk through the planned room, full screen in a WebView. The
- * app hands it the drawing it holds; no sign-in, cookie or room id goes with it. When this phone or
+ * app hands it the drawing it holds; no sign-in or room id goes with it. When this phone or
  * this build cannot show it, the room can still be turned as before.
  */
 export function RoomWalk({ drawing }: { drawing: Drawing }) {
