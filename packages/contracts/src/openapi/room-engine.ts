@@ -7,6 +7,8 @@ import {
   HomeRoomSaved,
   RoomDrawingAsk,
   RoomDrawingDone,
+  RoomPictureAsk,
+  RoomPictureState,
   RoomStep,
   RoomStepDone,
 } from '../intelligence';
@@ -58,6 +60,33 @@ export function registerRoomEngine(registry: OpenAPIRegistry, { error, requestId
     });
   route('/room/step', 'takeRoomStep', 'Take one step on a room', RoomStep, RoomStepDone);
   route('/room/drawing', 'drawRoom', 'The shapes of a room in 3D', RoomDrawingAsk, RoomDrawingDone);
+
+  registry.registerPath({
+    method: 'post',
+    path: '/room/picture',
+    operationId: 'pictureRoom',
+    summary: 'A realistic picture of my planned room, for the look only',
+    tags: ['Rooms'],
+    security: [{ session: [] }],
+    request: {
+      body: { required: true, content: { 'application/json': { schema: RoomPictureAsk } } },
+    },
+    responses: {
+      200: {
+        description: 'How far the picture of this room is. Only `make: true` starts one',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: RoomPictureState } },
+      },
+      400: error('VALIDATION_FAILED'),
+      401: error('UNAUTHENTICATED'),
+      403: error('AI_CONSENT_REQUIRED'),
+      404: error('NOT_FOUND (lab_room_picture is off)'),
+      409: error('AI_RUN_IN_PROGRESS'),
+      413: error('PAYLOAD_TOO_LARGE'),
+      429: error('RATE_LIMITED, AI_LIMIT_REACHED'),
+      503: error('AI_DISABLED'),
+    },
+  });
 
   const kept = (
     method: 'get' | 'put',

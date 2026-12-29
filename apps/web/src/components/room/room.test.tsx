@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { BEDROOM_LOOKS, LOOK_PICTURE_LABEL, type room } from '@tatva/contracts';
+import { BEDROOM_LOOKS, LOOK_PICTURE_LABEL, ROOM_PICTURE_LABEL, type room } from '@tatva/contracts';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -449,5 +449,89 @@ describe('who answered', () => {
     expect(document.body.textContent).not.toMatch(/Thank you/);
     await press('Not now');
     expect(document.body.textContent).not.toMatch(/Tatva AI read/);
+  }, 40_000);
+});
+
+describe('a realistic picture of the room', () => {
+  const NONE = { state: 'none', file_id: null, note: '', added: [], left: 3 };
+  const FILE = '00000000-0000-4000-8000-00000000f11e';
+  const note = 'For the look only. Not in your plan and not in the price:';
+  const READY = { ...NONE, state: 'ready', file_id: FILE, note, added: ['curtains', 'a rug'] };
+  const kept = async () => (await work(null, { do: 'start', words: startWords(START) })).project;
+  let asked: { make: boolean; finish: string }[] = [];
+  /** Answers each ask in turn, and the last one again. */
+  const serve = (...answers: (object | string)[]) =>
+    ((url: string, init?: RequestInit) => {
+      if (!url.endsWith('/room/picture')) return Promise.resolve(Response.json({}));
+      asked.push(JSON.parse(init!.body as string) as (typeof asked)[number]);
+      const a = answers[Math.min(asked.length, answers.length) - 1]!;
+      return Promise.resolve(
+        typeof a === 'string'
+          ? Response.json({ error: { code: a, message: '', details: {} } }, { status: 403 })
+          : Response.json(a),
+      );
+    }) as typeof fetch;
+  const open = async (fetcher: typeof fetch, signedIn = true) => {
+    await show(<RoomPage engine={engine} picture signedIn={signedIn} fetcher={fetcher} />);
+    await until(price);
+  };
+  const tab = () =>
+    [...document.querySelectorAll<HTMLElement>('label, button')].find(
+      (x) => x.textContent === 'Picture',
+    );
+  const see = () => act(() => Promise.resolve(tab()!.click()));
+  beforeEach(async () => {
+    asked = [];
+    localStorage.setItem('tatva-room-1', JSON.stringify(await kept()));
+  });
+  afterEach(leave);
+
+  it('is offered to signed-in people only', async () => {
+    await open(serve(NONE), false);
+    expect(tab()).toBeUndefined();
+    expect(asked).toEqual([]);
+  });
+
+  it('is made only on a press, and shown with what is only for the look', async () => {
+    await open(serve(NONE, READY));
+    expect(asked).toEqual([]);
+    await see();
+    await until(() => document.body.textContent?.includes('3 pictures left'));
+    expect(asked.map((a) => a.make)).toEqual([false]);
+    await press('Make the picture');
+    const img = await until(() => document.querySelector('figure img'));
+    expect(asked.map((a) => a.make)).toEqual([false, true]);
+    expect(img.getAttribute('src')).toBe(`/api/v1/files/${FILE}?variant=display`);
+    const words = document.querySelector('figcaption')!.textContent;
+    expect(words).toContain(ROOM_PICTURE_LABEL);
+    expect(words).toContain(`${note} curtains, a rug.`);
+  }, 40_000);
+
+  it('asks for a yes to Tatva AI, and says what is sent', async () => {
+    await open(serve(NONE, 'AI_CONSENT_REQUIRED'));
+    await see();
+    await until(() => document.body.textContent?.includes('Make the picture'));
+    await press('Make the picture');
+    await until(() => document.body.textContent?.includes('a drawing of this room'));
+    await press('Not now');
+    button('Make the picture');
+  }, 40_000);
+
+  it('says why when there is none to make or it failed', async () => {
+    await open(serve({ ...NONE, state: 'failed' }));
+    await see();
+    await until(() => document.querySelector('[role="alert"]'));
+    button('Try again');
+    await leave();
+    asked = [];
+    await open(serve({ ...NONE, state: 'closed', left: null }));
+    await see();
+    await until(() => document.body.textContent?.includes('open to a few people first'));
+    await leave();
+    asked = [];
+    await open(serve({ ...NONE, left: 0 }));
+    await see();
+    await until(() => document.body.textContent?.includes('used your Tatva AI pictures'));
+    expect(button('Make the picture').getAttribute('aria-disabled')).toBe('true');
   }, 40_000);
 });

@@ -38,6 +38,12 @@ export const WorkerEnv = z
      * domain is not decided (OD-12); until it is set the PDF links name tatva.in, as the design does.
      */
     PUBLIC_WEB_URL: z.string().url().default('https://tatva.in'),
+    /** Tatva's private room service, as on the API. Unset: no picture of a planned bedroom is made. */
+    ROOM_ENGINE_URL: z
+      .string()
+      .regex(/^https?:\/\/[^\s/]+$/)
+      .optional(),
+    ROOM_ENGINE_KEY: z.string().min(32).optional(),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth';
 import {
   keepRoomsOn,
   looksOn,
+  pictureOn,
   quotationOn,
   roomHref,
   sendOn,
@@ -30,6 +31,7 @@ import { ChangeSheet } from './ChangeSheet';
 import { KEEP, NEXT, ROOM, SHUT, WHY } from './copy';
 import { LiveLine } from './LiveLine';
 import { Looks } from './Looks';
+import { RoomPicture } from './RoomPicture';
 import { Room3D } from './Room3D';
 import { RoomPlan } from './RoomPlan';
 import { StartRoom } from './StartRoom';
@@ -52,7 +54,8 @@ export function RoomScreen({ id }: { id?: string }) {
   const looks = looksOn(features);
   const walk = walkOn(features);
   const signedIn = useAuth().state.kind === 'signed_in';
-  const [view, setView] = useState<'plan' | '3d' | 'look'>('plan');
+  const pictured = pictureOn(features) && signedIn;
+  const [view, setView] = useState<'plan' | '3d' | 'look' | 'picture'>('plan');
   const [text, setText] = useState('');
   const [parts, setParts] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -156,6 +159,7 @@ export function RoomScreen({ id }: { id?: string }) {
           { id: 'plan', label: ROOM.plan },
           { id: '3d', label: ROOM.threeD },
           ...(looks ? [{ id: 'look' as const, label: ROOM.look }] : []),
+          ...(pictured ? [{ id: 'picture' as const, label: ROOM.picture }] : []),
         ]}
         value={view}
         onChange={setView}
@@ -164,6 +168,8 @@ export function RoomScreen({ id }: { id?: string }) {
         <RoomPlan scene={v.scene} label={ROOM.planLabel(v.n)} />
       ) : view === 'look' && looks ? (
         <Looks version={v} off={off} onChoose={(look) => void b.run({ do: 'look', look })} />
+      ) : view === 'picture' && pictured ? (
+        <RoomPicture key={v.n} version={v} off={gate.disabled} />
       ) : (
         <Room3D scene={v.scene} finish={v.options.finish} of={`${room.id}/${v.n}`} walk={walk} />
       )}

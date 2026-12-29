@@ -26,6 +26,7 @@ export const ROOM = {
   plan: 'Plan',
   threeD: '3D',
   look: 'Look',
+  picture: 'Picture',
   planLabel: (n: number) => `Your room from above, version ${n}`,
   drawnFrom: (n: number) => `Version ${n}, drawn from the sizes you gave.`,
   edited:
@@ -141,6 +142,30 @@ export const LOOK = {
   has: 'In your room now',
   seeLabel: (name: string) => `See it in my room: ${name}`,
   seen: 'Your measured room with this look',
+} as const;
+
+export const PICTURE = {
+  lede: 'See this room furnished, in a realistic picture. It is for the look only: your plan keeps the sizes and the price.',
+  make: 'Make the picture',
+  asking: 'Asking',
+  again: 'Try again',
+  looking: 'Looking for your picture',
+  making:
+    'Tatva AI is making the picture. It takes about a minute, and you can go on with your room.',
+  closed: 'Pictures of your own room are open to a few people first. The 3D view shows it now.',
+  failed: 'The picture could not be made.',
+  notLoaded: 'The picture did not load.',
+  away: 'Tatva AI could not do this just now.',
+  sent: 'What is sent: a drawing of this room and its furniture, without your name.',
+  left: (n: number) => `${n} ${n === 1 ? 'picture' : 'pictures'} left for now.`,
+  alt: (n: number) => `Tatva AI picture of your room, version ${n}`,
+  why: {
+    AI_LIMIT_REACHED: 'You have used your Tatva AI pictures for now.',
+    AI_RUN_IN_PROGRESS:
+      'Tatva AI is still making another picture for you. Wait for that one first.',
+    NETWORK: 'You seem to be offline.',
+    UNAUTHENTICATED: 'Sign in again to see pictures of your room.',
+  },
 } as const;
 
 export const THREE_D = {
