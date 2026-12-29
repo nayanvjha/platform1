@@ -828,7 +828,11 @@ export class PlansService {
       const problems = res.problems.slice(0, 3).map((p) => p.slice(0, 300));
       return {
         variants: [],
-        refused: `${res.reason} ${res.suggestion}`.trim(),
+        // The suggestions are listed under this text, so one of them is not said here as well.
+        refused: (res.cannot_fit.relax_suggestions.some((r) => r.label === res.suggestion)
+          ? res.reason
+          : `${res.reason} ${res.suggestion}`
+        ).trim(),
         ...(problems.length ? { problems } : {}),
         cannot_fit: res.cannot_fit,
       };
