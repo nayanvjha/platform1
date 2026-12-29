@@ -1,10 +1,17 @@
 import type { DbHandle } from '@tatva/db';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
-import { CLIP_DIMENSIONS, CLIP_MODEL_VERSION, CLIP_SIZE, l2Normalize } from './clip-model';
-import { selectEmbedder } from './engine';
-import { OnnxClipEmbedder, type OnnxLoader } from './onnx-clip-embedder';
-import { PgVisualIndex, vectorLiteral } from './pg-visual-index';
+import {
+  CLIP_DIMENSIONS,
+  CLIP_MODEL_VERSION,
+  CLIP_SIZE,
+  l2Normalize,
+  OnnxClipEmbedder,
+  selectEmbedder,
+  vectorLiteral,
+  type OnnxLoader,
+} from '@tatva/ai/clip';
+import { PgVisualIndex } from './pg-visual-index';
 
 /** PT-07 part 2: which encoder is chosen, the encoder around a stand-in session, the guarded index. */
 describe('selectEmbedder', () => {

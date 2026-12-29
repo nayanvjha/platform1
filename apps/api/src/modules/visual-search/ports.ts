@@ -1,17 +1,12 @@
-import type { RoomType, VisualSearchCrop, VisualSearchMime } from '@tatva/contracts';
+import type { RoomType } from '@tatva/contracts';
+
+export type { ImageEmbedder } from '@tatva/ai/clip';
 
 /**
- * PT-07 ports. The real encoder (`onnx-clip-embedder.ts`) is chosen only when a model path is
+ * PT-07 ports. The real encoder (`@tatva/ai/clip`) is chosen only when a model path is
  * configured and the switch is on; the index (`pg-visual-index.ts`) needs pgvector. With either
  * missing the route answers 503 `index_not_ready`. Tests plug in the fakes in `fake-adapters.ts`.
  */
-export interface ImageEmbedder {
-  /** Recorded with every vector, so a model change can re-embed (section 9). */
-  readonly modelVersion: string;
-  readonly dimensions: number;
-  embed(image: Buffer, mime: VisualSearchMime, crop?: VisualSearchCrop): Promise<number[]>;
-}
-
 export interface VisualIndex {
   /**
    * How many eligible pictures are indexed for these rooms (all rooms when empty), asked before any

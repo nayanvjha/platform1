@@ -1,11 +1,10 @@
+import { vectorLiteral } from '@tatva/ai/clip';
 import type { RoomType } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { designNotHidden } from '../ideas/ideas.query';
 import type { VisualIndex } from './ports';
 
-/** pgvector literal for a query vector: only finite numbers reach it (checked by `validVector`). */
-export const vectorLiteral = (v: readonly number[]): string => `[${v.join(',')}]`;
 
 /** `AND` the room, over `visual_search_eligible` as `v`; nothing when no room is asked. */
 export const inRooms = (rooms: readonly RoomType[]): SQL =>

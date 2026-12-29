@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { selectEmbedder } from '@tatva/ai/clip';
 import {
   VISUAL_SEARCH_COPY,
   VISUAL_SEARCH_MAX_BYTES,
@@ -23,7 +24,6 @@ import { LibraryReader } from '../library/library-reader';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
-import { selectEmbedder } from './engine';
 import { sniffImage, validVector } from './image-check';
 import { inRooms, PgVisualIndex } from './pg-visual-index';
 import type { ImageEmbedder, VisualIndex } from './ports';

@@ -24,7 +24,4 @@ export function sniffImage(bytes: Uint8Array): VisualSearchMime | null {
   return null;
 }
 
-/** An encoder's output is usable only when it has the promised length and only finite numbers. */
-export function validVector(v: readonly number[], dimensions: number): boolean {
-  return v.length === dimensions && v.every((x) => Number.isFinite(x));
-}
+export { validVector } from '@tatva/ai/clip';
