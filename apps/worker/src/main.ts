@@ -1,3 +1,5 @@
+import { selectEmbedder } from '@tatva/ai/clip';
+import { runVisualEmbedBackfill } from './media/embed-job';
 import * as Sentry from '@sentry/node';
 import { REDESIGN_EXPORT_SWEEP_AFTER_MINUTES } from '@tatva/contracts';
 import {
@@ -25,6 +27,8 @@ import {
   LIBRARY_IMPORT_JOB,
   type LibraryImportData,
   MEDIA_QUEUE,
+  VISUAL_EMBED_QUEUE,
+  type VisualEmbedBackfillData,
   PROCESS_FILE_JOB,
   DESIGN_ASSET_VALIDATE_JOB,
   type DesignAssetValidateData,
@@ -990,6 +994,24 @@ async function main(): Promise<void> {
     void onFinalFailure(failDeps, MEDIA_QUEUE, job, err);
   });
 
+  // PT-07: queued by hand only; one picture at a time. No model is loaded until a run needs it.
+  const visualEmbedder = selectEmbedder(env);
+  const visualEmbed = new Worker<VisualEmbedBackfillData>(
+    VISUAL_EMBED_QUEUE,
+    async (job) => {
+      const outcome = await runVisualEmbedBackfill(
+        { sql: db.sql, storage, log, embedder: visualEmbedder },
+        job.data,
+      );
+      log.info({ job: job.name, ...outcome }, 'visual embed backfill done');
+      return outcome;
+    },
+    { connection, concurrency: 1 },
+  );
+  visualEmbed.on('failed', (job, err) => {
+    void onFinalFailure(failDeps, VISUAL_EMBED_QUEUE, job, err);
+  });
+
   worker.on('failed', (job, err) => {
     void onFinalFailure(failDeps, QUEUE.maintenance, job, err);
   });
@@ -1214,7 +1236,14 @@ async function main(): Promise<void> {
 
   log.info(
     {
-      queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE, EXPORT_QUEUE, CANVAS_EXPORT_QUEUE],
+      queues: [
+        ...Object.values(QUEUE),
+        MEDIA_QUEUE,
+        AI_QUEUE,
+        EXPORT_QUEUE,
+        CANVAS_EXPORT_QUEUE,
+        VISUAL_EMBED_QUEUE,
+      ],
       push: pushProvider.name,
       email: emailSender.name,
       sms: sms.sender.name,
@@ -1230,6 +1259,7 @@ async function main(): Promise<void> {
     await exportsWorker.close();
     await canvasExports.close();
     await media.close();
+    await visualEmbed.close();
     await push.close();
     await ai.close();
     await aiQueue.close();

@@ -1,8 +1,10 @@
 import type { MoodboardFromBoardResult } from '@tatva/contracts';
+import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BoardEditorScreen } from '@/components/editor/BoardEditorScreen';
+import { boardProblemOf } from '@/lib/boards';
 import { canvasForBoard } from '@/lib/canvas/api';
 import { featureOn, useFeatures } from '@/lib/features';
 import { moodboardsApi } from '@/lib/moodboards';
@@ -21,7 +23,8 @@ import { CanvasScreen } from './CanvasScreen';
  * MB-01 FR-5: with one Moodboard entry on, an old link to a board's page says it is now a moodboard and
  * opens it, made once on first open (the server answers the same one on a retry). If something was left
  * behind the page stops to say so. If it cannot be made, the A4 editor opens under the same message,
- * with "Open it" to try again.
+ * with "Open it" to try again. A board that is gone, or is someone else's, is no moodboard: its own
+ * page opens instead, which says so, or goes to the page of a board shared with this member.
  */
 export function BoardCanvasSwitch({ boardId }: { boardId: string }) {
   const features = useFeatures();
@@ -42,7 +45,12 @@ export function BoardCanvasSwitch({ boardId }: { boardId: string }) {
         : canvasForBoard(boardId)
     )
       .then((d) => live && setDoc(d))
-      .catch(() => live && setDoc(null));
+      .catch((err: unknown) => {
+        if (!live) return;
+        if (entry && boardProblemOf(err).kind === 'not_found')
+          return router.replace(`/boards/${boardId}`);
+        setDoc(null);
+      });
     return () => {
       live = false;
     };

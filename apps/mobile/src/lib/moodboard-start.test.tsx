@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BoardCanvasSwitch } from '@/components/canvas/BoardCanvasSwitch';
+import { ApiError } from '@/lib/api';
 import { MOODBOARD as W } from '@/components/moodboards/copy';
 import { MoodboardCard } from '@/components/moodboards/MoodboardCard';
 import { MoodboardStartSheet } from '@/components/moodboards/MoodboardStartSheet';
@@ -18,12 +19,17 @@ const D = '00000000-0000-4000-8000-0000000000d1';
 const mockOpened = jest.fn();
 const mockEditor = jest.fn();
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 const mockProjects = jest.fn<Promise<unknown>, []>();
 const mockMake = jest.fn<Promise<unknown>, [string]>();
 const mockCreate = jest.fn<Promise<unknown>, unknown[]>();
 let mockOn: string[] = [];
 jest.mock('expo-router', () => ({
-  router: { push: (...a: unknown[]) => mockPush(...a) as unknown, back: jest.fn() },
+  router: {
+    push: (...a: unknown[]) => mockPush(...a) as unknown,
+    replace: (...a: unknown[]) => mockReplace(...a) as unknown,
+    back: jest.fn(),
+  },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'key-1' }));
 jest.mock('@/lib/features', () => ({
@@ -202,6 +208,13 @@ describe('an old link to a board page', () => {
     expect(screen.getByText(W.nowMoodboard)).toBeTruthy();
     fireEvent.press(screen.getByText(W.openIt));
     await waitFor(() => expect(mockOpened).toHaveBeenCalledWith({ id: D }));
+  });
+
+  it("a board that is gone or someone else's goes to its own page, which says so", async () => {
+    fromBoard.mockRejectedValueOnce(new ApiError('BOARD_NOT_FOUND', 404, 'r'));
+    inPhone(<BoardCanvasSwitch boardId="b1" />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/boards/b1'));
+    expect(mockEditor).not.toHaveBeenCalled();
   });
 });
 

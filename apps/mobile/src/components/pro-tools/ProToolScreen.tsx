@@ -57,7 +57,8 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
   const { status: ai, reload: reloadAi } = useAiStatus();
   const consent = useAiConsent({ status: ai, role: 'professional', onChanged: reloadAi });
   const [tools, setTools] = useState<ProToolsStatus | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState<'gone' | 'failed' | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [drafts, setDrafts] = useState<ProDocument[]>([]);
   const [stage, setStage] = useState<Stage>({ k: 'input' });
   const [notes, setNotes] = useState('');
@@ -78,11 +79,14 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
         setDrafts(l.data);
         setBoards(s.shared_boards.map((b) => b.board_id));
       })
-      .catch(() => active && setLoadFailed(true));
+      .catch((err: unknown) => {
+        if (!active) return;
+        setLoadFailed(err instanceof ApiError && err.status === 404 ? 'gone' : 'failed');
+      });
     return () => {
       active = false;
     };
-  }, [conversationId]);
+  }, [conversationId, attempt]);
 
   const client = tools?.client_name ?? '';
   const first = client.split(' ')[0] || client;
@@ -197,14 +201,24 @@ export function ProToolScreen({ conversationId, tool }: { conversationId: string
     }
   }
 
+  if (loadFailed === 'gone') {
+    return (
+      <PushedScreen title={TOOL_TITLE[tool]} onBack={back} center>
+        <EmptyState icon="locked" title={PRO.goneTitle} body={PRO.goneBody} />
+      </PushedScreen>
+    );
+  }
   if (loadFailed) {
     return (
       <PushedScreen title={TOOL_TITLE[tool]} onBack={back}>
         <ErrorState
-          title={PRO.failed}
-          message={PRO.tryAgain}
+          title={PRO.openFailed}
+          message={PRO.openFailedBody}
           autoRetry={false}
-          onRetry={() => router.replace(`/pro-tools/${conversationId}/${tool}`)}
+          onRetry={() => {
+            setLoadFailed(null);
+            setAttempt((n) => n + 1);
+          }}
         />
       </PushedScreen>
     );

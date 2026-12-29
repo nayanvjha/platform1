@@ -5,6 +5,16 @@
   "description": "AI provider port, adapters and safety layer shared by the API gateway and the worker (MB-8, 21/04 section 6)",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./clip": {
+      "types": "./dist/clip/index.d.ts",
+      "default": "./dist/clip/index.js"
+    }
+  },
   "files": [
     "dist"
   ],
@@ -22,6 +32,8 @@
     "@anthropic-ai/sdk": "^1.11.0",
     "@tatva/contracts": "workspace:*",
     "@tatva/core": "workspace:*",
+    "onnxruntime-node": "^1.31.1",
+    "sharp": "^0.35.5",
     "zod": "^4.6.7"
   }
 }
