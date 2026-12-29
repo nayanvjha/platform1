@@ -1,3 +1,4 @@
+import type { FollowKind } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -12,17 +13,20 @@ import { space } from '@/theme';
 import { HOMES, problemWords } from './homes-copy';
 
 /**
- * PT-09 FR-4: follow a professional in one tap. The button changes at once and goes back, with the
+ * PT-09 FR-4: follow a professional or a public board in one tap. The button changes at once and goes back, with the
  * reason, when the server refuses. A guest signs in first and comes back to `returnTo`. Nobody is
  * told, and no number of followers is ever shown.
  */
 export function FollowButton({
-  professional,
+  target,
+  kind = 'professional',
   following,
   returnTo,
   onChange,
 }: {
-  professional: { id: string; display_name: string };
+  /** The professional, or the published board with its title as the name. */
+  target: { id: string; display_name: string };
+  kind?: FollowKind;
   /** What the server last said. */
   following: boolean;
   returnTo: string;
@@ -48,8 +52,8 @@ export function FollowButton({
     setTapped({ over: following, to });
     try {
       await (to
-        ? communityFollowsApi.follow('professional', professional.id)
-        : communityFollowsApi.unfollow('professional', professional.id));
+        ? communityFollowsApi.follow(kind, target.id)
+        : communityFollowsApi.unfollow(kind, target.id));
       onChange?.(to);
       followsChanged();
     } catch (e) {
@@ -81,13 +85,46 @@ export function FollowButton({
       </View>
       <Button
         label={on ? HOMES.followingState : HOMES.follow}
-        accessibilityLabel={(on ? HOMES.unfollowName : HOMES.followName)(professional.display_name)}
+        accessibilityLabel={(on ? HOMES.unfollowName : HOMES.followName)(target.display_name)}
         variant={on ? 'secondary' : 'primary'}
         size="md"
         icon={on ? 'check' : undefined}
         disabled={offline}
         onPress={() => void press()}
         testID="follow-button"
+      />
+    </View>
+  );
+}
+
+/** A followed board: its name opens its page, and one tap beside it stops following. */
+export function FollowedBoardRow({
+  board,
+  onOpen,
+}: {
+  board: { id: string; title: string; display_name: string };
+  onOpen?: () => void;
+}) {
+  const by = HOMES.by(board.display_name);
+  return (
+    <View style={styles.row}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${board.title}, ${by}`}
+        disabled={!onOpen}
+        onPress={onOpen}
+        style={styles.name}
+      >
+        <Text variant="label">{board.title}</Text>
+        <Text variant="small" tone="secondary">
+          {by}
+        </Text>
+      </Pressable>
+      <FollowButton
+        kind="board"
+        target={{ id: board.id, display_name: board.title }}
+        following
+        returnTo="/community?segment=following"
       />
     </View>
   );
@@ -124,7 +161,7 @@ export function FollowRow({
         ) : null}
       </Pressable>
       <FollowButton
-        professional={professional}
+        target={professional}
         following={following}
         returnTo={`/professionals/${professional.slug}`}
       />

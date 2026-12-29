@@ -171,6 +171,7 @@ export function AiHub() {
         // "Redesign my room"; continuing work and the other starts follow.
         <View style={styles.door}>
           <BeforeAfter
+            captioned
             sample={{ before: aiBeforePhoto, after: aiAfterPhoto }}
             aspect={1}
             afterLabel={HUB.sampleAfter}

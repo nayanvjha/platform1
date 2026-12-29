@@ -300,6 +300,27 @@ describe('Following', () => {
     expect(screen.getByText('Warm kitchens')).toBeTruthy();
     expect(screen.queryByText(/follower/i)).toBeNull();
   });
+
+  it('someone who follows only a board sees it, not "Nothing here yet", and stops in one tap', async () => {
+    const board = {
+      id: id(60),
+      title: 'Warm kitchens',
+      display_name: 'Asha',
+      published_at: '2026-12-01T00:00:00.000Z',
+    };
+    serve({
+      '/community/following': following({ boards: [board] }),
+      '/professionals': { data: [], next_cursor: null },
+      '/follows/board/': undefined,
+    });
+    await show();
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
+    await press('Following Warm kitchens. Tap to stop');
+    expect(mockRequest).toHaveBeenCalledWith(
+      `/follows/board/${id(60)}`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
 });
 
 describe('My questions', () => {
