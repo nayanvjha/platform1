@@ -77,7 +77,7 @@ export const NEXT_STEP_RULES: readonly Row[] = [
     id: 'find_ideas',
     when: (f) => f.hasBrief && !f.hasConcept,
     build: (f) => ({
-      title: 'Find ideas for this room',
+      title: 'Find ideas for your home',
       line: 'Save the photos you like. Five or more lets Tatva AI make a concept.',
       action: { label: 'Find ideas', route: withProject('/canvas', f.projectId) },
     }),

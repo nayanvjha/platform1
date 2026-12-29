@@ -189,7 +189,7 @@ describe('English is unchanged (regression)', () => {
     expect(startChoices(all).find((c) => c.id === 'professional')).toEqual({
       id: 'professional',
       title: 'Find a professional',
-      body: 'Verified designers and contractors near you.',
+      body: 'Designers and contractors near you.',
       route: '/',
     });
   });
@@ -212,7 +212,7 @@ describe('the Start chooser in Hindi (114)', () => {
     show(<StartChooser visible onClose={() => undefined} />);
     expect(screen.getByText('आज आप क्या डिज़ाइन करना चाहेंगे?')).toBeTruthy();
     expect(screen.getByText('प्रोफ़ेशनल खोजें')).toBeTruthy();
-    expect(screen.getByText('आपके पास के सत्यापित डिज़ाइनर और ठेकेदार।')).toBeTruthy();
+    expect(screen.getByText('आपके पास के डिज़ाइनर और ठेकेदार।')).toBeTruthy();
   });
 });
 

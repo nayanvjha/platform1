@@ -469,7 +469,7 @@ describe('/projects/[id]', () => {
 
   const nextStep = {
     id: 'find_ideas',
-    title: 'Find ideas for this room',
+    title: 'Find ideas for your home',
     line: 'Save the photos you like.',
     action: { label: 'Find ideas', route: `/canvas?project=${PID}` },
     reason: 'Suggested by your project',
@@ -520,7 +520,7 @@ describe('/projects/[id]', () => {
   it('shows the server’s next step with a link this site has, and "Not now" asks the server', async () => {
     routes({ next: nextStep });
     await render(<SpineProject id={PID} tools={{ ideas: true, canvas: false, design: false }} />);
-    expect(next()!.textContent).toContain('Find ideas for this room');
+    expect(next()!.textContent).toContain('Find ideas for your home');
     expect(next()!.querySelector('a')!.getAttribute('href')).toBe('/ideas');
     memberFetch.mockResolvedValueOnce(ok({ step: null }));
     await act(async () => {

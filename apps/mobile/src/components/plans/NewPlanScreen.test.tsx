@@ -125,6 +125,64 @@ describe('Plan a new house', () => {
     expect(mockRequest.mock.calls.some(([p]) => p === '/home-projects')).toBe(false);
   });
 
+  const MINE = '99999999-9999-4999-8999-999999999999';
+  const HAS_PLAN = '88888888-8888-4888-8888-888888888888';
+  const project = (id: string, name: string, role = 'owner') => ({
+    id,
+    name,
+    role,
+    invite_id: null,
+    last_activity_at: '2026-12-29T01:00:00.000Z',
+  });
+  const homes = (rooms: number | null) => ({
+    'GET /me/projects': () =>
+      Promise.resolve({
+        data: [
+          project(MINE, 'My home'),
+          project(HAS_PLAN, 'Flat'),
+          project(PLAN, 'Looks only', 'viewer'),
+        ],
+      }),
+    'GET /me/project-cards': () =>
+      Promise.resolve({
+        data: [
+          { id: MINE, rooms, next: null },
+          { id: HAS_PLAN, rooms: 4, next: null },
+          { id: PLAN, rooms: null, next: null },
+        ],
+      }),
+    [`GET /home-projects/${MINE}`]: () => Promise.resolve({ brief: null, requirements: null }),
+  });
+
+  it('saves into the home they already have while it holds no plan', async () => {
+    answer(homes(null));
+    open();
+    fireEvent.changeText(screen.getByTestId('new-plan-words'), '30 x 50 plot, 3 bedrooms');
+    fireEvent.press(screen.getByTestId('new-plan-read'));
+    await waitFor(() => screen.getByText('A new project'));
+    expect(screen.queryByText('Flat')).toBeNull();
+    expect(screen.queryByText('Looks only')).toBeNull();
+    expect(screen.queryByTestId('new-plan-name')).toBeNull();
+    fireEvent.press(screen.getByTestId('new-plan-make'));
+    await waitFor(() => screen.getByTestId('new-plan-layouts'));
+    fireEvent.press(screen.getByTestId(`use-${variants[0]!.key}`));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const saved = mockRequest.mock.calls.find(([p, o]) => p === '/plans' && o?.method === 'POST')!;
+    expect(saved[1]!.body).toMatchObject({ project_id: MINE });
+    expect(mockRequest.mock.calls.some(([p]) => p === '/home-projects')).toBe(false);
+  });
+
+  it('a second project gets a name of its own', async () => {
+    answer(homes(5));
+    open();
+    await toLayouts();
+    fireEvent.press(screen.getByTestId(`use-${variants[0]!.key}`));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect(
+      mockRequest.mock.calls.find(([p, o]) => p === '/home-projects' && o?.method === 'POST')![1],
+    ).toMatchObject({ body: { name: 'My home 2' } });
+  });
+
   it('removes the new project again when its plan is refused, and says so', async () => {
     answer({ 'POST /plans': () => Promise.reject(new Error('refused')) });
     open();
@@ -143,8 +201,8 @@ describe('Plan a new house', () => {
     fireEvent.press(screen.getByTestId('new-plan-fill'));
     fireEvent.press(screen.getByTestId('new-plan-make'));
     expect(screen.getAllByText('Enter 10 to 196')).toHaveLength(2);
-    // The screen reads the switches; nothing about the plan is sent.
-    expect(mockRequest.mock.calls.filter(([path]) => path !== '/app/features')).toEqual([]);
+    // The screen only reads; nothing about the plan is sent.
+    expect(mockRequest.mock.calls.filter(([, o]) => (o?.method ?? 'GET') !== 'GET')).toEqual([]);
   });
 
   it('says why nothing fits, with the way back to the details', async () => {

@@ -348,7 +348,7 @@ describe('P-02 category and experience', () => {
     expect(
       screen.getByRole('radio', { name: 'Interior Designer' }).props.accessibilityState,
     ).toMatchObject({ checked: true });
-    reason('Add your years of experience to continue');
+    reason('Add your years of experience, further down, to continue');
     fireEvent.press(screen.getByRole('button', { name: 'Increase years of experience' }));
     expect(screen.getByText('Include yourself.')).toBeTruthy();
     expect(screen.getByText('Never shown on your profile.')).toBeTruthy();
@@ -696,12 +696,29 @@ describe('P-03 service area', () => {
 describe('P-04 services', () => {
   const withServices = { ...PRO, categories: [CATEGORIES[0]!, CATEGORIES[1]!] };
 
-  it('the launch state: a neutral banner, a line per group, Continue on and nothing sent', async () => {
+  it('the launch state: no trade has a service, so the question is passed over', async () => {
     serve({
       'GET /professionals/me': ok(withServices),
       [`/taxonomy/categories/${id(1)}/services`]: ok({ data: [] }),
       [`/taxonomy/categories/${id(3)}/services`]: ok({ data: [] }),
       'PATCH /professionals/me': updated,
+    });
+    show(<ServicesStep />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/onboarding/pro/extras'));
+    expect(mockRequest.mock.calls.some(([p]) => p === '/professionals/me/services')).toBe(false);
+  });
+
+  it('the step could not be saved: a neutral banner, a line per group and Continue on', async () => {
+    let tries = 0;
+    serve({
+      'GET /professionals/me': ok(withServices),
+      [`/taxonomy/categories/${id(1)}/services`]: ok({ data: [] }),
+      [`/taxonomy/categories/${id(3)}/services`]: ok({ data: [] }),
+      'PATCH /professionals/me': () => {
+        tries += 1;
+        if (tries === 1) throw new Error('no answer');
+        return updated();
+      },
     });
     show(<ServicesStep />);
     expect(

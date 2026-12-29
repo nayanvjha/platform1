@@ -76,7 +76,7 @@ describe('Home intent tiles (UX-04 FR-1, FR-6)', () => {
   it('keeps what each one opens as the hint, and the two photographs are equal halves', () => {
     render(<IntentTiles boards role="homeowner" lead />);
     const ideas = screen.getByLabelText('Find inspiration');
-    expect(ideas.props.accessibilityHint).toBe('Photos of real Indian homes, saved to boards.');
+    expect(ideas.props.accessibilityHint).toBe('Photos of homes, saved to your boards.');
     expect(StyleSheet.flatten(ideas.props.style as object)).toMatchObject({ flex: 1 });
   });
 
