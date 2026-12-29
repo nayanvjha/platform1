@@ -864,6 +864,9 @@ async function main(): Promise<void> {
               allowTestHooks,
               delay,
               moderator,
+              ...(env.ROOM_ENGINE_URL && env.ROOM_ENGINE_KEY
+                ? { roomEngine: { url: env.ROOM_ENGINE_URL, key: env.ROOM_ENGINE_KEY } }
+                : {}),
               ...(requestId ? { requestId } : {}),
             },
             runId,

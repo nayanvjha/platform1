@@ -19,9 +19,15 @@ describe('the bedroom words', () => {
   });
 
   it('offers the doors that the wardrobe does not have', () => {
-    const labels = (shutter: string) => tries({ cabinet_runs: [{ shutter }] }).map((t) => t.label);
+    const labels = (shutter: string) =>
+      tries({ cabinet_runs: [{ family: 'wardrobe', shutter }] }).map((t) => t.label);
     expect(labels('sliding')).toContain('Change to hinged doors');
     expect(labels('hinged')).toContain('Change to sliding doors');
+  });
+
+  it('offers no change to a wardrobe that is not there', () => {
+    for (const scene of [{}, { cabinet_runs: [] }])
+      expect(tries(scene).map((t) => t.label)).toEqual(['Add a wardrobe']);
   });
 
   it('says sizes in feet first, and leaves pairs and small sizes alone', () => {

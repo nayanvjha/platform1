@@ -99,7 +99,7 @@ export type RoomVisualContext = Pick<
 
 /** How long one picture may take before it is asked for again. */
 const PICTURE_PATIENCE_MS = 75_000;
-async function inGoodTime<T>(work: Promise<T>): Promise<T> {
+export async function inGoodTime<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   work.catch(() => undefined);
   try {
@@ -127,7 +127,7 @@ const png = (r: RoomRender): Promise<Buffer> =>
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
 /** The exact drawing, kept as the member's own private file so layout and picture can be compared. */
-async function storeReference(ctx: RoomVisualContext, body: Buffer): Promise<string> {
+export async function storeReference(ctx: RoomVisualContext, body: Buffer): Promise<string> {
   const id = randomUUID();
   const key = `files/${id}/original.png`;
   // The copy the phone asks for by name, beside the exact one.

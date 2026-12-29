@@ -10,6 +10,7 @@ import { Room } from './Room';
 import { serverEngine, whyOf, type Engine, type Failed, type Job } from './room-engine';
 import { currentVersion, keepRoom, loadRoom, said } from './room-model';
 import styles from './room.module.css';
+import { RoomPicture } from './RoomPicture';
 import { RoomShut, type Shut } from './RoomShut';
 import { StartRoom } from './StartRoom';
 
@@ -26,6 +27,7 @@ export function RoomPage({
   send = false,
   quotation = false,
   looks = false,
+  picture = false,
   fetcher,
 }: {
   engine?: Engine;
@@ -38,6 +40,8 @@ export function RoomPage({
   quotation?: boolean;
   /** A look can be chosen from pictures (`lab_room_looks`). */
   looks?: boolean;
+  /** A realistic picture of the room can be asked for (`lab_room_picture`). */
+  picture?: boolean;
   fetcher?: typeof fetch;
 }) {
   const [project, setProject] = useState<Project | null | 'opening'>('opening');
@@ -176,6 +180,11 @@ export function RoomPage({
         busy={busy}
         failed={failed}
         looks={looks}
+        picture={
+          picture && signedIn
+            ? (x) => <RoomPicture key={x.n} version={x} fetcher={fetcher} />
+            : undefined
+        }
         run={(job, done) => void run(job, done)}
         note={
           edited

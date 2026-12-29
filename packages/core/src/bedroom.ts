@@ -152,14 +152,19 @@ export function assumedLine(facts: readonly { field: string; value?: unknown }[]
 }
 
 /** Changes to try when the last answer brought none of its own. */
-export const tries = (scene: { cabinet_runs?: readonly { shutter?: unknown }[] | undefined }) => [
-  { label: 'Make the wardrobe 1 ft wider', say: 'Make the wardrobe 300 mm wider' },
-  ...(scene.cabinet_runs?.some((r) => r.shutter === 'sliding')
-    ? ['Change to hinged doors']
-    : ['Change to sliding doors']
-  ).map((t) => ({ label: t, say: t })),
-  { label: 'Make the wardrobe 1 ft narrower', say: 'Make the wardrobe 300 mm narrower' },
-];
+export const tries = (scene: {
+  cabinet_runs?: readonly { family?: unknown; shutter?: unknown }[] | undefined;
+}) => {
+  const wardrobe = scene.cabinet_runs?.find((r) => r.family === 'wardrobe');
+  if (!wardrobe) return [{ label: 'Add a wardrobe', say: 'Add a wardrobe' }];
+  const doors =
+    wardrobe.shutter === 'sliding' ? 'Change to hinged doors' : 'Change to sliding doors';
+  return [
+    { label: 'Make the wardrobe 1 ft wider', say: 'Make the wardrobe 300 mm wider' },
+    { label: doors, say: doors },
+    { label: 'Make the wardrobe 1 ft narrower', say: 'Make the wardrobe 300 mm narrower' },
+  ];
+};
 
 /** "7 ft 10 in", to the nearest inch: how a homeowner gives a size and reads it back. */
 export function feet(mm: number): string {

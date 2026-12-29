@@ -119,10 +119,31 @@ const { recordedService } = (await import(
   pathToFileURL(join(root, 'packages/core/testing/recorded-service.ts')).href
 )) as { recordedService: typeof Recorded };
 const rooms = recordedService(join(root, 'apps/web/e2e/real-api/rooms.json.gz'));
+interface Sheet {
+  png(): { toBuffer(): Promise<Buffer> };
+}
+const sharp = requireFrom('apps/worker')('sharp') as (o: object) => Sheet;
+const sheet = async (width: number, height: number) =>
+  (
+    await sharp({ create: { width, height, channels: 3, background: 'white' } })
+      .png()
+      .toBuffer()
+  ).toString('base64');
+const picture = JSON.stringify({
+  picture: {
+    drawing: await sheet(1536, 1024),
+    above: await sheet(640, 960),
+    instruction: 'Make this drawing look real.',
+    note: 'For the look only. Not in your plan and not in the price:',
+    added: ['curtains', 'a rug'],
+  },
+});
 const roomServer = createServer((req, res) => {
   const parts: Buffer[] = [];
   req.on('data', (d: Buffer) => parts.push(d));
   req.on('end', () => {
+    // A picture is drawn on a plain sheet: what the service would really say is not recorded.
+    if (req.url === '/v1/picture') return void res.end(picture);
     void rooms.ask(req.url!, Buffer.concat(parts).toString('utf8')).then((a) => {
       res.writeHead(a.status, { 'content-type': 'application/json' });
       res.end(a.body);

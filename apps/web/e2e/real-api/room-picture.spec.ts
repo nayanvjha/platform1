@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+import { keepSwitches, query } from './db';
+import { PHONES, signInBrowser, WEB } from './helpers';
+import { madeRooms } from './made-room';
+
+/**
+ * A realistic picture of a planned bedroom, the whole way: the page, the API, the queue, the worker
+ * and the private file. The image model and the room service are stand-ins, so nothing is paid and
+ * the picture itself says nothing. SHOTS_DIR keeps the screens.
+ */
+test.skip(({ viewport }) => (viewport?.width ?? 0) < 1000, 'desktop only');
+keepSwitches();
+
+test('a tester agrees, and gets one picture of their own room', async ({ page }) => {
+  await query(
+    `UPDATE settings SET value = '{"enabled":true}'::jsonb
+      WHERE key IN ('features.ai', 'features.lab_room_page', 'features.lab_room_picture')`,
+  );
+  await query(
+    `UPDATE settings SET value = value || '{"plan_render":true}'::jsonb WHERE key = 'ai.capabilities'`,
+  );
+  const me = await signInBrowser(page, PHONES.estimateOwner, 'Asha Rao');
+  const [room] = await madeRooms();
+  await page.evaluate((r) => localStorage.setItem('tatva-room-1', r), JSON.stringify(room));
+  const shot = async (name: string) => {
+    if (process.env.SHOTS_DIR)
+      await page.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png`, fullPage: true });
+  };
+  const open = async () => {
+    await page.goto(`${WEB}/studio/room`);
+    await page.getByText('Picture', { exact: true }).click();
+  };
+
+  await open();
+  await expect(page.getByText('open to a few people first')).toBeVisible();
+  await query(
+    `UPDATE settings SET value = jsonb_build_object('testers', jsonb_build_array($1::text), 'accounts', '{}'::jsonb)
+      WHERE key = 'ai.credits'`,
+    [me.id],
+  );
+  await open();
+  await shot('01-ask');
+  await page.getByRole('button', { name: 'Make the picture' }).click();
+  await expect(page.getByText('What is sent: a drawing of this room')).toBeVisible();
+  await shot('02-agree');
+  await page.getByRole('button', { name: 'Agree and continue' }).click();
+  const img = page.getByRole('img', { name: /^Tatva AI picture of your room/ });
+  await expect(img).toBeVisible({ timeout: 60_000 });
+  await expect
+    .poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(page.getByText('Not measured against your plan')).toBeVisible();
+  await expect(page.getByText('Not in your plan and not in the price: curtains, a rug.')).toBeVisible(); // prettier-ignore
+  await shot('03-picture');
+
+  // Opened again it is the same picture, and what the model was told is kept nowhere.
+  await open();
+  await expect(img).toBeVisible();
+  const runs = await query<{ all: string }>(
+    `SELECT row_to_json(r)::text AS all FROM ai_runs r WHERE params->>'kind' = 'home_room_picture'`,
+  );
+  expect(runs).toHaveLength(1);
+  expect(runs[0]!.all).not.toContain('Make this drawing look real');
+});
