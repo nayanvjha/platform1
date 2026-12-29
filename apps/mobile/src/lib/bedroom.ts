@@ -2,10 +2,12 @@ import {
   HomeRoomList,
   HomeRoomSaved,
   PlanScene,
+  RoomDesigns,
   RoomDrawingDone,
   RoomPictureState,
   type BedroomLookId,
   type FeatureFlagId,
+  type RoomDesignsAsk,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -118,6 +120,8 @@ export const bedroomApi = {
       body: { scene, finish },
       schema: RoomDrawingDone,
     }),
+  designs: (body: RoomDesignsAsk) =>
+    api.request('/room/designs', { method: 'POST', body, schema: RoomDesigns }),
   picture: (scene: PlanScene, finish: string, make: boolean) =>
     api.request('/room/picture', {
       method: 'POST',
@@ -141,6 +145,8 @@ export const bedroomOn = (f: Features) => featureOn(f, 'lab_room_page');
 export const looksOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_looks');
 /** Walking through the planned room. */
 export const walkOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_walk');
+/** Three designs of its look, with their reasons. */
+export const designsOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_designs');
 /** A realistic picture of the planned room. */
 export const pictureOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_picture');
 /** Sending a kept room, and reading a quotation against it. */

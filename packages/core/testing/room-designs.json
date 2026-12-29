@@ -1,0 +1,116 @@
+{
+  "designs": [
+    {
+      "title": "Example one",
+      "idea": "A made-up room with moss walls.",
+      "colours": [
+        {
+          "where": "Walls",
+          "name": "moss",
+          "hex": "#4F6B4A"
+        },
+        {
+          "where": "Cushions",
+          "name": "brick",
+          "hex": "#8A3F2B"
+        }
+      ],
+      "materials": [
+        {
+          "where": "Curtains",
+          "what": "plain cotton"
+        }
+      ],
+      "reasons": [
+        {
+          "topic": "Walls",
+          "what": "Moss walls",
+          "why": "An example reason."
+        }
+      ],
+      "light": [
+        {
+          "what": "A lamp by the bed",
+          "lumens": 400
+        }
+      ],
+      "weak": ["It is darker than you asked for."],
+      "drawing": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+    },
+    {
+      "title": "Example two",
+      "idea": "A made-up room with sand walls.",
+      "colours": [
+        {
+          "where": "Walls",
+          "name": "sand",
+          "hex": "#C9A777"
+        },
+        {
+          "where": "Cushions",
+          "name": "brick",
+          "hex": "#8A3F2B"
+        }
+      ],
+      "materials": [
+        {
+          "where": "Curtains",
+          "what": "plain cotton"
+        }
+      ],
+      "reasons": [
+        {
+          "topic": "Walls",
+          "what": "Sand walls",
+          "why": "An example reason."
+        }
+      ],
+      "light": [
+        {
+          "what": "A lamp by the bed",
+          "lumens": 400
+        }
+      ],
+      "weak": [],
+      "drawing": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+    },
+    {
+      "title": "Example three",
+      "idea": "A made-up room with slate walls.",
+      "colours": [
+        {
+          "where": "Walls",
+          "name": "slate",
+          "hex": "#56606B"
+        },
+        {
+          "where": "Cushions",
+          "name": "brick",
+          "hex": "#8A3F2B"
+        }
+      ],
+      "materials": [
+        {
+          "where": "Curtains",
+          "what": "plain cotton"
+        }
+      ],
+      "reasons": [
+        {
+          "topic": "Walls",
+          "what": "Slate walls",
+          "why": "An example reason."
+        }
+      ],
+      "light": [
+        {
+          "what": "A lamp by the bed",
+          "lumens": 400
+        }
+      ],
+      "weak": [],
+      "drawing": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+    }
+  ],
+  "open": ["The floor is not recorded."]
+}

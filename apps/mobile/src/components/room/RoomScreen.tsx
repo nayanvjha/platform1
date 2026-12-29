@@ -12,6 +12,7 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
 import {
+  designsOn,
   keepRoomsOn,
   looksOn,
   pictureOn,
@@ -31,6 +32,7 @@ import { ChangeSheet } from './ChangeSheet';
 import { KEEP, NEXT, ROOM, SHUT, WHY } from './copy';
 import { LiveLine } from './LiveLine';
 import { Looks } from './Looks';
+import { RoomDesigns } from './RoomDesigns';
 import { RoomPicture } from './RoomPicture';
 import { Room3D } from './Room3D';
 import { RoomPlan } from './RoomPlan';
@@ -52,6 +54,7 @@ export function RoomScreen({ id }: { id?: string }) {
   const features = useFeatures();
   const account = keepRoomsOn(features);
   const looks = looksOn(features);
+  const designs = designsOn(features);
   const walk = walkOn(features);
   const signedIn = useAuth().state.kind === 'signed_in';
   const pictured = pictureOn(features) && signedIn;
@@ -158,7 +161,7 @@ export function RoomScreen({ id }: { id?: string }) {
         items={[
           { id: 'plan', label: ROOM.plan },
           { id: '3d', label: ROOM.threeD },
-          ...(looks ? [{ id: 'look' as const, label: ROOM.look }] : []),
+          ...(looks || designs ? [{ id: 'look' as const, label: ROOM.look }] : []),
           ...(pictured ? [{ id: 'picture' as const, label: ROOM.picture }] : []),
         ]}
         value={view}
@@ -166,8 +169,13 @@ export function RoomScreen({ id }: { id?: string }) {
       />
       {view === 'plan' ? (
         <RoomPlan scene={v.scene} label={ROOM.planLabel(v.n)} />
-      ) : view === 'look' && looks ? (
-        <Looks version={v} off={off} onChoose={(look) => void b.run({ do: 'look', look })} />
+      ) : view === 'look' && (looks || designs) ? (
+        <>
+          {designs ? <RoomDesigns key={v.n} room={room} version={v} off={gate.disabled} /> : null}
+          {looks ? (
+            <Looks version={v} off={off} onChoose={(look) => void b.run({ do: 'look', look })} />
+          ) : null}
+        </>
       ) : view === 'picture' && pictured ? (
         <RoomPicture key={v.n} version={v} off={gate.disabled} />
       ) : (

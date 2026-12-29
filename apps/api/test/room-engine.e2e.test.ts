@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { RoomDesigns } from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -69,6 +70,51 @@ describe('POST /room/step', () => {
     const before = seen.length;
     await ask({ scene: {}, finish: 'teak' }).expect(400);
     expect(seen).toHaveLength(before);
+    answer = { status: 200, body: done };
+  });
+
+  it('has three designs worked out, and passes on only what a page shows', async () => {
+    const plan = firstRoom().versions[0]!.scene;
+    const body = { scene: plan, finish: 'teak', words: 'no blue', budget_paise: 30_000_000, price_paise: null, round: 2 }; // prettier-ignore
+    const ask = (b: object) => request(h.app.getHttpServer()).post('/api/v1/room/designs').send(b);
+    const design = {
+      ...{
+        title: 'Example',
+        idea: 'A made-up room.',
+        mood: 'inside words',
+        keep: ['inside words'],
+      },
+      colours: [
+        { where: 'cushion', hex: '#8A3F2B', name: 'brick', share: 0.01 },
+        { where: 'wall', hex: '#4F6B4A', name: 'moss', share: 0.3 },
+        { where: 'art', hex: '#4F6B4A', name: 'moss', share: 0.01 },
+      ],
+      materials: [{ where: 'Curtains', what: 'plain cotton' }],
+      decisions: [{ topic: 'Walls', what: 'Moss', why: 'An example.', ground: 'inside words' }],
+      light: [{ what: 'A lamp', lumens: 400, why: 'inside words' }],
+      ...{ light_note: ['inside words'], weak: [], open: ['The floor is not recorded.'] },
+    };
+    answer = { status: 200, body: { designs: [design, design], previews: ['iVBORw0K'], picture: null } }; // prettier-ignore
+    const before = seen.length;
+    await ask(body).expect(404);
+    expect(seen).toHaveLength(before);
+    const on = (enabled: boolean) =>
+      h.db.sql`UPDATE settings SET value = ${JSON.stringify({ enabled })}::text::jsonb
+                WHERE key = 'features.lab_room_designs'`;
+    await on(true);
+    const r = await ask(body).expect(200);
+    const { round, ...rest } = body;
+    expect(seen.at(-1)).toMatchObject({
+      url: '/v1/design',
+      body: { ...rest, seed: `round-${round}`, previews: true },
+    });
+    const got = RoomDesigns.parse(r.body);
+    expect(JSON.stringify(got)).not.toContain('inside words');
+    expect(got.designs[0]!.colours.map((c) => c.where)).toEqual(['Walls', 'Cushions']);
+    expect(got.designs.map((d) => d.drawing)).toEqual(['iVBORw0K', null]);
+    expect(got.open).toEqual(['The floor is not recorded.']);
+    await ask({ ...body, seed: 'mine' }).expect(400);
+    await on(false);
     answer = { status: 200, body: done };
   });
 

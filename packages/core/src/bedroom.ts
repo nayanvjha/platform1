@@ -318,3 +318,51 @@ export const hasLook = (
   const f = v.scene.rooms[0]?.finishes;
   return v.options.finish === look.made && f?.wall === look.wall && f.floor === look.floor;
 };
+
+/** Words for the three designs of a room's look, and what is asked for them. */
+export const DESIGNS = {
+  title: 'Three designs for this room',
+  lede: 'Colours, cloth and light for your own plan. Your walls, furniture and price stay as they are.',
+  working: 'Working out three designs for this room',
+  ask: 'What do you like, or never want?',
+  example: 'Deep green, natural wood, no blue',
+  show: 'Show designs',
+  others: 'Show three others',
+  none: 'This room cannot be designed yet. Its plan and 3D view are ready to use.',
+  away: 'Tatva could not work out the designs just now.',
+  busy: 'That was a lot of asks at once. Wait a minute, then try again.',
+  offline: 'You seem to be offline.',
+  again: 'Try again',
+  why: 'Why this design',
+  made: 'What it is made of',
+  light: 'Light',
+  lightNote: 'These are first estimates for a lighting designer to check.',
+  weak: 'Where it falls short',
+  open: 'What Tatva did not know',
+  alt: (title: string) => `Drawing of your room as “${title}”`,
+  lumens: (n: number) => `about ${n.toLocaleString('en-IN')} lumens`,
+} as const;
+export const LIKES = ['Light and calm', 'Warm and natural', 'Deep and quiet', 'Colourful'] as const;
+/** A few words from the service as a sentence of their own. */
+export const sentence = (text: string) =>
+  `${text.slice(0, 1).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? '' : '.'}`;
+/** The last round there is; `round` starts at nought. */
+export const LAST_ROUND = 20;
+
+/** What to ask for, in the person's own words. Without any, the designs suit the room alone. */
+export function designsAsk<S>(
+  facts: readonly { field: string; value?: unknown }[],
+  v: { scene: S; estimate: { total_paise: number }; options: { finish: string } },
+  typed: string,
+  round: number,
+) {
+  const budget = facts.findLast((f) => f.field === 'budget')?.value;
+  return {
+    scene: v.scene,
+    finish: v.options.finish,
+    words: typed.trim().slice(0, 500),
+    budget_paise: typeof budget === 'number' && budget > 0 ? Math.round(budget * 100) : null,
+    price_paise: v.estimate.total_paise > 0 ? v.estimate.total_paise : null,
+    round,
+  };
+}

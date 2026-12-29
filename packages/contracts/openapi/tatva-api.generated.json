@@ -6353,6 +6353,35 @@
                   "missing"
                 ]
               },
+              "lab_room_designs": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source",
+                        "row_rules"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "google_sign_in": {
                 "type": "object",
                 "properties": {
@@ -6611,6 +6640,7 @@
                     "lab_room_walk",
                     "lab_room_talk",
                     "lab_room_picture",
+                    "lab_room_designs",
                     "google_sign_in"
                   ]
                 },
@@ -6843,6 +6873,7 @@
                     "lab_room_walk",
                     "lab_room_talk",
                     "lab_room_picture",
+                    "lab_room_designs",
                     "google_sign_in",
                     null
                   ]
@@ -7054,6 +7085,7 @@
                       "lab_room_walk",
                       "lab_room_talk",
                       "lab_room_picture",
+                      "lab_room_designs",
                       "google_sign_in"
                     ]
                   }
@@ -218055,6 +218087,4181 @@
                   },
                   "required": [
                     "drawing"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (lab_room_page is off)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE (the engine service is not set up, busy or away)",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/room/designs": {
+      "post": {
+        "operationId": "designRoom",
+        "summary": "Three designs for the look of a room, with their reasons",
+        "tags": [
+          "Rooms"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scene": {
+                    "type": "object",
+                    "properties": {
+                      "schema": {
+                        "type": "string",
+                        "enum": [
+                          "plan-2"
+                        ]
+                      },
+                      "units": {
+                        "type": "string",
+                        "enum": [
+                          "mm"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "display_units": {
+                        "type": "string",
+                        "enum": [
+                          "metric",
+                          "imperial",
+                          "both"
+                        ]
+                      },
+                      "plot": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "width": {
+                            "type": "object",
+                            "properties": {
+                              "value_mm": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 200000
+                              },
+                              "provenance": {
+                                "type": "object",
+                                "properties": {
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "user",
+                                      "ai_estimate",
+                                      "extracted",
+                                      "calibrated",
+                                      "sensor",
+                                      "site_verified"
+                                    ]
+                                  },
+                                  "confidence": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "uncertainty_mm": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 5000
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "source",
+                                  "confidence",
+                                  "uncertainty_mm",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "value_mm",
+                              "provenance"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "depth": {
+                            "type": "object",
+                            "properties": {
+                              "value_mm": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 200000
+                              },
+                              "provenance": {
+                                "type": "object",
+                                "properties": {
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "user",
+                                      "ai_estimate",
+                                      "extracted",
+                                      "calibrated",
+                                      "sensor",
+                                      "site_verified"
+                                    ]
+                                  },
+                                  "confidence": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "uncertainty_mm": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 5000
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "source",
+                                  "confidence",
+                                  "uncertainty_mm",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "value_mm",
+                              "provenance"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "outline": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "x_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "y_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              },
+                              "required": [
+                                "x_mm",
+                                "y_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 3,
+                            "maxItems": 64
+                          },
+                          "road_sides": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "top",
+                                "right",
+                                "bottom",
+                                "left"
+                              ]
+                            },
+                            "maxItems": 4
+                          },
+                          "rule_set_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[a-z0-9_.-]{1,60}$"
+                          }
+                        },
+                        "required": [
+                          "width",
+                          "depth",
+                          "outline",
+                          "road_sides",
+                          "rule_set_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "site": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "plot": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "x_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "y_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              },
+                              "required": [
+                                "x_mm",
+                                "y_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 3,
+                            "maxItems": 12
+                          },
+                          "edges": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "length": {
+                                  "type": "object",
+                                  "properties": {
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "user",
+                                        "ai_estimate",
+                                        "extracted",
+                                        "calibrated",
+                                        "sensor",
+                                        "site_verified"
+                                      ]
+                                    },
+                                    "confidence": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "uncertainty_mm": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "note": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ],
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "source",
+                                    "confidence",
+                                    "uncertainty_mm",
+                                    "note"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "class_override": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "enum": [
+                                    "front",
+                                    "rear",
+                                    "side",
+                                    null
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "length",
+                                "class_override"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 3,
+                            "maxItems": 12
+                          },
+                          "road_edges": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "edge_index": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 11
+                                },
+                                "road_width_mm": {
+                                  "type": "object",
+                                  "properties": {
+                                    "value_mm": {
+                                      "type": "integer",
+                                      "minimum": 1000,
+                                      "maximum": 100000
+                                    },
+                                    "provenance": {
+                                      "type": "object",
+                                      "properties": {
+                                        "source": {
+                                          "type": "string",
+                                          "enum": [
+                                            "user",
+                                            "ai_estimate",
+                                            "extracted",
+                                            "calibrated",
+                                            "sensor",
+                                            "site_verified"
+                                          ]
+                                        },
+                                        "confidence": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ],
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "uncertainty_mm": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 5000
+                                        },
+                                        "note": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ],
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "source",
+                                        "confidence",
+                                        "uncertainty_mm",
+                                        "note"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "value_mm",
+                                    "provenance"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "edge_index",
+                                "road_width_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 12
+                          },
+                          "entrance_edge": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 11
+                          },
+                          "rule_set": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "city"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_.-]{1,60}$"
+                                  },
+                                  "version": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_.-]{1,60}$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "version"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "national"
+                                    ]
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_.-]{1,60}$"
+                                  },
+                                  "version": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_.-]{1,60}$"
+                                  },
+                                  "setbacks_mm": {
+                                    "type": "object",
+                                    "properties": {
+                                      "front": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 50000
+                                      },
+                                      "rear": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 50000
+                                      },
+                                      "side": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 50000
+                                      }
+                                    },
+                                    "required": [
+                                      "front",
+                                      "rear",
+                                      "side"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id",
+                                  "version",
+                                  "setbacks_mm"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "custom"
+                                    ]
+                                  },
+                                  "setbacks_mm": {
+                                    "type": "object",
+                                    "properties": {
+                                      "front": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 50000
+                                      },
+                                      "rear": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 50000
+                                      },
+                                      "side": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 50000
+                                      }
+                                    },
+                                    "required": [
+                                      "front",
+                                      "rear",
+                                      "side"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "ground_coverage_pct": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  },
+                                  "far": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ],
+                                    "minimum": 0,
+                                    "maximum": 10
+                                  },
+                                  "max_height_mm": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "minimum": 1000,
+                                    "maximum": 100000
+                                  },
+                                  "max_floors": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "minimum": 1,
+                                    "maximum": 20
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "setbacks_mm",
+                                  "ground_coverage_pct",
+                                  "far",
+                                  "max_height_mm",
+                                  "max_floors"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "plot",
+                          "edges",
+                          "road_edges",
+                          "entrance_edge",
+                          "rule_set"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "facing": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "north",
+                          "east",
+                          "south",
+                          "west",
+                          null
+                        ]
+                      },
+                      "north": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "bearing_deg": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMaximum": 360
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "user",
+                              "drawing",
+                              "site_verified"
+                            ]
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          }
+                        },
+                        "required": [
+                          "bearing_deg",
+                          "source",
+                          "note"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "wall_height": {
+                        "type": "object",
+                        "properties": {
+                          "value_mm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200000
+                          },
+                          "provenance": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "user",
+                                  "ai_estimate",
+                                  "extracted",
+                                  "calibrated",
+                                  "sensor",
+                                  "site_verified"
+                                ]
+                              },
+                              "confidence": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "uncertainty_mm": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 5000
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "confidence",
+                              "uncertainty_mm",
+                              "note"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "value_mm",
+                          "provenance"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "levels": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "order": {
+                              "type": "integer",
+                              "minimum": -3,
+                              "maximum": 20
+                            },
+                            "elevation": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": -20000,
+                                  "maximum": 200000
+                                },
+                                "provenance": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "user",
+                                        "ai_estimate",
+                                        "extracted",
+                                        "calibrated",
+                                        "sensor",
+                                        "site_verified"
+                                      ]
+                                    },
+                                    "confidence": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "uncertainty_mm": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "note": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ],
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "source",
+                                    "confidence",
+                                    "uncertainty_mm",
+                                    "note"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "provenance"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "wall_height": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 200000
+                                },
+                                "provenance": {
+                                  "type": "object",
+                                  "properties": {
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "user",
+                                        "ai_estimate",
+                                        "extracted",
+                                        "calibrated",
+                                        "sensor",
+                                        "site_verified"
+                                      ]
+                                    },
+                                    "confidence": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "uncertainty_mm": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "note": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ],
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "source",
+                                    "confidence",
+                                    "uncertainty_mm",
+                                    "note"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "provenance"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "slab_mm": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "maximum": 1000
+                            },
+                            "underlay": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "file_name": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                "width_px": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 20000
+                                },
+                                "height_px": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 20000
+                                },
+                                "mm_per_px": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 10000
+                                },
+                                "calibrated": {
+                                  "type": "boolean"
+                                },
+                                "opacity": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "source_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "pattern": "^[a-z0-9_-]{1,40}$"
+                                },
+                                "page": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 999
+                                }
+                              },
+                              "required": [
+                                "file_name",
+                                "width_px",
+                                "height_px",
+                                "mm_per_px",
+                                "calibrated",
+                                "opacity"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "order",
+                            "elevation",
+                            "wall_height",
+                            "slab_mm",
+                            "underlay"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 6
+                      },
+                      "nodes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "x_mm",
+                            "y_mm"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 2400
+                      },
+                      "walls": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "a": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "b": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "thickness_mm": {
+                              "type": "integer",
+                              "minimum": 50,
+                              "maximum": 1000
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "exterior",
+                                "interior",
+                                "partition",
+                                "glass"
+                              ]
+                            },
+                            "length": {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "user",
+                                    "ai_estimate",
+                                    "extracted",
+                                    "calibrated",
+                                    "sensor",
+                                    "site_verified"
+                                  ]
+                                },
+                                "confidence": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ],
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "confidence",
+                                "uncertainty_mm",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "a",
+                            "b",
+                            "thickness_mm",
+                            "kind",
+                            "length"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 1200
+                      },
+                      "openings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "wall_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "door",
+                                "window",
+                                "opening"
+                              ]
+                            },
+                            "offset_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 200000
+                            },
+                            "width_mm": {
+                              "type": "integer",
+                              "minimum": 300,
+                              "maximum": 6000
+                            },
+                            "height_mm": {
+                              "type": "integer",
+                              "minimum": 300,
+                              "maximum": 4000
+                            },
+                            "sill_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 3000
+                            },
+                            "swing": {
+                              "type": "string",
+                              "enum": [
+                                "left",
+                                "right",
+                                "sliding",
+                                "none"
+                              ]
+                            },
+                            "side": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                },
+                                {
+                                  "type": "number",
+                                  "enum": [
+                                    -1
+                                  ]
+                                }
+                              ]
+                            },
+                            "provenance": {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "user",
+                                    "ai_estimate",
+                                    "extracted",
+                                    "calibrated",
+                                    "sensor",
+                                    "site_verified"
+                                  ]
+                                },
+                                "confidence": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ],
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "confidence",
+                                "uncertainty_mm",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "wall_id",
+                            "kind",
+                            "offset_mm",
+                            "width_mm",
+                            "height_mm",
+                            "sill_mm",
+                            "swing",
+                            "side",
+                            "provenance"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 600
+                      },
+                      "rooms": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "living",
+                                "bedroom",
+                                "master_bedroom",
+                                "kids_bedroom",
+                                "kitchen",
+                                "dining",
+                                "bathroom",
+                                "balcony",
+                                "study",
+                                "pooja",
+                                "foyer",
+                                "utility",
+                                "other"
+                              ]
+                            },
+                            "anchor": {
+                              "type": "object",
+                              "properties": {
+                                "x_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "y_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              },
+                              "required": [
+                                "x_mm",
+                                "y_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "finishes": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "floor": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 40
+                                },
+                                "wall": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 40
+                                },
+                                "ceiling": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 40
+                                }
+                              },
+                              "required": [
+                                "floor",
+                                "wall",
+                                "ceiling"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "ceiling_height_mm": {
+                              "type": "integer",
+                              "minimum": 2100,
+                              "maximum": 6000
+                            },
+                            "face_finishes": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 40
+                              }
+                            },
+                            "dado": {
+                              "type": "object",
+                              "properties": {
+                                "height_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 6000
+                                },
+                                "finish": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                }
+                              },
+                              "required": [
+                                "height_mm",
+                                "finish"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "ceiling_features": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,40}$"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "cove",
+                                      "drop"
+                                    ]
+                                  },
+                                  "offset_mm": {
+                                    "type": "integer",
+                                    "minimum": 50,
+                                    "maximum": 3000
+                                  },
+                                  "depth_mm": {
+                                    "type": "integer",
+                                    "minimum": 25,
+                                    "maximum": 1500
+                                  },
+                                  "finish": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 40
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "offset_mm",
+                                  "depth_mm",
+                                  "finish"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 4
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "name",
+                            "type",
+                            "anchor",
+                            "finishes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 300
+                      },
+                      "columns": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "width_mm": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 3000
+                            },
+                            "depth_mm": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 3000
+                            },
+                            "rotation_deg": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMaximum": 360
+                            },
+                            "provenance": {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "user",
+                                    "ai_estimate",
+                                    "extracted",
+                                    "calibrated",
+                                    "sensor",
+                                    "site_verified"
+                                  ]
+                                },
+                                "confidence": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ],
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "confidence",
+                                "uncertainty_mm",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "x_mm",
+                            "y_mm",
+                            "width_mm",
+                            "depth_mm",
+                            "provenance"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 300
+                      },
+                      "stairs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "from_level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "to_level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "straight",
+                                "dog_leg",
+                                "l_turn",
+                                "u_turn",
+                                "spiral"
+                              ]
+                            },
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "rotation_deg": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "enum": [
+                                    0
+                                  ]
+                                },
+                                {
+                                  "type": "number",
+                                  "enum": [
+                                    90
+                                  ]
+                                },
+                                {
+                                  "type": "number",
+                                  "enum": [
+                                    180
+                                  ]
+                                },
+                                {
+                                  "type": "number",
+                                  "enum": [
+                                    270
+                                  ]
+                                }
+                              ]
+                            },
+                            "width": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 200000
+                                },
+                                "provenance": {
+                                  "type": "object",
+                                  "properties": {
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "user",
+                                        "ai_estimate",
+                                        "extracted",
+                                        "calibrated",
+                                        "sensor",
+                                        "site_verified"
+                                      ]
+                                    },
+                                    "confidence": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "uncertainty_mm": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "note": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ],
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "source",
+                                    "confidence",
+                                    "uncertainty_mm",
+                                    "note"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "provenance"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "run": {
+                              "type": "object",
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 200000
+                                },
+                                "provenance": {
+                                  "type": "object",
+                                  "properties": {
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "user",
+                                        "ai_estimate",
+                                        "extracted",
+                                        "calibrated",
+                                        "sensor",
+                                        "site_verified"
+                                      ]
+                                    },
+                                    "confidence": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "uncertainty_mm": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "note": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ],
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "source",
+                                    "confidence",
+                                    "uncertainty_mm",
+                                    "note"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "provenance"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "risers": {
+                              "type": "integer",
+                              "minimum": 2,
+                              "maximum": 40
+                            },
+                            "riser_mm": {
+                              "type": "integer",
+                              "minimum": 100,
+                              "maximum": 250
+                            },
+                            "tread_mm": {
+                              "type": "integer",
+                              "minimum": 200,
+                              "maximum": 400
+                            },
+                            "landing_mm": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "value_mm": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 200000
+                                },
+                                "provenance": {
+                                  "type": "object",
+                                  "properties": {
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "user",
+                                        "ai_estimate",
+                                        "extracted",
+                                        "calibrated",
+                                        "sensor",
+                                        "site_verified"
+                                      ]
+                                    },
+                                    "confidence": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "uncertainty_mm": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5000
+                                    },
+                                    "note": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ],
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "required": [
+                                    "source",
+                                    "confidence",
+                                    "uncertainty_mm",
+                                    "note"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "value_mm",
+                                "provenance"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "turn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "left",
+                                "right",
+                                null
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "from_level_id",
+                            "to_level_id",
+                            "kind",
+                            "x_mm",
+                            "y_mm",
+                            "rotation_deg",
+                            "width",
+                            "run",
+                            "risers",
+                            "riser_mm",
+                            "tread_mm"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 12
+                      },
+                      "voids": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "stair_well",
+                                "double_height",
+                                "shaft",
+                                "courtyard",
+                                "cutout"
+                              ]
+                            },
+                            "outline": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "x_mm": {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  },
+                                  "y_mm": {
+                                    "type": "integer",
+                                    "minimum": -200000,
+                                    "maximum": 200000
+                                  }
+                                },
+                                "required": [
+                                  "x_mm",
+                                  "y_mm"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "minItems": 3,
+                              "maxItems": 64
+                            },
+                            "stair_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "provenance": {
+                              "type": "object",
+                              "properties": {
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "user",
+                                    "ai_estimate",
+                                    "extracted",
+                                    "calibrated",
+                                    "sensor",
+                                    "site_verified"
+                                  ]
+                                },
+                                "confidence": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ],
+                                  "minimum": 0,
+                                  "maximum": 1
+                                },
+                                "uncertainty_mm": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 5000
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "source",
+                                "confidence",
+                                "uncertainty_mm",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "kind",
+                            "outline",
+                            "stair_id",
+                            "provenance"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 24
+                      },
+                      "furniture": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "item": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "demo_template",
+                                    "catalogue",
+                                    "generic",
+                                    "own"
+                                  ]
+                                },
+                                "ref": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                },
+                                "variant_ref": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "ref",
+                                "variant_ref",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "category": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                            },
+                            "x_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "y_mm": {
+                              "type": "integer",
+                              "minimum": -200000,
+                              "maximum": 200000
+                            },
+                            "rotation_deg": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMaximum": 360
+                            },
+                            "size": {
+                              "type": "object",
+                              "properties": {
+                                "width_mm": {
+                                  "type": "integer",
+                                  "minimum": 10,
+                                  "maximum": 20000
+                                },
+                                "depth_mm": {
+                                  "type": "integer",
+                                  "minimum": 10,
+                                  "maximum": 20000
+                                },
+                                "height_mm": {
+                                  "type": "integer",
+                                  "minimum": 10,
+                                  "maximum": 20000
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "demo_template",
+                                    "catalogue_listed",
+                                    "user",
+                                    "site_verified",
+                                    "generic_standard"
+                                  ]
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "width_mm",
+                                "depth_mm",
+                                "height_mm",
+                                "source",
+                                "note"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "elevation_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "front_access": {
+                              "type": "string",
+                              "enum": [
+                                "none",
+                                "hinged_doors",
+                                "sliding_doors",
+                                "drawers",
+                                "seat"
+                              ]
+                            },
+                            "floor_layer": {
+                              "type": "boolean"
+                            },
+                            "layer_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "locked": {
+                              "type": "boolean"
+                            },
+                            "part_spec": {
+                              "type": "object",
+                              "properties": {
+                                "schema": {
+                                  "type": "string",
+                                  "enum": [
+                                    "part-spec-1"
+                                  ]
+                                },
+                                "family": {
+                                  "type": "string",
+                                  "enum": [
+                                    "table",
+                                    "desk",
+                                    "chair",
+                                    "shelf_unit",
+                                    "storage",
+                                    "free_cabinet"
+                                  ]
+                                },
+                                "family_version": {
+                                  "type": "string",
+                                  "pattern": "^[a-z_]+@\\d+$"
+                                },
+                                "params": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^[a-z_0-9]{1,24}$"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "parts": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                      },
+                                      "parent": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                      },
+                                      "role": {
+                                        "type": "string",
+                                        "enum": [
+                                          "top",
+                                          "leg",
+                                          "side",
+                                          "bottom",
+                                          "back",
+                                          "shelf",
+                                          "rail",
+                                          "front",
+                                          "drawer_box",
+                                          "handle",
+                                          "plinth",
+                                          "door",
+                                          "hanging_rod",
+                                          "hinge",
+                                          "slide",
+                                          "dowel",
+                                          "glass",
+                                          "other"
+                                        ]
+                                      },
+                                      "frame": {
+                                        "type": "object",
+                                        "properties": {
+                                          "at": {
+                                            "type": "array",
+                                            "prefixItems": [
+                                              {
+                                                "type": "integer",
+                                                "minimum": -50,
+                                                "maximum": 6050
+                                              },
+                                              {
+                                                "type": "integer",
+                                                "minimum": -50,
+                                                "maximum": 6050
+                                              },
+                                              {
+                                                "type": "integer",
+                                                "minimum": -50,
+                                                "maximum": 6050
+                                              }
+                                            ]
+                                          },
+                                          "rot_z_deg": {
+                                            "anyOf": [
+                                              {
+                                                "type": "number",
+                                                "enum": [
+                                                  0
+                                                ]
+                                              },
+                                              {
+                                                "type": "number",
+                                                "enum": [
+                                                  90
+                                                ]
+                                              },
+                                              {
+                                                "type": "number",
+                                                "enum": [
+                                                  180
+                                                ]
+                                              },
+                                              {
+                                                "type": "number",
+                                                "enum": [
+                                                  270
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "at",
+                                          "rot_z_deg"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "ops": {
+                                        "type": "array",
+                                        "items": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "box"
+                                                  ]
+                                                },
+                                                "size": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 6000
+                                                    },
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 6000
+                                                    },
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 6000
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "size"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "cyl"
+                                                  ]
+                                                },
+                                                "r": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 6000
+                                                },
+                                                "h": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 6000
+                                                },
+                                                "axis": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "x",
+                                                    "y",
+                                                    "z"
+                                                  ]
+                                                },
+                                                "segments": {
+                                                  "type": "integer",
+                                                  "minimum": 8,
+                                                  "maximum": 128
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "r",
+                                                "h",
+                                                "axis",
+                                                "segments"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "tube"
+                                                  ]
+                                                },
+                                                "path": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "array",
+                                                    "prefixItems": [
+                                                      {
+                                                        "type": "integer",
+                                                        "minimum": -50,
+                                                        "maximum": 6050
+                                                      },
+                                                      {
+                                                        "type": "integer",
+                                                        "minimum": -50,
+                                                        "maximum": 6050
+                                                      },
+                                                      {
+                                                        "type": "integer",
+                                                        "minimum": -50,
+                                                        "maximum": 6050
+                                                      }
+                                                    ]
+                                                  },
+                                                  "minItems": 2,
+                                                  "maxItems": 8
+                                                },
+                                                "r": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 6000
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "path",
+                                                "r"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "cut_box"
+                                                  ]
+                                                },
+                                                "at": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": -50,
+                                                      "maximum": 6050
+                                                    },
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": -50,
+                                                      "maximum": 6050
+                                                    },
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": -50,
+                                                      "maximum": 6050
+                                                    }
+                                                  ]
+                                                },
+                                                "size": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 6000
+                                                    },
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 6000
+                                                    },
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 6000
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "at",
+                                                "size"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "cut_cyl"
+                                                  ]
+                                                },
+                                                "at": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": -50,
+                                                      "maximum": 6050
+                                                    },
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": -50,
+                                                      "maximum": 6050
+                                                    },
+                                                    {
+                                                      "type": "integer",
+                                                      "minimum": -50,
+                                                      "maximum": 6050
+                                                    }
+                                                  ]
+                                                },
+                                                "r": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 6000
+                                                },
+                                                "h": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 6000
+                                                },
+                                                "axis": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "x",
+                                                    "y",
+                                                    "z"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "at",
+                                                "r",
+                                                "h",
+                                                "axis"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "bevel"
+                                                  ]
+                                                },
+                                                "edges": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "top_rim",
+                                                    "vertical",
+                                                    "all"
+                                                  ]
+                                                },
+                                                "r": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 50
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "edges",
+                                                "r"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "sweep"
+                                                  ]
+                                                },
+                                                "profile_id": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "square_20",
+                                                    "round_over_18",
+                                                    "cove_24",
+                                                    "bead_12",
+                                                    "ogee_30",
+                                                    "sq_40",
+                                                    "sq_32",
+                                                    "sq_24",
+                                                    "oct_40",
+                                                    "knob_32",
+                                                    "bun_foot_100",
+                                                    "leg_turned_700"
+                                                  ]
+                                                },
+                                                "path": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "array",
+                                                    "prefixItems": [
+                                                      {
+                                                        "type": "integer",
+                                                        "minimum": -50,
+                                                        "maximum": 6050
+                                                      },
+                                                      {
+                                                        "type": "integer",
+                                                        "minimum": -50,
+                                                        "maximum": 6050
+                                                      },
+                                                      {
+                                                        "type": "integer",
+                                                        "minimum": -50,
+                                                        "maximum": 6050
+                                                      }
+                                                    ]
+                                                  },
+                                                  "minItems": 2,
+                                                  "maxItems": 64
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "profile_id",
+                                                "path"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "loft"
+                                                  ]
+                                                },
+                                                "profile_ids": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "square_20",
+                                                      "round_over_18",
+                                                      "cove_24",
+                                                      "bead_12",
+                                                      "ogee_30",
+                                                      "sq_40",
+                                                      "sq_32",
+                                                      "sq_24",
+                                                      "oct_40",
+                                                      "knob_32",
+                                                      "bun_foot_100",
+                                                      "leg_turned_700"
+                                                    ]
+                                                  },
+                                                  "minItems": 2,
+                                                  "maxItems": 4
+                                                },
+                                                "stations_mm": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "integer",
+                                                    "minimum": 0,
+                                                    "maximum": 6000
+                                                  },
+                                                  "minItems": 2,
+                                                  "maxItems": 4
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "profile_ids",
+                                                "stations_mm"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "revolve"
+                                                  ]
+                                                },
+                                                "profile_id": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "square_20",
+                                                    "round_over_18",
+                                                    "cove_24",
+                                                    "bead_12",
+                                                    "ogee_30",
+                                                    "sq_40",
+                                                    "sq_32",
+                                                    "sq_24",
+                                                    "oct_40",
+                                                    "knob_32",
+                                                    "bun_foot_100",
+                                                    "leg_turned_700"
+                                                  ]
+                                                },
+                                                "axis": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "z"
+                                                  ]
+                                                },
+                                                "segments": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "number",
+                                                      "enum": [
+                                                        16
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "number",
+                                                      "enum": [
+                                                        32
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "number",
+                                                      "enum": [
+                                                        64
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "profile_id",
+                                                "axis",
+                                                "segments"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "array"
+                                                  ]
+                                                },
+                                                "n": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 64
+                                                },
+                                                "step": {
+                                                  "type": "array",
+                                                  "prefixItems": [
+                                                    {
+                                                      "type": "integer"
+                                                    },
+                                                    {
+                                                      "type": "integer"
+                                                    },
+                                                    {
+                                                      "type": "integer"
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "n",
+                                                "step"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          ]
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 12
+                                      },
+                                      "finish_id": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "minLength": 1,
+                                        "maxLength": 80
+                                      },
+                                      "board_mm": {
+                                        "type": [
+                                          "integer",
+                                          "null"
+                                        ],
+                                        "minimum": 3,
+                                        "maximum": 60
+                                      },
+                                      "grain": {
+                                        "type": "string",
+                                        "enum": [
+                                          "length",
+                                          "width",
+                                          "none"
+                                        ]
+                                      },
+                                      "edge_band": {
+                                        "type": "object",
+                                        "properties": {
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "match_face",
+                                              "pvc",
+                                              "abs",
+                                              "veneer_tape"
+                                            ]
+                                          },
+                                          "thickness_um": {
+                                            "type": [
+                                              "integer",
+                                              "null"
+                                            ],
+                                            "minimum": 100,
+                                            "maximum": 5000
+                                          },
+                                          "code": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "minLength": 1,
+                                            "maxLength": 80
+                                          }
+                                        },
+                                        "required": [
+                                          "kind",
+                                          "thickness_um",
+                                          "code"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "role",
+                                      "frame",
+                                      "ops",
+                                      "finish_id",
+                                      "board_mm",
+                                      "grain"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 120
+                                },
+                                "envelope": {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 6000
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 6000
+                                    },
+                                    {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 6000
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "schema",
+                                "family",
+                                "family_version",
+                                "params",
+                                "parts",
+                                "envelope"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "item",
+                            "category",
+                            "x_mm",
+                            "y_mm",
+                            "rotation_deg",
+                            "size",
+                            "elevation_mm",
+                            "front_access",
+                            "floor_layer",
+                            "layer_id",
+                            "locked"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 600
+                      },
+                      "annotations": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "text",
+                                "leader",
+                                "room_note"
+                              ]
+                            },
+                            "at": {
+                              "type": "object",
+                              "properties": {
+                                "x_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "y_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              },
+                              "required": [
+                                "x_mm",
+                                "y_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "target_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "rotation_deg": {
+                              "type": "number",
+                              "minimum": 0,
+                              "exclusiveMaximum": 360
+                            },
+                            "size": {
+                              "type": "string",
+                              "enum": [
+                                "small",
+                                "medium",
+                                "large"
+                              ]
+                            },
+                            "layer_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "kind",
+                            "at",
+                            "text",
+                            "target_id",
+                            "rotation_deg",
+                            "size",
+                            "layer_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 300
+                      },
+                      "dimensions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "aligned",
+                                "horizontal",
+                                "vertical"
+                              ]
+                            },
+                            "a": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "node"
+                                      ]
+                                    },
+                                    "node_id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_-]{1,40}$"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "node_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "point"
+                                      ]
+                                    },
+                                    "x_mm": {
+                                      "type": "integer",
+                                      "minimum": -200000,
+                                      "maximum": 200000
+                                    },
+                                    "y_mm": {
+                                      "type": "integer",
+                                      "minimum": -200000,
+                                      "maximum": 200000
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "x_mm",
+                                    "y_mm"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "b": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "node"
+                                      ]
+                                    },
+                                    "node_id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_-]{1,40}$"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "node_id"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "point"
+                                      ]
+                                    },
+                                    "x_mm": {
+                                      "type": "integer",
+                                      "minimum": -200000,
+                                      "maximum": 200000
+                                    },
+                                    "y_mm": {
+                                      "type": "integer",
+                                      "minimum": -200000,
+                                      "maximum": 200000
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "x_mm",
+                                    "y_mm"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "offset_mm": {
+                              "type": "integer",
+                              "minimum": -20000,
+                              "maximum": 20000
+                            },
+                            "layer_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "kind",
+                            "a",
+                            "b",
+                            "offset_mm",
+                            "layer_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 600
+                      },
+                      "layers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "system",
+                                "user"
+                              ]
+                            },
+                            "system_key": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "walls",
+                                "openings",
+                                "rooms",
+                                "stairs",
+                                "furniture",
+                                "annotations",
+                                "dimensions",
+                                "underlay",
+                                null
+                              ]
+                            },
+                            "visible": {
+                              "type": "boolean"
+                            },
+                            "locked": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "kind",
+                            "system_key",
+                            "visible",
+                            "locked"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 32
+                      },
+                      "brief": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "home": {
+                            "type": "string",
+                            "enum": [
+                              "apartment",
+                              "independent_house",
+                              "row_house",
+                              "villa"
+                            ]
+                          },
+                          "plot_width_mm": {
+                            "type": "integer",
+                            "minimum": 3000,
+                            "maximum": 60000
+                          },
+                          "plot_depth_mm": {
+                            "type": "integer",
+                            "minimum": 3000,
+                            "maximum": 60000
+                          },
+                          "facing": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "north",
+                              "east",
+                              "south",
+                              "west",
+                              null
+                            ]
+                          },
+                          "bedrooms": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 4
+                          },
+                          "bathrooms": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 4
+                          },
+                          "kitchen": {
+                            "type": "string",
+                            "enum": [
+                              "closed",
+                              "open"
+                            ]
+                          },
+                          "extras": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "pooja",
+                                "study",
+                                "utility",
+                                "store",
+                                "balcony",
+                                "foyer"
+                              ]
+                            },
+                            "maxItems": 6
+                          },
+                          "priorities": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "elders",
+                                "children",
+                                "work_from_home",
+                                "storage",
+                                "large_living",
+                                "large_bedrooms"
+                              ]
+                            },
+                            "maxItems": 6
+                          },
+                          "vastu": {
+                            "type": "boolean"
+                          },
+                          "vastu_preferences": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^(?:PL-VASTU-\\d{2}|VR-(?:SITE|ENT|ROOM|INT|WATER|STAIR|OPEN)-\\d{2})$"
+                            },
+                            "maxItems": 20
+                          },
+                          "vastu_mode": {
+                            "type": "string",
+                            "enum": [
+                              "follow",
+                              "practical"
+                            ]
+                          },
+                          "budget": {
+                            "type": "string",
+                            "enum": [
+                              "unknown",
+                              "essential",
+                              "comfort",
+                              "premium",
+                              "luxury"
+                            ]
+                          },
+                          "floors": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "bedrooms": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 4
+                                },
+                                "bathrooms": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 4
+                                },
+                                "kitchen": {
+                                  "type": "string",
+                                  "enum": [
+                                    "closed",
+                                    "open",
+                                    "none"
+                                  ]
+                                },
+                                "extras": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "enum": [
+                                      "pooja",
+                                      "study",
+                                      "utility",
+                                      "store",
+                                      "balcony",
+                                      "foyer"
+                                    ]
+                                  },
+                                  "maxItems": 6
+                                },
+                                "living": {
+                                  "type": "boolean"
+                                },
+                                "label": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "parking_cars": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 2
+                                },
+                                "attached_baths": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 4
+                                }
+                              },
+                              "required": [
+                                "bedrooms",
+                                "bathrooms",
+                                "kitchen",
+                                "extras"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "minItems": 1,
+                            "maxItems": 3
+                          },
+                          "stair": {
+                            "type": "string",
+                            "enum": [
+                              "internal",
+                              "external",
+                              "either"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "single",
+                              "g_plus",
+                              "duplex"
+                            ]
+                          },
+                          "parking_cars": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          "attached_baths": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 4
+                          }
+                        },
+                        "required": [
+                          "home",
+                          "plot_width_mm",
+                          "plot_depth_mm",
+                          "facing",
+                          "bedrooms",
+                          "bathrooms",
+                          "kitchen",
+                          "extras",
+                          "priorities",
+                          "vastu",
+                          "budget"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "origin": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "generated",
+                              "uploaded",
+                              "blank"
+                            ]
+                          },
+                          "variant": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 40
+                          },
+                          "seed": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "edited": {
+                            "type": "boolean"
+                          },
+                          "generator": {
+                            "type": "object",
+                            "properties": {
+                              "engine": {
+                                "type": "string",
+                                "enum": [
+                                  "v1",
+                                  "v2",
+                                  "v2-mf"
+                                ]
+                              },
+                              "version": {
+                                "type": "string",
+                                "maxLength": 20,
+                                "pattern": "^\\d+\\.\\d+\\.\\d+$"
+                              }
+                            },
+                            "required": [
+                              "engine",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "variant",
+                          "seed",
+                          "edited"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "style": {
+                        "type": "object",
+                        "properties": {
+                          "floor": {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          "wall": {
+                            "type": "string",
+                            "maxLength": 40
+                          }
+                        },
+                        "required": [
+                          "floor",
+                          "wall"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "reviews": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "step": {
+                              "type": "string",
+                              "enum": [
+                                "professionally_reviewed",
+                                "site_verified",
+                                "execution_approved"
+                              ]
+                            },
+                            "by_user_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "uuid"
+                            },
+                            "by_name": {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "step",
+                            "by_user_id",
+                            "by_name",
+                            "at",
+                            "version",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "cameras": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "level_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "orbit",
+                                "walk"
+                              ]
+                            },
+                            "target": {
+                              "type": "object",
+                              "properties": {
+                                "x_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "y_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "z_mm": {
+                                  "type": "number",
+                                  "minimum": -10000,
+                                  "maximum": 200000
+                                }
+                              },
+                              "required": [
+                                "x_mm",
+                                "y_mm",
+                                "z_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "yaw_deg": {
+                              "type": "number",
+                              "minimum": -3600,
+                              "maximum": 3600
+                            },
+                            "pitch_deg": {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            "distance_mm": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "minimum": 0,
+                              "maximum": 2000000
+                            },
+                            "eye": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "x_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "y_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "z_mm": {
+                                  "type": "number",
+                                  "minimum": -10000,
+                                  "maximum": 200000
+                                }
+                              },
+                              "required": [
+                                "x_mm",
+                                "y_mm",
+                                "z_mm"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "level_id",
+                            "kind",
+                            "target",
+                            "yaw_deg",
+                            "pitch_deg",
+                            "distance_mm",
+                            "eye"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 20
+                      },
+                      "section_lines": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "a": {
+                              "type": "object",
+                              "properties": {
+                                "x_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "y_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              },
+                              "required": [
+                                "x_mm",
+                                "y_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "b": {
+                              "type": "object",
+                              "properties": {
+                                "x_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                },
+                                "y_mm": {
+                                  "type": "integer",
+                                  "minimum": -200000,
+                                  "maximum": 200000
+                                }
+                              },
+                              "required": [
+                                "x_mm",
+                                "y_mm"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "look": {
+                              "type": "string",
+                              "enum": [
+                                "left",
+                                "right"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "name",
+                            "a",
+                            "b",
+                            "look"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 12
+                      },
+                      "cabinet_runs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "wall_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "side": {
+                              "type": "string",
+                              "enum": [
+                                "left",
+                                "right"
+                              ]
+                            },
+                            "tier": {
+                              "type": "string",
+                              "enum": [
+                                "base",
+                                "wall"
+                              ]
+                            },
+                            "start_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 200000
+                            },
+                            "length_mm": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 20000
+                            },
+                            "modules": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_-]{1,40}$"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "base",
+                                      "sink_base",
+                                      "hob_base",
+                                      "drawer_base",
+                                      "corner_base",
+                                      "tall",
+                                      "appliance_housing",
+                                      "wall",
+                                      "open",
+                                      "filler",
+                                      "wardrobe"
+                                    ]
+                                  },
+                                  "width_mm": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 3000
+                                  },
+                                  "inside": {
+                                    "type": "string",
+                                    "enum": [
+                                      "long_hanging",
+                                      "double_hanging",
+                                      "shelves",
+                                      "drawers"
+                                    ]
+                                  },
+                                  "loft_mm": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1200
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "width_mm"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 40
+                            },
+                            "carcass": {
+                              "type": "string",
+                              "enum": [
+                                "bwp_ply",
+                                "mr_ply",
+                                "hdhmr",
+                                "particle_board"
+                              ]
+                            },
+                            "board_mm": {
+                              "type": "integer",
+                              "minimum": 12,
+                              "maximum": 25
+                            },
+                            "shutter_finish": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "hardware": {
+                              "type": "string",
+                              "enum": [
+                                "standard",
+                                "soft_close"
+                              ]
+                            },
+                            "family": {
+                              "type": "string",
+                              "enum": [
+                                "kitchen",
+                                "wardrobe"
+                              ]
+                            },
+                            "shutter": {
+                              "type": "string",
+                              "enum": [
+                                "hinged",
+                                "sliding"
+                              ]
+                            },
+                            "height_mm": {
+                              "type": "integer",
+                              "minimum": 1200,
+                              "maximum": 3000
+                            },
+                            "depth_mm": {
+                              "type": "integer",
+                              "minimum": 300,
+                              "maximum": 800
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "wall_id",
+                            "side",
+                            "tier",
+                            "start_mm",
+                            "length_mm",
+                            "modules",
+                            "carcass",
+                            "board_mm",
+                            "shutter_finish",
+                            "hardware"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 24
+                      },
+                      "panel_designs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "level_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "wall_id": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9_-]{1,40}$"
+                            },
+                            "side": {
+                              "type": "string",
+                              "enum": [
+                                "left",
+                                "right"
+                              ]
+                            },
+                            "family": {
+                              "type": "string",
+                              "enum": [
+                                "fluted",
+                                "slatted",
+                                "shaker",
+                                "wainscot",
+                                "stone_look",
+                                "pu_wpc",
+                                "acoustic",
+                                "metal_glass"
+                              ]
+                            },
+                            "start_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 200000
+                            },
+                            "length_mm": {
+                              "type": "integer",
+                              "minimum": 50,
+                              "maximum": 20000
+                            },
+                            "bottom_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 5000
+                            },
+                            "height_mm": {
+                              "type": "integer",
+                              "minimum": 50,
+                              "maximum": 6000
+                            },
+                            "module_mm": {
+                              "type": "integer",
+                              "minimum": 20,
+                              "maximum": 1220
+                            },
+                            "depth_mm": {
+                              "type": "integer",
+                              "minimum": 3,
+                              "maximum": 150
+                            },
+                            "spacing_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 200
+                            },
+                            "margin_mm": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 300
+                            },
+                            "fixing": {
+                              "type": "string",
+                              "enum": [
+                                "adhesive",
+                                "batten",
+                                "clip",
+                                "screw"
+                              ]
+                            },
+                            "finish": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1,
+                              "maxLength": 80
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "level_id",
+                            "wall_id",
+                            "side",
+                            "family",
+                            "start_mm",
+                            "length_mm",
+                            "bottom_mm",
+                            "height_mm",
+                            "module_mm",
+                            "depth_mm",
+                            "spacing_mm",
+                            "margin_mm",
+                            "fixing",
+                            "finish"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 48
+                      }
+                    },
+                    "required": [
+                      "schema",
+                      "units",
+                      "name",
+                      "display_units",
+                      "plot",
+                      "facing",
+                      "north",
+                      "wall_height",
+                      "levels",
+                      "nodes",
+                      "walls",
+                      "openings",
+                      "rooms",
+                      "columns",
+                      "stairs",
+                      "voids",
+                      "furniture",
+                      "annotations",
+                      "dimensions",
+                      "layers",
+                      "brief",
+                      "origin",
+                      "style",
+                      "reviews"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "finish": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "words": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "budget_paise": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0
+                  },
+                  "price_paise": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0
+                  },
+                  "round": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 20
+                  }
+                },
+                "required": [
+                  "scene",
+                  "finish",
+                  "words",
+                  "budget_paise",
+                  "price_paise",
+                  "round"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Worked out from what was sent; nothing is kept",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "designs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "maxLength": 160
+                          },
+                          "idea": {
+                            "type": "string",
+                            "maxLength": 400
+                          },
+                          "colours": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "where": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "hex": {
+                                  "type": "string",
+                                  "pattern": "^#[0-9A-Fa-f]{6}$"
+                                }
+                              },
+                              "required": [
+                                "where",
+                                "name",
+                                "hex"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 12
+                          },
+                          "materials": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "where": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "what": {
+                                  "type": "string",
+                                  "maxLength": 400
+                                }
+                              },
+                              "required": [
+                                "where",
+                                "what"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 16
+                          },
+                          "reasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "topic": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "what": {
+                                  "type": "string",
+                                  "maxLength": 400
+                                },
+                                "why": {
+                                  "type": "string",
+                                  "maxLength": 400
+                                }
+                              },
+                              "required": [
+                                "topic",
+                                "what",
+                                "why"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 20
+                          },
+                          "light": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "what": {
+                                  "type": "string",
+                                  "maxLength": 400
+                                },
+                                "lumens": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "what",
+                                "lumens"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 8
+                          },
+                          "weak": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 400
+                            },
+                            "maxItems": 12
+                          },
+                          "drawing": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "idea",
+                          "colours",
+                          "materials",
+                          "reasons",
+                          "light",
+                          "weak",
+                          "drawing"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 3
+                    },
+                    "open": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 400
+                      },
+                      "maxItems": 12
+                    }
+                  },
+                  "required": [
+                    "designs",
+                    "open"
                   ],
                   "additionalProperties": false
                 }

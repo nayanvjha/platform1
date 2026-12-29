@@ -31,6 +31,7 @@ export default async function Page({
         send={features.sendRoom === true}
         quotation={features.quoteCheck === true}
         looks={flags.lab_room_looks?.state === 'on'}
+        designs={flags.lab_room_designs?.state === 'on'}
         picture={flags.lab_room_picture?.state === 'on'}
       />
     </WalkSwitch>

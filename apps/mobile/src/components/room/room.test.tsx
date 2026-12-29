@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   BEDROOM_LOOKS,
   LOOK_PICTURE_LABEL,
+  ROOM_DESIGN_LINE,
   ROOM_PICTURE_LABEL,
   type AppFeatures,
   type FeatureFlagId,
@@ -21,6 +22,7 @@ import { CONSENT } from '../ai/copy';
 import { KEEP, LIVE, LOOK, NEXT, PICTURE, ROOM, SHUT, THREE_D } from './copy';
 import { KeptRooms } from './KeptRooms';
 // Three steps on one example room and its 3D shapes, as Tatva's server answered them.
+import DESIGNS from '../../../../../packages/core/testing/room-designs.json';
 import fixture from '../../../../../packages/core/testing/bedroom-steps.json';
 // A look on that same room, before and after the yes.
 import looked from '../../../../../packages/core/testing/bedroom-look.json';
@@ -246,6 +248,31 @@ describe('a bedroom on the phone', () => {
       false,
       true,
     ]);
+  });
+
+  it('shows three designs with their reasons, and asks again in the person’s words', async () => {
+    const designs = jest.fn<Promise<unknown>, []>().mockResolvedValue(DESIGNS);
+    await serve({ 'POST /room/designs': () => designs() }, ['lab_room_page', 'lab_room_designs']);
+    await start();
+    expect(designs).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText(ROOM.look));
+    expect(await screen.findByText('Example three')).toBeTruthy();
+    expect(screen.getByText('Walls: moss')).toBeTruthy();
+    expect(screen.getByText(ROOM_DESIGN_LINE)).toBeTruthy();
+    expect(screen.getByLabelText('Drawing of your room as “Example one”')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('room-why-0'));
+    expect(screen.getByText('Moss walls. An example reason.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Deep and quiet'));
+    await waitFor(() => expect(designs).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId('room-designs-others')).not.toBeDisabled());
+    fireEvent.press(screen.getByTestId('room-designs-others'));
+    await waitFor(() => expect(designs).toHaveBeenCalledTimes(3));
+    expect(
+      sent('POST /room/designs').map((o) => {
+        const b = o!.body as { words: string; round: number };
+        return [b.words, b.round];
+      }),
+    ).toEqual([['', 0], ['Deep and quiet', 0], ['Deep and quiet', 1]]); // prettier-ignore
   });
 
   it('offers no picture to a person who is not signed in', async () => {

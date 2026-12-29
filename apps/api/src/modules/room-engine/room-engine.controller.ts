@@ -1,8 +1,10 @@
 import { Body, Controller, Header, HttpCode, Post, Req } from '@nestjs/common';
 import {
+  RoomDesignsAsk,
   RoomDrawingAsk,
   RoomPictureAsk,
   RoomStep,
+  type RoomDesigns,
   type RoomDrawingDone,
   type RoomPictureState,
   type RoomStepDone,
@@ -49,6 +51,16 @@ export class RoomEngineController {
   @Header('Cache-Control', 'private, no-store')
   drawing(@Body(new ZodPipe(RoomDrawingAsk)) body: RoomDrawingAsk): Promise<RoomDrawingDone> {
     return this.engine.drawing(body);
+  }
+
+  /** Worked out and drawn by code. 404 while `lab_room_designs` is off. */
+  @Post('designs')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit({ id: 'L-ROOM-DESIGNS', limit: 15, windowS: 60, key: 'ip', strict: true })
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  designs(@Body(new ZodPipe(RoomDesignsAsk)) body: RoomDesignsAsk): Promise<RoomDesigns> {
+    return this.engine.designs(body);
   }
 
   /** 404 while `lab_room_picture` is off. */

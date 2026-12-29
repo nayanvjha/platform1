@@ -791,6 +791,8 @@ export const SETTING = {
   labRoomTalkFeatures: { key: 'features.lab_room_talk', schema: FeatureSwitchSetting },
   /** A realistic picture of a planned bedroom, for named testers (seed 537). */
   labRoomPictureFeatures: { key: 'features.lab_room_picture', schema: FeatureSwitchSetting },
+  /** Three designs for the look of a planned bedroom (seed 538). */
+  labRoomDesignsFeatures: { key: 'features.lab_room_designs', schema: FeatureSwitchSetting },
   /** Seed 535: the credit of each provider account, and the results a model is chosen by. */
   aiCredits: { key: 'ai.credits', schema: AiCreditsSetting },
   aiModels: { key: 'ai.models', schema: AiModelsSetting },
