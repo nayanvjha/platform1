@@ -27,7 +27,7 @@ let root: Root;
 const settle = async () => {
   for (let i = 0; i < 12; i += 1) await Promise.resolve();
 };
-const show = (prefill: boolean, notesFrom: string | null = null) =>
+const show = (prefill: boolean, notesFrom: string | null = null, sample = false) =>
   act(async () => {
     root.render(
       <ConsultationForm
@@ -37,6 +37,7 @@ const show = (prefill: boolean, notesFrom: string | null = null) =>
         replies={null}
         prefill={prefill}
         notesFrom={notesFrom}
+        sample={sample}
       />,
     );
     await settle();
@@ -96,6 +97,14 @@ afterEach(() => {
 });
 
 describe('the consultation form', () => {
+  it('never says a sample profile can answer', async () => {
+    await show(false, null, true);
+    expect(host.textContent).toContain(CONSULT_COPY.sampleNote);
+    expect(host.textContent).not.toContain('They can answer');
+    await show(false);
+    expect(host.textContent).toContain('They can answer in one reply');
+  });
+
   it('fills and marks every answer the project holds, and sends them untouched', async () => {
     await show(true);
     expect(marks()).toBe(6);

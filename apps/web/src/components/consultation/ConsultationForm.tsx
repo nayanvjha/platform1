@@ -294,7 +294,9 @@ export function ConsultationForm({
   return (
     <div className={styles.accountPage} data-testid="consult-form">
       <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
-      <p className={styles.muted}>{CONSULT_COPY.intro(professionalName)}</p>
+      <p className={styles.muted}>
+        {sample ? CONSULT_COPY.introSample : CONSULT_COPY.intro(professionalName)}
+      </p>
       <p className={styles.muted} data-testid="consult-reply">
         {sample ? CONSULT_COPY.sampleNote : (replies ?? CONSULT_COPY.newToTatva)}
       </p>

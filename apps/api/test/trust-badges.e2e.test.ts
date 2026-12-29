@@ -87,6 +87,25 @@ describe('trust badges', () => {
     expect(own.to_earn.map((b) => b.code)).toContain('well_reviewed');
   });
 
+  it('shows no badge on a sample profile: nobody was checked', async () => {
+    const sample = (on: boolean) =>
+      h.db.sql`UPDATE professionals SET is_sample = ${on} WHERE id = ${pro.proId}`;
+    const card = async () =>
+      CardBadges.parse(
+        (
+          await request(server())
+            .get(`/api/v1/professionals/badges/cards?ids=${pro.proId}`)
+            .expect(200)
+        ).body,
+      ).items[0]!.badges.length;
+    expect(await card()).toBe(1);
+    await sample(true);
+    expect(await codes()).toEqual([]);
+    expect(await card()).toBe(0);
+    await sample(false);
+    expect(await codes()).toEqual(['verified']);
+  });
+
   it('gives a card at most three, in priority order', async () => {
     const [staff] = await h.db.sql<{ id: string }[]>`SELECT id FROM staff LIMIT 1`;
     await h.db.sql`INSERT INTO professional_claims

@@ -54,12 +54,17 @@ export function profileTitle(
 }
 
 export function profileDescription(
-  p: Pick<ProfessionalProfile, 'verification' | 'projects' | 'localities' | 'years_experience'>,
+  p: Pick<
+    ProfessionalProfile,
+    'verification' | 'projects' | 'localities' | 'years_experience' | 'is_sample'
+  >,
 ): string {
   const n = p.projects.length;
   const areas = p.localities.map((l) => l.name);
   const parts = [
-    `Verified by Tatva in ${monthYear(p.verification.verified_at)}.`,
+    p.is_sample
+      ? 'Sample profile, for trying Tatva.'
+      : `Verified by Tatva in ${monthYear(p.verification.verified_at)}.`,
     n > 0 ? `${n} published ${n === 1 ? 'project' : 'projects'}.` : null,
     areas.length > 0
       ? `Serves ${areas.slice(0, 3).join(', ')}${areas.length > 3 ? ', and more' : ''}.`
