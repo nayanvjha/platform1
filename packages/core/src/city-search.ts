@@ -106,3 +106,31 @@ export function citySlug(typed: string): string | null {
     .replace(/^-|-$/g, '');
   return slug && slug.length <= 60 ? slug : null;
 }
+
+/** The small words around a city in a search: "plumber in Noida", "plumber near Noida". */
+const JOINERS = new Set(['in', 'at', 'near', 'from', 'mein', 'me', 'में']);
+
+/**
+ * A city named inside a search ("plumber Noida"), and the words left without it. The longest name
+ * wins ("greater noida" over "noida"). Several slugs when one name is used for more than one of
+ * them ("new delhi"). Null when no whole word, or run of words, is a city.
+ */
+export function cityInSearch(typed: string): { slugs: string[]; rest: string } | null {
+  const words = plain(typed).split(' ').filter(Boolean);
+  const cities = Object.keys(NAMES).map((slug) => ({ slug, name: cityName(slug) }));
+  for (let run = Math.min(4, words.length); run > 0; run--)
+    for (let at = words.length - run; at >= 0; at--) {
+      const name = words
+        .slice(at, at + run)
+        .join(' ')
+        .replace(/^[,.]+|[,.]+$/g, '');
+      const slugs = cities.filter((c) => namesOf(c).includes(name)).map((c) => c.slug);
+      if (!slugs.length) continue;
+      const before = words.slice(0, at);
+      while (before.length && JOINERS.has(before.at(-1)!)) before.pop();
+      const after = words.slice(at + run);
+      while (after.length && JOINERS.has(after[0]!)) after.shift();
+      return { slugs, rest: [...before, ...after].join(' ').replace(/[,.\s]+$/g, '') };
+    }
+  return null;
+}

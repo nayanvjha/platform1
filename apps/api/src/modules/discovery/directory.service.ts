@@ -13,7 +13,7 @@ import {
   type ProfessionalCount,
   type WorkLanguage,
 } from '@tatva/contracts';
-import { cityName } from '@tatva/core';
+import { cityInSearch, cityName } from '@tatva/core';
 import {
   cardMedianReplySql,
   type DbHandle,
@@ -81,6 +81,16 @@ const categoryName = async (sql: Sql, id: string): Promise<string | null> => {
  * `mvx_directory_v2` (404 while off), so the strict list and search shapes stay as installed apps
  * read them. The search text is never logged, echoed or stored.
  */
+/** Whether a public business name holds these words as they were typed. */
+async function namedSo(sql: Sql, typed: string): Promise<boolean> {
+  const [row] = await sql<{ named: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM professionals pr JOIN users u ON u.id = pr.user_id
+       WHERE strpos(lower(pr.business_name), lower(${typed.trim()})) > 0
+         AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}) AS named`;
+  return row?.named ?? false;
+}
+
 @Injectable()
 export class DirectoryService {
   private readonly cursorKey: Buffer | null;
@@ -139,7 +149,7 @@ export class DirectoryService {
     const after = body.cursor && !body.count_only ? decodeCursor(key, body.cursor, hash) : null;
 
     return this.read(timeouts.statement_ms, async (sql) => {
-      const filter: DiscoveryFilter = {
+      let filter: DiscoveryFilter = {
         categoryId: body.category ? await categoryId(sql, body.category) : null,
         localityIds: body.locality ? await localityIds(sql, body.locality) : [],
         yearsMin: body.years_min ?? null,
@@ -156,6 +166,17 @@ export class DirectoryService {
         v2,
       };
       if (filter.text) await setTextThresholds(sql, filter.text);
+      // "plumber Noida": the words alone match plumbers anywhere, so a city in them is read as the
+      // place to work when somebody answers there. A business with those words in its name is not lost.
+      const place = q && !city ? cityInSearch(q) : null;
+      if (place && filter.text && !(await namedSo(sql, q!))) {
+        const there: DiscoveryFilter = {
+          ...filter,
+          text: place.rest ? { ...filter.text, q: place.rest } : null,
+          citySlugs: place.slugs,
+        };
+        if ((await countMatches(sql, there)) > 0) filter = there;
+      }
       if (body.count_only) return { count: await countMatches(sql, filter) };
 
       const { positions, total } = await pagePositions(sql, filter, after, limit);
@@ -182,7 +203,10 @@ export class DirectoryService {
           ordering_explained: ORDERING_EXPLAINED,
           filter_lines: await this.filterLines(sql, filter),
           result_count,
-          relax: await this.relax(sql, filter, result_count),
+          // A city read from the words is not a filter anyone can take off.
+          relax: (await this.relax(sql, filter, result_count)).filter(
+            (x) => city || x.filter !== 'city',
+          ),
           rating_filter: reviewsOn && (await this.anyRated(sql, filter)),
           match_saved: v2.matchUserId !== null,
           capabilities: ['directory_v2'],
