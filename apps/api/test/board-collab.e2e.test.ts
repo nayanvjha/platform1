@@ -181,7 +181,7 @@ describe('collaborative boards (PT-05)', () => {
     const asked = BoardMembers.parse((await call('get', `/${b}/members`).expect(200)).body);
     expect(asked.members.map((m) => [m.name, m.status])).toEqual([
       ['Asha Iyer', 'active'],
-      ['Invited person', 'invited'],
+      [`Number ending ${(await phoneOf(family)).slice(-4)}`, 'invited'],
     ]);
     const early = BoardActivity.parse((await call('get', `/${b}/activity`).expect(200)).body);
     expect(early.data[0]).toMatchObject({ kind: 'member_invited', subject_name: null });
@@ -238,12 +238,12 @@ describe('collaborative boards (PT-05)', () => {
     };
     expect((await read()).people).toEqual([]);
     await invite(b, { phone: 'not a phone', role: 'viewer' }).expect(400);
-    const waiting = {
-      name: 'Invited person',
+    const waiting = (phone: string) => ({
+      name: `Number ending ${phone.slice(-4)}`,
       role: 'viewer',
       status: 'invited',
       is_professional: false,
-    };
+    });
     await h.db
       .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${stranger.userId}, ${owner.userId})`;
     try {
@@ -251,7 +251,7 @@ describe('collaborative boards (PT-05)', () => {
       for (const phone of [...numbers, ...numbers])
         await invite(b, { phone, role: 'viewer' }).expect(200, { status: 'sent' });
       const seen = await read();
-      expect(seen.people).toEqual([waiting, waiting, waiting]);
+      expect(seen.people).toEqual(numbers.map(waiting));
       expect(seen.lines).toEqual(numbers.map(() => ['member_invited', null]));
       // No account's id is given away before it joins.
       expect(seen.ids).not.toContain(family.userId);
@@ -269,8 +269,8 @@ describe('collaborative boards (PT-05)', () => {
       await call('delete', `/${b}/members/${seen.ids[0]}`).expect(404);
       await call('post', `/invitations/${b}/accept`, family).expect(200);
       expect((await read()).people).toEqual([
-        waiting,
-        { ...waiting, name: 'Ravi Iyer', role: 'editor', status: 'active' },
+        waiting(numbers[2]!),
+        { ...waiting(numbers[1]!), name: 'Ravi Iyer', role: 'editor', status: 'active' },
       ]);
     } finally {
       await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${stranger.userId}`;

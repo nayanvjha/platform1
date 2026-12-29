@@ -129,7 +129,7 @@ describe('people of the home on its moodboards', () => {
     const row = async () => (await people(owner.token)).members.find((m) => m.member_id === id);
     expect(await row()).toEqual({
       member_id: id,
-      first_name: null,
+      first_name: 'Number ending 0000',
       role: 'viewer',
       you: false,
       pending: true,

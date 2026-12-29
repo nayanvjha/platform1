@@ -377,6 +377,7 @@ describe('migrations', () => {
       '0478',
       // PT-05: an invitation to a board by number waits for that number.
       '0479',
+      '0480',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
