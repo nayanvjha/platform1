@@ -13,6 +13,8 @@ import { CanvasService } from './canvas.service';
 import { BoardCommentsController } from './comments.controller';
 import { BoardCommentsService } from './comments.service';
 import { ExportsService } from './exports.service';
+import { BoardLinkViewController } from './link-view.controller';
+import { BoardLinkViewService } from './link-view.service';
 import { BoardMembersController } from './members.controller';
 import { BoardMembersService } from './members.service';
 import { BoardSectionsController } from './sections.controller';
@@ -33,10 +35,12 @@ import { SharesService } from './shares.service';
     BoardSectionsController,
     BoardsController,
     SharedBoardsController,
+    BoardLinkViewController,
   ],
   providers: [
     BoardAccess,
     BoardMembersService,
+    BoardLinkViewService,
     BoardCommentsService,
     BoardSectionsService,
     BoardsSearchService,

@@ -3,6 +3,8 @@ import {
   BoardAiPictures,
   BoardCanvasView,
   BoardDetail,
+  BoardInviteLink,
+  BoardLinkView,
   ErrorEnvelope,
   SharedBoardCanvas,
   SharedBoardDetail,
@@ -189,5 +191,34 @@ describe('T2-3b concept picture on a board', () => {
       .send({ move_to_board_id: b.boardId });
     expect(res.status).toBe(409);
     expect(code(res.body)).toBe('BOARD_ITEM_EXISTS');
+  });
+});
+
+describe('a board with a private picture, opened from its link (PT-05 FR-6)', () => {
+  it('names the picture and never shows it; its Tatva AI words keep their label', async () => {
+    const [was] = await h.db.sql<{ value: object }[]>`
+      SELECT value FROM settings WHERE key = 'features.flags'`;
+    const flags = (value: object) => h.db.sql`
+      INSERT INTO settings (key, value) VALUES ('features.flags', ${JSON.stringify(value)}::jsonb)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    await flags({
+      overrides: { collections: true, mvx_board_collab: true, mvx_board_link_view: true },
+    });
+    const { outputId, runId, fileId } = await aiOutput(ho.userId);
+    const { boardId } = await boardWithPicture(outputId, 'Shared concept');
+    const made = await request(server())
+      .post(`${BOARDS}/${boardId}/invite-link`)
+      .set(bearer(ho.token))
+      .expect(200);
+    const res = await request(server())
+      .get(`/api/v1/shared/board/${BoardInviteLink.parse(made.body).token}`)
+      .expect(200);
+    const { items } = BoardLinkView.parse(res.body);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ title: 'A private Tatva AI design', image: null });
+    expect(items[1]).toMatchObject({ kind: 'note', label: 'made_with_ai' });
+    for (const hidden of [outputId, runId, fileId, 'Kavya'])
+      expect(JSON.stringify(res.body)).not.toContain(hidden);
+    await flags(was?.value ?? {});
   });
 });

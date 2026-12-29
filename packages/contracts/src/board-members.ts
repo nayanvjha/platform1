@@ -189,6 +189,45 @@ export type BoardInviteLink = z.infer<typeof BoardInviteLink>;
 export const JoinBoardByLink = z.object({ token: z.string().min(32).max(128) }).strict();
 export type JoinBoardByLink = z.infer<typeof JoinBoardByLink>;
 
+/**
+ * PT-05 FR-6: `GET /shared/board/{token}`, what anyone with a live link reads without signing in. No
+ * ids of people, no owner's name, no notes about single items. A private Tatva AI picture and a shop
+ * product come as words only; `label` and `credit` must be shown with their picture.
+ */
+export const BoardLinkItem = z
+  .object({
+    kind: z.enum(['picture', 'note', 'colour', 'words']),
+    title: z.string().max(200).nullable(),
+    by: z.string().max(120).nullable(),
+    image: z
+      .object({
+        url: z.string().min(1),
+        width: z.number().int().positive().nullable(),
+        height: z.number().int().positive().nullable(),
+        alt: z.string(),
+      })
+      .strict()
+      .nullable(),
+    label: z.enum(['made_with_ai', 'sample', 'product_photo']).nullable(),
+    credit: z.object({ text: z.string(), url: z.url().nullable() }).strict().nullable(),
+    note: z.string().max(500).nullable(),
+    colour: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/)
+      .nullable(),
+  })
+  .strict();
+export type BoardLinkItem = z.infer<typeof BoardLinkItem>;
+
+export const BoardLinkView = z
+  .object({
+    name: z.string().min(1).max(60),
+    expires_at: z.iso.datetime({ offset: false }),
+    items: z.array(BoardLinkItem),
+  })
+  .strict();
+export type BoardLinkView = z.infer<typeof BoardLinkView>;
+
 export const JoinedBoard = z.object({ board_id: id, role: BoardMemberRole }).strict();
 export type JoinedBoard = z.infer<typeof JoinedBoard>;
 

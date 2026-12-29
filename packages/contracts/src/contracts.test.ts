@@ -664,6 +664,7 @@ describe('openapi', () => {
       '/shared-boards/by-conversation/{conversationId}/{boardId}/canvas',
       '/shared-boards/by-conversation/{conversationId}/{boardId}/details',
       '/shared-boards/by-conversation/{conversationId}/{boardId}/extras',
+      '/shared/board/{token}',
       '/shared/canvas/{token}',
       '/shared/canvas/{token}/files/{fileId}',
       '/shared/canvas/{token}/threads',
