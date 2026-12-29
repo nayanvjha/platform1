@@ -4,10 +4,12 @@ import { spineApi } from '@/lib/project-spine';
 type Own = {
   /** Projects this member may edit that hold no plan yet, the one changed last first. */
   free: readonly { id: string; name: string }[];
+  /** The one chosen to begin with: never the loose one; null is a new project. */
+  first: string | null;
   /** The names of every project they belong to. */
   names: readonly string[];
 };
-const NONE: Own = { free: [], names: [] };
+const NONE: Own = { free: [], first: null, names: [] };
 const MOST = 4;
 /** The project the server makes for looks saved outside a home: never the first guess for a plan. */
 const LOOSE = 'My designs';
@@ -25,18 +27,21 @@ export function usePlanlessProjects(active: boolean): Own {
       ([list, cards]) => {
         if (!live) return;
         const mine = list.data.filter((p) => p.invite_id === null);
+        const free = mine
+          .filter((p) => p.role === 'owner' || p.role === 'editor')
+          .filter((p) => cards.get(p.id)?.rooms === null)
+          .sort(
+            (a, b) =>
+              Number(a.name === LOOSE) - Number(b.name === LOOSE) ||
+              b.last_activity_at.localeCompare(a.last_activity_at),
+          )
+          .slice(0, MOST)
+          .map((p) => ({ id: p.id, name: p.name }));
+        const top = free[0];
         setOwn({
           names: mine.map((p) => p.name),
-          free: mine
-            .filter((p) => p.role === 'owner' || p.role === 'editor')
-            .filter((p) => cards.get(p.id)?.rooms === null)
-            .sort(
-              (a, b) =>
-                Number(a.name === LOOSE) - Number(b.name === LOOSE) ||
-                b.last_activity_at.localeCompare(a.last_activity_at),
-            )
-            .slice(0, MOST)
-            .map((p) => ({ id: p.id, name: p.name })),
+          free,
+          first: top && top.name !== LOOSE ? top.id : null,
         });
       },
       () => undefined,

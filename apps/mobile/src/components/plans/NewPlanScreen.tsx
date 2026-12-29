@@ -77,7 +77,7 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const own = usePlanlessProjects(projectId === null);
   /** undefined: not chosen yet, so the home they already have; null: a new project. */
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
-  const into = projectId ?? (chosen === undefined ? (own.free[0]?.id ?? null) : chosen);
+  const into = projectId ?? (chosen === undefined ? own.first : chosen);
 
   const setBrief = (patch: Partial<PlanBrief>) =>
     setForm((f) => ({ ...f, brief: { ...f.brief, ...patch } }));

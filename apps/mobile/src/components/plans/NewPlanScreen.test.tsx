@@ -202,6 +202,27 @@ describe('Plan a new house', () => {
     expect(saved[1]!.body).toMatchObject({ project_id: MINE });
   });
 
+  it('starts at a new project when only "My designs" holds no plan', async () => {
+    answer({
+      ...homes(null),
+      'GET /me/projects': () => Promise.resolve({ data: [project(MINE, 'My designs')] }),
+      'GET /me/project-cards': () =>
+        Promise.resolve({ data: [{ id: MINE, rooms: null, next: null }] }),
+    });
+    open();
+    fireEvent.changeText(screen.getByTestId('new-plan-words'), '30 x 50 plot, 3 bedrooms');
+    fireEvent.press(screen.getByTestId('new-plan-read'));
+    // Still offered, only not chosen for them.
+    await waitFor(() => screen.getByText('My designs'));
+    expect(screen.getByTestId('new-plan-name')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('new-plan-make'));
+    await waitFor(() => screen.getByTestId('new-plan-layouts'));
+    fireEvent.press(screen.getByTestId(`use-${variants[0]!.key}`));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const saved = mockRequest.mock.calls.find(([p, o]) => p === '/plans' && o?.method === 'POST')!;
+    expect(saved[1]!.body).toMatchObject({ project_id: PID });
+  });
+
   it('a second project gets a name of its own', async () => {
     answer(homes(5));
     open();
