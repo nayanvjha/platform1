@@ -124,7 +124,8 @@ export class CanvasPeopleService {
         },
         ...members.map((m) => ({
           member_id: m.id,
-          first_name: firstName(m.name),
+          // Named once they have joined.
+          first_name: m.status === 'invited' ? null : firstName(m.name),
           role: m.role,
           you: m.user_id === actor.userId,
           pending: m.status === 'invited',

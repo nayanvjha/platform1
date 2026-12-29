@@ -595,6 +595,27 @@ describe('invitations, leaving and removal', () => {
     await as(owner.token).del(`/home-projects/${projectId}/members/${pending.id}`).expect(204);
   });
 
+  it('an invitation reads the same whether or not the number has an account, until they join', async () => {
+    const known = await memberFactory(h, '97522')('Nila Bose', 'homeowner');
+    const said = async (path: string) =>
+      JSON.stringify((await as(owner.token).get(path).expect(200)).body);
+    const a = ProjectMember.parse((await invite('9752200000', 'viewer').expect(201)).body);
+    const b = ProjectMember.parse((await invite('9752299999', 'viewer').expect(201)).body);
+    const shape = { role: 'viewer', status: 'invited', first_name: null, pending_account: true };
+    expect(a).toMatchObject({ ...shape, phone_last4: '0000' });
+    expect(b).toMatchObject({ ...shape, phone_last4: '9999' });
+    const list = ProjectMemberList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body,
+    );
+    expect(list.data.find((m) => m.id === a.id)).toEqual(a);
+    expect(await said(`/home-projects/${projectId}/people`)).not.toContain('Nila');
+    await as(known.token).post(`/me/project-invites/${a.id}/accept`).expect(200);
+    expect(await said(`/home-projects/${projectId}/members`)).toContain('Nila');
+    expect(await said(`/home-projects/${projectId}/people`)).toContain('Nila');
+    for (const m of [a, b])
+      await as(owner.token).del(`/home-projects/${projectId}/members/${m.id}`).expect(204);
+  });
+
   it('the member limit refuses with MEMBER_LIMIT_REACHED', async () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM project_members WHERE project_id = ${projectId} AND status IN ('invited', 'active')`;
