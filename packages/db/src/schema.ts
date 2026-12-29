@@ -1715,13 +1715,14 @@ export const boardMembers = pgTable(
   },
   (t) => [primaryKey({ columns: [t.boardId, t.userId] })],
 );
-/** PT-05 (0479): an invitation by phone number, until that number answers; the hash only. */
+/** PT-05 (0479, 0480): an invitation by phone number, until that number answers: its hash and last four digits. */
 export const boardNumberInvites = pgTable('board_number_invites', {
   id: uuid('id').primaryKey().defaultRandom(),
   boardId: uuid('board_id')
     .notNull()
     .references(() => boards.id, { onDelete: 'cascade' }),
   phoneHash: text('phone_hash').notNull(),
+  invitedPhoneLast4: text('invited_phone_last4'),
   role: boardMemberRole('role').notNull(),
   invitedBy: uuid('invited_by')
     .notNull()

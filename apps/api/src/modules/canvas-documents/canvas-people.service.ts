@@ -83,7 +83,9 @@ export class CanvasPeopleService {
     }[];
     const members = doc.project_id
       ? ((await this.db.execute(sql`
-          SELECT m.id, m.user_id, m.role, m.status, u.name FROM project_members m
+          SELECT m.id, m.user_id, m.role, m.status, u.name,
+                 coalesce(m.invited_phone_last4, right(u.phone, 4)) AS last4
+            FROM project_members m
             LEFT JOIN users u ON u.id = m.user_id
            WHERE m.project_id = ${doc.project_id}
              AND (m.status = 'active' ${manage ? sql`OR m.status = 'invited'` : sql``})
@@ -94,6 +96,7 @@ export class CanvasPeopleService {
           role: CanvasAccessList['members'][number]['role'];
           status: string;
           name: string | null;
+          last4: string | null;
         }[])
       : [];
     const links = manage
@@ -124,8 +127,13 @@ export class CanvasPeopleService {
         },
         ...members.map((m) => ({
           member_id: m.id,
-          // Named once they have joined.
-          first_name: m.status === 'invited' ? null : firstName(m.name),
+          // Named once they have joined; until then the owner sees the number they typed, as on the home.
+          first_name:
+            m.status !== 'invited'
+              ? firstName(m.name)
+              : m.last4
+                ? `Number ending ${m.last4}`
+                : null,
           role: m.role,
           you: m.user_id === actor.userId,
           pending: m.status === 'invited',

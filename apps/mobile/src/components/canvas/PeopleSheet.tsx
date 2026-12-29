@@ -174,7 +174,7 @@ export function PeopleSheet({
           {/* The initials are the person's, not of the words "(you)". */}
           <Avatar name={name.replace(/ \([^)]*\)$/, '')} size="md" />
           <View style={styles.words} accessible>
-            <Text variant="label" numberOfLines={1}>
+            <Text variant="label" numberOfLines={2}>
               {name}
             </Text>
             {under ? (

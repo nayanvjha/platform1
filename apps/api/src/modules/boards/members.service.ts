@@ -92,7 +92,7 @@ export class BoardMembersService {
              to_timestamp(0) AS at
         FROM users u WHERE u.id = ${board.owner_user_id}
       UNION ALL
-      -- Someone asked by number is named once they join; a professional was picked by name.
+      -- Someone asked by number shows that number's last four digits, and is named once they join; a professional was picked by name.
       SELECT u.id, CASE WHEN m.status = 'invited' AND NOT m.is_professional THEN 'Invited person'
                         ELSE coalesce(nullif(u.name, ''), 'Tatva member') END, m.role::text, m.status::text,
              m.is_professional, 1, m.created_at
@@ -100,7 +100,7 @@ export class BoardMembersService {
        WHERE m.board_id = ${boardId}
          ${role === 'owner' ? sql`` : sql`AND m.status = 'active'`}
       UNION ALL
-      SELECT n.id, 'Invited person', n.role::text, 'invited', false, 1, n.created_at
+      SELECT n.id, coalesce('Number ending ' || n.invited_phone_last4, 'Invited person'), n.role::text, 'invited', false, 1, n.created_at
         FROM board_number_invites n
        WHERE n.board_id = ${boardId} AND ${role === 'owner'}
        ORDER BY ord, at, user_id`)) as unknown as BoardMembers['members'];
@@ -166,8 +166,8 @@ export class BoardMembersService {
     if (u?.here) return;
     await this.checkRoom(tx, boardId, { hash });
     const [made] = (await tx.execute(sql`
-      INSERT INTO board_number_invites (board_id, phone_hash, role, invited_by)
-      VALUES (${boardId}, ${hash}, ${role}, ${me})
+      INSERT INTO board_number_invites (board_id, phone_hash, invited_phone_last4, role, invited_by)
+      VALUES (${boardId}, ${hash}, ${phone.slice(-4)}, ${role}, ${me})
       ON CONFLICT (board_id, phone_hash) DO NOTHING RETURNING id`)) as unknown as { id: string }[];
     if (!made) return;
     await this.log(tx, boardId, me, 'member_invited', { invite_id: made.id, role });
