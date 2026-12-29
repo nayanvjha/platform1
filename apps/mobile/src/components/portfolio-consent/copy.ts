@@ -25,6 +25,11 @@ export const CONSENT = {
   offlineTitle: "You're offline.",
   offlineBody: 'You can read this request. Try again when connected.',
   offlineFoot: "You're offline. Try again when connected.",
+  /** The phone is online, but the request could not be read again. */
+  cachedTitle: "Couldn't refresh.",
+  cachedBody: 'This is a saved copy of the request.',
+  cachedFoot: 'Refresh this request to answer.',
+  tryAgain: 'Try again',
   lastUpdated: (time: string) => `Last updated ${time}`,
   granted: (day: string) =>
     `You agreed on ${day}. Withdrawing hides it from their portfolio straight away.`,

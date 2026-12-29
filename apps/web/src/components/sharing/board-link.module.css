@@ -29,7 +29,7 @@
   color: var(--tv-text-link);
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
+  min-height: var(--tv-target-min);
 }
 .note {
   margin: 0;
@@ -41,7 +41,7 @@
 }
 .swatch {
   display: block;
-  height: 96px;
+  height: var(--tv-space-96);
   border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
   border-radius: var(--tv-radius-img);
 }

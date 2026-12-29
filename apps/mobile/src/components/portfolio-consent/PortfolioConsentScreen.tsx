@@ -85,6 +85,8 @@ export function PortfolioConsentScreen({ id }: { id: string }) {
 
   const c = data.value;
   const stale = offline || data.fromCache;
+  const staleFoot = offline ? CONSENT.offlineFoot : CONSENT.cachedFoot;
+  const staleBody = offline ? CONSENT.offlineBody : CONSENT.cachedBody;
 
   async function decide(decision: Decision) {
     setBusy(decision);
@@ -138,7 +140,7 @@ export function PortfolioConsentScreen({ id }: { id: string }) {
         </Row>
         {stale ? (
           <Text variant="small" tone="secondary" style={styles.centerText}>
-            {CONSENT.offlineFoot}
+            {staleFoot}
           </Text>
         ) : null}
       </Stack>
@@ -147,7 +149,7 @@ export function PortfolioConsentScreen({ id }: { id: string }) {
         label={CONSENT.withdraw}
         variant="destructive"
         disabled={stale || busy !== null}
-        reason={stale ? CONSENT.offlineFoot : undefined}
+        reason={stale ? staleFoot : undefined}
         onPress={() => {
           setFailure(null);
           setConfirming(true);
@@ -167,11 +169,23 @@ export function PortfolioConsentScreen({ id }: { id: string }) {
           <Banner
             tone="warning"
             icon="offline"
-            title={CONSENT.offlineTitle}
+            title={offline ? CONSENT.offlineTitle : CONSENT.cachedTitle}
             message={
               data.fromCache
-                ? `${CONSENT.offlineBody} ${CONSENT.lastUpdated(formatTime(data.loadedAt))}.`
-                : CONSENT.offlineBody
+                ? `${staleBody} ${CONSENT.lastUpdated(formatTime(data.loadedAt))}.`
+                : staleBody
+            }
+            action={
+              offline ? undefined : (
+                <Button
+                  label={CONSENT.tryAgain}
+                  variant="secondary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={reload}
+                  testID="consent-retry"
+                />
+              )
             }
           />
         </View>
