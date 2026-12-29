@@ -134,3 +134,15 @@ export function cityInSearch(typed: string): { slugs: string[]; rest: string } |
     }
   return null;
 }
+
+const NOBODY = [
+  'Nobody here lists ',
+  ' as a place they work, so these are from other places.',
+] as const;
+
+/** Said when a search named a city and was answered without it. */
+export const nobodyInCity = (city: string) => `${NOBODY[0]}${city}${NOBODY[1]}`;
+
+/** That line among the lines that explain a list, so a page can show it in the open. */
+export const nobodyInCityLine = (lines: readonly string[]): string | null =>
+  lines.find((l) => l.startsWith(NOBODY[0]) && l.endsWith(NOBODY[1])) ?? null;

@@ -250,7 +250,9 @@ describe('HZ-06 directory v2', () => {
       (await dir({ q: 'carpenter in Bhopal', limit: 50 }).expect(200)).body,
     );
     expect(none.data.length).toBeGreaterThan(1);
-    expect(none.meta!.filter_lines).not.toContain('City: Bhopal');
+    expect(none.meta!.filter_lines).toEqual([
+      'Nobody here lists Bhopal as a place they work, so these are from other places.',
+    ]);
     // The city alone.
     expect(slugs((await dir({ q: 'ranchi' }).expect(200)).body)).toEqual([pros.b.slug]);
     // A business named after the city, working elsewhere, is still found by its name.

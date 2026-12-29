@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cityInSearch, cityMatches, cityNamed, citySlug } from './city-search';
+import {
+  cityInSearch,
+  cityMatches,
+  cityNamed,
+  citySlug,
+  nobodyInCity,
+  nobodyInCityLine,
+} from './city-search';
 import { cityName } from './places';
 
 const city = (slug: string) => ({ slug, name: cityName(slug) });
@@ -80,5 +87,13 @@ describe('cityInSearch', () => {
   });
   it.each(['plumber', 'goan tiles', 'home in a hurry', ''])('no city in "%s"', (typed) => {
     expect(cityInSearch(typed)).toBeNull();
+  });
+});
+
+describe('nobodyInCityLine', () => {
+  it('finds the line that says a city was left out, and only that', () => {
+    const line = nobodyInCity('Noida');
+    expect(nobodyInCityLine(['City: Pune', line])).toBe(line);
+    expect(nobodyInCityLine(['City: Noida'])).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ import {
   type ProfessionalCount,
   type WorkLanguage,
 } from '@tatva/contracts';
-import { cityInSearch, cityName } from '@tatva/core';
+import { cityInSearch, nobodyInCity, cityName } from '@tatva/core';
 import {
   cardMedianReplySql,
   type DbHandle,
@@ -169,6 +169,7 @@ export class DirectoryService {
       // "plumber Noida": the words alone match plumbers anywhere, so a city in them is read as the
       // place to work when somebody answers there. A business with those words in its name is not lost.
       const place = q && !city ? cityInSearch(q) : null;
+      let nobodyIn: string | null = null;
       if (place && filter.text && !(await namedSo(sql, q!))) {
         const there: DiscoveryFilter = {
           ...filter,
@@ -176,6 +177,7 @@ export class DirectoryService {
           citySlugs: place.slugs,
         };
         if ((await countMatches(sql, there)) > 0) filter = there;
+        else nobodyIn = cityName(place.slugs[0]!);
       }
       if (body.count_only) return { count: await countMatches(sql, filter) };
 
@@ -201,7 +203,11 @@ export class DirectoryService {
         const result_count = total ?? (await countMatches(sql, filter));
         meta = {
           ordering_explained: ORDERING_EXPLAINED,
-          filter_lines: await this.filterLines(sql, filter),
+          filter_lines: [
+            // The words were answered without their city, so that is said and not left to be found out.
+            ...(nobodyIn && data.length > 0 ? [nobodyInCity(nobodyIn)] : []),
+            ...(await this.filterLines(sql, filter)),
+          ],
           result_count,
           // A city read from the words is not a filter anyone can take off.
           relax: (await this.relax(sql, filter, result_count)).filter(
