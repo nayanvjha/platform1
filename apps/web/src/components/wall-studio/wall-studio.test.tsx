@@ -589,6 +589,24 @@ describe('result page', () => {
     expect(host.textContent).toContain(RESULT.piecesEmpty);
   });
 
+  it.each([
+    [404, RESULT.piecesEmpty, RESULT.piecesFailed],
+    [500, RESULT.piecesFailed, RESULT.piecesEmpty],
+  ])('pieces answered %i: only a real failure is called one', async (status, says, not) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.endsWith('/products')
+          ? fail(status, status === 404 ? 'NOT_FOUND' : 'INTERNAL')
+          : json(200, redesign(aiRun())),
+      ),
+    );
+    act(() => root.render(<WallResult ctx={ctxOf()} runId={RUN_ID} />));
+    await flush();
+    expect(host.textContent).toContain(says);
+    expect(host.textContent).not.toContain(not);
+  });
+
   it('a failed run says so plainly and offers Try again on the same wall', async () => {
     vi.stubGlobal(
       'fetch',

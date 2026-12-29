@@ -248,11 +248,15 @@ function Done({
   const [text, setText] = useState('');
   const [refining, setRefining] = useState(false);
   const [refineError, setRefineError] = useState<string | null>(null);
-  const [products, setProducts] = useState<RedesignProducts | 'failed' | null>(null);
+  const [products, setProducts] = useState<PiecesState>(null);
 
   useEffect(() => {
     let live = true;
-    void readRedesignProducts(runId).then((p) => live && setProducts(p.ok ? p.data : 'failed'));
+    void readRedesignProducts(runId).then((p) => {
+      if (!live) return;
+      // 404: matching to real products is off, so there are none. That is not a failure.
+      setProducts(p.ok ? p.data : p.status === 404 ? 'none' : 'failed');
+    });
     return () => {
       live = false;
     };
@@ -385,7 +389,9 @@ function Done({
   );
 }
 
-function Pieces({ products }: { products: RedesignProducts | 'failed' | null }) {
+type PiecesState = RedesignProducts | 'none' | 'failed' | null;
+
+function Pieces({ products }: { products: PiecesState }) {
   const ids = useId();
   return (
     <section className={styles.section} aria-labelledby={`${ids}-pieces`}>
@@ -394,7 +400,8 @@ function Pieces({ products }: { products: RedesignProducts | 'failed' | null }) 
       </h2>
       {products === null ? <p role="status">{RESULT.loading}</p> : null}
       {products === 'failed' ? <p className={styles.meta}>{RESULT.piecesFailed}</p> : null}
-      {products && products !== 'failed' ? (
+      {products === 'none' ? <p className={styles.meta}>{RESULT.piecesEmpty}</p> : null}
+      {products && products !== 'failed' && products !== 'none' ? (
         products.lines.length === 0 ? (
           <p className={styles.meta}>{RESULT.piecesEmpty}</p>
         ) : (
