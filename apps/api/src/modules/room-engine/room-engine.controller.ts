@@ -1,15 +1,19 @@
 import { Body, Controller, Header, HttpCode, Post, Req } from '@nestjs/common';
 import {
   RoomDrawingAsk,
+  RoomPictureAsk,
   RoomStep,
   type RoomDrawingDone,
+  type RoomPictureState,
   type RoomStepDone,
 } from '@tatva/contracts';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import type { ActorRequest } from '../../common/access/access.guard';
+import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { RoomEngineService } from './room-engine.service';
+import { RoomPictureService } from './room-picture.service';
 import { RoomTalkService } from './room-talk.service';
 
 /**
@@ -22,6 +26,7 @@ export class RoomEngineController {
   constructor(
     private readonly engine: RoomEngineService,
     private readonly talk: RoomTalkService,
+    private readonly pictures: RoomPictureService,
   ) {}
 
   @Post('step')
@@ -44,5 +49,20 @@ export class RoomEngineController {
   @Header('Cache-Control', 'private, no-store')
   drawing(@Body(new ZodPipe(RoomDrawingAsk)) body: RoomDrawingAsk): Promise<RoomDrawingDone> {
     return this.engine.drawing(body);
+  }
+
+  /** 404 while `lab_room_picture` is off. */
+  @Post('picture')
+  @WebSession()
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  // Asked again every few seconds while a picture is made. What one costs has its own limits.
+  @RateLimit({ id: 'L-ROOM-PICTURE', limit: 60, windowS: 60, key: 'user', strict: true })
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  picture(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(RoomPictureAsk)) body: RoomPictureAsk,
+  ): Promise<RoomPictureState> {
+    return this.pictures.ask(actor, body);
   }
 }

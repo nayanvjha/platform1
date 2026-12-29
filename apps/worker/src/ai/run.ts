@@ -58,6 +58,7 @@ import { runSurfaceEdit } from './surface-edit';
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
 import { isPlanPicture, pictureChecks, pictureInstructionFor, pictureSource } from './plan-picture';
 import { tryPictureDrift } from './picture-drift';
+import { isHomeRoomPicture, runHomeRoomPicture } from './home-room-picture';
 import { isRoomVisual, runRoomVisual } from './room-visual';
 import {
   aiSettings,
@@ -131,6 +132,8 @@ export interface RunDeps {
    * `pending` as before ARD 13.
    */
   moderator?: ImageModerator;
+  /** Tatva's private room service, for a picture of a planned bedroom. */
+  roomEngine?: { url: string; key: string };
   /** ARD 13: the API request id carried in the J-30 job data; written into every event detail. */
   requestId?: string;
 }
@@ -950,8 +953,10 @@ async function workAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
     }
 
     // Room to real: the exact drawing, Claude's choices, the picture and its checks (room-visual.ts).
-    if (isRoomVisual(cap, params)) {
-      return await runRoomVisual({
+    // A planned bedroom: one picture from Tatva's own drawing of it (home-room-picture.ts).
+    if (isRoomVisual(cap, params) || isHomeRoomPicture(cap, params)) {
+      const work = isRoomVisual(cap, params) ? runRoomVisual : runHomeRoomPicture;
+      return await work({
         deps,
         runId,
         userId: run.user_id,
