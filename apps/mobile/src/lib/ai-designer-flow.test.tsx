@@ -1,5 +1,6 @@
 import * as Chip from '@/components/projects/ProjectChip';
 import type * as ReactModule from 'react';
+import { setOfflineStripHeight } from '@/lib/offline-strip';
 import { allowanceLine } from '@/components/ai-workspace/workspace-model';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
@@ -307,6 +308,16 @@ describe('AI-01 DesignerFlow', () => {
     },
     15_000,
   );
+
+  it('leaves room for the offline strip, so it covers neither the steps nor the title', async () => {
+    serve({ flags: { ai: 'on', ai_workspace: 'on', mvx_ai_designer_entry: 'on' } });
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.queryByTestId('offline-strip-room')).toBeNull();
+    act(() => setOfflineStripHeight(36));
+    expect(screen.getByTestId('offline-strip-room')).toHaveStyle({ height: 36 });
+    act(() => setOfflineStripHeight(0));
+  });
 
   it('a two-step job says 2 designs once, never 1 design above it', () => {
     const line = allowanceLine(

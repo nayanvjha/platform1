@@ -7,6 +7,7 @@ import type { StyleSlug, WorkspaceSettings } from '@tatva/contracts';
 import { useState, type ReactNode, useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { useWorkspaceData } from '@/lib/workspace';
+import { OfflineStripRoom } from '../OfflineStripRoom';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import {
@@ -53,6 +54,8 @@ export function Frame({
           {COPY.stepOf(n)}
         </WsText>
       </View>
+      {/* The app's offline strip lies here; without the room it covered the steps and the title. */}
+      <OfflineStripRoom />
       {/* The approved prototype's step bar (05c): where you are, in words, never a percentage. */}
       <View style={st.steps} accessible={false} importantForAccessibility="no-hide-descendants">
         {DESIGNER_STEPS.map((k, i) => (
@@ -176,7 +179,7 @@ export const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space[12],
-    minHeight: size.touch,
+    minHeight: size.appBar,
   },
   steps: {
     flexDirection: 'row',

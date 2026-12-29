@@ -531,6 +531,27 @@ describe('save to project from collections, rights and the library', () => {
 });
 
 describe('MVP-T15: a board belongs to the home project', () => {
+  it('a renamed board has its new name in the project too (087)', async () => {
+    await setFlag('features.boards', true);
+    const board = (
+      await as(owner.token).post('/boards', { name: 'Old name' }, randomUUID()).expect(201)
+    ).body as { id: string };
+    await as(owner.token)
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'board', board_id: board.id },
+        randomUUID(),
+      )
+      .expect(201);
+    await as(owner.token).patch(`/boards/${board.id}`, { name: 'New name' }).expect(200);
+    const list = ProjectAssetList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/assets?kind=board`).expect(200)).body,
+    );
+    expect(list.data.map((a) => a.title)).toContain('New name');
+    expect(list.data.map((a) => a.title)).not.toContain('Old name');
+    await h.db.sql`DELETE FROM project_assets WHERE board_id = ${board.id}`;
+  });
+
   it('the owner attaches their board once; members read it; strangers and other people cannot', async () => {
     await setFlag('features.boards', true);
     const board = (

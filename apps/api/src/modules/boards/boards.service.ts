@@ -572,9 +572,13 @@ export class BoardsService {
         await tx.execute(sql`UPDATE boards SET description = ${description} WHERE id = ${id}`);
       }
       if (body.name !== undefined) {
-        await tx.execute(
-          sql`UPDATE boards SET name = ${this.checkedName(body.name)} WHERE id = ${id}`,
-        );
+        const name = this.checkedName(body.name);
+        await tx.execute(sql`UPDATE boards SET name = ${name} WHERE id = ${id}`);
+        // 087: a project keeps a copy of the name. It follows the board, as a moodboard's does, so
+        // what "will see" says before sharing is the name the other person then reads.
+        await tx.execute(sql`
+          UPDATE project_assets SET title = left(${name}, 120)
+           WHERE board_id = ${id} AND deleted_at IS NULL`);
       }
       if (body.room_type !== undefined) {
         await tx.execute(
