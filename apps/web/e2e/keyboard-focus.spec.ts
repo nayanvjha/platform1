@@ -8,7 +8,10 @@ import { BASE, NOW, signIn, stubApi, THREAD, uid } from './member-fixtures';
  * back to the button that opened them. Desktop project only: phones have no Tab key.
  *
  * Three CI steps run it: the default run (public pages), MEMBER_E2E=on (member pages) and
- * CANVAS_E2E=on with MOODBOARD_E2E=on (moodboard dialogs). Not covered: a screen reader pass.
+ * CANVAS_E2E=on with MOODBOARD_E2E=on (moodboard dialogs).
+ *
+ * The same pages and dialogs are also read as a screen reader is given them (`readAloud`): the
+ * browser's accessibility tree, not a person listening.
  */
 const PUBLIC = 'http://localhost:3000';
 const member = process.env.MEMBER_E2E === 'on';
@@ -129,8 +132,76 @@ const look = (page: Page) =>
     return { ringBefore, nameBefore, now, stop: none ? -1 : walk.elements.indexOf(el) };
   });
 
+const CONTROLS = new Set(
+  'link button textbox searchbox combobox checkbox radio switch tab menuitem slider spinbutton listbox'.split(
+    ' ',
+  ),
+);
+
+/**
+ * What a screen reader is given: every control, picture and dialog has words, a page has one main
+ * area, one top heading and no skipped heading level, a language and a title. `within` reads the
+ * open dialog, which must be the only one and say its own name.
+ */
+async function readAloud(page: Page, label: string, within?: 'dialog') {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Accessibility.enable');
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  await cdp.detach();
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+  const role = (n: (typeof nodes)[number]) => String(n.role?.value ?? '');
+  const words = (n: (typeof nodes)[number]) => String(n.name?.value ?? '').trim();
+  const isDialog = (n: (typeof nodes)[number]) => /^(alert)?dialog$/.test(role(n));
+  const holds = (n: (typeof nodes)[number]) => {
+    const all: typeof nodes = [];
+    const go = (id: string) => {
+      const child = byId.get(id);
+      if (!child) return;
+      if (!child.ignored) all.push(child);
+      (child.childIds ?? []).forEach(go);
+    };
+    (n.childIds ?? []).forEach(go);
+    return all;
+  };
+
+  const spoken = nodes.filter((n) => !n.ignored);
+  const dialogs = spoken.filter(isDialog);
+  const read = within ? dialogs.flatMap(holds) : spoken;
+  const faults: string[] = [];
+  for (const n of [...read, ...dialogs]) {
+    const r = role(n);
+    if (words(n)) continue;
+    if (CONTROLS.has(r) || r === 'image' || r === 'heading' || isDialog(n))
+      faults.push(`a ${r} with no words`);
+  }
+  if (within) {
+    if (dialogs.length !== 1) faults.push(`${dialogs.length} dialogs are read`);
+    expect(read.length, `${label}: the dialog has something to read`).toBeGreaterThan(0);
+  } else {
+    const levels = spoken
+      .filter((n) => role(n) === 'heading')
+      .map((n) => ({
+        level: Number(n.properties?.find((p) => p.name === 'level')?.value.value),
+        text: words(n),
+      }));
+    const tops = levels.filter((h) => h.level === 1).length;
+    if (tops !== 1) faults.push(`${tops} top headings`);
+    levels.forEach((h, i) => {
+      const last = levels[i - 1];
+      if (last && h.level > last.level + 1)
+        faults.push(`the heading "${h.text}" skips from level ${last.level} to ${h.level}`);
+    });
+    const mains = spoken.filter((n) => role(n) === 'main').length;
+    if (mains !== 1) faults.push(`${mains} main areas`);
+    if (!(await page.evaluate(() => document.documentElement.lang))) faults.push('no language');
+    if (!(await page.title())) faults.push('no title');
+  }
+  expect(faults, `${label}, read aloud`).toEqual([]);
+}
+
 /** Tab from the top of the page to its end, then one step back. */
 async function walkPage(page: Page, label: string) {
+  await readAloud(page, label);
   expect(
     await page
       .locator('[tabindex]')
@@ -203,6 +274,7 @@ async function walkDialog(page: Page, opener: Locator, dialog: Locator, label: s
   await expect.poll(inside, `${label}: the focus moves in`).toBe(true);
   // What the dialog reads arrives first, so no control goes away under the focus.
   await page.waitForTimeout(500);
+  await readAloud(page, label, 'dialog');
   const controls = await dialog.locator('a[href],button,input,select,textarea').count();
   for (const key of ['Tab', 'Shift+Tab'])
     for (let i = 0; i < controls + 2; i += 1) {
