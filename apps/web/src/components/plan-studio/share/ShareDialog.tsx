@@ -207,7 +207,12 @@ function LinkSection({
                 {C.link_made_on(day(l.created_at))}.{' '}
                 {l.expires_at ? C.link_until(day(l.expires_at)) : C.link_forever}
               </span>
-              <button type="button" className={styles.btn} onClick={() => void stop(l.id)}>
+              <button
+                type="button"
+                className={styles.btn}
+                aria-label={`${C.stop}: ${C.link_made_on(day(l.created_at))}`}
+                onClick={() => void stop(l.id)}
+              >
                 {C.stop}
               </button>
             </li>
@@ -276,6 +281,8 @@ function InviteSection({
     setPhone('');
     await refresh();
   };
+  const whoIs = (m: { first_name: string | null; phone_last4: string | null }) =>
+    m.first_name ?? (m.phone_last4 ? C.number_ending(m.phone_last4) : '');
   const remove = async (id: string) => {
     const r = await memberFetch(`/plans/${planId}/members/${id}`, null, { method: 'DELETE' });
     if (r.ok) {
@@ -364,11 +371,15 @@ function InviteSection({
           {list.members.map((m) => (
             <li key={m.id} className={styles.shareRow}>
               <span>
-                {m.first_name ?? (m.phone_last4 ? C.number_ending(m.phone_last4) : '')}:{' '}
-                {ROLE_WORDS[m.role]}
+                {whoIs(m)}: {ROLE_WORDS[m.role]}
                 {m.status === 'invited' ? ` (${C.pending})` : ''}
               </span>
-              <button type="button" className={styles.btn} onClick={() => void remove(m.id)}>
+              <button
+                type="button"
+                className={styles.btn}
+                aria-label={`${C.remove}: ${whoIs(m)}`}
+                onClick={() => void remove(m.id)}
+              >
                 {C.remove}
               </button>
             </li>
@@ -514,7 +525,12 @@ function SendSection({
           {sentTo.map((c) => (
             <li key={c.id} className={styles.shareRow}>
               <span>{C.sent_to(nameOf(c.conversation_id) || C.send_someone)}</span>
-              <button type="button" className={styles.btn} onClick={() => void stop(c.id)}>
+              <button
+                type="button"
+                className={styles.btn}
+                aria-label={`${C.stop}: ${nameOf(c.conversation_id) || C.send_someone}`}
+                onClick={() => void stop(c.id)}
+              >
                 {C.stop}
               </button>
             </li>

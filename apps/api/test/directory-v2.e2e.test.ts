@@ -230,6 +230,38 @@ describe('HZ-06 directory v2', () => {
     await h.db.sql`DELETE FROM localities WHERE id = ${far!.id}`;
   });
 
+  it('a city typed in the search is a place to work, when somebody works there', async () => {
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const [area] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (slug, name, city_slug, sort_order)
+      VALUES ('test-directory-ranchi', 'TEST Ranchi Area', 'ranchi', 901) RETURNING id`;
+    await h.db.sql`INSERT INTO professional_localities (professional_id, locality_id)
+                   VALUES (${pros.b.id}, ${area!.id})`;
+    const found = DirectoryList.parse(
+      (await dir({ q: 'carpenter in Ranchi', limit: 50 }).expect(200)).body,
+    );
+    expect(found.data.map((c) => c.slug)).toEqual([pros.b.slug]);
+    expect(found.meta!.filter_lines).toContain('City: Ranchi');
+    expect(found.meta!.relax.map((r) => r.filter)).not.toContain('city');
+    const count = await dir({ q: 'carpenter in Ranchi', count_only: true }).expect(200);
+    expect(count.body.count).toBe(1);
+    // Nobody works there: the trade is still answered, and no city is claimed.
+    const none = DirectoryList.parse(
+      (await dir({ q: 'carpenter in Bhopal', limit: 50 }).expect(200)).body,
+    );
+    expect(none.data.length).toBeGreaterThan(1);
+    expect(none.meta!.filter_lines).not.toContain('City: Bhopal');
+    // The city alone.
+    expect(slugs((await dir({ q: 'ranchi' }).expect(200)).body)).toEqual([pros.b.slug]);
+    // A business named after the city, working elsewhere, is still found by its name.
+    await h.db
+      .sql`UPDATE professionals SET business_name = 'Ranchi Woodcraft' WHERE id = ${pros.c.id}`;
+    expect(slugs((await dir({ q: 'Ranchi Woodcraft' }).expect(200)).body)).toContain(pros.c.slug);
+    await h.db.sql`UPDATE professionals SET business_name = NULL WHERE id = ${pros.c.id}`;
+    await h.db.sql`DELETE FROM professional_localities WHERE locality_id = ${area!.id}`;
+    await h.db.sql`DELETE FROM localities WHERE id = ${area!.id}`;
+  });
+
   it('refuses a bad pincode or an unknown key (400)', async () => {
     await setting('features.mvx_directory_v2', { enabled: true });
     await dir({ pincode: '012345' }).expect(400);
