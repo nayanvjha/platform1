@@ -179,7 +179,7 @@ export const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space[12],
-    minHeight: size.touch,
+    minHeight: size.appBar,
   },
   steps: {
     flexDirection: 'row',
