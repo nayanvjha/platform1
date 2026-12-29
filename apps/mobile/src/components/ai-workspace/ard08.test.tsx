@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import {
   colourName,
   type ReferenceAnalysis,
@@ -160,6 +161,22 @@ describe('Inspiration section (E.19)', () => {
     expect(isDisabled(add)).toBe(false);
     await press(add);
     expect(p.onAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('the empty tile widens with the text size, so "inspiration" keeps to one line', async () => {
+    const before = Dimensions.get('window');
+    const width = async (fontScale: number) => {
+      Dimensions.set({ window: { ...before, fontScale } });
+      slots();
+      await flush();
+      const tile = screen.getByTestId('ws-refs-add').props as { style: StyleProp<ViewStyle> };
+      const w = StyleSheet.flatten(tile.style).width;
+      screen.unmount();
+      return w;
+    };
+    expect(await width(1)).toBe(96);
+    expect(await width(1.3)).toBe(120);
+    Dimensions.set({ window: before });
   });
 
   it('the one-time note shows before the first add and never again (kept on the phone)', async () => {
