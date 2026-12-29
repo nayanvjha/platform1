@@ -19,7 +19,8 @@ export const IMPORT_COPY = {
   pickPhotosTitle: 'Choose photos',
   pickPhotosIntro:
     'Pick the photos to show. Nothing is chosen for you, and your client sees exactly these.',
-  noPhotos: 'This job has no photos that can be shown. Add photos to the job first.',
+  noPhotos:
+    'This job has no photos that can be shown, and a finished job takes no new ones. Add the project yourself, with your own photos.',
   titleLabel: 'Project title',
   failed: "That didn't work. Try again.",
   alreadyImported: 'This job is already in your portfolio.',

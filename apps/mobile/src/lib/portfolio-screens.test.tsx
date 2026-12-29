@@ -50,6 +50,7 @@ const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
 let mockBeforeRemove: ((e: unknown) => void) | null = null;
 const mockDispatch = jest.fn();
+const mockOnFocus = jest.fn<void, [() => void]>();
 jest.mock('expo-router', () => ({
   router: {
     push: (...a: unknown[]) => {
@@ -66,7 +67,7 @@ jest.mock('expo-router', () => ({
     return null;
   },
   useLocalSearchParams: () => ({}),
-  useFocusEffect: () => undefined,
+  useFocusEffect: (cb: () => void) => mockOnFocus(cb),
   useNavigation: () => ({
     addListener: (_name: string, cb: (e: unknown) => void) => {
       mockBeforeRemove = cb;
@@ -863,6 +864,30 @@ describe('P-13 Portfolio manager', () => {
     fireEvent.press(screen.getByRole('radio', { name: 'Waiting for client' }));
     expect(screen.getByText('Project 7')).toBeTruthy();
     expect(screen.queryByText('Modular kitchen, Sector 56')).toBeNull();
+    act(() => resetFeatures());
+  });
+
+  it('HZ-04: coming back after asking the client shows that the draft waits', async () => {
+    const back = new Set<() => void>();
+    mockOnFocus.mockImplementation((cb) => void back.add(cb));
+    const asked: { portfolio_project_id: string; requested_at: string }[] = [];
+    serveTab(
+      SIX.concat([own(7, { status: 'draft', public: false })]),
+      {},
+      {
+        '/app/features': ok({ flags: { portfolio_consent: { state: 'on', missing: [] } } }),
+        '/professionals/me/portfolio-consents': ok({ data: asked }),
+      },
+    );
+    await act(async () => void (await refreshFeatures()));
+    show(<PortfolioTab />);
+    expect(await screen.findByRole('button', { name: /^Project 7, Draft, / })).toBeTruthy();
+    asked.push({ portfolio_project_id: own(7).id, requested_at: T0 });
+    act(() => back.forEach((cb) => cb()));
+    expect(
+      await screen.findByRole('button', { name: /^Project 7, Waiting for client, / }),
+    ).toBeTruthy();
+    mockOnFocus.mockReset();
     act(() => resetFeatures());
   });
 

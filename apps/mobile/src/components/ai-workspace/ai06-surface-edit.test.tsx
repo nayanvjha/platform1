@@ -19,9 +19,13 @@ import { useSurfaceEdit } from './SurfaceEdit';
 // request; a lost answer is the same press again.
 
 const mockBoards = jest.fn<Promise<unknown>, []>();
+const mockFromBoard = jest.fn<Promise<unknown>, [string]>();
 const mockBoard = jest.fn<Promise<unknown>, [string]>();
+jest.mock('@/lib/moodboards', () => ({
+  moodboardsApi: { list: () => mockBoards(), fromBoard: (id: string) => mockFromBoard(id) },
+}));
 jest.mock('@/lib/canvas/api', () => ({
-  canvasDocsApi: { list: () => mockBoards(), read: (id: string) => mockBoard(id) },
+  canvasDocsApi: { read: (id: string) => mockBoard(id) },
 }));
 jest.mock('@/lib/session/store', () => ({ sessionStore: { get: () => Promise.resolve('token') } }));
 jest.mock('@/components/ai/PrivateImage', () => ({ PrivateImage: () => null }));
@@ -448,6 +452,24 @@ describe('AI-06 FR-2 a moodboard gives the colours', () => {
     await tap('surface-moodboard-choose');
     await tap(`surface-moodboard-${wsId(70)}`);
     expect(screen.getByTestId('surface-moodboard-empty')).toBeTruthy();
+  });
+
+  it('offers a board made from a design too, and opens it as a moodboard when chosen', async () => {
+    mockBoards.mockResolvedValue({
+      data: [],
+      board_stubs: [{ kind: 'board_stub', board_id: wsId(80), title: 'TEST From a design' }],
+    });
+    mockFromBoard.mockRejectedValueOnce(new Error('lost'));
+    mockFromBoard.mockResolvedValue({ document_id: wsId(81), skipped: [] });
+    mockBoard.mockResolvedValue(full(81, 'TEST From a design', [RUST]));
+    await open(project(), { moodboards: true });
+    await tap('surface-moodboard-choose');
+    await tap(`surface-moodboard-${wsId(80)}`);
+    expect(screen.getByTestId('surface-moodboard-not-opened')).toBeTruthy();
+    await tap(`surface-moodboard-${wsId(80)}`);
+    expect(mockFromBoard).toHaveBeenLastCalledWith(wsId(80));
+    expect(mockBoard).toHaveBeenCalledWith(wsId(81));
+    expect(screen.getByText(SURFACE_COPY.fromMoodboard('TEST From a design'))).toBeTruthy();
   });
 
   it('says a failure and reads again, and is not offered while moodboards are off', async () => {

@@ -65,6 +65,7 @@ export const MILESTONE = {
   frozen: 'You can no longer make changes here',
   frozenBody: 'The milestones stay readable.',
   closed: 'This job is not active, so the milestones are read only.',
+  handover: 'This job is waiting for handover. A milestone already sent can still be confirmed.',
   status: {
     planned: 'Planned',
     in_progress: 'In progress',

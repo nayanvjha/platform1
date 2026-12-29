@@ -6,15 +6,17 @@
  * Only its colour swatches are read, and nothing on the moodboard changes.
  */
 
-import {
-  SURFACE_COPY as C,
-  moodboardColours,
-  type CanvasDocument,
-  type CanvasDocumentFull,
-} from '@tatva/contracts';
+import { SURFACE_COPY as C, moodboardColours, type CanvasDocumentFull } from '@tatva/contracts';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { listDocuments, readDocument } from '@/components/canvas/canvas-client';
+import {
+  listMoodboards,
+  moodboardFromBoard,
+  readDocument,
+} from '@/components/canvas/canvas-client';
 import styles from './workspace.module.css';
+
+/** A moodboard, or a board that becomes one when it is chosen (as on the Moodboards list). */
+type Choice = { id: string; title: string; board: boolean };
 
 /** `gone`: the server has no such moodboard for this member any more. */
 type Load<T> = { of: string; data: T | null; gone?: boolean };
@@ -34,7 +36,9 @@ export function MoodboardColours({
   const [picked, setPicked] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [boards, setBoards] = useState<Load<CanvasDocument[]> | null>(null);
+  const [boards, setBoards] = useState<Load<Choice[]> | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [notOpened, setNotOpened] = useState(false);
   const [board, setBoard] = useState<Load<CanvasDocumentFull> | null>(null);
   // The design's own moodboard may have been deleted since: then it is not offered, and no error is
   // shown for something that cannot come back.
@@ -44,8 +48,21 @@ export function MoodboardColours({
   useEffect(() => {
     if (!choosing || !online) return;
     let live = true;
-    void listDocuments().then((r) => {
-      if (live) setBoards({ of: String(attempt), data: r.ok ? r.data.data : null });
+    void listMoodboards().then((r) => {
+      if (!live) return;
+      setBoards({
+        of: String(attempt),
+        data: r.ok
+          ? [
+              ...r.data.data.map((d) => ({ id: d.id, title: d.title, board: false })),
+              ...(r.data.board_stubs ?? []).map((b) => ({
+                id: b.board_id,
+                title: b.title,
+                board: true,
+              })),
+            ]
+          : null,
+      });
     });
     return () => {
       live = false;
@@ -66,6 +83,21 @@ export function MoodboardColours({
       live = false;
     };
   }, [id, online, attempt]);
+
+  const choose = async (c: Choice | undefined) => {
+    if (!c) return;
+    setNotOpened(false);
+    let doc = c.id;
+    if (c.board) {
+      setOpening(true);
+      const r = await moodboardFromBoard(c.id);
+      setOpening(false);
+      if (!r.ok) return setNotOpened(true);
+      doc = r.data.document_id;
+    }
+    setPicked(doc);
+    setChoosing(false);
+  };
 
   const retry = (words: string) => (
     <p className={styles.error} role="alert">
@@ -121,10 +153,10 @@ export function MoodboardColours({
           <select
             id={field}
             className={styles.input}
+            disabled={opening}
             value={id ?? ''}
             onChange={(e) => {
-              setPicked(e.target.value);
-              setChoosing(false);
+              void choose(list.data?.find((d) => d.id === e.target.value));
             }}
           >
             {list.data.some((d) => d.id === id) ? null : (
@@ -136,6 +168,11 @@ export function MoodboardColours({
               </option>
             ))}
           </select>
+          {notOpened ? (
+            <p className={styles.error} role="alert">
+              {C.moodboardColoursFailed}
+            </p>
+          ) : null}
         </>
       ) : null}
     </div>

@@ -223,6 +223,20 @@ describe('PR-04 milestones timeline', () => {
     expect(screen.getByText(MILESTONE.emptyBodyHome('Ankit'))).toBeTruthy();
   });
 
+  it('a milestone sent before handover can still be confirmed, and nothing else', async () => {
+    p = active({ status: 'handover' });
+    list = [milestone({ status: 'submitted', submitted_at: LATER })];
+    await show();
+    expect(screen.getByText(MILESTONE.handover)).toBeTruthy();
+    expect(screen.getByTestId(`milestone-confirm-${list[0]!.seq}`)).toBeTruthy();
+    expect(screen.queryByTestId(`milestone-raise-${list[0]!.seq}`)).toBeNull();
+    screen.unmount();
+    p = active({ status: 'closed' });
+    await show();
+    expect(screen.getByText(MILESTONE.closed)).toBeTruthy();
+    expect(screen.queryByTestId(`milestone-confirm-${list[0]!.seq}`)).toBeNull();
+  });
+
   it('marks a frozen job read only', async () => {
     p = active({ frozen: true });
     await show();

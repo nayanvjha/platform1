@@ -35,7 +35,7 @@ import {
 import { MILESTONE } from './milestone-copy';
 import { MilestoneOwnerSection } from './MilestoneOwnerSection';
 import { MilestonePill } from './MilestoneParts';
-import { readOnlyOf } from './MilestonesScreen';
+import { mayConfirm, readOnlyOf } from './MilestonesScreen';
 import { MilestoneUpdatePanel, openForUpdates, PhotoAdder } from './MilestoneUpdateScreen';
 import { counterpartOf } from './ProjectHomeScreen';
 import { jobHref } from '@/lib/project-routes';
@@ -89,15 +89,11 @@ export function MilestoneDetailScreen({
         // and only while the homeowner may still act on this milestone.
         if (!acted.current && act) {
           acted.current = true;
-          if (
-            project.my_side === 'homeowner' &&
-            !readOnlyOf(project) &&
-            milestone.status === 'submitted'
-          ) {
+          if (mayConfirm(project, milestone)) {
             if (act === 'confirm') {
               setConfirmError(null);
               setConfirming(true);
-            } else {
+            } else if (!readOnlyOf(project)) {
               setRaising((n) => n + 1);
               issueApi.peek(id).then(
                 (l) => setRooms(l.rooms),
@@ -348,7 +344,7 @@ export function MilestoneDetailScreen({
           )}
         </Section>
 
-        {readOnly ? null : (
+        {readOnly && !mayConfirm(p, m) ? null : (
           <View style={styles.actions}>
             {homeowner ? (
               <>
@@ -363,7 +359,7 @@ export function MilestoneDetailScreen({
                     testID="milestone-confirm"
                   />
                 ) : null}
-                {m.status === 'submitted' ? (
+                {m.status === 'submitted' && !readOnly ? (
                   <Button
                     label={ISSUE.raiseFromMilestone}
                     variant="secondary"
@@ -372,7 +368,7 @@ export function MilestoneDetailScreen({
                     testID="milestone-raise-issue"
                   />
                 ) : null}
-                {openForUpdates(m) ? (
+                {openForUpdates(m) && !readOnly ? (
                   <PhotoAdder
                     projectId={id}
                     milestoneId={m.id}

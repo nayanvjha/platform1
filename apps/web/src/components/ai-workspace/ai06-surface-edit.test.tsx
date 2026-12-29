@@ -27,8 +27,10 @@ vi.mock('./workspace-client', async (orig) => ({
 
 const boards = vi.fn<() => Promise<unknown>>();
 const board = vi.fn<(id: string) => Promise<unknown>>();
+const fromBoard = vi.fn<(id: string) => Promise<unknown>>();
 vi.mock('@/components/canvas/canvas-client', () => ({
-  listDocuments: () => boards(),
+  listMoodboards: () => boards(),
+  moodboardFromBoard: (id: string) => fromBoard(id),
   readDocument: (id: string) => board(id),
 }));
 
@@ -366,6 +368,35 @@ describe('AI-06 FR-2 a moodboard gives the colours on the web', () => {
     });
     await settle();
     expect(host.textContent).toContain(C.moodboardNoColours);
+  });
+
+  it('offers a board made from a design too, and opens it as a moodboard when chosen', async () => {
+    boards.mockResolvedValue({
+      ok: true,
+      data: { data: [], board_stubs: [{ board_id: ID(80), title: 'TEST From a design' }] },
+    });
+    fromBoard
+      .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK', details: {} })
+      .mockResolvedValue({ ok: true, data: { document_id: ID(81), skipped: [] } });
+    board.mockResolvedValue(full([]));
+    await start(project());
+    press('moodboard');
+    await settle();
+    const choose = async () => {
+      const select = q<HTMLSelectElement>('[data-surface-moodboard] select')!;
+      act(() => {
+        select.value = ID(80);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await settle();
+    };
+    await choose();
+    expect(q('[data-surface-moodboard] [role="alert"]')!.textContent).toBe(
+      C.moodboardColoursFailed,
+    );
+    await choose();
+    expect(fromBoard).toHaveBeenLastCalledWith(ID(80));
+    expect(board).toHaveBeenLastCalledWith(ID(81));
   });
 
   it('is not offered while moodboards are off', async () => {
