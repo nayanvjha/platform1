@@ -209,8 +209,9 @@ export function ConsultationForm({
   // An area that is no longer listed is not shown, so it is not sent either.
   const place = places.find((l) => l.id === pick('locality')) ?? null;
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     const next: Record<string, string> = {};
     if (!room) next.room = CONSULT_COPY.needRoom;
     if (!band) next.band = CONSULT_COPY.needBudget;
@@ -232,7 +233,13 @@ export function ConsultationForm({
     else if (new Set(asked.map((w) => `${w.date}:${w.part}`)).size !== asked.length)
       next.windows = CONSULT_COPY.sameTime;
     setErrors(next);
-    if (Object.keys(next).length > 0 || !room || !band || !timeline) return;
+    if (Object.keys(next).length > 0 || !room || !band || !timeline) {
+      // The button is under the form: go to the first thing missing once it is marked.
+      requestAnimationFrame(() =>
+        form.querySelector<HTMLElement>('[aria-invalid="true"], [data-problem]')?.focus(),
+      );
+      return;
+    }
     setBusy(true);
     setProblem(null);
     const body = {
@@ -419,7 +426,11 @@ export function ConsultationForm({
               </button>
             </div>
           ))}
-          {errors.windows ? <p className={styles.error}>{errors.windows}</p> : null}
+          {errors.windows ? (
+            <p className={styles.error} tabIndex={-1} data-problem="">
+              {errors.windows}
+            </p>
+          ) : null}
           {windows.length < CONSULTATION_WINDOWS_MAX ? (
             <button
               type="button"

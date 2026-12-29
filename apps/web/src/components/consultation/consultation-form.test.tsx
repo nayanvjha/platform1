@@ -97,6 +97,14 @@ afterEach(() => {
 });
 
 describe('the consultation form', () => {
+  it('goes to the first missing answer when Send is pressed', async () => {
+    document.body.append(host);
+    await show(false);
+    await submit();
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    expect(document.activeElement).toBe(field(CONSULT_COPY.room));
+    expect(create).not.toHaveBeenCalled();
+  });
   it('never says a sample profile can answer', async () => {
     await show(false, null, true);
     expect(host.textContent).toContain(CONSULT_COPY.sampleNote);

@@ -172,6 +172,36 @@ describe('Plan a new house', () => {
     expect(mockRequest.mock.calls.some(([p]) => p === '/home-projects')).toBe(false);
   });
 
+  it('offers their home before "My designs", though that one changed last', async () => {
+    answer({
+      ...homes(null),
+      'GET /me/projects': () =>
+        Promise.resolve({
+          data: [
+            { ...project(HAS_PLAN, 'My designs'), last_activity_at: '2026-12-29T09:00:00.000Z' },
+            project(MINE, 'My home'),
+          ],
+        }),
+      'GET /me/project-cards': () =>
+        Promise.resolve({
+          data: [
+            { id: MINE, rooms: null, next: null },
+            { id: HAS_PLAN, rooms: null, next: null },
+          ],
+        }),
+    });
+    open();
+    fireEvent.changeText(screen.getByTestId('new-plan-words'), '30 x 50 plot, 3 bedrooms');
+    fireEvent.press(screen.getByTestId('new-plan-read'));
+    await waitFor(() => screen.getByText('My designs'));
+    fireEvent.press(screen.getByTestId('new-plan-make'));
+    await waitFor(() => screen.getByTestId('new-plan-layouts'));
+    fireEvent.press(screen.getByTestId(`use-${variants[0]!.key}`));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    const saved = mockRequest.mock.calls.find(([p, o]) => p === '/plans' && o?.method === 'POST')!;
+    expect(saved[1]!.body).toMatchObject({ project_id: MINE });
+  });
+
   it('a second project gets a name of its own', async () => {
     answer(homes(5));
     open();

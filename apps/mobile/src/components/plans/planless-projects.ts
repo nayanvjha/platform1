@@ -9,6 +9,8 @@ type Own = {
 };
 const NONE: Own = { free: [], names: [] };
 const MOST = 4;
+/** The project the server makes for looks saved outside a home: never the first guess for a plan. */
+const LOOSE = 'My designs';
 
 /**
  * Where a new plan belongs: a member who told Tatva about their home already has a project for it,
@@ -28,7 +30,11 @@ export function usePlanlessProjects(active: boolean): Own {
           free: mine
             .filter((p) => p.role === 'owner' || p.role === 'editor')
             .filter((p) => cards.get(p.id)?.rooms === null)
-            .sort((a, b) => b.last_activity_at.localeCompare(a.last_activity_at))
+            .sort(
+              (a, b) =>
+                Number(a.name === LOOSE) - Number(b.name === LOOSE) ||
+                b.last_activity_at.localeCompare(a.last_activity_at),
+            )
             .slice(0, MOST)
             .map((p) => ({ id: p.id, name: p.name })),
         });

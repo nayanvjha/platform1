@@ -14,6 +14,7 @@ import { Button } from '@/components/Button';
 import { Switch } from '@/components/Choice';
 import { FilterChip } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
+import { RevealOn } from '@/components/RevealOn';
 import { Banner } from '@/components/States';
 import { Stepper } from '@/components/Stepper';
 import { Text } from '@/components/Text';
@@ -67,6 +68,8 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const [read, setRead] = useState<PlanBriefReadResult | null>(null);
   const [result, setResult] = useState<GeneratePlanResult | null>(null);
   const [tried, setTried] = useState(false);
+  /** Presses of "make" with a side missing: the page goes back up to the sides. */
+  const [missed, setMissed] = useState(0);
   /** 'read', 'make', or the key of the layout being saved. */
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -109,7 +112,10 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const make = async (from: PlanForm = form) => {
     setTried(true);
     const brief = briefOf(from);
-    if (!brief) return;
+    if (!brief) {
+      setMissed((n) => n + 1);
+      return;
+    }
     setBusy('make');
     setFailed(null);
     try {
@@ -256,28 +262,30 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
             testID="new-plan-name"
           />
         )}
-        <View style={styles.sides}>
-          <View style={styles.side}>
-            <TextField
-              label={NEW_PLAN.width}
-              value={form.widthFt}
-              onChangeText={(widthFt) => setForm((f) => ({ ...f, widthFt }))}
-              keyboardType="decimal-pad"
-              error={side(form.widthFt)}
-              testID="new-plan-width"
-            />
+        <RevealOn press={missed}>
+          <View style={styles.sides}>
+            <View style={styles.side}>
+              <TextField
+                label={NEW_PLAN.width}
+                value={form.widthFt}
+                onChangeText={(widthFt) => setForm((f) => ({ ...f, widthFt }))}
+                keyboardType="decimal-pad"
+                error={side(form.widthFt)}
+                testID="new-plan-width"
+              />
+            </View>
+            <View style={styles.side}>
+              <TextField
+                label={NEW_PLAN.depth}
+                value={form.depthFt}
+                onChangeText={(depthFt) => setForm((f) => ({ ...f, depthFt }))}
+                keyboardType="decimal-pad"
+                error={side(form.depthFt)}
+                testID="new-plan-depth"
+              />
+            </View>
           </View>
-          <View style={styles.side}>
-            <TextField
-              label={NEW_PLAN.depth}
-              value={form.depthFt}
-              onChangeText={(depthFt) => setForm((f) => ({ ...f, depthFt }))}
-              keyboardType="decimal-pad"
-              error={side(form.depthFt)}
-              testID="new-plan-depth"
-            />
-          </View>
-        </View>
+        </RevealOn>
         <Group label={NEW_PLAN.home}>
           {HOMES.map((h) => (
             <FilterChip
