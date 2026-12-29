@@ -437,12 +437,15 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
 
   const trade = idea.category.name;
   const area = idea.locality?.name ?? proj?.locality?.name ?? null;
+  // A library picture's trade is named after its room, so each word is said once.
   const tags = [
-    ...(idea.room_type ? [ROOM_LABEL[idea.room_type]] : []),
-    ...idea.styles.map((s) => s.name),
-    trade,
-    ...(area ? [area] : []),
-    ...(proj?.year ? [String(proj.year)] : []),
+    ...new Set([
+      ...(idea.room_type ? [ROOM_LABEL[idea.room_type]] : []),
+      ...idea.styles.map((s) => s.name),
+      trade,
+      ...(area ? [area] : []),
+      ...(proj?.year ? [String(proj.year)] : []),
+    ]),
   ];
 
   const viewer = prof?.viewer ?? null;

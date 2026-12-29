@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { DISCOVER } from '@/components/discovery/copy';
-import { ListRow } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -22,7 +21,7 @@ import { onSafetyChange } from '@/lib/safety';
 import { publicUrl } from '@/lib/share';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { space } from '@/theme';
-import { FollowRow } from './Follow';
+import { FollowedBoardRow, FollowRow } from './Follow';
 import { HomeStoryBones, HomeStoryCard, MoreButton } from './HomeStoryCard';
 import { HOMES } from './homes-copy';
 import { useMorePages } from './use-more-pages';
@@ -131,11 +130,14 @@ function Mine({ userId }: { userId: string }) {
         </Text>
       ) : null}
       {pages.items.length === 0 ? (
-        <EmptyState
-          icon="people"
-          title={none ? HOMES.followingEmptyTitle : HOMES.noNewTitle}
-          body={none ? HOMES.followingEmptyBody : HOMES.noNewBody}
-        />
+        // Someone who follows only boards has them below, so nothing here says it is empty.
+        none && data.boards.length > 0 ? null : (
+          <EmptyState
+            icon="people"
+            title={none ? HOMES.followingEmptyTitle : HOMES.noNewTitle}
+            body={none ? HOMES.followingEmptyBody : HOMES.noNewBody}
+          />
+        )
       ) : (
         <>
           {pages.items.map((s) => (
@@ -154,12 +156,10 @@ function Mine({ userId }: { userId: string }) {
           {data.boards.map((b) => {
             const url = publicUrl(`/p/${b.id}`);
             return (
-              <ListRow
+              <FollowedBoardRow
                 key={b.id}
-                title={b.title}
-                supporting={HOMES.by(b.display_name)}
-                icon="gallery"
-                onPress={url ? () => void Linking.openURL(url).catch(() => undefined) : undefined}
+                board={b}
+                onOpen={url ? () => void Linking.openURL(url).catch(() => undefined) : undefined}
               />
             );
           })}

@@ -342,6 +342,26 @@ describe('Following', () => {
     expect(text().match(/NewHome/g)).toHaveLength(1);
     expect(text()).not.toMatch(/follower|Boards you follow/i);
   });
+
+  it('someone who follows only a board sees it, not "Nothing here yet", and can stop', async () => {
+    const boards = [
+      {
+        id: id(70),
+        title: 'Calm living room',
+        display_name: 'Asha K.',
+        published_at: '2026-12-19',
+      },
+    ];
+    serve({
+      'GET /community/following': { data: [], next_cursor: null, professionals: [], boards },
+      'GET /me': { id: id(1) },
+    });
+    await show(<FollowingFeed />);
+    expect(text()).toContain('Boards you follow');
+    expect(text()).not.toContain('Nothing here yet');
+    await click(button('Following Calm living room'));
+    expect(calls('DELETE', `/follows/board/${id(70)}`)).toHaveLength(1);
+  });
 });
 
 describe('My questions', () => {
