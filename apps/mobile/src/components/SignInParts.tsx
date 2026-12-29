@@ -80,7 +80,7 @@ export function SessionCheck() {
 
 /**
  * x-role: one A-06 role as a photographic radio panel. The photograph is decorative; the title
- * and line sit over it on the image gradient. Selected: 2 pt bronze border drawn inside and a
+ * and line sit over it on the scrim, so they read at any text size and over a pale photograph. Selected: 2 pt bronze border drawn inside and a
  * filled check circle 24 top right. When the photograph fails the panel turns to the subtle
  * ground with ink type, so the labels still carry the meaning.
  */
@@ -105,6 +105,16 @@ export function RolePanel({
 }) {
   const [pressed, setPressed] = useState(false);
   const ink = imageFailed ? color.textPrimary : ON_IMAGE;
+  const copy = (
+    <View style={styles.roleCopy}>
+      <Text variant="title2" style={{ color: ink }}>
+        {title}
+      </Text>
+      <Text variant="small" style={{ color: imageFailed ? color.textSecondary : ink }}>
+        {line}
+      </Text>
+    </View>
+  );
   return (
     <Pressable
       accessibilityRole="radio"
@@ -131,13 +141,6 @@ export function RolePanel({
           testID="role-photo"
         />
       )}
-      {/* A title on two lines reaches above the copy's own fade, so the panel carries one too. */}
-      {imageFailed ? null : (
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { experimental_backgroundImage: IMAGE_GRADIENT }]}
-        />
-      )}
       <View
         pointerEvents="none"
         style={[styles.roleEdge, selected && styles.roleEdgeOn]}
@@ -146,22 +149,29 @@ export function RolePanel({
       <View style={[styles.mark, selected && styles.markOn]}>
         {selected ? <Icon name="check" size={size.iconSm} color={color.textOnAction} /> : null}
       </View>
-      <View style={[styles.roleCopy, !imageFailed && styles.roleCopyOnImage]}>
-        <Text variant="title2" style={{ color: ink }}>
-          {title}
-        </Text>
-        <Text variant="small" style={{ color: imageFailed ? color.textSecondary : ink }}>
-          {line}
-        </Text>
-      </View>
+      {imageFailed ? (
+        copy
+      ) : (
+        <ImageHold fade={space[48]} testID="role-hold">
+          {copy}
+        </ImageHold>
+      )}
     </Pressable>
   );
 }
 
 /** A row of content over the welcome photograph: the fade above, the scrim hold behind. */
-export function ImageHold({ children, fade }: { children: ReactNode; fade: number }) {
+export function ImageHold({
+  children,
+  fade,
+  testID,
+}: {
+  children: ReactNode;
+  fade: number;
+  testID?: string;
+}) {
   return (
-    <View>
+    <View testID={testID}>
       <View
         pointerEvents="none"
         style={[styles.fade, { height: fade, experimental_backgroundImage: IMAGE_GRADIENT }]}
@@ -241,11 +251,10 @@ const styles = StyleSheet.create({
   markOn: { backgroundColor: color.actionPrimary, borderColor: color.actionPrimary },
   roleCopy: {
     gap: space[2],
-    paddingTop: space[48],
+    paddingTop: space[8],
     paddingHorizontal: space[16],
     paddingBottom: space[16],
   },
-  roleCopyOnImage: { experimental_backgroundImage: IMAGE_GRADIENT },
   fade: { width: '100%' },
   hold: { backgroundColor: color.scrim },
 });

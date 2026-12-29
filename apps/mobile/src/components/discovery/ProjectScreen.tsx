@@ -483,7 +483,7 @@ export function ProjectScreen({
                 <View style={styles.storyActions}>
                   {story.can_follow && !own ? (
                     <FollowButton
-                      professional={story.professional}
+                      target={story.professional}
                       following={story.following}
                       returnTo={`${profilePath}/work/${id}`}
                       onChange={storyRead.retry}

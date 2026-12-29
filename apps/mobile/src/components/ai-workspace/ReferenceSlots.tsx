@@ -22,7 +22,7 @@ import {
 } from '@tatva/contracts';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { PHOTO } from '@/components/ai/room-copy';
 import { aiApi } from '@/lib/ai';
@@ -241,6 +241,7 @@ export function ReferenceSlots({
       : full
         ? t('ws.refs.full', { max })
         : null;
+  const addWidth = addTileWidth(useWindowDimensions().fontScale);
   const emptySlots = Math.max(0, max - used);
 
   const act = async (refId: string, run: () => Promise<AnyResult>) => {
@@ -302,7 +303,7 @@ export function ReferenceSlots({
                 accessibilityHint={reason ?? undefined}
                 accessibilityState={{ disabled: addOff }}
                 onPress={addOff ? undefined : add}
-                style={[s.slot, s.empty, addOff && s.off]}
+                style={[s.slot, s.empty, { width: addWidth }, addOff && s.off]}
               >
                 <Icon
                   name="image-add"
@@ -600,6 +601,10 @@ export function RoleSheet({
 }
 
 const SLOT = space[80] + space[16];
+
+/** The empty tile's words grow with the text size, so its longest word is never broken in two. */
+export const addTileWidth = (fontScale: number) =>
+  Math.round((SLOT - 2 * space[8]) * Math.max(1, fontScale)) + 2 * space[8];
 
 const s = StyleSheet.create({
   row: { gap: space[12] },

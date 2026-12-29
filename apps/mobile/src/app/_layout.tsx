@@ -21,6 +21,7 @@ import { AppStatusGate } from '@/components/AppStatusGate';
 import { CrashScreen } from '@/components/CrashScreen';
 import { ToastProvider } from '@/components/Overlays';
 import { PushManager } from '@/components/notifications/PushManager';
+import { SessionPages } from '@/components/SessionPages';
 import { SignedOutLinks } from '@/components/SignedOutLinks';
 import { OfflineBanner } from '@/components/States';
 import { SystemNotices } from '@/components/SystemNotices';
@@ -126,6 +127,7 @@ function RootLayout() {
                   </Stack.Protected>
                 </Stack>
                 <PushManager />
+                <SessionPages />
                 <SignedOutLinks />
                 <AccessibilitySync />
                 <OfflineBanner />

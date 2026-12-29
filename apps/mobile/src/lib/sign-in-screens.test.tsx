@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { Me } from '@tatva/contracts';
 import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -946,6 +946,14 @@ describe('A-06 Choose role', () => {
     expect(screen.getByText('Connect to continue.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     expect(screen.getAllByRole('radio')[0]).toBeChecked();
+  });
+
+  it('the words over each photograph sit on the scrim, the title included', () => {
+    show(<RoleScreen />);
+    const holds = screen.getAllByTestId('role-hold');
+    expect(holds).toHaveLength(2);
+    expect(within(holds[0]!).getByText("I'm planning work on my home")).toBeTruthy();
+    expect(within(holds[1]!).getByText("I'm a home professional")).toBeTruthy();
   });
 
   it('Photographs failed: the labels still carry the meaning', () => {
