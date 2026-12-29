@@ -3,6 +3,7 @@ import {
   HomeRoomSaved,
   PlanScene,
   RoomDrawingDone,
+  RoomPictureState,
   type BedroomLookId,
   type FeatureFlagId,
 } from '@tatva/contracts';
@@ -117,6 +118,12 @@ export const bedroomApi = {
       body: { scene, finish },
       schema: RoomDrawingDone,
     }),
+  picture: (scene: PlanScene, finish: string, make: boolean) =>
+    api.request('/room/picture', {
+      method: 'POST',
+      body: { scene, finish, make },
+      schema: RoomPictureState,
+    }),
   get: (id: string) => api.request(`/home-rooms/${enc(id)}`, { schema: Read }),
   put: (project: RoomProject, revision: number | null) =>
     api.request(`/home-rooms/${enc(project.id)}`, {
@@ -134,6 +141,8 @@ export const bedroomOn = (f: Features) => featureOn(f, 'lab_room_page');
 export const looksOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_looks');
 /** Walking through the planned room. */
 export const walkOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_walk');
+/** A realistic picture of the planned room. */
+export const pictureOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_picture');
 /** Sending a kept room, and reading a quotation against it. */
 export const sendOn = (f: Features) => keepRoomsOn(f) && featureOn(f, 'lab_send_room');
 export const quotationOn = (f: Features) => keepRoomsOn(f) && featureOn(f, 'lab_quote_check');

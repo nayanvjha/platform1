@@ -1623,6 +1623,14 @@
       "production": "off"
     },
     {
+      "id": "lab_room_picture",
+      "title": "A realistic picture of the planned bedroom",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "google_sign_in",
       "title": "Continue with Google",
       "area": "Web",

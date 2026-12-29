@@ -789,6 +789,8 @@ export const SETTING = {
   googleSignin: { key: 'features.google_signin', schema: FeatureSwitchSetting },
   /** Tatva AI on a person's own room, for named testers (seed 534). */
   labRoomTalkFeatures: { key: 'features.lab_room_talk', schema: FeatureSwitchSetting },
+  /** A realistic picture of a planned bedroom, for named testers (seed 537). */
+  labRoomPictureFeatures: { key: 'features.lab_room_picture', schema: FeatureSwitchSetting },
   /** Seed 535: the credit of each provider account, and the results a model is chosen by. */
   aiCredits: { key: 'ai.credits', schema: AiCreditsSetting },
   aiModels: { key: 'ai.models', schema: AiModelsSetting },

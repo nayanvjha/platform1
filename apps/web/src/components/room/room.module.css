@@ -122,6 +122,24 @@
   height: auto;
   max-height: 38rem;
 }
+.picture {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0;
+}
+.picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-surface-card);
+}
+.picture figcaption,
+.make {
+  display: grid;
+  justify-items: start;
+  gap: var(--tv-space-8);
+}
 .solid {
   display: grid;
   place-items: center;
