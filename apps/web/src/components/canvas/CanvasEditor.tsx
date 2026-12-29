@@ -1523,11 +1523,12 @@ export function CanvasEditor({
   };
 
   /** Fits one rectangle (scene units) into the view with a margin. */
-  const fitRect = useCallback((r: scene.Rect, margin = 40) => {
+  const fitRect = useCallback((r: scene.Rect, margin = 40, most = Infinity) => {
     const st = stageRef.current;
     if (!st) return;
     const next = clampZoom(
       Math.min(
+        most,
         (st.width() - margin * 2) / Math.max(r.w, 1),
         (st.height() - margin * 2) / Math.max(r.h, 1),
       ),
@@ -1540,6 +1541,28 @@ export function CanvasEditor({
     setZoom(next);
     st.batchDraw();
   }, []);
+
+  // Opened with something out of view: show all of it, never larger than life. A moodboard made on the
+  // phone starts around the middle of its page, which here is the top left corner.
+  const opened = useRef(false);
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!doc || !stageReady || !st || opened.current) return;
+    const sc = doc.scene;
+    const all = scene.unionRect([...sc.keys()].flatMap((x) => scene.absoluteRect(sc, x) ?? []));
+    const inView =
+      !all ||
+      (all.x >= 0 && all.y >= 0 && all.x + all.w <= st.width() && all.y + all.h <= st.height());
+    if (inView) {
+      opened.current = true;
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      opened.current = true;
+      fitRect(all, 40, 1);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [doc, stageReady, fitRect]);
 
   /** SMC-04: one item's top left corner on the page, its turn and the zoom, as Konva draws it. */
   const placeOf = useCallback((elementId: string): CropPlace | null => {
