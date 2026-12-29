@@ -3,9 +3,13 @@ import {
   VISUAL_SEARCH_COPY,
   VISUAL_SEARCH_MAX_BYTES,
   VISUAL_SEARCH_MAX_RESULTS,
+  VISUAL_SEARCH_MIN_INDEXED,
   VISUAL_SEARCH_PER_DAY,
   type VisualSearchRequest,
+  type RoomType,
+  type VisualChip,
   type VisualSearchResult,
+  type VisualSearchStatus,
 } from '@tatva/contracts';
 import type { DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
@@ -14,13 +18,14 @@ import { ApiError } from '../../common/errors/api-error';
 import { RateLimitService } from '../../common/rate-limit/rate-limit.service';
 import { ENV, type Env } from '../../config/env';
 import { DB } from '../../infra/infra.module';
-import { notBlocked, notHidden } from '../ideas/ideas.query';
+import { designNotHidden, roomsFound } from '../ideas/ideas.query';
+import { LibraryReader } from '../library/library-reader';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { selectEmbedder } from './engine';
 import { sniffImage, validVector } from './image-check';
-import { PgVisualIndex } from './pg-visual-index';
+import { inRooms, PgVisualIndex } from './pg-visual-index';
 import type { ImageEmbedder, VisualIndex } from './ports';
 
 /**
@@ -43,8 +48,9 @@ const notReady = () =>
 /**
  * PT-07 "Find this look". The photo is decoded into memory, checked by its own first bytes, given
  * to the encoder, and dropped when the request ends: it is never written to storage, the database
- * or a log (FR-4, D-VD-06). Results are re-checked against the eligible ideas, blocks and hides in
- * one query, in the index's order, so the index can only ever remove a row.
+ * or a log (FR-4, D-VD-06). Results are library designs only, re-checked against the one rights
+ * rule (`visual_search_eligible`, 0481) and the member's hides and reports, in the index's order,
+ * so the index can only ever remove a row.
  */
 @Injectable()
 export class VisualSearchService {
@@ -54,6 +60,7 @@ export class VisualSearchService {
     private readonly settings: SettingsService,
     private readonly limiter: RateLimitService,
     private readonly engine: VisualSearchEngine,
+    private readonly library: LibraryReader,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -78,8 +85,33 @@ export class VisualSearchService {
     );
   }
 
-  async search(actor: UserActor, body: VisualSearchRequest): Promise<VisualSearchResult> {
+  /**
+   * 404 unless the switch and the Studio are on (library designs are Studio content) and this
+   * person is in the stage: our own accounts (`analytics.internal_user_ids`) until the switch row
+   * also says `members: true` (FR-9).
+   */
+  private async assertOpen(userId: string): Promise<void> {
     await this.flags.assertOn('mvx_visual_search');
+    const [studio, stage] = await Promise.all([
+      this.settings.get(SETTING.studioFeatures.key, SETTING.studioFeatures.schema),
+      this.settings.get(
+        SETTING.mvxVisualSearchFeatures.key,
+        SETTING.mvxVisualSearchFeatures.schema,
+      ),
+    ]);
+    if (!studio.enabled) throw new ApiError('NOT_FOUND');
+    if ((stage as { members?: unknown }).members === true) return;
+    const own = await this.settings.raw('analytics.internal_user_ids');
+    if (!Array.isArray(own) || !own.includes(userId)) throw new ApiError('NOT_FOUND');
+  }
+
+  async status(actor: UserActor): Promise<VisualSearchStatus> {
+    await this.assertOpen(actor.userId);
+    return { available: true };
+  }
+
+  async search(actor: UserActor, body: VisualSearchRequest): Promise<VisualSearchResult> {
+    await this.assertOpen(actor.userId);
     await this.perDay(actor.userId);
 
     const image = Buffer.from(body.image_base64, 'base64');
@@ -97,7 +129,9 @@ export class VisualSearchService {
     const embedder = wired?.embedder;
     const index = wired?.index;
     if (!embedder || !index) throw notReady();
-    if (index.ready && !(await index.ready())) throw notReady();
+    const rooms = body.room ? roomsFound([body.room]) : [];
+    const indexed = await index.count(embedder.modelVersion, rooms);
+    if (indexed === null || indexed < VISUAL_SEARCH_MIN_INDEXED) throw notReady();
     const vector = await embedder.embed(image, kind, body.crop);
     if (!validVector(vector, embedder.dimensions)) throw new ApiError('SERVICE_UNAVAILABLE');
     const near = await index.nearest(
@@ -105,13 +139,24 @@ export class VisualSearchService {
       embedder.modelVersion,
       VISUAL_SEARCH_MAX_RESULTS * 2,
       actor.userId,
+      rooms,
     );
     if (near === null) throw notReady();
-    const ids = near.map((n) => n.portfolio_image_id);
+    const ids = await this.visible(
+      near.map((n) => n.design_id),
+      actor.userId,
+      rooms,
+    );
+    const designs = await this.library.designs(ids);
+    const shown = ids.flatMap((id) => designs.get(id) ?? []).slice(0, VISUAL_SEARCH_MAX_RESULTS);
+    const chips = await this.chips(shown.map((d) => d.image.file_id));
     return {
-      data: (await this.visible(ids, actor.userId))
-        .slice(0, VISUAL_SEARCH_MAX_RESULTS)
-        .map((portfolio_image_id, i) => ({ portfolio_image_id, rank: i + 1 })),
+      data: shown.map((design, i) => ({
+        rank: i + 1,
+        design,
+        colours: chips.get(design.image.file_id)?.colour_family ?? [],
+        materials: chips.get(design.image.file_id)?.material ?? [],
+      })),
       model_version: embedder.modelVersion,
     };
   }
@@ -135,18 +180,65 @@ export class VisualSearchService {
     }
   }
 
-  /** The ids the viewer may see now, in the given order (eligible, not blocked, not hidden). */
-  private async visible(ids: readonly string[], viewer: string): Promise<string[]> {
+  /**
+   * The design ids the viewer may be shown now, in the given order: licensed for Tatva AI and
+   * published (`visual_search_eligible`), in the asked room, not hidden and not reported by them.
+   */
+  private async visible(
+    ids: readonly string[],
+    viewer: string,
+    rooms: readonly RoomType[],
+  ): Promise<string[]> {
     const uuids = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
     if (uuids.length === 0) return [];
     const rows = (await this.db.db.execute(sql`
-      SELECT i.idea_id::text AS id FROM ideas_eligible i
-       WHERE i.idea_id IN (${sql.join(
+      SELECT v.design_id::text AS id FROM visual_search_eligible v
+       WHERE v.design_id IN (${sql.join(
          uuids.map((id) => sql`${id}::uuid`),
          sql`, `,
        )})
-         AND ${notBlocked(viewer)} AND ${notHidden(viewer)}`)) as unknown as { id: string }[];
+         ${inRooms(rooms)}
+         AND ${designNotHidden(viewer, sql.raw('v.design_id'))}`)) as unknown as { id: string }[];
     const ok = new Set(rows.map((r) => r.id));
     return uuids.filter((id, i) => ok.has(id) && uuids.indexOf(id) === i);
+  }
+
+  /**
+   * FR-5: each file's confirmed material and colour tags, plus the measured colour families while
+   * Studio facets count them. A model's suggestion never becomes a chip.
+   */
+  private async chips(
+    fileIds: readonly string[],
+  ): Promise<Map<string, { material?: VisualChip[]; colour_family?: VisualChip[] }>> {
+    const out = new Map<string, { material?: VisualChip[]; colour_family?: VisualChip[] }>();
+    if (fileIds.length === 0) return out;
+    const cfg = await this.settings.get(SETTING.studioFacets.key, SETTING.studioFacets.schema);
+    const files = sql.join(
+      fileIds.map((id) => sql`${id}::uuid`),
+      sql`, `,
+    );
+    const measured = cfg.colour_derived
+      ? sql`UNION SELECT fc.file_id, fc.tag_id FROM file_colour_families fc
+             WHERE fc.file_id IN (${files}) AND fc.share >= ${cfg.colour_min_share}`
+      : sql``;
+    const rows = (await this.db.db.execute(sql`
+      SELECT x.file_id::text AS file_id, t.kind::text AS kind, t.slug::text AS slug, t.name
+        FROM (SELECT ft.file_id, ft.tag_id FROM file_tags ft
+               WHERE ft.file_id IN (${files}) AND ft.source <> 'model_suggested'
+              ${measured}) x
+        JOIN tags t ON t.id = x.tag_id AND t.status = 'active'
+                   AND t.kind IN ('material', 'colour_family')
+       ORDER BY t.sort_order, t.name`)) as unknown as {
+      file_id: string;
+      kind: 'material' | 'colour_family';
+      slug: string;
+      name: string;
+    }[];
+    for (const r of rows) {
+      const entry = out.get(r.file_id) ?? {};
+      (entry[r.kind] ??= []).push({ slug: r.slug, name: r.name });
+      out.set(r.file_id, entry);
+    }
+    return out;
   }
 }

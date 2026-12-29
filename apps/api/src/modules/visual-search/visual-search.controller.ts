@@ -1,11 +1,13 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import {
   VISUAL_SEARCH_PER_MINUTE,
   VisualSearchRequest,
   type VisualSearchResult,
+  type VisualSearchStatus,
 } from '@tatva/contracts';
-import { Access } from '../../common/access/access.decorator';
+import { Access, WebSession } from '../../common/access/access.decorator';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
+
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { VisualSearchService } from './visual-search.service';
@@ -24,7 +26,15 @@ const L_VISUAL = {
 export class VisualSearchController {
   constructor(private readonly visual: VisualSearchService) {}
 
+  @Get('visual-search')
+  @WebSession()
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  status(@CurrentUser() actor: UserActor): Promise<VisualSearchStatus> {
+    return this.visual.status(actor);
+  }
+
   @Post('visual-search')
+  @WebSession()
   @HttpCode(200)
   @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
   @RateLimit(L_VISUAL)

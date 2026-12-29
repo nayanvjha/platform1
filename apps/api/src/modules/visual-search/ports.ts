@@ -1,4 +1,4 @@
-import type { VisualSearchCrop, VisualSearchMime } from '@tatva/contracts';
+import type { RoomType, VisualSearchCrop, VisualSearchMime } from '@tatva/contracts';
 
 /**
  * PT-07 ports. The real encoder (`onnx-clip-embedder.ts`) is chosen only when a model path is
@@ -13,16 +13,20 @@ export interface ImageEmbedder {
 }
 
 export interface VisualIndex {
-  /** Optional cheap check before any photo is encoded: false while the table is missing. */
-  ready?(): Promise<boolean>;
   /**
-   * Nearest eligible images (licence allows Tatva AI features, published, visible, not held, not
-   * blocked for the caller), nearest first. `null` while the index is not ready (FR-8).
+   * How many eligible pictures are indexed for these rooms (all rooms when empty), asked before any
+   * photo is encoded (FR-8). `null` while there is no index.
+   */
+  count(modelVersion: string, rooms: readonly RoomType[]): Promise<number | null>;
+  /**
+   * Nearest eligible library designs (`visual_search_eligible`, not hidden or reported by the
+   * caller), nearest first. `null` while the index is not ready.
    */
   nearest(
     vector: readonly number[],
     modelVersion: string,
     limit: number,
     viewerUserId: string,
-  ): Promise<{ portfolio_image_id: string }[] | null>;
+    rooms: readonly RoomType[],
+  ): Promise<{ design_id: string }[] | null>;
 }

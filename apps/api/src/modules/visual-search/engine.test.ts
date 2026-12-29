@@ -91,8 +91,8 @@ describe('PgVisualIndex', () => {
   it('is not ready, and answers null without querying vectors, while the table is missing', async () => {
     const { handle: h, execute } = handle([{ ok: false }]);
     const index = new PgVisualIndex(h);
-    expect(await index.ready()).toBe(false);
-    expect(await index.nearest([0.1, 0.2], 'm', 5)).toBeNull();
+    expect(await index.count('m', [])).toBeNull();
+    expect(await index.nearest([0.1, 0.2], 'm', 5, 'viewer', [])).toBeNull();
     expect(execute).toHaveBeenCalledTimes(2); // only the to_regclass check, twice
   });
 
@@ -100,9 +100,9 @@ describe('PgVisualIndex', () => {
     const execute = vi
       .fn()
       .mockResolvedValueOnce([{ ok: true }])
-      .mockResolvedValueOnce([{ portfolio_image_id: 'p1' }]);
+      .mockResolvedValueOnce([{ design_id: 'd1' }]);
     const index = new PgVisualIndex({ db: { execute } } as unknown as DbHandle);
-    expect(await index.nearest([0.1, 0.2], 'm', 5)).toEqual([{ portfolio_image_id: 'p1' }]);
+    expect(await index.nearest([0.1, 0.2], 'm', 5, 'viewer', [])).toEqual([{ design_id: 'd1' }]);
   });
 
   it('writes a pgvector literal', () => {

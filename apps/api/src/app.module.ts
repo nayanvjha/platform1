@@ -104,8 +104,9 @@ export const FEATURE_MODULES: Type[] = [
   BoardsModule,
   PublicationsModule,
   BoardDiscoveryModule,
-  IdeasModule,
+  // Before IdeasModule: its GET /ideas/visual-search must be matched ahead of GET /ideas/:id.
   VisualSearchModule,
+  IdeasModule,
   StudioModule,
   CanvasModule,
   DesignModule,
