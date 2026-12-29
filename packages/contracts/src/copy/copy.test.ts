@@ -80,6 +80,14 @@ describe('the catalogue', () => {
     expect(files.sort()).toEqual(ten);
   });
 
+  it('has a Hindi draft for every nav, create, home, states and labels entry (FR-4)', () => {
+    const missing = Object.entries(CATALOGUE as Record<string, CopyEntry>)
+      .filter(([id]) => /^(nav|create|home|states|labels)\./.test(id))
+      .filter(([, e]) => !e.hi?.trim())
+      .map(([id]) => id);
+    expect(missing).toEqual([]);
+  });
+
   it('gives every entry its own id, and shows no Hindi until a review is recorded', () => {
     const t = createT<Record<string, CopyEntry>>(CATALOGUE, {
       locale: () => 'hi',
