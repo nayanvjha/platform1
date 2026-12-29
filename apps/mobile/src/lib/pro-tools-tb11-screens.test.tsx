@@ -533,3 +533,36 @@ describe('document card (67.4, D-TB-104)', () => {
     expect(screen.queryByText(/accept|pay now|approve/i)).toBeNull();
   });
 });
+
+describe('the page itself cannot be opened', () => {
+  const failOnce = (err: Error) => {
+    routes();
+    const base = mockRequest.getMockImplementation()!;
+    let failed = false;
+    mockRequest.mockImplementation((path: string, opts?: Opts) => {
+      if (failed || !path.endsWith('/pro-tools')) return base(path, opts);
+      failed = true;
+      return Promise.reject(err);
+    });
+  };
+
+  it("someone else's conversation is said to be unavailable, with no word of a draft", async () => {
+    failOnce(new ApiError('NOT_FOUND', 404, 'r'));
+    wrap(<ProToolScreen conversationId={CONV} tool="quotation" />);
+    await flush();
+    expect(screen.getByText(PRO.goneTitle)).toBeTruthy();
+    expect(screen.queryByText(PRO.failed)).toBeNull();
+    expect(screen.queryByText(PRO.tryAgain)).toBeNull();
+  });
+
+  it('a lost connection says so, and Try again loads the page', async () => {
+    failOnce(new Error('down'));
+    wrap(<ProToolScreen conversationId={CONV} tool="quotation" />);
+    await flush();
+    expect(screen.getByText(PRO.openFailed)).toBeTruthy();
+    fireEvent.press(screen.getByText(PRO.tryAgain));
+    await flush();
+    expect(screen.queryByText(PRO.openFailed)).toBeNull();
+    expect(screen.getByTestId('pro-notes')).toBeTruthy();
+  });
+});
