@@ -232,8 +232,13 @@ describe('A4 board mapping', () => {
           align: 'centre',
         },
         { id: 'p4', kind: 'item', x: 0, y: 0, w: 1, h: 1, item_id: 'gone' },
+        { id: 'p5', kind: 'item', x: 0, y: 0, w: 1, h: 1, item_id: 'no-file' },
       ],
-      new Map([
+      new Map<
+        string,
+        Parameters<typeof boardToElements>[2] extends ReadonlyMap<string, infer I> ? I : never
+      >([
+        ['no-file', { kind: 'image', file_id: null }],
         ['i1', { kind: 'image', file_id: 'f1' }],
         ['i2', { kind: 'product', file_id: 'f2', product_id: 'prod' }],
       ]),
@@ -243,6 +248,6 @@ describe('A4 board mapping', () => {
     expect(elements.slice(1).map((e) => e.type)).toEqual(['image', 'product', 'text']);
     expect(elements[3]!.props).toMatchObject({ text: 'Kitchen', font: 'display', align: 'centre' });
     expect(elements.slice(1).every((e) => e.parent_id === elements[0]!.id)).toBe(true);
-    expect(skipped).toEqual(['p4']);
+    expect(skipped).toEqual(['p4', 'p5']);
   });
 });

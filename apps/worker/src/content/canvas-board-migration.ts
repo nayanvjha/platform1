@@ -5,7 +5,7 @@ import type { Sql } from 'postgres';
 /**
  * J-56 A4 board migration (G-13 task 8, options note section 1 (d)). While `features.canvas_web` is on,
  * each board with a `board_canvases` document and no canvas yet gets one `board_a4` document holding
- * one frame of its page size; items become images (or products), labels become text. The board rows are
+ * one frame of its page size; items become images (or products), colours swatches, notes stickies, labels text. The board rows are
  * only read: the phone keeps editing the old board until G-17. Idempotent (`source_board_id` is unique);
  * a placement whose item has gone is skipped and listed in the job's result, the board untouched.
  * Locally it runs with the switch; on staging only when the founder asks (the switch decides).
@@ -27,6 +27,30 @@ export interface BoardMigrationResult {
   documents: number;
   elements: number;
   skipped_placements: { board_id: string; placement_ids: string[] }[];
+}
+
+/** What a board item is on the canvas, as opening the board makes it (`board-convert.service.ts`). */
+function elementOf(i: {
+  kind: string;
+  file_id: string | null;
+  product_id: string | null;
+  hex: string | null;
+  name: string | null;
+  note: string | null;
+}) {
+  if (i.hex && /^#[0-9a-f]{6}$/i.test(i.hex))
+    return {
+      kind: 'swatch' as const,
+      hex: i.hex.toLowerCase(),
+      name: (i.name ?? i.hex).slice(0, 120),
+    };
+  if ((i.kind === 'note' || i.kind === 'label') && i.note)
+    return { kind: 'sticky' as const, text: i.note.slice(0, 2000) };
+  return {
+    kind: i.kind === 'product' ? ('product' as const) : ('image' as const),
+    file_id: i.file_id,
+    product_id: i.product_id,
+  };
 }
 
 export async function runCanvasBoardMigration(sql: Sql): Promise<BoardMigrationResult> {
@@ -56,25 +80,25 @@ export async function runCanvasBoardMigration(sql: Sql): Promise<BoardMigrationR
     ) as scene.BoardPlacementLike[];
     const itemIds = placements.filter((p) => p.kind === 'item' && p.item_id).map((p) => p.item_id!);
     const items = await sql<
-      { id: string; kind: string; file_id: string | null; product_id: string | null }[]
+      {
+        id: string;
+        kind: string;
+        file_id: string | null;
+        product_id: string | null;
+        hex: string | null;
+        name: string | null;
+        note: string | null;
+      }[]
     >`
-      SELECT i.id, i.kind::text AS kind, i.product_id,
+      SELECT i.id, i.kind::text AS kind, i.product_id, i.swatch ->> 'hex' AS hex,
+             i.swatch ->> 'name' AS name, coalesce(i.note_text, i.label_text) AS note,
              coalesce(i.file_id, pi.file_id, o.file_id, sd.file_id) AS file_id
         FROM board_items i
         LEFT JOIN portfolio_images pi ON pi.id = i.portfolio_image_id
         LEFT JOIN studio_designs sd ON sd.id = i.studio_design_id
         LEFT JOIN ai_run_outputs o ON o.id = i.ai_run_output_id
        WHERE i.board_id = ${b.board_id} AND i.id IN (SELECT jsonb_array_elements_text(${JSON.stringify(itemIds)}::jsonb)::uuid)`;
-    const map = new Map(
-      items.map((i) => [
-        i.id,
-        {
-          kind: i.kind === 'product' ? ('product' as const) : ('image' as const),
-          file_id: i.file_id,
-          product_id: i.product_id,
-        },
-      ]),
-    );
+    const map = new Map(items.map((i) => [i.id, elementOf(i)]));
     const { elements, skipped } = scene.boardToElements(
       PAGE[b.orientation],
       placements,
