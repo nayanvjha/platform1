@@ -121,9 +121,9 @@ afterAll(async () => {
 
 describe('people of the home on its moodboards', () => {
   it('someone asked by number is not named to the owner until they join', async () => {
-    const late = await memberFactory(h, '97543')('Lata Iyer', 'homeowner');
+    const late = await memberFactory(h, '97549')('Lata Iyer', 'homeowner');
     const asked = await as(owner.token)
-      .post(`/home-projects/${projectId}/members`, { phone: '9754300000', role: 'viewer' })
+      .post(`/home-projects/${projectId}/members`, { phone: '9754900000', role: 'viewer' })
       .expect(201);
     const id = (asked.body as { id: string }).id;
     const row = async () => (await people(owner.token)).members.find((m) => m.member_id === id);
