@@ -692,6 +692,17 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(generateLine()).toBe('Paused for now');
   });
 
+  it('the name of a design stands at its beginning, not at its end', async () => {
+    serve();
+    await openProject();
+    // A long name shows its beginning until the field is being typed in.
+    expect(screen.getByTestId('ws-title').props.selection).toEqual({ start: 0, end: 0 });
+    fireEvent(screen.getByTestId('ws-title'), 'focus');
+    expect(screen.getByTestId('ws-title').props.selection).toBeUndefined();
+    fireEvent(screen.getByTestId('ws-title'), 'blur');
+    expect(screen.getByTestId('ws-title').props.selection).toEqual({ start: 0, end: 0 });
+  });
+
   it('offline: the cached project read-only, Generate off', async () => {
     mockCache.set(`ws:project:${WS_PROJECT}`, wsProject({ title: 'Cached room' }));
     serve(
