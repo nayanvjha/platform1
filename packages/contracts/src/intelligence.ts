@@ -280,6 +280,47 @@ export const RoomDrawingDone = z
   .strict();
 export type RoomDrawingDone = z.infer<typeof RoomDrawingDone>;
 
+/**
+ * A realistic picture of a planned bedroom, for the look only. Asked again with `make: false` while
+ * it is being made; `make: true` starts one, unless this same room has one or is getting one.
+ */
+export const RoomPictureAsk = RoomDrawingAsk.extend({ make: z.boolean() }).strict();
+export type RoomPictureAsk = z.infer<typeof RoomPictureAsk>;
+/** The line on every such picture, on the web and the phone. */
+export const ROOM_PICTURE_LABEL = 'Tatva AI picture. Not measured against your plan';
+export const ROOM_PICTURE_KIND = 'home_room_picture';
+/** Bumped when the drawing or the words change, so an old picture is not given for the same room. */
+export const ROOM_PICTURE_VERSION = 'home-room-picture-1';
+export const RoomPictureState = z
+  .object({
+    /** `closed`: pictures are not open to this person yet. */
+    state: z.enum(['none', 'making', 'ready', 'failed', 'closed']),
+    file_id: z.uuid().nullable(),
+    /** What the picture shows that is in neither the plan nor the price, and the line before it. */
+    note: z.string().max(200),
+    added: z.array(z.string().max(80)).max(20),
+    /** Pictures left in the person's period; null without a limit. */
+    left: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type RoomPictureState = z.infer<typeof RoomPictureState>;
+/** What Tatva's room service gives the worker for it: two PNG drawings, and what to ask the model. */
+export const RoomPictureToMake = z
+  .object({
+    picture: z
+      .object({
+        drawing: z.base64(),
+        above: z.base64(),
+        instruction: z.string().min(1).max(4_000),
+        note: RoomPictureState.shape.note,
+        added: RoomPictureState.shape.added,
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type RoomPictureToMake = z.infer<typeof RoomPictureToMake>;
+
 /** Designs to be priced and checked again before they are kept. */
 export const RoomCheck = z
   .object({

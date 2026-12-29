@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   BEDROOM_LOOKS,
   LOOK_PICTURE_LABEL,
+  ROOM_PICTURE_LABEL,
   type AppFeatures,
   type FeatureFlagId,
 } from '@tatva/contracts';
@@ -17,7 +18,7 @@ import { setCacheScope, wipeCache } from '@/lib/offline-cache';
 import { startChoices } from '@/lib/start-choices';
 import { emitConnection, show } from '@/lib/testing/fixtures';
 import { CONSENT } from '../ai/copy';
-import { KEEP, LIVE, LOOK, NEXT, ROOM, SHUT, THREE_D } from './copy';
+import { KEEP, LIVE, LOOK, NEXT, PICTURE, ROOM, SHUT, THREE_D } from './copy';
 import { KeptRooms } from './KeptRooms';
 // Three steps on one example room and its 3D shapes, as Tatva's server answered them.
 import fixture from '../../../../../packages/core/testing/bedroom-steps.json';
@@ -221,6 +222,37 @@ describe('a bedroom on the phone', () => {
     fireEvent.changeText(screen.getByTestId('room-ask'), 'A wider wardrobe');
     fireEvent.press(screen.getByText(ROOM.askButton));
     expect(await screen.findByText(LIVE.limit)).toBeTruthy();
+  });
+
+  it('makes a picture only on a press, and names what is only for the look', async () => {
+    const none = { state: 'none', file_id: null, note: '', added: [], left: 1 };
+    const note = 'For the look only. Not in your plan and not in the price:';
+    const file_id = '00000000-0000-4000-8000-00000000f11e';
+    const picture = jest
+      .fn<Promise<unknown>, []>()
+      .mockResolvedValueOnce(none)
+      .mockResolvedValue({ ...none, state: 'ready', file_id, note, added: ['curtains', 'a rug'] });
+    await serve({ 'POST /room/picture': () => picture() }, ['lab_room_page', 'lab_room_picture']);
+    await start();
+    expect(picture).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByText(ROOM.picture));
+    expect(await screen.findByText(PICTURE.left(1))).toBeTruthy();
+    fireEvent.press(screen.getByTestId('room-picture-make'));
+    expect(await screen.findByTestId('room-picture-added')).toHaveTextContent(
+      `${note} curtains, a rug.`,
+    );
+    expect(screen.getByText(ROOM_PICTURE_LABEL)).toBeTruthy();
+    expect(sent('POST /room/picture').map((o) => (o!.body as { make?: boolean }).make)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it('offers no picture to a person who is not signed in', async () => {
+    mockAuth.state = { kind: 'guest' };
+    await serve({}, ['lab_room_page', 'lab_room_picture']);
+    await start();
+    expect(screen.queryByText(ROOM.picture)).toBeNull();
   });
 
   it('shows a change first, sends the room back whole, and changes only on a yes', async () => {

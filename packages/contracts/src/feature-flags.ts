@@ -341,6 +341,8 @@ export const FeatureFlagId = z.enum([
   'lab_room_walk',
   // Tatva AI on a person's own room, for named testers.
   'lab_room_talk',
+  // A realistic picture of a planned bedroom, for named testers.
+  'lab_room_picture',
   // Continue with Google, beside the phone code.
   'google_sign_in',
 ]);
@@ -2615,6 +2617,19 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['lab_room_page', 'ai'],
     testingDefault: false,
     note: 'On /studio/room a signed-in tester who agreed to Tatva AI writes in their own words, Hindi and English mixed too. Tatva’s room service checks and prices every change, and a change still waits for a yes. It also needs the capability room_talk and its route, and a credit in ai.credits for the account that the route names (none in the seed): one sum in all, until a date, for the people named there as testers; each call is held against it before it is made. At a limit, without an answer or without consent, the built-in reader answers and the page says so. Never for a room in a firm’s job or a guest. Off: the built-in reader, as before. Seeded off everywhere (seed 534).',
+  },
+  {
+    id: 'lab_room_picture',
+    title: 'A realistic picture of the planned bedroom',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('lab_room_picture')],
+    requires: ['lab_room_page', 'ai'],
+    needs: ['ai_key'],
+    uses: ['plan_render'],
+    testingDefault: false,
+    note: '"Picture" on /studio/room, for signed-in people named as testers in ai.credits who agreed to Tatva AI. Tatva\u2019s room service draws the planned room furnished; the image model makes that drawing look real, once for each ask. The picture is not measured against the plan and changes nothing; under it the page names what is in neither the plan nor the price. The drawing leaves India. The worker needs the room service set up as the API has it. Off: no control shows and the route answers 404. Seeded off everywhere (seed 537).',
   },
   {
     id: 'google_sign_in',
