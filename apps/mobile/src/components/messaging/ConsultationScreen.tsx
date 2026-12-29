@@ -420,7 +420,7 @@ export function ConsultationScreen({
       ) : (
         <View style={styles.column}>
           {p?.is_sample ? <Banner tone="warning" title={PROFILE.sampleNote} /> : null}
-          {p ? (
+          {p?.is_sample ? null : p ? (
             <Text variant="small" tone="secondary" testID="consultation-reply">
               {replies ?? C.newToTatva}
             </Text>

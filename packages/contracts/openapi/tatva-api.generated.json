@@ -13464,6 +13464,14 @@
                         },
                         "available": {
                           "type": "boolean"
+                        },
+                        "standing": {
+                          "type": "string",
+                          "enum": [
+                            "verified",
+                            "sample",
+                            "none"
+                          ]
                         }
                       },
                       "required": [
@@ -13788,6 +13796,14 @@
                                 },
                                 "available": {
                                   "type": "boolean"
+                                },
+                                "standing": {
+                                  "type": "string",
+                                  "enum": [
+                                    "verified",
+                                    "sample",
+                                    "none"
+                                  ]
                                 }
                               },
                               "required": [
@@ -14927,6 +14943,14 @@
                         },
                         "available": {
                           "type": "boolean"
+                        },
+                        "standing": {
+                          "type": "string",
+                          "enum": [
+                            "verified",
+                            "sample",
+                            "none"
+                          ]
                         }
                       },
                       "required": [
@@ -15245,6 +15269,14 @@
                   },
                   "available": {
                     "type": "boolean"
+                  },
+                  "standing": {
+                    "type": "string",
+                    "enum": [
+                      "verified",
+                      "sample",
+                      "none"
+                    ]
                   }
                 },
                 "required": [
@@ -15594,6 +15626,14 @@
                       },
                       "available": {
                         "type": "boolean"
+                      },
+                      "standing": {
+                        "type": "string",
+                        "enum": [
+                          "verified",
+                          "sample",
+                          "none"
+                        ]
                       }
                     },
                     "required": [
@@ -227182,6 +227222,14 @@
                                 },
                                 "available": {
                                   "type": "boolean"
+                                },
+                                "standing": {
+                                  "type": "string",
+                                  "enum": [
+                                    "verified",
+                                    "sample",
+                                    "none"
+                                  ]
                                 }
                               },
                               "required": [

@@ -136,7 +136,7 @@ describe('the Hindi set', () => {
     expect(repliesIn(120)).toBe('आम तौर पर 2 मिनट में जवाब देते हैं');
     expect(INBOX.refreshFailedProBody('4:05 pm')).toBe('4:05 pm पर खुले संदेश दिख रहे हैं।');
     expect(INBOX.newEnquiries(120)).toBe('नई पूछताछ 99+');
-    expect(ROW.a11y('Meera Nair', true, 2, '4:05 pm')).toBe(
+    expect(ROW.a11y('Meera Nair', 'verified', 2, '4:05 pm')).toBe(
       'Meera Nair, सत्यापित, 2 अनपढ़े, आख़िरी संदेश 4:05 pm',
     );
     expect(H11.aiSaved('14 Dec')).toBe('14 Dec को सहेजा गया');
@@ -177,7 +177,7 @@ describe('English is unchanged (regression)', () => {
     expect(INBOX.title).toBe('Inbox');
     expect(INBOX.newEnquiries(null)).toBe('New enquiries');
     expect(ROW.waiting('5 h')).toBe('Waiting 5 h');
-    expect(ROW.a11y('Meera Nair', true, 2, '4:05 pm', 'Enquiry')).toBe(
+    expect(ROW.a11y('Meera Nair', 'verified', 2, '4:05 pm', 'Enquiry')).toBe(
       'Meera Nair, verified, Enquiry, 2 unread, last message 4:05 pm',
     );
     expect(PILL.newMessages(1)).toBe('1 new message');

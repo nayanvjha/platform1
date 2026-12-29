@@ -541,6 +541,7 @@ function Loaded({
     d.project_name ??
     sharedProject ??
     (cp.kind === 'professional' ? (d.category?.name ?? null) : (d.locality?.name ?? null));
+  const sample = cp.kind === 'professional' && cp.standing === 'sample';
   const banner = bannerFor(d, viewer, first, thread.messages);
   const footer = footerFor(d, viewer, first);
   const notice = offline
@@ -604,6 +605,7 @@ function Loaded({
         <ConsultationCard
           conversationId={id}
           pro={pro}
+          sample={sample}
           canAnswer={!readOnly}
           offline={offline}
           version={`${last?.id ?? ''}:${d.status}`}
@@ -663,7 +665,9 @@ function Loaded({
                 !pro &&
                 m.sender === 'me' &&
                 d.origin === 'enquiry' ? (
-                  <SystemLine text={BUBBLE.enquirySent(first)} />
+                  <SystemLine
+                    text={sample ? BUBBLE.enquirySentSample : BUBBLE.enquirySent(first)}
+                  />
                 ) : null}
               </View>
             ),

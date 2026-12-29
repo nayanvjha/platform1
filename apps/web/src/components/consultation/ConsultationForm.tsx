@@ -70,6 +70,7 @@ export function ConsultationForm({
   professionalName,
   slug,
   replies,
+  sample = false,
   share = false,
   concepts = false,
   look = null,
@@ -83,6 +84,8 @@ export function ConsultationForm({
   slug: string;
   /** The professional's usual reply time, in words; null when there is no figure yet. */
   replies: string | null;
+  /** A made-up profile, for trying Tatva. */
+  sample?: boolean;
   /** `enquiry_project_share` is on: the owner may tick things from a project to share. */
   share?: boolean;
   /** Tatva AI concepts too (`ai_redesign` and `sharing`). */
@@ -293,7 +296,7 @@ export function ConsultationForm({
       <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
       <p className={styles.muted}>{CONSULT_COPY.intro(professionalName)}</p>
       <p className={styles.muted} data-testid="consult-reply">
-        {replies ?? CONSULT_COPY.newToTatva}
+        {sample ? CONSULT_COPY.sampleNote : (replies ?? CONSULT_COPY.newToTatva)}
       </p>
       {Object.keys(known).some((k) => fromProject(k as PrefillField)) ? (
         <p className={styles.muted} data-testid="consult-prefilled">

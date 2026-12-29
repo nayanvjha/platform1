@@ -58,6 +58,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.designProject,
   CLIENT_FEATURE.shortlistSample,
   CLIENT_FEATURE.aiRunCover,
+  CLIENT_FEATURE.chatStanding,
 ].join(',');
 
 /**
