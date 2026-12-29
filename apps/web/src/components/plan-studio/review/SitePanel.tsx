@@ -1,7 +1,7 @@
 'use client';
 
-import type { PlanReviewSummary, SiteVisitSummary } from '@tatva/contracts';
-import { REVIEW_COPY, SITE_BASIS_WORDS } from '@tatva/design';
+import type { PlanReviewSummary, PlanScene, SiteVisitSummary } from '@tatva/contracts';
+import { REVIEW_COPY, SITE_BASIS_WORDS, wallWords } from '@tatva/design';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { SiteVisitSummary as SiteVisitSummarySchema } from '@tatva/contracts';
@@ -17,11 +17,14 @@ import { siteVisits } from './review-client';
  */
 export function SitePanel({
   planId,
+  plan,
   reviews,
   currentVersion,
   onShowOnPlan,
 }: {
   planId: string;
+  /** The drawing that is open: a wall is named by the rooms it bounds. */
+  plan: PlanScene;
   currentVersion: number | null;
   reviews: readonly PlanReviewSummary[];
   onShowOnPlan: (ids: string[]) => void;
@@ -107,10 +110,10 @@ export function SitePanel({
                         <button
                           type="button"
                           className={styles.linkBtn}
-                          aria-label={`Show wall ${d.wall_id} on the plan`}
+                          aria-label={`${wallWords(plan, d.wall_id)}, show on the plan`}
                           onClick={() => onShowOnPlan([d.wall_id])}
                         >
-                          {d.wall_id}
+                          {wallWords(plan, d.wall_id)}
                         </button>
                       </th>
                       <td>{d.drawn_mm}</td>

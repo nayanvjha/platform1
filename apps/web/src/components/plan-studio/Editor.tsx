@@ -3159,6 +3159,7 @@ export function Editor({
                   </button>
                   {account.accountPlanId ? (
                     <SitePanel
+                      plan={plan}
                       planId={account.accountPlanId}
                       reviews={reviews.reviews}
                       currentVersion={reviews.currentVersion}

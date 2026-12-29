@@ -6,19 +6,12 @@ import {
   SiteVisitDetail,
   SiteVisitList,
   SiteVisitSubmitted,
-  type PlanScene,
   type SiteMeasurement,
   type SiteVisitSummary,
   type SiteVisitWall,
   type SiteWallDifference,
 } from '@tatva/contracts';
-import {
-  analysePlan,
-  MM_PER_FOOT,
-  MM_PER_INCH,
-  parseLength,
-  SITE_BASIS_WORDS,
-} from '@tatva/design';
+import { MM_PER_FOOT, MM_PER_INCH, parseLength, SITE_BASIS_WORDS } from '@tatva/design';
 import { File, Paths } from 'expo-file-system';
 import { z } from 'zod';
 import { api } from './api';
@@ -240,22 +233,6 @@ export const newestSubmitted = (items: readonly SiteVisitSummary[]): SiteVisitSu
  */
 export const olderDifferences = (visit: SiteVisitSummary): SiteWallDifference[] =>
   visit.differences.filter((d) => d.basis === 'centre_line_legacy' && !d.within_tolerance);
-
-/** "The wall of Bedroom and Kitchen", or "A wall" when it bounds no room on this plan any more. */
-export function wallWords(scene: PlanScene, wallId: string): string {
-  const rooms = new Set<string>();
-  for (const level of scene.levels) {
-    const an = analysePlan(scene, level.id);
-    for (const e of an.edges)
-      if (e.wall_id === wallId)
-        for (const f of e.faces) {
-          const id = f >= 0 ? an.roomOfFace.get(f) : undefined;
-          const name = scene.rooms.find((r) => r.id === id)?.name;
-          if (name) rooms.add(name);
-        }
-  }
-  return rooms.size ? `The wall of ${[...rooms].sort().join(' and ')}` : 'A wall';
-}
 
 /** PS-03 (FR-6): the plan owner's side: visits of a plan, their corrections, and applying them. */
 export const siteCorrectionsApi = {

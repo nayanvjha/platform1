@@ -1,3 +1,4 @@
+import { wallWords } from '@tatva/design';
 import {
   type PlanScene,
   SITE_CORRECTION_OWNER_WARNING,
@@ -18,7 +19,6 @@ import {
   olderDifferences,
   siteCorrectionsApi,
   visitWithCorrections,
-  wallWords,
 } from '@/lib/site-visit';
 import { space } from '@/theme';
 
