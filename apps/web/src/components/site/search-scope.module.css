@@ -23,7 +23,7 @@
 }
 
 .scope[aria-current] {
-  border-bottom-color: var(--tv-action-primary);
+  border-bottom-color: var(--tv-action-primary-bg);
   color: var(--tv-text-primary);
 }
 
