@@ -536,8 +536,13 @@ describe('private clients', () => {
     await finalQuote(job.path);
     for (const table of ['audit_log', 'project_events', 'notifications', 'analytics_events']) {
       const [n] = await h.db.sql.unsafe<{ n: number }[]>(
-        `SELECT count(*)::int AS n FROM ${table} t
-          WHERE t::text LIKE '%Zubin%' OR t::text LIKE '%marker-note%' OR t::text LIKE '%12345%'`,
+        // Random ids, times and hashes are taken out first: their digits held 12345 once.
+        `SELECT count(*)::int AS n FROM ${table} t,
+                regexp_replace(t::text,
+                  '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|:[0-9]{2}[.][0-9]{1,6}|[0-9a-f]{16,}',
+                  '', 'g') AS words
+          WHERE t::text LIKE '%Zubin%' OR t::text LIKE '%marker-note%'
+             OR t::text ~ '90000 ?12345' OR words LIKE '%12345%'`,
       );
       expect({ table, n: n!.n }).toEqual({ table, n: 0 });
     }
