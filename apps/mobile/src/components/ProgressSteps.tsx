@@ -1,7 +1,14 @@
 import { Icon } from '@tatva/icons/native';
 import { StyleSheet, View } from 'react-native';
+import { localised } from '@/lib/i18n';
 import { color, radius, size, space } from '@/theme';
 import { Text } from './Text';
+
+/** The step words (UX-05). Hindi is a draft, shown only with the preview Language row. */
+export const PROGRESS = localised({
+  en: { step: (n: number, total: number) => `Step ${n} of ${total}` },
+  hi: { step: (n: number, total: number) => `चरण ${n}, कुल ${total}` },
+});
 
 /**
  * ProgressSteps (kit 40.38, horizontal): the words first ("Step 2 of 7: Service area" in
@@ -21,7 +28,7 @@ export function ProgressSteps({
   /** The current step's name. */
   label?: string;
 }) {
-  const text = `Step ${step} of ${total}${label ? `: ${label}` : ''}`;
+  const text = `${PROGRESS.step(step, total)}${label ? `: ${label}` : ''}`;
   return (
     <View
       accessible
