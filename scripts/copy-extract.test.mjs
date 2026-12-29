@@ -33,8 +33,7 @@ test('reports each of the twelve journey screens, and every route exists', () =>
 });
 
 test('a catalogue id is in the catalogue, not a word typed on the screen', () => {
-  const r =
-    scanSource(`const C = catalogued({ title: 'create.title', alone: 'create.plan.title_alone' });
+  const r = scanSource(`const C = catalogued({ title: 'create.title', late: 'errors.timed_out' });
     const n = t('nav.inbox.unread', { n: 2 });`);
   assert.deepEqual(r, { outside: [], english: 3, noHindi: 1 });
 });

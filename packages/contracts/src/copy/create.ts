@@ -70,6 +70,7 @@ export const CREATE = defineCopy({
   },
   'create.plan.title_alone': {
     en: 'Plan my home',
+    hi: 'मेरे घर का प्लान बनाएँ',
     notes: 'Used when upload is its own row.',
     review: 'draft',
   },

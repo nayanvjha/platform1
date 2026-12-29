@@ -17,5 +17,7 @@ overrides:
   # The same, for the phone's build tools (Expo command line) and argon2's installer.
   'cross-spawn@^7': ^7.1.2
   'node-forge@^1': ^1.4.5
+  # Vite's development server only (tests); nothing we serve runs it.
+  'vite@^7': ^7.3.8
   'ws@^7': ^7.5.16
   'ws@^8': ^8.23.4

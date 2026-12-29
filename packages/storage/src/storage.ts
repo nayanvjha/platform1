@@ -153,6 +153,17 @@ export class Storage {
     );
   }
 
+  /** A second private object with the same bytes and content type, made inside the store. */
+  async copyPrivate(from: string, to: string): Promise<void> {
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.buckets.private,
+        Key: to,
+        CopySource: `${this.buckets.private}/${from}`,
+      }),
+    );
+  }
+
   /**
    * RR-9 (LIVE-01 F-4): keys under `prefix` last written before `before`, at most `max`. For sweeps
    * of objects that have no `files` row (AI eval pictures under `eval/`).

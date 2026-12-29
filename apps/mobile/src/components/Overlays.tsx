@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { localised } from '@/lib/i18n';
 import { useQuickSlide } from '@/lib/quick-slide';
 import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -30,6 +31,8 @@ import { Text } from './Text';
 import { TurnModal } from './TurnModal';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const CLOSE = localised({ en: { close: 'Close' }, hi: { close: 'बंद करें' } });
 
 /**
  * BottomSheet (06 §12.33): grab handle, title, close button (drag is never the only way out),
@@ -135,7 +138,12 @@ export function BottomSheet({
               <Text variant="title3" accessibilityRole="header" style={styles.flex}>
                 {title}
               </Text>
-              <IconButton icon="close" label="Close" onPress={onClose} disabled={!dismissible} />
+              <IconButton
+                icon="close"
+                label={CLOSE.close}
+                onPress={onClose}
+                disabled={!dismissible}
+              />
             </View>
           )}
           <ScrollView

@@ -186,9 +186,14 @@ export class PortfolioImportService {
       while (next < chosen.length) {
         const at = next++;
         const c = chosen[at]!;
-        const bytes = await this.storage.read(c.variants.original!, COPY_MAX_BYTES);
+        const from = c.variants.original!;
         const fileId = randomUUID();
-        await this.storage.write(keys.incoming(fileId), bytes, 'image/jpeg');
+        // The store copies the photo itself, so nothing is sent back; the read is for its checksum.
+        // Stored originals are never rewritten, so both see the same bytes.
+        const [bytes] = await Promise.all([
+          this.storage.read(from, COPY_MAX_BYTES),
+          this.storage.copyPrivate(from, keys.incoming(fileId)),
+        ]);
         copies[at] = {
           fileId,
           bytes: bytes.length,
