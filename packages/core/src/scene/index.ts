@@ -564,10 +564,40 @@ export interface BoardPlacementLike {
   caption?: boolean;
 }
 
+const TEXT_COLOURS = new Set([
+  'ink',
+  'muted',
+  'accent',
+  'sage',
+  'clay',
+  'sand',
+  'sky',
+  'rose',
+  'white',
+]);
+
+/** A board label as canvas text: the board's fonts and sizes mapped onto the canvas's own words. */
+export function labelProps(p: BoardPlacementLike): Record<string, unknown> {
+  const size = p.size === 'title' || p.size === 'display' ? 'l' : p.size === 'eyebrow' ? 's' : 'm';
+  const align =
+    p.align === 'centre' || p.align === 'center'
+      ? 'centre'
+      : p.align === 'right'
+        ? 'right'
+        : 'left';
+  return {
+    text: (p.text ?? '').slice(0, 5000),
+    font: p.font === 'spectral' || p.font === 'display' ? 'display' : 'body',
+    size,
+    colour: p.colour && TEXT_COLOURS.has(p.colour) ? p.colour : 'ink',
+    align,
+  };
+}
+
 /**
  * Maps one A4 board's placements to elements inside one frame of the page size. Items become images
  * (or products where the board item is a catalogue product), a colour stays a swatch and a note a
- * sticky, labels become text with the same font, size, colour token and alignment. An unknown
+ * sticky, labels become text (`labelProps`). An unknown
  * placement kind, and a picture whose file has gone, is skipped and returned in `skipped`: never an
  * empty picture.
  */
@@ -634,13 +664,7 @@ export function boardToElements(
       elements.push({
         ...base,
         type: 'text',
-        props: {
-          text: p.text ?? '',
-          font: p.font ?? 'body',
-          size: p.size ?? 'm',
-          colour: p.colour ?? 'ink',
-          align: p.align ?? 'left',
-        },
+        props: labelProps(p),
       });
     } else skipped.push(p.id);
   });

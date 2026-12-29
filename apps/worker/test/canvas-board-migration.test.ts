@@ -129,4 +129,19 @@ describe('J-56', () => {
     ).toEqual(before);
     expect((await runCanvasBoardMigration(temp.sql)).documents).toBe(0);
   });
+
+  it('leaves a board with a picture for its owner to open, where its Tatva AI mark is checked', async () => {
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner}, 'With a picture') RETURNING id`;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, upload_completed_at)
+      VALUES (gen_random_uuid(), ${owner}, 'board_photo', 'test/one.jpg', 'image/jpeg', 10, now()) RETURNING id`;
+    await temp.sql`
+      INSERT INTO board_items (board_id, kind, file_id, added_by_user_id) VALUES (${b!.id}, 'own_photo', ${f!.id}, ${owner})`;
+    await temp.sql`INSERT INTO board_canvases (board_id, version, placements) VALUES (${b!.id}, 1, '[]'::jsonb)`;
+    expect((await runCanvasBoardMigration(temp.sql)).documents).toBe(0);
+    expect(
+      await temp.sql`SELECT 1 FROM canvas_documents WHERE source_board_id = ${b!.id}`,
+    ).toHaveLength(0);
+  });
 });
