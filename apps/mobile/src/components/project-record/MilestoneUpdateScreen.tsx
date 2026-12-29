@@ -346,7 +346,7 @@ export function MilestoneUpdatePanel({
         }
       >
         <View style={styles.body} testID="submit-sheet">
-          <Text variant="body">{MILESTONE.submitBody(first)}</Text>
+          <Text variant="body">{MILESTONE.submitBody(first, m.evidence_count)}</Text>
           <TextField
             label={MILESTONE.note}
             value={note}
