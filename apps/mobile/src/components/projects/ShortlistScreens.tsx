@@ -24,6 +24,7 @@ import {
   shortlistOn,
 } from '@/lib/shortlist';
 import { color, radius, space } from '@/theme';
+import { ProjectShortlists } from './ProjectShortlists';
 import { SavedProfessionals } from './SavedProfessionals';
 import { ratingWords, sampleWord, ShortlistPhoto, useShortlistFaces } from './ShortlistFace';
 
@@ -147,7 +148,10 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
       }
     >
       {on && !projectId ? (
-        <SavedProfessionals showEmpty />
+        <>
+          <ProjectShortlists />
+          <SavedProfessionals showEmpty />
+        </>
       ) : !on || gone ? (
         <ErrorState
           variant="not-available"

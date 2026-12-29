@@ -565,7 +565,7 @@ export function ruleLine(entry: PlanRuleEntry, finding: PlanFinding | null): str
   const source = raw ? plainSource(raw) : null;
   if (source) return `${name}. Source: ${source.replace(/\.$/, '')}.`;
   return entry.basis === 'geometric'
-    ? `${name}. Measured from your plan.`
+    ? `${name}. Worked out from the lines of your plan.`
     : `${name}. No source recorded yet.`;
 }
 

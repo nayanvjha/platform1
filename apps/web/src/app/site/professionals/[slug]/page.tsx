@@ -224,7 +224,7 @@ export default async function ProfilePage({ params }: Params) {
           </div>
         </div>
         <div className={styles.main}>
-          {v2 ? <VerificationSection verification={p.verification} /> : null}
+          {v2 && !p.is_sample ? <VerificationSection verification={p.verification} /> : null}
           {v2 ? <ClaimsSection claims={claims} /> : null}
           {about}
           {services}
@@ -237,7 +237,7 @@ export default async function ProfilePage({ params }: Params) {
           />
           {/* HZ-05: reviews show whenever their own switch is on (the route answers). */}
           <ReviewsSection reviews={reviews} canReport={member} />
-          {v2 ? null : <VerificationSection verification={p.verification} />}
+          {v2 || p.is_sample ? null : <VerificationSection verification={p.verification} />}
           <ActionCard
             href={open}
             firstName={first}

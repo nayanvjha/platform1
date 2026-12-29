@@ -90,6 +90,11 @@ describe('titles and descriptions (SEO-003)', () => {
     });
     expect(d).toBe('Verified by Tatva in March 2026.');
   });
+  it('never calls a sample profile verified', () => {
+    const d = profileDescription({ ...SHARMA, is_sample: true });
+    expect(d).toMatch(/^Sample profile, for trying Tatva\. 4 published projects\./);
+    expect(d).not.toMatch(/verified/i);
+  });
   it('drops the suffix past 60 characters, then cuts at a word', () => {
     expect(pageTitle('Short')).toBe('Short | Tatva');
     const long = pageTitle(

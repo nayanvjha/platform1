@@ -16,6 +16,7 @@ export const CONSULT_COPY = {
   lookRemove: 'Remove the look',
   title: 'Request a consultation',
   intro: (name: string) => `Tell ${name} about the room once. They can answer in one reply.`,
+  introSample: 'Fill in the form to see how a request works.',
   newToTatva: 'New to Tatva. No reply time yet.',
   sampleNote: 'This is a sample profile, for trying Tatva. Nobody will answer it.',
   room: 'Room',

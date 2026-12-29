@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { isReturnPath } from '@/lib/sign-in-flow';
 import { CardList } from '../discovery/ResultParts';
 import { useMessageAction } from '../discovery/MessageAction';
+import { ProjectShortlists } from './ProjectShortlists';
 import { SavedProfessionals } from './SavedProfessionals';
 import { ProfileShortlist, HubFindPros, selectedConcept } from './ShortlistActions';
 
@@ -160,6 +161,35 @@ describe('Saved professionals', () => {
       `/me/saved-professionals/${id(9)}`,
       expect.objectContaining({ method: 'PUT' }),
     );
+  });
+
+  it('points to the shortlist of each project that has one', async () => {
+    const project = (n: number, name: string, invite: string | null = null) => ({
+      id: id(n),
+      name,
+      invite_id: invite,
+      last_activity_at: `2026-12-2${n}T00:00:00Z`,
+    });
+    mockRequest.mockImplementation((path) => {
+      if (path === '/me/projects')
+        return Promise.resolve({
+          data: [project(1, 'Flat'), project(2, 'Villa'), project(3, 'Not mine yet', id(8))],
+        });
+      if (path === `/home-projects/${id(2)}/shortlist`)
+        return Promise.resolve({ entries: [entry, entry], limit: 10, can_edit: true });
+      return Promise.resolve({ entries: [], limit: 10, can_edit: true });
+    });
+    render(<ProjectShortlists />);
+    await flush();
+    await flush();
+    expect(screen.queryByText('Flat')).toBeNull();
+    expect(screen.queryByText('Not mine yet')).toBeNull();
+    expect(screen.getByText('2 professionals')).toBeTruthy();
+    fireEvent.press(screen.getByText('Villa'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/home-projects/shortlist',
+      params: { project: id(2) },
+    });
   });
 
   it('says when there are none, and offers a retry when it fails', async () => {
