@@ -48,17 +48,21 @@ export const OnboardingHomeownerResult = z.object({
 });
 export type OnboardingHomeownerResult = z.infer<typeof OnboardingHomeownerResult>;
 
+/** What the member answered, as they answered it. Null: not said, or cleared later. */
+export const OnboardingAnswers = z.object({
+  city: z.string().nullable(),
+  pincode: z.string().nullable(),
+  room: OnboardingRoom.nullable(),
+  budget_band: ProBudgetBand.nullable(),
+});
+export type OnboardingAnswers = z.infer<typeof OnboardingAnswers>;
+
 export const OnboardingHomeownerState = z.object({
   /** True only for a homeowner who has not finished this and has no project at all. */
   needed: z.boolean(),
   completed: z.boolean(),
   project_id: z.uuid().nullable(),
   intent: OnboardingIntent.nullable(),
-  answers: z.object({
-    city: z.string().nullable(),
-    pincode: z.string().nullable(),
-    room: OnboardingRoom.nullable(),
-    budget_band: ProBudgetBand.nullable(),
-  }),
+  answers: OnboardingAnswers,
 });
 export type OnboardingHomeownerState = z.infer<typeof OnboardingHomeownerState>;

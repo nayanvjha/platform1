@@ -155,6 +155,11 @@ export const CLIENT_FEATURE = {
    * builds parse a design strictly.
    */
   designProject: 'design_project',
+  /**
+   * UX-05: `GET /home-projects/:id` may carry `onboarding_answers`. Installed builds parse a project
+   * strictly.
+   */
+  onboardingAnswers: 'onboarding_answers',
 } as const;
 
 export const API_PREFIX = '/api/v1';

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   HomeProjectDesign,
   HomeRequirements,
   outputLevel,
@@ -12,7 +13,9 @@ import {
   type HomeProjectListQuery,
   type HomeProjectPlan,
   type HomeProjectSummary,
+  type OnboardingAnswers,
   type PlanStatusStep,
+  type ProjectRole,
   type UpdateHomeProject,
 } from '@tatva/contracts';
 import { redactPersonal, scaleKnown } from '@tatva/design';
@@ -25,8 +28,10 @@ import type { Tx } from '../../common/database/transaction';
 import { escapeLike } from '../../common/database/like';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
+import { answersFrom } from '../me/onboarding-homeowner.rules';
 import { projectAccess, type ProjectNeed } from '../projects/project-access';
 import { takeSavedProfessionals } from '../projects/shortlist.service';
 import { insertVersionRow, preparePlan, readStoredPlan } from '../plans/plan-store';
@@ -43,6 +48,7 @@ interface ProjectRow {
   updated_at: string | Date;
   owner_user_id: string;
   plan_count: number;
+  request_brief?: unknown;
 }
 
 const iso = (v: string | Date) => new Date(v).toISOString().replace(/\.\d{3}Z$/, '.000Z');
@@ -144,11 +150,11 @@ export class HomeProjectsService {
     id: string,
     lock = false,
     need: ProjectNeed = 'owner',
-  ): Promise<ProjectRow> {
+  ): Promise<ProjectRow & { role: ProjectRole }> {
     const head = await projectAccess(runner, me, id, need, { lock, missing: 'NOT_FOUND' });
     const rows = (await runner.execute(sql`
       SELECT hp.id, hp.name, hp.brief, hp.requirements, hp.design, hp.archived_at, hp.updated_at,
-             hp.owner_user_id,
+             hp.owner_user_id, hp.request_brief,
              (SELECT count(*)::int FROM home_plans p
                WHERE p.project_id = hp.id AND p.deleted_at IS NULL) AS plan_count
         FROM home_projects hp
@@ -156,7 +162,7 @@ export class HomeProjectsService {
          AND hp.deleted_at IS NULL`)) as unknown as ProjectRow[];
     const row = rows[0];
     if (!row) throw new ApiError('NOT_FOUND');
-    return row;
+    return { ...row, role: head.role };
   }
 
   private summary(r: ProjectRow): HomeProjectSummary {
@@ -219,6 +225,7 @@ export class HomeProjectsService {
     id: string,
     need: ProjectNeed = 'owner',
     labels = false,
+    answers = false,
   ): Promise<HomeProjectDetail> {
     const r = await this.row(runner, me, id, false, need);
     return {
@@ -227,7 +234,20 @@ export class HomeProjectsService {
       requirements: readJson(HomeRequirements, r.requirements),
       design: readJson(HomeProjectDesign, designOnly(r.design)),
       plans: await this.plans(runner, r.owner_user_id, id, labels),
+      ...(answers && (r.role === 'owner' || r.role === 'editor')
+        ? await this.onboardingAnswers(r.request_brief)
+        : {}),
     };
+  }
+
+  /** UX-05 AC-5: as the project context reads them: the typed city goes with the switch. */
+  private async onboardingAnswers(
+    stored: unknown,
+  ): Promise<{ onboarding_answers?: OnboardingAnswers }> {
+    const kept = answersFrom(stored);
+    const on = await this.flags.isOn('mvx_onboarding_intent');
+    const told = on ? kept : { ...kept, city: null };
+    return Object.values(told).some((v) => v !== null) ? { onboarding_answers: told } : {};
   }
 
   async list(actor: UserActor, query: HomeProjectListQuery): Promise<HomeProjectList> {
@@ -263,7 +283,8 @@ export class HomeProjectsService {
   async get(actor: UserActor, id: string, labels = false): Promise<HomeProjectDetail> {
     await this.assertOn();
     const on = labels && (await this.flags.isOn('mvx_plan_upload_in_project'));
-    return this.detail(this.db, actor.userId, id, 'view', on);
+    const answers = clientHasFeature(CLIENT_FEATURE.onboardingAnswers);
+    return this.detail(this.db, actor.userId, id, 'view', on, answers);
   }
 
   /** Counts the member's projects (archived included) under a lock on the user row. */
