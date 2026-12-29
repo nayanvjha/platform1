@@ -12,6 +12,7 @@ import {
   productWords,
   sameObjectEdit,
   type ObjectEditDraft,
+  objectName,
 } from './workspace-object-edit';
 import { EditRegionRequest } from './workspace';
 
@@ -55,6 +56,11 @@ describe('AI-05 FR-2 a listed product as words', () => {
 });
 
 describe('AI-05 a typed name', () => {
+  it('writes a found TV in capitals', () => {
+    expect(objectName('tv unit')).toBe('TV unit');
+    expect(objectName('sofa')).toBe('Sofa');
+  });
+
   const found = ['sofa', 'coffee table', 'side table', 'plant'].map((label) => ({ label }));
   it('finds the one object it means, and never guesses between two', () => {
     expect(findObject('The Sofa', found)).toBe('sofa');

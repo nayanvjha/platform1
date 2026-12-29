@@ -214,7 +214,8 @@ export function findObject(
 /** "sofa" as "Sofa", for the chip and the lists. */
 export const objectName = (label: string) => {
   const l = clean(label);
-  return l.charAt(0).toUpperCase() + l.slice(1);
+  // The reading says "tv unit"; TV is written in capitals wherever it stands.
+  return (l.charAt(0).toUpperCase() + l.slice(1)).replace(/\btv\b/gi, 'TV');
 };
 
 export interface ObjectEditDraft {

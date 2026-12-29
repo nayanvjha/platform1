@@ -2,7 +2,9 @@
 
 import {
   COUNTER_NOTICE_MAX,
+  CLIENT_FEATURE,
   CounterNoticeSent,
+  HEADER,
   MemberRightsCaseList,
   type MemberRightsCase,
 } from '@tatva/contracts';
@@ -30,8 +32,11 @@ export function RightsCases({
   alone,
   day,
   onSaid,
+  onOpen,
 }: {
   alone: boolean;
+  /** How many are open, each time the list is read. */
+  onOpen?: (count: number) => void;
   day: (iso: string) => string;
   onSaid: (said: string) => void;
 }) {
@@ -41,17 +46,22 @@ export function RightsCases({
   const [answering, setAnswering] = useState<MemberRightsCase | null>(null);
   useEffect(() => {
     let live = true;
-    void memberFetch('/me/rights-cases', MemberRightsCaseList).then((r) => {
+    void memberFetch('/me/rights-cases', MemberRightsCaseList, {
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.rightsHeld },
+    }).then((r) => {
       if (!live) return;
       if (r.status === 401) return window.location.assign(signInFor('/account/decisions'));
       // Switched off since this page opened: the part is simply not there.
       setState(r.ok ? 'ok' : r.status === 404 ? 'off' : 'failed');
-      if (r.ok) setItems(r.data.data);
+      if (r.ok) {
+        setItems(r.data.data);
+        onOpen?.(r.data.data.length);
+      }
     });
     return () => {
       live = false;
     };
-  }, [tick]);
+  }, [tick, onOpen]);
   const reload = () => setTick((t) => t + 1);
 
   const none = alone ? (
@@ -82,6 +92,7 @@ export function RightsCases({
         {items.map((c) => (
           <li key={c.id} data-testid={`rights-case-${c.id}`}>
             <h3 className="t-title-3">{DECISIONS.what(c.content, c.title)}</h3>
+            {c.held ? <p>{RIGHTS_CASES.held}</p> : null}
             <p className={styles.muted}>
               {c.answered_at
                 ? RIGHTS_CASES.answered(day(c.answered_at))

@@ -33,7 +33,8 @@ const decisionsApi = {
  * PT-10 part 3 (FR-7): what our team hid or removed of the member's own, why in one plain sentence,
  * and the one second look each decision allows. Never who reported it. A refusal keeps the words.
  */
-function DecisionList() {
+/** `quiet`: complaints are open above, so an empty list says nothing instead of "No decisions". */
+function DecisionList({ quiet }: { quiet: boolean }) {
   const [items, setItems] = useState<MemberRemoval[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -67,7 +68,9 @@ function DecisionList() {
           <Skeleton lines={3} />
         </View>
       ) : items.length === 0 ? (
-        <EmptyState icon="status-success" title={DECISIONS.empty} body={DECISIONS.emptyBody} />
+        quiet ? null : (
+          <EmptyState icon="status-success" title={DECISIONS.empty} body={DECISIONS.emptyBody} />
+        )
       ) : (
         <>
           <Text variant="body" tone="secondary">
@@ -120,10 +123,11 @@ export function DecisionsScreen({
   decisions?: boolean;
   rights?: boolean;
 }) {
+  const [open, setOpen] = useState(0);
   return (
     <PushedScreen title={DECISIONS.title}>
-      {rights ? <RightsCases alone={!decisions} /> : null}
-      {decisions ? <DecisionList /> : null}
+      {rights ? <RightsCases alone={!decisions} onOpen={setOpen} /> : null}
+      {decisions ? <DecisionList quiet={rights && open > 0} /> : null}
     </PushedScreen>
   );
 }

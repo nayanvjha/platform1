@@ -20878,6 +20878,9 @@
                     "null"
                   ],
                   "format": "date-time"
+                },
+                "held": {
+                  "type": "boolean"
                 }
               },
               "required": [

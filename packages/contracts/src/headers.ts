@@ -160,6 +160,8 @@ export const CLIENT_FEATURE = {
    * strictly.
    */
   onboardingAnswers: 'onboarding_answers',
+  /** PT-10: an open rights case may carry `held`. Installed builds parse a case strictly. */
+  rightsHeld: 'rights_held',
 } as const;
 
 export const API_PREFIX = '/api/v1';

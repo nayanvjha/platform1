@@ -29,7 +29,14 @@ const day = (iso: string) =>
  * PT-10 part 3 (FR-7) on the web: what our team hid or removed of the member's own, why in one plain
  * sentence, and the one second look each decision allows. Never who reported it.
  */
-function DecisionList({ onSaid }: { onSaid: (said: string) => void }) {
+function DecisionList({
+  onSaid,
+  quiet,
+}: {
+  onSaid: (said: string) => void;
+  /** Complaints are open above, so an empty list says nothing instead of "No decisions". */
+  quiet: boolean;
+}) {
   const [items, setItems] = useState<MemberRemoval[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
@@ -59,9 +66,11 @@ function DecisionList({ onSaid }: { onSaid: (said: string) => void }) {
       ) : items === null ? (
         <RowSkeleton label="Loading decisions" />
       ) : items.length === 0 ? (
-        <EmptyState icon="status-success" title={DECISIONS.empty} headingLevel={2}>
-          {DECISIONS.emptyBody}
-        </EmptyState>
+        quiet ? null : (
+          <EmptyState icon="status-success" title={DECISIONS.empty} headingLevel={2}>
+            {DECISIONS.emptyBody}
+          </EmptyState>
+        )
       ) : (
         <>
           <p className={styles.muted}>{DECISIONS.intro}</p>
@@ -118,6 +127,7 @@ export function DecisionsPage({
   rights?: boolean;
 }) {
   const [said, setSaid] = useState('');
+  const [open, setOpen] = useState(0);
   return (
     <section className={styles.page} aria-labelledby="decisions-title">
       <h1 id="decisions-title" className="t-title-1">
@@ -126,8 +136,10 @@ export function DecisionsPage({
       <p role="status" className={said ? styles.muted : 'visually-hidden'}>
         {said}
       </p>
-      {rights ? <RightsCases alone={!decisions} day={day} onSaid={setSaid} /> : null}
-      {decisions ? <DecisionList onSaid={setSaid} /> : null}
+      {rights ? (
+        <RightsCases alone={!decisions} day={day} onSaid={setSaid} onOpen={setOpen} />
+      ) : null}
+      {decisions ? <DecisionList onSaid={setSaid} quiet={rights && open > 0} /> : null}
     </section>
   );
 }
