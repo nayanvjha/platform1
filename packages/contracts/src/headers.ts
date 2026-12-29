@@ -141,6 +141,8 @@ export const CLIENT_FEATURE = {
   shortlistSample: 'shortlist_sample',
   /** A Tatva AI run in a list may carry `cover_file_id`. Older builds parse a run strictly. */
   aiRunCover: 'ai_run_cover',
+  /** A chat's professional may carry `standing`. Older builds parse the counterpart strictly. */
+  chatStanding: 'chat_standing',
   /**
    * INT-03 FR-8: a look with too few professionals in the chosen city may also show nearby cities,
    * named in `widened`. Older builds parse the answer strictly, so for them it stays in the city.

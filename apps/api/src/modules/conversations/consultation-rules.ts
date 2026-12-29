@@ -15,7 +15,13 @@ const BAND_WORDS: Record<ConsultationCreate['budget_band'], string> = {
   '40l_plus': 'above 40 lakh rupees',
 };
 const PART_WORDS = { morning: 'morning', afternoon: 'afternoon', evening: 'evening' } as const;
-const ROOM_WORDS = (r: string) => r.replace(/_/g, ' ');
+const ROOM_NAMES: Record<string, string> = {
+  living: 'living room',
+  kids_bedroom: "kids' bedroom",
+  pooja: 'pooja room',
+  other: 'whole home, or other',
+};
+const ROOM_WORDS = (r: string) => ROOM_NAMES[r] ?? r.replace(/_/g, ' ');
 
 /**
  * A window is a real calendar day from today (India date) to 90 days ahead, no repeats. Returns the

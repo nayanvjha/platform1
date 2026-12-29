@@ -25,14 +25,14 @@ const ROW_EN = {
   /** Screen-reader name of a row (51.1 note). */
   a11y: (
     name: string,
-    verified: boolean,
+    standing: 'verified' | 'sample' | 'none',
     unread: number,
     time: string,
     tag: string | null = null,
   ) =>
     [
       name,
-      verified ? 'verified' : null,
+      standing === 'none' ? null : standing,
       tag,
       unread > 0 ? `${unread} unread` : null,
       `last message ${time}`,
@@ -55,14 +55,14 @@ export const ROW = localised({
     callLink: 'कॉल लिंक',
     a11y: (
       name: string,
-      verified: boolean,
+      standing: 'verified' | 'sample' | 'none',
       unread: number,
       time: string,
       tag: string | null = null,
     ) =>
       [
         name,
-        verified ? 'सत्यापित' : null,
+        standing === 'verified' ? 'सत्यापित' : standing === 'sample' ? 'नमूना' : null,
         tag,
         unread > 0 ? `${unread} अनपढ़े` : null,
         `आख़िरी संदेश ${time}`,
@@ -87,6 +87,7 @@ export const BUBBLE = {
   copyText: 'Copy text', // PROPOSED
   copied: 'Copied', // PROPOSED
   enquirySent: (first: string) => `Sent. ${first} has been notified.`,
+  enquirySentSample: 'Sent. This is a sample profile. Nobody will answer.',
   /** 079 V5: a plan sent into the thread, shown as the version that was sent. */
   planTitle: (title: string, version: number) => `Plan ${title}, version ${version}`,
   planOpen: 'Open',
@@ -174,6 +175,7 @@ export const FOOTER = {
 export const HEADER = {
   formerMember: 'Former member',
   noLonger: 'No longer on Tatva',
+  sample: 'Sample profile. Nobody will answer.',
 } as const;
 
 export const PHONE_NOTICE = {

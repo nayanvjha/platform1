@@ -41,6 +41,29 @@ const list = async (token: string, query = '') =>
 describe('POST /conversations (ENQUIRY-002, 003, E2E-20)', () => {
   let conversationId: string;
 
+  it('says who the professional is only to a client that reads it: verified, sample or neither', async () => {
+    const asker = await k.homeowner('Tara Standing', 'homeowner');
+    const who = await k.verifiedPro('Kavya Standing');
+    const made = ConversationCreated.parse(
+      (await k.start(asker.token, k.enquiryBody(who.proId), randomUUID()).expect(201)).body,
+    );
+    const path = `${CONV}/${made.conversation.id}`;
+    const read = async (url: string, features = '') => {
+      const r = request(k.server()).get(url).set(bearer(asker.token));
+      const res = await (features ? r.set('x-tatva-client-features', features) : r).expect(200);
+      return res.body as { counterpart: { standing?: string } };
+    };
+    expect((await read(path)).counterpart).not.toHaveProperty('standing');
+    expect((await read(path, 'chat_standing')).counterpart.standing).toBe('verified');
+    await h.db.sql`UPDATE professionals SET is_sample = true WHERE id = ${who.proId}`;
+    expect((await read(path, 'chat_standing')).counterpart.standing).toBe('sample');
+    const rows = ConversationList.parse(await read(CONV, 'chat_standing'));
+    expect(rows.data[0]!.counterpart).toMatchObject({ standing: 'sample' });
+    await h.db.sql`UPDATE professionals SET is_sample = false, verification_status = 'suspended'
+                   WHERE id = ${who.proId}`;
+    expect((await read(path, 'chat_standing')).counterpart.standing).toBe('none');
+  });
+
   it('starts an enquiry: 201, status new, the first message, NTF-16, audit and event without text', async () => {
     const key = randomUUID();
     const body = k.enquiryBody(pro.proId);

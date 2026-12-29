@@ -25,6 +25,7 @@ export const KIT_PRO: Extract<Counterpart, { kind: 'professional' }> = {
   cover: null,
   is_former_member: false,
   available: true,
+  standing: 'verified',
 };
 export const KIT_ROW: ConversationSummary = {
   id: id(2),

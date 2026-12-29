@@ -137,6 +137,11 @@ export const Counterpart = z.discriminatedUnion('kind', [
       cover: PublicImage.nullable(),
       is_former_member: z.boolean(),
       available: z.boolean(),
+      /**
+       * `verified` while Tatva's check stands today; `sample` for a made-up profile nobody answers
+       * for; `none` otherwise. Sent only to a client that lists `chat_standing`.
+       */
+      standing: z.enum(['verified', 'sample', 'none']).optional(),
     })
     .strict(),
   z

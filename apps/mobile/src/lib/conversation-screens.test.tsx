@@ -304,6 +304,27 @@ describe('M-02 homeowner', () => {
     expect(presented).toHaveBeenCalledTimes(2);
   });
 
+  it('a sample professional is called a sample, and nobody is said to have been told', async () => {
+    onDetail = () => detail({ counterpart: { ...PRO_CP, standing: 'sample' } as typeof PRO_CP });
+    await open();
+    expect(screen.getByText('Sample')).toBeTruthy();
+    expect(screen.queryByText('Verified')).toBeNull();
+    expect(screen.getByText('Sample profile. Nobody will answer.')).toBeTruthy();
+    expect(screen.getByText('Sent. This is a sample profile. Nobody will answer.')).toBeTruthy();
+    expect(screen.queryByText(/has been notified/)).toBeNull();
+  });
+
+  it('shows the verified mark only while the server says so', async () => {
+    onDetail = () => detail({ counterpart: { ...PRO_CP, standing: 'verified' } as typeof PRO_CP });
+    await open();
+    expect(screen.getByText('Verified')).toBeTruthy();
+    screen.unmount();
+    onDetail = () => detail({ counterpart: { ...PRO_CP, standing: 'none' } as typeof PRO_CP });
+    await open();
+    expect(screen.queryByText('Verified')).toBeNull();
+    expect(screen.queryByText('Sample')).toBeNull();
+  });
+
   it('default: header, thread, the enquiry-sent line, the read marker and conversation_opened', async () => {
     await open();
     expect(screen.getAllByText('Ananya Sethi').length).toBeGreaterThan(0);

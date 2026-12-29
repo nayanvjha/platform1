@@ -200,6 +200,7 @@ it('says that nobody will answer a sample professional', async () => {
   } as unknown as typeof mockRead;
   await show(<ConsultationScreen slug="asha-rao" projectId="p-1" />);
   expect(screen.getByText(/sample profile.*Nobody will answer/)).toBeTruthy();
+  expect(screen.queryByText(/No reply time yet/)).toBeNull();
 });
 
 const FILLED = {
@@ -963,6 +964,13 @@ describe('the request on the conversation', () => {
     await show(card({ pro: false }));
     expect(screen.getByText('Waiting for their answer')).toBeTruthy();
     expect(screen.queryByTestId('consultation-answer')).toBeNull();
+  });
+
+  it('does not wait for a sample professional', async () => {
+    mockRequest.mockResolvedValue(request);
+    await show(card({ pro: false, sample: true }));
+    expect(screen.getByText('Sent to a sample profile. Nobody will answer.')).toBeTruthy();
+    expect(screen.queryByText('Waiting for their answer')).toBeNull();
   });
 
   it('draws nothing when the conversation holds no request', async () => {

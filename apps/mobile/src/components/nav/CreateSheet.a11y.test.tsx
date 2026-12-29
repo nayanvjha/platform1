@@ -59,7 +59,7 @@ describe('Create sheet accessibility (UX-02)', () => {
   it('every row is a button that says what it opens', () => {
     show();
     const row = screen.getByRole('button', {
-      name: 'Find an architect or interior designer. Verified designers and contractors near you.',
+      name: 'Find an architect or interior designer. Designers and contractors near you.',
     });
     expect(row).toBeTruthy();
   });

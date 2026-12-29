@@ -50,6 +50,7 @@ export default async function EnquirePage({
       professionalName={p.display_name}
       slug={p.slug}
       replies={replyTime(p.first_reply_median_s)}
+      sample={p.is_sample}
       share={features.consultationShare === true}
       concepts={features.consultationConcepts === true}
       look={look}

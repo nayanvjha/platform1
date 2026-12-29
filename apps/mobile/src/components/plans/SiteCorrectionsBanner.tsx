@@ -30,6 +30,8 @@ export const SITE_CORRECTION_COPY = {
   sameMove: (n: number) => `This one change settles ${n} measured walls.`,
   show: 'Show the corrections',
   hide: 'Hide the corrections',
+  showReadings: 'Show the readings',
+  hideReadings: 'Hide the readings',
   apply: 'Apply',
   applyConfirm: 'Apply this change',
   notNow: 'Not now',
@@ -197,7 +199,15 @@ export function SiteCorrectionsBanner({
         message={SITE_CORRECTION_COPY.readyBody}
         action={
           <Button
-            label={open ? SITE_CORRECTION_COPY.hide : SITE_CORRECTION_COPY.show}
+            label={
+              canApply
+                ? open
+                  ? SITE_CORRECTION_COPY.hide
+                  : SITE_CORRECTION_COPY.show
+                : open
+                  ? SITE_CORRECTION_COPY.hideReadings
+                  : SITE_CORRECTION_COPY.showReadings
+            }
             variant="tertiary"
             onPress={() => setOpen((o) => !o)}
             testID="site-corrections-toggle"

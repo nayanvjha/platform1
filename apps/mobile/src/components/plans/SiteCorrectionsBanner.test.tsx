@@ -105,6 +105,8 @@ it('does not say corrections are ready when none can be applied', async () => {
   await show({ proposals: [proposal('d', 'ambiguous')] });
   expect(screen.queryByText(C.ready(1))).toBeNull();
   expect(screen.getByText(C.older(1))).toBeTruthy();
+  expect(screen.getByText(C.hideReadings)).toBeTruthy();
+  expect(screen.queryByText(C.hide)).toBeNull();
 });
 
 it('shows a loading row while the corrections of a visit are worked out', async () => {

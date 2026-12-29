@@ -3,6 +3,7 @@ import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { HomeownerHome } from '@/components/home/HomeownerHome';
 import { OnboardingResume } from '@/components/onboarding/OnboardingResume';
+import { MeanwhileRows } from '@/components/home/MeanwhileRows';
 import { ProfessionalHome } from '@/components/home/ProfessionalHome';
 import { Screen } from '@/components/Screen';
 import { useScreenViewed } from '@/lib/analytics';
@@ -49,6 +50,7 @@ export default function HomeScreen() {
           />
         }
       />
+      <MeanwhileRows />
     </Screen>
   );
 }

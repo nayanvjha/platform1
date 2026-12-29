@@ -71,6 +71,8 @@ export interface ConversationRow {
   slug: string;
   display_name: string;
   pro_public: boolean;
+  pro_sample: boolean;
+  pro_verified: boolean;
   /** A block between the two participants, either way (SAFETY-003); never which way. */
   blocked: boolean;
   cover: PublicFile | null;
@@ -105,6 +107,7 @@ export function conversationColumns(me: string): SQL {
     hu.status AS ho_status, hu.name AS ho_name, pu.status AS pro_user_status,
     (pr.deleted_at IS NOT NULL) AS pro_deleted, pr.slug, pr.display_name,
     ${sql.raw(professionalPublicSql('pr', 'pu'))} AS pro_public,
+    pr.is_sample AS pro_sample, (pr.verification_status = 'verified') AS pro_verified,
     ${sql.raw(blockedBetweenSql('c.homeowner_user_id', 'pr.user_id'))} AS blocked,
     (SELECT json_build_object('id', cf.id, 'variants', cf.variants, 'variants_meta', cf.variants_meta)
        FROM files cf
@@ -222,6 +225,10 @@ async function counterpartOf(
       gone || !row.cover ? null : await publicImage(storage, row.cover, 'thumb', row.display_name),
     is_former_member: gone,
     available: row.pro_public,
+    // MVP-D-132: verified only while it is verified today, and never a made-up profile.
+    ...(clientHasFeature(CLIENT_FEATURE.chatStanding)
+      ? { standing: row.pro_sample ? 'sample' : row.pro_verified && !gone ? 'verified' : 'none' }
+      : {}),
   };
 }
 

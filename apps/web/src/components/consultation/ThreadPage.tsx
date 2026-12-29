@@ -164,6 +164,8 @@ export function ThreadPage({
 
   const name = detail ? counterpartName(detail) : null;
   const pro = detail?.counterpart.kind === 'homeowner';
+  const sample =
+    detail?.counterpart.kind === 'professional' && detail.counterpart.standing === 'sample';
   // PT-10: report or block the other person here, or report one message under it. Read again after.
   const canReport = detail !== null && !detail.counterpart.is_former_member;
   const onChanged = () => void refresh();
@@ -177,6 +179,7 @@ export function ThreadPage({
   return (
     <div className={styles.accountPage} data-testid="thread">
       <h1 className={styles.display}>{name ?? CONSULT_COPY.threadTitle}</h1>
+      {sample ? <p data-testid="thread-sample">{CONSULT_COPY.sampleNote}</p> : null}
       {canReport ? (
         <ReportBlock
           target={{ type: 'user', conversation_id: conversationId }}
@@ -189,7 +192,7 @@ export function ThreadPage({
       {request ? (
         <section aria-labelledby="request-title" data-testid="consult-card">
           <h2 id="request-title">{CONSULT_COPY.cardTitle}</h2>
-          <p data-testid="consult-status">{requestStatus(request, pro)}</p>
+          <p data-testid="consult-status">{requestStatus(request, pro, sample)}</p>
           <ul className={styles.list}>
             {requestFacts(request).map((f) => (
               <li key={f}>{f}</li>

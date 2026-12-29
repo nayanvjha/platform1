@@ -30,11 +30,11 @@ export const START_CHOICE_WORDS = localised({
     redesign: { title: 'Redesign a room I have', body: 'Start from a photo of your room.' },
     plan: { title: 'Plan a new house', body: 'Rooms, floors and a layout for your plot.' },
     room: { title: 'Design a room from scratch', body: 'Lay out furniture in a blank room.' },
-    ideas: { title: 'Find ideas', body: 'Photos of real Indian homes, saved to boards.' },
+    ideas: { title: 'Find ideas', body: 'Photos of homes, saved to your boards.' },
     products: { title: 'Find products', body: 'Furniture and finishes from suppliers.' },
     professional: {
       title: 'Find a professional',
-      body: 'Verified designers and contractors near you.',
+      body: 'Designers and contractors near you.',
     },
   } satisfies Record<StartChoiceId, { title: string; body: string }>,
   hi: {
@@ -45,9 +45,9 @@ export const START_CHOICE_WORDS = localised({
     redesign: { title: 'मेरे कमरे को नया रूप दें', body: 'अपने कमरे की फ़ोटो से शुरू करें।' },
     plan: { title: 'नए घर का नक्शा बनाएँ', body: 'आपके प्लॉट के लिए कमरे, मंज़िलें और लेआउट।' },
     room: { title: 'शुरू से एक कमरा डिज़ाइन करें', body: 'खाली कमरे में फ़र्नीचर लगाएँ।' },
-    ideas: { title: 'आइडिया खोजें', body: 'असली भारतीय घरों की फ़ोटो, बोर्ड में सहेजी गईं।' },
+    ideas: { title: 'आइडिया खोजें', body: 'घरों की फ़ोटो, आपके बोर्ड में सहेजी गईं।' },
     products: { title: 'सामान खोजें', body: 'सप्लायरों से फ़र्नीचर और फ़िनिश।' },
-    professional: { title: 'प्रोफ़ेशनल खोजें', body: 'आपके पास के सत्यापित डिज़ाइनर और ठेकेदार।' },
+    professional: { title: 'प्रोफ़ेशनल खोजें', body: 'आपके पास के डिज़ाइनर और ठेकेदार।' },
   },
 });
 

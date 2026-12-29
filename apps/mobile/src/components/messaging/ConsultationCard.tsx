@@ -34,6 +34,7 @@ import { DayChoice } from './DayChoice';
 export function ConsultationCard({
   conversationId,
   pro,
+  sample = false,
   canAnswer,
   offline,
   version,
@@ -41,6 +42,8 @@ export function ConsultationCard({
 }: {
   conversationId: string;
   pro: boolean;
+  /** The professional is a made-up profile, for trying the app. */
+  sample?: boolean;
   /** The professional may write here (not blocked, closed or suspended). */
   canAnswer: boolean;
   offline: boolean;
@@ -103,7 +106,7 @@ export function ConsultationCard({
       <View style={styles.text}>
         <Text variant="label">{C.title}</Text>
         <Text variant="small" tone="secondary" testID="consultation-status">
-          {statusLine(request, pro)}
+          {statusLine(request, pro, sample)}
         </Text>
       </View>
       {answerable ? (

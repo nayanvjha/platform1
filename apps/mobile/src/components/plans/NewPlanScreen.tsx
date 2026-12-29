@@ -32,6 +32,7 @@ import { rememberPlan } from '@/lib/plans';
 import { color, size, space } from '@/theme';
 import { NEW_PLAN } from './copy';
 import { ProjectChip } from '../projects/ProjectChip';
+import { unusedName, usePlanlessProjects } from './planless-projects';
 import { PlanThumb } from './PlanThumb';
 
 type Step = 'words' | 'details' | 'layouts';
@@ -62,13 +63,18 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const [step, setStep] = useState<Step>('words');
   const [words, setWords] = useState('');
   const [form, setForm] = useState<PlanForm>(BLANK_FORM);
-  const [name, setName] = useState<string>(NEW_PLAN.defaultName);
+  const [name, setName] = useState<string | null>(null);
   const [read, setRead] = useState<PlanBriefReadResult | null>(null);
   const [result, setResult] = useState<GeneratePlanResult | null>(null);
   const [tried, setTried] = useState(false);
   /** 'read', 'make', or the key of the layout being saved. */
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+
+  const own = usePlanlessProjects(projectId === null);
+  /** undefined: not chosen yet, so the home they already have; null: a new project. */
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const into = projectId ?? (chosen === undefined ? (own.free[0]?.id ?? null) : chosen);
 
   const setBrief = (patch: Partial<PlanBrief>) =>
     setForm((f) => ({ ...f, brief: { ...f.brief, ...patch } }));
@@ -119,11 +125,11 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const use = async (v: PlanVariant) => {
     setBusy(v.key);
     setFailed(null);
-    const title = name.trim() || NEW_PLAN.defaultName;
+    const title = name?.trim() || unusedName(NEW_PLAN.defaultName, own.names);
     try {
       const plan = await planCreateApi.save(
-        { ...v.scene, name: projectId ? v.title : title },
-        projectId ? { projectId } : { projectName: title },
+        { ...v.scene, name: into ? v.title : title },
+        into ? { projectId: into } : { projectName: title },
         briefOf(form) ?? undefined,
       );
       rememberPlan(plan);
@@ -222,10 +228,29 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
               : NEW_PLAN.readByRules}
         </Text>
         {error}
-        {projectId ? null : (
+        {projectId || own.free.length === 0 ? null : (
+          <Group label={NEW_PLAN.into}>
+            {own.free.map((p) => (
+              <FilterChip
+                key={p.id}
+                single
+                label={p.name}
+                selected={into === p.id}
+                onPress={() => setChosen(p.id)}
+              />
+            ))}
+            <FilterChip
+              single
+              label={NEW_PLAN.intoNew}
+              selected={into === null}
+              onPress={() => setChosen(null)}
+            />
+          </Group>
+        )}
+        {into ? null : (
           <TextField
             label={NEW_PLAN.name}
-            value={name}
+            value={name ?? unusedName(NEW_PLAN.defaultName, own.names)}
             onChangeText={setName}
             maxLength={80}
             testID="new-plan-name"

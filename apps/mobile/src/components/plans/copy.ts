@@ -181,7 +181,7 @@ export const fill = (s: string, vars: Record<string, string>): string =>
  * of the person's words is named as Tatva AI. */
 export const NEW_PLAN = {
   entry: 'Plan a new house',
-  title: 'Plan a new house',
+  title: 'Plan my home',
   defaultName: 'My home',
   wordsTitle: 'Describe the home you want',
   wordsLede:
@@ -199,6 +199,8 @@ export const NEW_PLAN = {
   readByRules:
     'Filled in from your words by simple rules, without Tatva AI. Please check each one.',
   name: 'Project name',
+  into: 'Save it in',
+  intoNew: 'A new project',
   width: 'Plot width, ft',
   depth: 'Plot depth, ft',
   sideError: 'Enter 10 to 196',

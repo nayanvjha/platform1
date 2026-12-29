@@ -314,6 +314,13 @@ describe('P-05 First portfolio project', () => {
     expect(mockRequest.mock.calls.length).toBe(before);
   });
 
+  it('without photos at hand, "Finish later" goes back to Home', async () => {
+    serve({ [BASE]: ok({ data: [] }) });
+    show(<PortfolioStep />);
+    fireEvent.press(await screen.findByRole('button', { name: 'Finish later' }));
+    expect(mockReplace).toHaveBeenCalledWith('/home');
+  });
+
   it('a valid name: the photo reason, and the draft is created once on blur with its key', async () => {
     serve({ [BASE]: ok({ data: [] }), [`POST ${BASE}`]: ok(detail()), [P]: ok(detail()) });
     show(<PortfolioStep />);

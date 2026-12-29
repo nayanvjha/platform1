@@ -43,8 +43,8 @@ export const CREATE = defineCopy({
   },
   'create.inspiration.title': { en: 'Find inspiration', hi: 'आइडिया देखें', review: 'draft' },
   'create.inspiration.body': {
-    en: 'Photos of real Indian homes, saved to boards.',
-    hi: 'असली भारतीय घरों की फ़ोटो, बोर्ड में सेव करें।',
+    en: 'Photos of homes, saved to your boards.',
+    hi: 'घरों की फ़ोटो, अपने बोर्ड में सेव करें।',
     review: 'draft',
   },
   'create.moodboard.title': { en: 'Create a moodboard', hi: 'मूडबोर्ड बनाएँ', review: 'draft' },
@@ -59,8 +59,8 @@ export const CREATE = defineCopy({
     review: 'draft',
   },
   'create.professional.body': {
-    en: 'Verified designers and contractors near you.',
-    hi: 'आपके पास के Verified डिज़ाइनर और कॉन्ट्रैक्टर।',
+    en: 'Designers and contractors near you.',
+    hi: 'आपके पास के डिज़ाइनर और कॉन्ट्रैक्टर।',
     review: 'draft',
   },
   'create.plan.title': {

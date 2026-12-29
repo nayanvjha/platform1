@@ -52,6 +52,7 @@ const COUNTED = new Set(['checking', 'waiting_for_review', 'ready']);
 
 export const P05_COPY = {
   title: 'Show your work',
+  later: 'Finish later',
   intro: 'Add at least 3 photos from one project. You can add more projects later.',
   nameLabel: 'Project name',
   namePlaceholder: 'Living room, DLF Phase 3',
@@ -491,7 +492,16 @@ export default function PortfolioStep() {
           disabled={!!reason}
           reason={w(reason)}
           onPress={() => void next()}
-        />
+        >
+          {/* No photos at hand is no reason to be stuck: Home offers "Continue your profile". */}
+          <Button
+            label={w(P05_COPY.later)}
+            variant="tertiary"
+            size="md"
+            disabled={saving}
+            onPress={() => router.replace('/home')}
+          />
+        </StepAction>
       }
     >
       {problem ? (

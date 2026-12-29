@@ -1125,6 +1125,8 @@ describe('plan-2 (DS-006)', () => {
       const res = await ask(body);
       expect(res.variants).toEqual([]);
       expect(res.cannot_fit?.cause, JSON.stringify(res)).toBe(cause);
+      // What is listed as a suggestion is not said in the text above it too.
+      for (const r of res.cannot_fit!.relax_suggestions) expect(res.refused).not.toContain(r.label);
       expect(Object.values(res.cannot_fit!.numbers).every(Number.isFinite)).toBe(true);
       // Plain words: no rule ids, no severity words.
       expect(res.refused).not.toMatch(/\b(RM|PL)-[A-Z0-9-]+|\berror\b|\bwarning\b/);

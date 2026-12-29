@@ -17,6 +17,7 @@ export const CONSULT_COPY = {
   title: 'Request a consultation',
   intro: (name: string) => `Tell ${name} about the room once. They can answer in one reply.`,
   newToTatva: 'New to Tatva. No reply time yet.',
+  sampleNote: 'This is a sample profile, for trying Tatva. Nobody will answer it.',
   room: 'Room',
   area: 'Area in square feet (optional)',
   budget: 'Budget',
@@ -150,7 +151,7 @@ export const ROOM_LABELS: Record<RoomType, string> = {
   pooja: 'Pooja room',
   foyer: 'Foyer',
   utility: 'Utility',
-  other: 'Something else',
+  other: 'Whole home, or something else',
 };
 
 export const PART_LABELS = {
@@ -232,7 +233,8 @@ export function requestFacts(r: ConsultationRequest): string[] {
 }
 
 /** Where the request stands, for the side that reads it. */
-export function requestStatus(r: ConsultationRequest, pro: boolean): string {
+export function requestStatus(r: ConsultationRequest, pro: boolean, sample = false): string {
+  if (sample && r.status === 'requested') return 'Sent to a sample profile. Nobody will answer.';
   switch (r.status) {
     case 'requested':
       return pro ? 'Waiting for your answer' : 'Waiting for their answer';
