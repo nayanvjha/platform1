@@ -108,6 +108,20 @@ const sent = () =>
   mockRequest.mock.calls.filter(([p]) => p === '/home-projects/from-boards').map(([, o]) => o!);
 
 describe('the header card', () => {
+  it('boards the server filed under My designs still count as loose', async () => {
+    projects = [{ ...project(), name: 'My designs' }];
+    const filed = (n: number, id: string, linked_by: string) => ({
+      ...linked(id),
+      id: uuid(n),
+      provenance: { origin: 'board', linked_by },
+    });
+    assets = [filed(8, A, 'backfill'), filed(9, B, 'member')];
+    await open();
+    // Offered as a first project; only the board they put there themselves says where it is.
+    expect(screen.getByText('Turn these into a project')).toBeTruthy();
+    expect(screen.getAllByText(/In project: My designs/)).toHaveLength(1);
+  });
+
   it('appears at five saves and not before', async () => {
     boards = [board(A, 'Bedroom', 3), board(B, 'Kitchen', 1)];
     await open();
