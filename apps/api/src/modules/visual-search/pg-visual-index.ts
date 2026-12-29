@@ -5,7 +5,6 @@ import { sql, type SQL } from 'drizzle-orm';
 import { designNotHidden } from '../ideas/ideas.query';
 import type { VisualIndex } from './ports';
 
-
 /** `AND` the room, over `visual_search_eligible` as `v`; nothing when no room is asked. */
 export const inRooms = (rooms: readonly RoomType[]): SQL =>
   rooms.length === 0

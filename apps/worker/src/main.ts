@@ -1236,7 +1236,14 @@ async function main(): Promise<void> {
 
   log.info(
     {
-      queues: [...Object.values(QUEUE), MEDIA_QUEUE, AI_QUEUE, EXPORT_QUEUE, CANVAS_EXPORT_QUEUE, VISUAL_EMBED_QUEUE],
+      queues: [
+        ...Object.values(QUEUE),
+        MEDIA_QUEUE,
+        AI_QUEUE,
+        EXPORT_QUEUE,
+        CANVAS_EXPORT_QUEUE,
+        VISUAL_EMBED_QUEUE,
+      ],
       push: pushProvider.name,
       email: emailSender.name,
       sms: sms.sender.name,
