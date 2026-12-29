@@ -723,10 +723,11 @@ export function SettingsPanel({
               vastu={vastu}
               onChange={(on) => set({ vastu: on ? 'on' : 'off' })}
               disabled={disabled}
+              guided={roomOptions?.options?.vastu}
+              facing={
+                roomOptions ? <VastuFacing control={roomOptions} disabled={disabled} /> : null
+              }
             />
-          ) : null}
-          {roomOptions && draft.vastu === 'on' ? (
-            <VastuFacing control={roomOptions} disabled={disabled} />
           ) : null}
           {roomOptions ? <BudgetFeel control={roomOptions} disabled={disabled} /> : null}
         </div>
