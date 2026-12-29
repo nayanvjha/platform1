@@ -1,4 +1,5 @@
 export * from './analyse';
+export * from './wall-words';
 export * from './commands';
 export * from './detect';
 export * from './generate';

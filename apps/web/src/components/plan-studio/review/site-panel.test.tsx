@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { BENCHMARK_HOME, wallWords } from '@tatva/design';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -12,6 +13,8 @@ const fetcher = vi.mocked(memberFetch);
 afterEach(() => {
   document.body.innerHTML = '';
 });
+
+const WALL = BENCHMARK_HOME.walls.find((w) => wallWords(BENCHMARK_HOME, w.id) !== 'A wall')!;
 
 it('labels an older reading centre to centre, and asks the server for it', async () => {
   const difference = (wall_id: string, basis?: string) => ({
@@ -38,7 +41,7 @@ it('labels an older reading centre to centre, and asks the server for it', async
           differences: [
             difference('w1', 'centre_line_legacy'),
             difference('w2', 'inside_face'),
-            difference('w3'),
+            difference(WALL.id),
           ],
         },
       ],
@@ -47,7 +50,15 @@ it('labels an older reading centre to centre, and asks the server for it', async
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   await act(async () => {
-    root.render(<SitePanel planId="p1" currentVersion={2} reviews={[]} onShowOnPlan={vi.fn()} />);
+    root.render(
+      <SitePanel
+        plan={BENCHMARK_HOME}
+        planId="p1"
+        currentVersion={2}
+        reviews={[]}
+        onShowOnPlan={vi.fn()}
+      />,
+    );
     await Promise.resolve();
   });
   const rows = [...host.querySelectorAll('tbody tr')].map((r) => r.textContent);
@@ -57,5 +68,9 @@ it('labels an older reading centre to centre, and asks the server for it', async
   expect(fetcher.mock.calls[0]![2]).toEqual({
     headers: { 'x-tatva-client-features': 'site_basis' },
   });
+  // A wall is named by the rooms it bounds, never by its id.
+  expect(rows[0]).toMatch(/^The wall of Living room/);
+  expect(rows[2]).toMatch(/^The wall of /);
+  expect(rows[2]).not.toContain(WALL.id);
   act(() => root.unmount());
 });

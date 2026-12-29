@@ -8,7 +8,7 @@ import {
   ProjectContext,
   type DirectoryCard as DirectoryResult,
 } from '@tatva/contracts';
-import { cityName, citySlug } from '@tatva/core';
+import { cityName, citySlug, nobodyInCityLine } from '@tatva/core';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApplyFilters } from '@/components/directory/ApplyFilters';
@@ -324,6 +324,9 @@ export default async function ProfessionalsPage({
               ) : null}
             </div>
           </form>
+        ) : null}
+        {dirMeta && nobodyInCityLine(dirMeta.filter_lines) ? (
+          <p>{nobodyInCityLine(dirMeta.filter_lines)}</p>
         ) : null}
         {dirMeta ? (
           <details className={styles.ordering}>

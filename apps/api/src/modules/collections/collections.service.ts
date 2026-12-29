@@ -525,7 +525,7 @@ export class CollectionsService {
     if (editorial.length >= (min.collections ?? 1))
       out.push({
         key: 'collections',
-        title: 'Collections',
+        title: 'Curated collections',
         items: [],
         tiles: editorial,
         href: null,

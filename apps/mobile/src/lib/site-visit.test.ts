@@ -1,3 +1,4 @@
+import { wallWords } from '@tatva/design';
 import {
   differenceOf,
   differenceWords,
@@ -10,7 +11,6 @@ import {
   sendBlocker,
   toMeasurements,
   visitWithCorrections,
-  wallWords,
 } from './site-visit';
 import { homePlan } from './plan-test-fixtures';
 
