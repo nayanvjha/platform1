@@ -206,7 +206,7 @@ describe('BF-194 improveVastu', () => {
       expect(r).toEqual({
         kind: 'question',
         reason: 'mode_off',
-        text: 'You chose not to use Vastu for this design. Turn it on?',
+        text: 'Vastu is off for this design. Turn it on?',
         options: [
           { id: VASTU_EDIT_OPTION.turn_on, label: 'Turn on Vastu' },
           { id: VASTU_EDIT_OPTION.not_now, label: 'Not now' },

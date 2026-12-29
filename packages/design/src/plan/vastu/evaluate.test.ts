@@ -192,7 +192,7 @@ describe('BF-191 evaluateVastu: five statuses for each default rule', () => {
     expect(byRule(plan)['VR-ROOM-05']).toMatchObject({ zone: 'sw', status: 'does_not_match' });
   });
 
-  it('mode off: the default rules say you chose not to use Vastu; unknown: nothing', () => {
+  it('mode off: the default rules say Vastu was not checked; unknown: nothing', () => {
     const plan = vastuPlan(ALL_MATCH);
     const off = evaluateVastu(plan, { vastu_mode: 'off' });
     expect(off.results.map((r) => r.text)).toEqual([

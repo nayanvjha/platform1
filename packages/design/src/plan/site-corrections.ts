@@ -161,7 +161,10 @@ const SIDES = ['north', 'east', 'south', 'west'] as const;
  * FR-4: one proposal per out-of-tolerance inside-face reading. `apply_side_move` when the room is a
  * rectangle along the plan axes and moving one of its two end sides makes the inside length match
  * (within 1 mm) without changing any other room's area; `needs_redraw` otherwise; `ambiguous` when
- * two readings of the same wall in the same room disagree by more than the tolerance (re-measure).
+ * two readings of the same wall in the same room disagree by more than the tolerance, or when every
+ * move that suits this reading would leave another wall it moves outside the tolerance of that wall's
+ * own reading: opposite walls read differently mean a wrong reading or a room out of square, and
+ * a straight move can be right for only one of them (re-measure).
  * The proposal is checked by applying the command to a copy; the plan given is never changed.
  */
 export function proposeSiteCorrections(
@@ -210,7 +213,25 @@ export function proposeSiteCorrections(
       out.push(proposal('ambiguous', 'Two readings of this wall disagree. Measure it again.'));
       continue;
     }
-    const found = sideMove(plan, wallId, roomId, measured, delta, base);
+    const { command: found, against } = sideMove(
+      plan,
+      wallId,
+      roomId,
+      measured,
+      delta,
+      base,
+      [...groups].filter(([k]) => k !== key).flatMap(([, others]) => others),
+      toleranceMm,
+    );
+    if (!found && against !== null) {
+      out.push(
+        proposal(
+          'ambiguous',
+          `Another wall this change would move was measured as ${against.toLocaleString('en-IN')} mm, so both cannot be right. Measure both walls again. If they still differ, the room is not square.`,
+        ),
+      );
+      continue;
+    }
     out.push(
       found
         ? proposal('apply_side_move', 'One side of the room moves; no other room changes.', found)
@@ -236,13 +257,19 @@ function sideMove(
   measured: number,
   delta: number,
   base: Map<string, number>,
-): PlanCommand | null {
+  /** Every other inside-face reading of the visit, and how far one may be from the plan. */
+  others: readonly SiteReadingInput[],
+  toleranceMm: number,
+): { command: PlanCommand | null; against: number | null } {
+  const none = { command: null, against: null };
+  let against: number | null = null;
   const level = plan.levels.find((l) =>
     analysePlan(plan, l.id).rooms.some((r) => r.room.id === roomId),
   );
-  if (!level) return null;
+  if (!level) return none;
   const geom = analysePlan(plan, level.id).rooms.find((r) => r.room.id === roomId);
-  if (!geom || !isAxisRectangle(geom)) return null;
+  if (!geom || !isAxisRectangle(geom)) return none;
+  const before = insideFaceWallLengths(plan, level.id);
   for (const side of SIDES)
     for (const sign of [1, -1]) {
       const command: PlanCommand = {
@@ -257,11 +284,21 @@ function sideMove(
       } catch {
         continue;
       }
-      const got = insideFaceWallLengths(next, level.id).get(wallId)?.get(roomId);
+      const after = insideFaceWallLengths(next, level.id);
+      const got = after.get(wallId)?.get(roomId);
       if (got === undefined || Math.abs(got - measured) > 1) continue;
-      const others = analyseAll(next).filter((r) => r.id !== roomId);
-      if (others.some((r) => Math.abs(r.area - (base.get(r.id) ?? r.area)) > 1)) continue;
-      return command;
+      const rooms = analyseAll(next).filter((r) => r.id !== roomId);
+      if (rooms.some((r) => Math.abs(r.area - (base.get(r.id) ?? r.area)) > 1)) continue;
+      const clash = others.find((m) => {
+        const was = before.get(m.element_id)?.get(m.room_id!);
+        const now = after.get(m.element_id)?.get(m.room_id!);
+        return now !== undefined && now !== was && Math.abs(m.measured_mm - now) > toleranceMm;
+      });
+      if (clash) {
+        against = Math.round(clash.measured_mm);
+        continue;
+      }
+      return { command, against: null };
     }
-  return null;
+  return { command: null, against };
 }
