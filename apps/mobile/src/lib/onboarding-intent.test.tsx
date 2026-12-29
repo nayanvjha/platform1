@@ -237,6 +237,12 @@ describe('started from Home (UX-04 FR-3)', () => {
     mockParams = { from: 'home' };
   });
 
+  it('does not ask again what was already chosen on Home', async () => {
+    show(<IntentRoute />);
+    const chosen = await screen.findByRole('radio', { name: 'Start a project' });
+    expect(chosen.props.accessibilityState).toMatchObject({ checked: true });
+  });
+
   it('Back is Home, never the role step, and the next opening of the app does not return here', async () => {
     show(<IntentRoute />);
     fireEvent.press(await screen.findByRole('radio', { name: 'Just looking' }));

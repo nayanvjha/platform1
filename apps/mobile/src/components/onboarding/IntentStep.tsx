@@ -73,7 +73,12 @@ export function IntentStep({
           room: s.answers.room,
           budget_band: s.answers.budget_band,
         }))
-      : heldAnswers(userId).then((a) => a ?? EMPTY_ANSWERS);
+      : heldAnswers(userId).then(
+          // "Start a project" was already the choice on Home, so it is not asked a second time.
+          (a) =>
+            a ??
+            (fromHome ? { ...EMPTY_ANSWERS, intent: 'start_project' as const } : EMPTY_ANSWERS),
+        );
     void load.then(
       (a) => {
         if (!live) return;
@@ -87,7 +92,7 @@ export function IntentStep({
     return () => {
       live = false;
     };
-  }, [userId, changing, attempt]);
+  }, [userId, changing, fromHome, attempt]);
 
   const back = useCallback(() => {
     if (fromHome) {
