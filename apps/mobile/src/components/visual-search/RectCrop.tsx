@@ -128,7 +128,13 @@ export function RectCrop({
       onLayout={(e) => setBox(e.nativeEvent.layout)}
       testID="look-crop"
     >
-      <Image source={{ uri }} style={s.photo} accessibilityIgnoresInvertColors />
+      <Image
+        source={{ uri }}
+        style={s.photo}
+        accessible
+        accessibilityLabel="Your photo"
+        accessibilityIgnoresInvertColors
+      />
       {(['move', 'tl', 'tr', 'bl', 'br'] as const).map((part) => (
         <Grip key={part} part={part} rect={rect} box={box} onChange={onChange} />
       ))}
