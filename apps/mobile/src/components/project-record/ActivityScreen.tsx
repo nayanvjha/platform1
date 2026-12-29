@@ -1,3 +1,5 @@
+import { wrongSideTitle, HOME_SCREEN } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import type { ProjectActivityGroup, ProjectActivityItem } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
@@ -22,7 +24,6 @@ import {
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import { color, size, space } from '@/theme';
 import { ACTIVITY, ACTIVITY_ICON, activityText } from './activity-copy';
-import { HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { jobHref } from '@/lib/project-routes';
 
@@ -122,6 +123,8 @@ export function ActivityScreen({ id }: { id: string }) {
                 }
               />
             </View>
+          ) : problem.kind === 'wrong_side' ? (
+            <WrongSide to={problem.to} title={wrongSideTitle(problem.to)} onSwitched={reload} />
           ) : problem.kind === 'not_found' ? (
             <ErrorState
               variant="not-available"
