@@ -41,6 +41,14 @@ jest.mock('@/lib/api', () => {
     api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
   };
 });
+/** Each field's count of the presses of Send that found it missing first, in the form's order. */
+const mockPresses: number[] = [];
+jest.mock('@/components/RevealOn', () => ({
+  RevealOn: ({ press, children }: { press: number; children: React.ReactNode }) => {
+    mockPresses.push(press);
+    return children;
+  },
+}));
 const mockReplace = jest.fn<void, unknown[]>();
 const mockPush = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => ({
@@ -186,10 +194,28 @@ describe('ConsultationScreen', () => {
     });
     expect(screen.getByText('Choose a room.')).toBeTruthy();
     expect(screen.getByText('Choose a budget range.')).toBeTruthy();
+    // The page goes to the first of them, and again on the next press.
+    expect(mockPresses.slice(-5)).toEqual([1, 0, 0, 0, 0]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('consultation-send'));
+      await Promise.resolve();
+    });
+    expect(mockPresses.slice(-5)).toEqual([2, 0, 0, 0, 0]);
     expect(mockRequest.mock.calls.some(([path]) => path === '/conversations/consultation')).toBe(
       false,
     );
   });
+});
+
+it('says that nobody will answer a sample professional', async () => {
+  mockRead = {
+    data: { ...mockProfile, is_sample: true },
+    status: 'ready',
+    retry: () => undefined,
+  } as unknown as typeof mockRead;
+  await show(<ConsultationScreen slug="asha-rao" projectId="p-1" />);
+  expect(screen.getByText(/sample profile.*Nobody will answer/)).toBeTruthy();
+  expect(screen.queryByText(/No reply time yet/)).toBeNull();
 });
 
 const FILLED = {
@@ -953,6 +979,13 @@ describe('the request on the conversation', () => {
     await show(card({ pro: false }));
     expect(screen.getByText('Waiting for their answer')).toBeTruthy();
     expect(screen.queryByTestId('consultation-answer')).toBeNull();
+  });
+
+  it('does not wait for a sample professional', async () => {
+    mockRequest.mockResolvedValue(request);
+    await show(card({ pro: false, sample: true }));
+    expect(screen.getByText('Sent to a sample profile. Nobody will answer.')).toBeTruthy();
+    expect(screen.queryByText('Waiting for their answer')).toBeNull();
   });
 
   it('draws nothing when the conversation holds no request', async () => {

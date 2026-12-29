@@ -391,6 +391,21 @@ const ownerMember = async () =>
   )!.id;
 
 describe('staff', () => {
+  it('a person who blocked the inviter reads as any other number and is not asked', async () => {
+    const away = await k.homeowner('Away Person', 'homeowner');
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                    VALUES (${away.userId}, ${staff.owner.userId})`;
+    const r = await post(staff.owner, `/firms/${firmId}/members`, {
+      phone: await phoneOf(away),
+      role: 'designer',
+    }).expect(201);
+    const m = FirmMember.parse(r.body);
+    expect(m).toMatchObject({ name: null, status: 'invited' });
+    expect(FirmList.parse((await get(away, '/firms').expect(200)).body).invites).toEqual([]);
+    await post(away, `/firm-invites/${m.id}/accept`).expect(404);
+    await h.db.sql`DELETE FROM firm_members WHERE id = ${m.id}`;
+  });
+
   it('never says whether an invited number has an account, or whose it is', async () => {
     const known = await k.homeowner('Known Invitee', 'homeowner');
     const a = await post(staff.owner, `/firms/${firmId}/members`, {
@@ -536,8 +551,13 @@ describe('private clients', () => {
     await finalQuote(job.path);
     for (const table of ['audit_log', 'project_events', 'notifications', 'analytics_events']) {
       const [n] = await h.db.sql.unsafe<{ n: number }[]>(
-        `SELECT count(*)::int AS n FROM ${table} t
-          WHERE t::text LIKE '%Zubin%' OR t::text LIKE '%marker-note%' OR t::text LIKE '%12345%'`,
+        // Random ids, times and hashes are taken out first: their digits held 12345 once.
+        `SELECT count(*)::int AS n FROM ${table} t,
+                regexp_replace(t::text,
+                  '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|:[0-9]{2}[.][0-9]{1,6}|[0-9a-f]{16,}',
+                  '', 'g') AS words
+          WHERE t::text LIKE '%Zubin%' OR t::text LIKE '%marker-note%'
+             OR t::text ~ '90000 ?12345' OR words LIKE '%12345%'`,
       );
       expect({ table, n: n!.n }).toEqual({ table, n: 0 });
     }

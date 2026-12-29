@@ -137,6 +137,12 @@ export const CLIENT_FEATURE = {
   likeAspects: 'like_aspects',
   /** PT-05 FR-8: a board's activity line may carry `section_name` and `ideas`. Same reason. */
   boardActivity: 'board_activity',
+  /** A shortlist face may say `is_sample`. Older builds parse a face strictly. Same reason. */
+  shortlistSample: 'shortlist_sample',
+  /** A Tatva AI run in a list may carry `cover_file_id`. Older builds parse a run strictly. */
+  aiRunCover: 'ai_run_cover',
+  /** A chat's professional may carry `standing`. Older builds parse the counterpart strictly. */
+  chatStanding: 'chat_standing',
   /**
    * INT-03 FR-8: a look with too few professionals in the chosen city may also show nearby cities,
    * named in `widened`. Older builds parse the answer strictly, so for them it stays in the city.

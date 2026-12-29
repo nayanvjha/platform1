@@ -1,3 +1,4 @@
+import { wallWords } from '@tatva/design';
 import {
   type PlanScene,
   SITE_CORRECTION_OWNER_WARNING,
@@ -18,7 +19,6 @@ import {
   olderDifferences,
   siteCorrectionsApi,
   visitWithCorrections,
-  wallWords,
 } from '@/lib/site-visit';
 import { space } from '@/theme';
 
@@ -26,8 +26,12 @@ import { space } from '@/theme';
 export const SITE_CORRECTION_COPY = {
   ready: (n: number) => `Site visit corrections ready (${n})`,
   readyBody: 'Your professional measured walls that differ from the plan.',
+  /** Two walls that one move settles, for example the two long walls of a room. */
+  sameMove: (n: number) => `This one change settles ${n} measured walls.`,
   show: 'Show the corrections',
   hide: 'Hide the corrections',
+  showReadings: 'Show the readings',
+  hideReadings: 'Hide the readings',
   apply: 'Apply',
   applyConfirm: 'Apply this change',
   notNow: 'Not now',
@@ -36,6 +40,7 @@ export const SITE_CORRECTION_COPY = {
   stale: 'The plan changed after this visit, so these corrections cannot be applied to it.',
   applied: 'New version saved: corrected from the site visit.',
   failed: 'The correction was not applied. Check your connection and try again.',
+  refused: 'The correction was not applied: it no longer fits this plan. Open the plan again.',
   tryAgain: 'Try again',
   loading: 'Loading the site visit corrections',
   offline: 'Connect to see them and apply them.',
@@ -118,8 +123,8 @@ export function SiteCorrectionsBanner({
         setConfirming(null);
         onApplied();
         setAttempt((a) => a + 1);
-      } catch {
-        setSaid(SITE_CORRECTION_COPY.failed);
+      } catch (e) {
+        setSaid(e instanceof ApiError ? SITE_CORRECTION_COPY.refused : SITE_CORRECTION_COPY.failed);
       } finally {
         setBusy(false);
       }
@@ -154,7 +159,9 @@ export function SiteCorrectionsBanner({
     );
   if (loading && !preview)
     return (
+      // Its own key: Android kept this label on the view the loaded corrections were drawn in.
       <View
+        key="loading"
         accessible
         accessibilityLabel={SITE_CORRECTION_COPY.loading}
         testID="site-corrections-loading"
@@ -164,8 +171,16 @@ export function SiteCorrectionsBanner({
     );
   if (!visit) return said ? <Banner tone="success" title={said} /> : null;
   const older = olderDifferences(visit);
-  const proposals = preview?.proposals ?? [];
+  const all = preview?.proposals ?? [];
+  // Opposite walls that agree ask for the same move: one change, said once.
+  const sameAs = (a: SiteCorrectionProposal, b: SiteCorrectionProposal) =>
+    Boolean(a.move && b.move) &&
+    a.room_id === b.room_id &&
+    a.move?.side === b.move?.side &&
+    a.move?.delta_mm === b.move?.delta_mm;
+  const proposals = all.filter((p, i) => all.findIndex((q) => q === p || sameAs(q, p)) === i);
   const n = proposals.length;
+  const canApply = !preview?.stale && proposals.some((p) => p.outcome === 'apply_side_move');
   if (n + older.length === 0)
     return (
       <Banner
@@ -175,14 +190,24 @@ export function SiteCorrectionsBanner({
       />
     );
   return (
-    <View style={styles.wrap} testID="site-corrections">
+    <View key="loaded" style={styles.wrap} testID="site-corrections">
       <Banner
         tone="info"
-        title={n ? SITE_CORRECTION_COPY.ready(n) : SITE_CORRECTION_COPY.older(older.length)}
+        title={
+          canApply ? SITE_CORRECTION_COPY.ready(n) : SITE_CORRECTION_COPY.older(n + older.length)
+        }
         message={SITE_CORRECTION_COPY.readyBody}
         action={
           <Button
-            label={open ? SITE_CORRECTION_COPY.hide : SITE_CORRECTION_COPY.show}
+            label={
+              canApply
+                ? open
+                  ? SITE_CORRECTION_COPY.hide
+                  : SITE_CORRECTION_COPY.show
+                : open
+                  ? SITE_CORRECTION_COPY.hideReadings
+                  : SITE_CORRECTION_COPY.showReadings
+            }
             variant="tertiary"
             onPress={() => setOpen((o) => !o)}
             testID="site-corrections-toggle"
@@ -199,8 +224,11 @@ export function SiteCorrectionsBanner({
               <Text variant="caption" tone="secondary">
                 Measured {p.measured_inside_mm.toLocaleString('en-IN')} mm inside, drawn{' '}
                 {p.drawn_inside_mm.toLocaleString('en-IN')} mm. {p.reason}
+                {all.filter((q) => sameAs(p, q)).length > 1
+                  ? ` ${SITE_CORRECTION_COPY.sameMove(all.filter((q) => sameAs(p, q)).length)}`
+                  : ''}
               </Text>
-              {p.outcome !== 'apply_side_move' ? (
+              {p.outcome === 'ambiguous' ? null : p.outcome === 'needs_redraw' ? (
                 <Button
                   label={SITE_CORRECTION_COPY.redraw}
                   variant="secondary"

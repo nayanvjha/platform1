@@ -119,6 +119,30 @@ afterAll(async () => {
   await h?.close();
 });
 
+describe('people of the home on its moodboards', () => {
+  it('someone asked by number is not named to the owner until they join', async () => {
+    const late = await memberFactory(h, '97549')('Lata Iyer', 'homeowner');
+    const asked = await as(owner.token)
+      .post(`/home-projects/${projectId}/members`, { phone: '9754900000', role: 'viewer' })
+      .expect(201);
+    const id = (asked.body as { id: string }).id;
+    const row = async () => (await people(owner.token)).members.find((m) => m.member_id === id);
+    expect(await row()).toEqual({
+      member_id: id,
+      first_name: 'Number ending 0000',
+      role: 'viewer',
+      you: false,
+      pending: true,
+    });
+    expect(JSON.stringify(await people(owner.token))).not.toContain(late.userId);
+    // The rest of the home does not see that anyone was asked.
+    expect((await people(editor.token)).members.some((m) => m.member_id === id)).toBe(false);
+    await as(late.token).post(`/me/project-invites/${id}/accept`).expect(200);
+    expect(await row()).toMatchObject({ first_name: 'Lata', pending: false });
+    await as(owner.token).del(`/home-projects/${projectId}/members/${id}`).expect(204);
+  });
+});
+
 describe('asking a professional to one moodboard', () => {
   it('only the owner can ask, and only someone on the shortlist', async () => {
     await ask(editor.token).expect(404);

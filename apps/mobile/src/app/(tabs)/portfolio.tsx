@@ -123,6 +123,9 @@ const NONE: ReadonlySet<string> = new Set();
 function useWaitingForClient(projects: PortfolioProjectOwn[] | undefined): ReadonlySet<string> {
   const on = portfolioConsentOn(useFeatures());
   const [ids, setIds] = useState(NONE);
+  // The client may have been asked on the project's own page since: read again on the way back too.
+  const [visit, setVisit] = useState(0);
+  useFocusEffect(useCallback(() => setVisit((n) => n + 1), []));
   useEffect(() => {
     if (!on || !projects?.some((p) => p.status === 'draft')) return;
     let live = true;
@@ -133,7 +136,7 @@ function useWaitingForClient(projects: PortfolioProjectOwn[] | undefined): Reado
     return () => {
       live = false;
     };
-  }, [on, projects]);
+  }, [on, projects, visit]);
   return on ? ids : NONE;
 }
 

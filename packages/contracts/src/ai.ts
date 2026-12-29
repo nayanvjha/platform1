@@ -288,6 +288,11 @@ export const AiRunSummary = z
      * client that lists `ai_run_project` in `x-tatva-client-features`.
      */
     project_name: z.string().max(80).nullable().optional(),
+    /**
+     * The picture `cover_output_id` stands for, for the run's own maker to show beside it; null when
+     * there is none left. Sent only to a client that lists `ai_run_cover`.
+     */
+    cover_file_id: id.nullable().optional(),
   })
   .strict();
 export type AiRunSummary = z.infer<typeof AiRunSummary>;

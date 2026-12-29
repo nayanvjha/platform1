@@ -54,6 +54,7 @@ import {
   combinedCap,
   type Frame,
   makeFrame,
+  plotSize,
   V2_STRATEGIES,
   type StrategyKey,
   toWorld,
@@ -74,6 +75,7 @@ export * from './vastu-goal';
 export {
   frameOuterArea,
   makeFrame,
+  plotSize,
   minFrameDepth,
   minFrameWidth,
   shrinkFrame,
@@ -274,11 +276,8 @@ function sceneFor(
     return { ...r, anchor: { x_mm: w.x, y_mm: w.y } };
   });
   const site = input.site;
-  const blank = createBlankPlan(name, {
-    width_mm: site ? Math.max(...site.plot.map((p) => p.x_mm)) : frame.W,
-    depth_mm: site ? Math.max(...site.plot.map((p) => p.y_mm)) : frame.D,
-    source: 'user',
-  });
+  const plot = plotSize(input.brief, site);
+  const blank = createBlankPlan(name, { ...plot, source: 'user' });
   return {
     ...blank,
     facing: frame.topFacing,
@@ -293,8 +292,8 @@ function sceneFor(
           site,
           plot: {
             ...blank.plot!,
-            width: planLength(Math.max(...site.plot.map((p) => p.x_mm)), 'user'),
-            depth: planLength(Math.max(...site.plot.map((p) => p.y_mm)), 'user'),
+            width: planLength(plot.width_mm, 'user'),
+            depth: planLength(plot.depth_mm, 'user'),
           },
         }
       : {}),

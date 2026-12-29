@@ -80,6 +80,7 @@ export const SHORTLIST_COPY = {
     'Saved professionals move into your next project. People you invite to it can see them; only those who can edit it see the notes.',
   savedEmpty:
     'Nobody saved outside a project. People you shortlist for a project are on that project.',
+  byProject: 'Shortlisted for a project',
   addSaved: 'Add to this shortlist',
   savedRemoved: 'Removed from saved',
   undoAdd: 'Added. Undo',

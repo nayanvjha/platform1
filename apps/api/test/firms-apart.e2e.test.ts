@@ -370,7 +370,7 @@ async function side(
   return {
     mark,
     secrets: new RegExp(
-      [mark, String(rate), rupees.replace('.', '\\.'), phone.replace('+', '\\+')].join('|'),
+      [mark, `\\b${rate}\\b`, rupees.replace('.', '\\.'), phone.replace('+', '\\+')].join('|'),
     ),
     firm: firm.id,
     owner,

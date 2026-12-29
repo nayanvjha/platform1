@@ -122,7 +122,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
 
   if (load.kind === 'loading') {
     return (
-      <PushedScreen title={STUDIO.title}>
+      <PushedScreen title={STUDIO.ideaTitle}>
         <View
           style={[styles.photo, { width: width - size.gutter * 2, height: width * 0.75 }]}
           testID="studio-design-loading"
@@ -136,7 +136,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
   if (load.kind === 'gone' || load.kind === 'error') {
     const gone = load.kind === 'gone';
     return (
-      <PushedScreen title={STUDIO.title} center>
+      <PushedScreen title={STUDIO.ideaTitle} center>
         <View style={styles.state}>
           <Text variant="title2" style={styles.centre}>
             {gone ? STUDIO.gone : load.offline ? STUDIO.offline : STUDIO.loadError}
@@ -176,7 +176,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
 
   return (
     <PushedScreen
-      title={STUDIO.title}
+      title={STUDIO.ideaTitle}
       footer={
         <View style={styles.footer}>
           {flags.boards ? (

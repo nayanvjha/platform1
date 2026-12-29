@@ -153,6 +153,24 @@ export const loadTree = () => api.request('/taxonomy/nodes', { schema: TaxonomyN
 export const loadItem = (id: string) =>
   api.request(`/collections/items/${id}`, { schema: CollectionItemDetail });
 
+/**
+ * Cover pictures of the named collections, by path (`c/{slug}`). The home tiles carry no picture
+ * (installed apps refuse a new field there), so the covers come from the list. Best effort: without
+ * them the tiles are plain words, as before.
+ */
+export async function loadCovers(): Promise<ReadonlyMap<string, string>> {
+  try {
+    const r = await api.request('/collections?kind=editorial&limit=48', {
+      schema: CollectionListResponse,
+    });
+    return new Map(
+      r.data.flatMap((c) => (c.cover_file_id ? [[`c/${c.slug}`, c.cover_file_id] as const] : [])),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 export async function collectionFor(path: string) {
   const r = await api.request(
     `/collections?node=${encodeURIComponent(path)}&kind=taxonomy&limit=1`,

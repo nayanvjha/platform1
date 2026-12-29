@@ -65,6 +65,7 @@ export const MILESTONE = {
   frozen: 'You can no longer make changes here',
   frozenBody: 'The milestones stay readable.',
   closed: 'This job is not active, so the milestones are read only.',
+  handover: 'This job is waiting for handover. A milestone already sent can still be confirmed.',
   status: {
     planned: 'Planned',
     in_progress: 'In progress',
@@ -141,8 +142,10 @@ export const MILESTONE = {
   photosDenied: 'Allow Tatva to use your camera or photos in Settings to add a photo.',
   submit: 'Submit for confirmation',
   submitTitle: 'Submit this milestone?',
-  submitBody: (first: string) =>
-    `${first} is asked to confirm that it is done as agreed. Add photos first so ${first} can see the work.`,
+  submitBody: (first: string, photos: number) =>
+    photos > 0
+      ? `${first} is asked to confirm that it is done as agreed, with the photos on this milestone.`
+      : `${first} is asked to confirm that it is done as agreed. Add photos first so ${first} can see the work.`,
   note: 'Note (optional)',
   noteHint: 'What was done, in a line or two',
   submitting: 'Submitting',

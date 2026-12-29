@@ -595,6 +595,50 @@ describe('invitations, leaving and removal', () => {
     await as(owner.token).del(`/home-projects/${projectId}/members/${pending.id}`).expect(204);
   });
 
+  it('an invitation reads the same whether or not the number has an account, until they join', async () => {
+    const known = await memberFactory(h, '97522')('Nila Bose', 'homeowner');
+    const said = async (path: string) =>
+      JSON.stringify((await as(owner.token).get(path).expect(200)).body);
+    const a = ProjectMember.parse((await invite('9752200000', 'viewer').expect(201)).body);
+    const b = ProjectMember.parse((await invite('9752299999', 'viewer').expect(201)).body);
+    const shape = { role: 'viewer', status: 'invited', first_name: null, pending_account: true };
+    expect(a).toMatchObject({ ...shape, phone_last4: '0000' });
+    expect(b).toMatchObject({ ...shape, phone_last4: '9999' });
+    const list = ProjectMemberList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body,
+    );
+    expect(list.data.find((m) => m.id === a.id)).toEqual(a);
+    expect(await said(`/home-projects/${projectId}/people`)).not.toContain('Nila');
+    const notice = () => h.db.sql<{ body: string | null; seen: boolean }[]>`
+      SELECT body, read_at IS NOT NULL AS seen FROM notifications
+       WHERE user_id = ${known.userId} AND event_code = 'NTF-86' AND entity_id = ${projectId}`;
+    expect(await notice()).toEqual([{ body: 'Open Projects to accept or decline.', seen: false }]);
+    await as(known.token).post(`/me/project-invites/${a.id}/accept`).expect(200);
+    // Answered: nothing is left to accept, so the notice is read and stops asking.
+    expect(await notice()).toEqual([{ body: null, seen: true }]);
+    expect(await said(`/home-projects/${projectId}/members`)).toContain('Nila');
+    expect(await said(`/home-projects/${projectId}/people`)).toContain('Nila');
+    for (const m of [a, b])
+      await as(owner.token).del(`/home-projects/${projectId}/members/${m.id}`).expect(204);
+  });
+
+  it('a person who blocked the owner reads as any other number and hears nothing', async () => {
+    const away = await memberFactory(h, '97523')('Omar Khan', 'homeowner');
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                    VALUES (${away.userId}, ${owner.userId})`;
+    const m = ProjectMember.parse((await invite('9752300000', 'viewer').expect(201)).body);
+    expect(m).toMatchObject({ status: 'invited', first_name: null, phone_last4: '0000' });
+    const mine = SpineProjectList.parse(
+      (await as(away.token).get('/me/projects').expect(200)).body,
+    );
+    expect(mine.data).toEqual([]);
+    await as(away.token).post(`/me/project-invites/${m.id}/accept`).expect(404);
+    const told = await h.db.sql`
+      SELECT 1 FROM notifications WHERE user_id = ${away.userId} AND event_code = 'NTF-86'`;
+    expect(told).toHaveLength(0);
+    await as(owner.token).del(`/home-projects/${projectId}/members/${m.id}`).expect(204);
+  });
+
   it('the member limit refuses with MEMBER_LIMIT_REACHED', async () => {
     const [n] = await h.db.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM project_members WHERE project_id = ${projectId} AND status IN ('invited', 'active')`;

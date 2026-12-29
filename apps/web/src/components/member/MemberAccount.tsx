@@ -358,7 +358,9 @@ export function MemberAccount({
               </p>
             ) : null}
             {me.phone_last2 ? (
-              <p>Download your data or delete your account in the Tatva app.</p>
+              <p>
+                For a copy of your data, ask Tatva support. Delete your account in the Tatva app.
+              </p>
             ) : (
               <>
                 <p>For a copy of your data, ask Tatva support.</p>

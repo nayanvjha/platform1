@@ -104,20 +104,24 @@ export class HomeProjectTeamService {
       user_id: string | null;
       role: PersonRole;
       status: PlanMemberStatus;
-      invited_phone_last4: string | null;
+      /** One key for one invited number, with an account or not. */
+      invited: string | null;
+      phone_last4: string | null;
       name: string | null;
       plan_id: string | null;
       title: string | null;
     };
     const members = (await this.db.execute(sql`
-      SELECT m.id, m.user_id, m.role, m.status, m.invited_phone_last4, u.name,
+      SELECT m.id, m.user_id, m.role, m.status, m.invited_phone_hash AS invited,
+             coalesce(m.invited_phone_last4, right(u.phone, 4)) AS phone_last4, u.name,
              NULL::uuid AS plan_id, NULL::text AS title
         FROM project_members m
         LEFT JOIN users u ON u.id = m.user_id AND u.status <> 'deleted'
        WHERE m.project_id = ${projectId} AND m.status IN ('invited', 'active')
        ORDER BY m.created_at, m.id`)) as unknown as Row[];
     const planRows = (await this.db.execute(sql`
-      SELECT m.id, m.user_id, m.role, m.status, m.invited_phone_last4, u.name, p.id AS plan_id,
+      SELECT m.id, m.user_id, m.role, m.status, m.invited_phone_hash AS invited,
+             coalesce(m.invited_phone_last4, right(u.phone, 4)) AS phone_last4, u.name, p.id AS plan_id,
              p.title
         FROM plan_members m
         JOIN home_plans p ON p.id = m.plan_id AND p.deleted_at IS NULL
@@ -129,21 +133,26 @@ export class HomeProjectTeamService {
     const byKey = new Map<string, HomeProjectPerson>();
     for (const r of [...members, ...planRows]) {
       if (r.user_id === head.owner_user_id) continue;
-      const key = r.user_id ?? `invite:${r.id}`;
+      const key = r.user_id ?? `invite:${r.invited ?? r.id}`;
       const plan = r.plan_id ? { plan_id: r.plan_id, title: r.title ?? '' } : null;
       const seen = byKey.get(key);
       if (seen) {
         if (plan) seen.plans.push(plan);
         // The widest role and the furthest status, so the list never hides what they can do.
         if (seen.role !== 'owner' && RANK[r.role] > RANK[seen.role]) seen.role = r.role;
-        if (r.status === 'active') seen.status = 'active';
+        if (r.status === 'active' && seen.status !== 'active') {
+          seen.status = 'active';
+          seen.first_name = firstName(r.name);
+          seen.phone_last4 = null;
+        }
         continue;
       }
       byKey.set(key, {
         role: r.role,
         status: r.status,
-        first_name: r.user_id ? firstName(r.name) : null,
-        phone_last4: r.user_id || !isOwner ? null : r.invited_phone_last4,
+        // Until they answer, an invitation reads the same for every number: the digits as typed.
+        first_name: r.status === 'active' ? firstName(r.name) : null,
+        phone_last4: r.status === 'active' || !isOwner ? null : r.phone_last4,
         is_me: r.user_id === me,
         plans: plan ? [plan] : [],
       });

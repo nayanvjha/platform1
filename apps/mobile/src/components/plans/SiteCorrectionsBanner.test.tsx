@@ -88,7 +88,25 @@ it('offers no apply to another person, for a plan that moved on, or where a redr
   screen.unmount();
   await show({ proposals: [proposal('c', 'needs_redraw'), proposal('d', 'ambiguous')] });
   expect(screen.queryByTestId('site-correction-apply')).toBeNull();
-  expect(screen.getAllByText(C.redraw)).toHaveLength(2);
+  // Only the wall that needs it: a wall to measure again is not one to redraw.
+  expect(screen.getAllByText(C.redraw)).toHaveLength(1);
+});
+
+it('says one move that settles two walls once, and applies it once', async () => {
+  const move = { side: 'east', delta_mm: 120 };
+  const same = (id: string) => ({ ...proposal(id, 'apply_side_move'), room_id: 'r1', move });
+  await show({ proposals: [same('a'), same('b')] });
+  expect(screen.getByText(C.ready(1))).toBeTruthy();
+  expect(screen.getAllByTestId('site-correction-apply')).toHaveLength(1);
+  expect(screen.getByText(new RegExp(C.sameMove(2)))).toBeTruthy();
+});
+
+it('does not say corrections are ready when none can be applied', async () => {
+  await show({ proposals: [proposal('d', 'ambiguous')] });
+  expect(screen.queryByText(C.ready(1))).toBeNull();
+  expect(screen.getByText(C.older(1))).toBeTruthy();
+  expect(screen.getByText(C.hideReadings)).toBeTruthy();
+  expect(screen.queryByText(C.hide)).toBeNull();
 });
 
 it('shows a loading row while the corrections of a visit are worked out', async () => {
@@ -98,7 +116,12 @@ it('shows a loading row while the corrections of a visit are worked out', async 
   await settle();
   expect(screen.getByLabelText(C.loading)).toBeTruthy();
   await act(async () => {
-    answer({ visit_id: 'visit', stale: false, can_apply: true, proposals: [proposal('a', 'x')] });
+    answer({
+      visit_id: 'visit',
+      stale: false,
+      can_apply: true,
+      proposals: [proposal('a', 'apply_side_move')],
+    });
     await Promise.resolve();
   });
   expect(screen.queryByLabelText(C.loading)).toBeNull();

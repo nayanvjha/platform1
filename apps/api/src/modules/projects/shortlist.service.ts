@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   SHORTLIST_CLAIM_LABELS,
   SHORTLIST_COMPARE_MAX,
   SHORTLIST_COMPARE_MIN,
@@ -24,6 +25,7 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { DB, STORAGE } from '../../infra/infra.module';
 import { loadCards } from '../discovery/cards';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -177,16 +179,18 @@ export class ShortlistService {
         SELECT professional_id, review_count, rating_avg::float8 AS avg
           FROM professional_review_stats WHERE professional_id = ANY(${ids}::uuid[])`,
     ]);
-    const cover = new Map(cards.map((c) => [c.id, c.cover]));
+    const card = new Map(cards.map((c) => [c.id, c]));
+    const samples = clientHasFeature(CLIENT_FEATURE.shortlistSample);
     const stat = new Map(stats.map((s) => [s.professional_id, s]));
     return {
       faces: ids.map((id) => {
         const s = stat.get(id);
         return {
           professional_id: id,
-          photo: cover.get(id) ?? null,
+          photo: card.get(id)?.cover ?? null,
           rating_avg: reviewsOn ? cardAverage(s?.review_count, s?.avg) : null,
           review_count: reviewsOn ? (s?.review_count ?? 0) : null,
+          ...(samples ? { is_sample: card.get(id)?.is_sample ?? false } : {}),
         };
       }),
     };

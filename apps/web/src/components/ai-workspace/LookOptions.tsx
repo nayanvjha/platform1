@@ -121,11 +121,11 @@ export function LookOptions({
           onChange={(next) => onChange({ ...draft, vastu: next ? 'on' : 'off' })}
           disabled={disabled}
           panel={!guest}
+          guided={room?.options?.vastu}
+          facing={room?.options ? <VastuFacing control={room} disabled={disabled} /> : null}
         />
         {on && guest ? <p className={styles.help}>{COPY.vastuLater}</p> : null}
-        {on && !guest && room?.options ? (
-          <VastuFacing control={room} disabled={disabled} />
-        ) : (
+        {on && !guest && vastu && room?.options ? null : (
           <p className={styles.meta} data-vastu-note="">
             {VASTU_INTERPRETATIONS_NOTE}
           </p>

@@ -41,30 +41,28 @@ const snapshots = new Map<
 
 type Item =
   | { kind: 'heading'; label: string }
-  /** 078: the project the rows below are about; "Other" for the rest. */
+  /** 078: the project the rows below are about; "Other" for those about none. */
   | { kind: 'project'; key: string; label: string }
   | { kind: 'row'; notice: Notification };
 
 /**
- * One day's rows under their project, the project with the newest notice first and "Other" last.
+ * One day's rows under their project, the group with the newest notice first. "Other" takes its turn
+ * like the rest: put last, a new invitation sat below every project and off the screen.
  * With no project on any row (an older server, or an account with no project) there are no labels.
  */
 function byProject(day: string, rows: Notification[]): Item[] {
   const groups = new Map<string, { label: string; rows: Notification[] }>();
-  const other: Notification[] = [];
   for (const n of rows) {
-    const p = n.home_project;
-    if (!p) other.push(n);
-    else if (groups.has(p.id)) groups.get(p.id)!.rows.push(n);
+    const p = n.home_project ?? { id: 'other', name: A13.other };
+    const group = groups.get(p.id);
+    if (group) group.rows.push(n);
     else groups.set(p.id, { label: p.name, rows: [n] });
   }
   const asRow = (notice: Notification): Item => ({ kind: 'row', notice });
-  if (groups.size === 0) return other.map(asRow);
+  if (!rows.some((n) => n.home_project)) return rows.map(asRow);
   const out: Item[] = [];
   for (const [id, g] of groups)
     out.push({ kind: 'project', key: `${day}:${id}`, label: g.label }, ...g.rows.map(asRow));
-  if (other.length)
-    out.push({ kind: 'project', key: `${day}:other`, label: A13.other }, ...other.map(asRow));
   return out;
 }
 

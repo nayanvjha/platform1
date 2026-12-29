@@ -93,10 +93,14 @@ describe('AI-05 the press', () => {
   });
   it('says a lock and a full chain in plain words', () => {
     const r = (reason: string) => objectEditRefusal({ code: 'INVALID_STATE', details: { reason } });
-    expect(r('locked_part')?.text).toBe('This part is locked. Unlock it to change it.');
+    expect(r('locked_part')?.text).toBe(
+      'You chose to keep this part. Take it out of your kept parts to change it.',
+    );
     expect(r('edit_chain_full')?.chainFull).toBe(true);
-    expect(r('locked_whole')?.text).toContain('locked');
-    expect(r('locked_light')?.text).toBe('The lighting is locked. Unlock it to change the light.');
+    expect(r('locked_whole')?.text).toContain('chose to keep a part');
+    expect(r('locked_light')?.text).toBe(
+      'You chose to keep the lighting. Take it out of your kept parts to change the light.',
+    );
     expect(r('other')).toBeNull();
   });
 });

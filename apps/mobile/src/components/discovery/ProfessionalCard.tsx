@@ -147,7 +147,7 @@ export function ProfessionalCard({
             </View>
           ) : null}
           <View style={styles.marks}>
-            {unverified ? null : <VerifiedBadge compact since={since} />}
+            {unverified || card.is_sample ? null : <VerifiedBadge compact since={since} />}
             {card.is_sample ? <SampleTag /> : null}
           </View>
           {replies && !compact ? (
@@ -174,7 +174,7 @@ export function ProfessionalCard({
       </View>
     </>
   );
-  const label = `${card.display_name}, ${primary}${unverified ? '' : since ? `, verified ${since}` : ', verified'}${card.is_sample ? ', sample' : ''}`;
+  const label = `${card.display_name}, ${primary}${unverified || card.is_sample ? '' : since ? `, verified ${since}` : ', verified'}${card.is_sample ? ', sample' : ''}`;
   const style = [styles.card, compact && styles.compact];
   const main = onPress ? (
     <Pressable

@@ -290,6 +290,7 @@ export class AiRunsService {
 
   private async summaries(rows: SummaryRow[]): Promise<AiRunSummary[]> {
     const outs = await this.outputs(rows.map((r) => r.id));
+    const covers = await this.coverFiles(outs);
     return rows.map((r) => {
       const mine = outs.filter((o) => o.run_id === r.id);
       return {
@@ -299,8 +300,21 @@ export class AiRunsService {
         created_at: iso(r.created_at),
         kept_count: mine.filter((o) => o.kept).length,
         cover_output_id: mine.find((o) => o.file_id)?.id ?? null,
+        ...(covers
+          ? { cover_file_id: mine.find((o) => o.file_id && covers.has(o.file_id))?.file_id ?? null }
+          : {}),
       };
     });
+  }
+
+  /** The pictures among these outputs that still exist. Null when the client cannot read the field. */
+  private async coverFiles(outs: OutputRow[]): Promise<Set<string> | null> {
+    if (!clientHasFeature(CLIENT_FEATURE.aiRunCover)) return null;
+    const ids = outs.flatMap((o) => (o.file_id ? [o.file_id] : []));
+    if (ids.length === 0) return new Set();
+    const live = await this.db.sql<{ id: string }[]>`
+      SELECT id FROM files WHERE id = ANY (${pgArray(ids)}::uuid[]) AND deleted_at IS NULL`;
+    return new Set(live.map((f) => f.id));
   }
 
   /** 202 when queued, running or partial; 409 otherwise. Finished concepts are kept (21/04 section 6.2). */

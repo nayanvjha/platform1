@@ -241,6 +241,20 @@ describe('PR-12 update (professional)', () => {
     expect(screen.getByTestId('milestone-submit')).toBeTruthy();
   });
 
+  it('asks for photos before submitting only while there are none', async () => {
+    p = pro();
+    m = { ...m, status: 'in_progress', submitted_at: null, evidence_count: 2 };
+    await show();
+    fireEvent.press(screen.getByTestId('milestone-submit'));
+    expect(screen.getByText(/with the photos on this milestone/)).toBeTruthy();
+    expect(screen.queryByText(/Add photos first/)).toBeNull();
+    screen.unmount();
+    m = { ...m, evidence_count: 0 };
+    await show();
+    fireEvent.press(screen.getByTestId('milestone-submit'));
+    expect(screen.getByText(/Add photos first/)).toBeTruthy();
+  });
+
   it('submits with a note', async () => {
     p = pro();
     m = { ...m, status: 'in_progress', submitted_at: null };

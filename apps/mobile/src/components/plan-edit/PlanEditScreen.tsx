@@ -707,6 +707,11 @@ function EditBody({
           {PLAN_EDIT.howTo}
         </Text>
       ) : null}
+      {scaleGate && isUnscaled(scene, levelId) ? (
+        <Text variant="label" testID="plan-scale-below">
+          {PLAN_SCALE.below}
+        </Text>
+      ) : null}
       {levels.length > 1 ? (
         <View style={styles.chips}>
           {levels.map((l) => (

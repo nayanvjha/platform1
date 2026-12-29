@@ -79,6 +79,9 @@ describe('ProfileHeader (WEB-PROFILE identity)', () => {
     const out = html(<ProfileHeader profile={{ ...SAMPLE_PROFILE, is_sample: true }} />);
     expect(out).toContain(label);
     expect(out).toContain('>Sample</span>');
+    // A sample was never checked, so no verified mark or line stands beside the word.
+    expect(out).not.toMatch(/verified/i);
+    expect(html(<ProfileHeader profile={SAMPLE_PROFILE} />)).toMatch(/Verified by Tatva/);
   });
 
   it('leaves out optional facts with their labels, never "Not provided"', () => {

@@ -1086,6 +1086,20 @@ describe('067: drawing issues', () => {
     open.mockRestore();
   });
 
+  it('a ready revision whose file is gone says so', async () => {
+    const only = issue(ISSUE_A, 'A', homeDetail(scene).current_version, { files: [] });
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [only] }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(only),
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.getByTestId('drawing-file-gone')).toBeTruthy();
+    expect(screen.queryByTestId('drawing-open-issued')).toBeNull();
+  });
+
   it('no issues yet says how to make one', async () => {
     serve({ extra: { [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [] }) } });
     show(<DrawingsScreen planId={PLAN_ID} />);
@@ -1758,6 +1772,7 @@ describe('PS-02: the scale of a traced plan', () => {
     expect(screen.getByText('You picked 400 px, you typed 3,000 mm.')).toBeTruthy();
     await press(screen.getByTestId('plan-scale-set'));
     expect(screen.queryByTestId('plan-scale')).toBeNull();
+    expect(screen.queryByText(PLAN_SCALE.below)).toBeNull();
     expect(screen.getByText(PLAN_SCALE.done)).toBeTruthy();
     // FR-3: the row stays, in the website's words.
     expect(screen.getByText('Scale set from a length you typed')).toBeTruthy();
@@ -1765,6 +1780,8 @@ describe('PS-02: the scale of a traced plan', () => {
 
     await press(screen.getByTestId('plan-edit-undo'));
     expect(screen.getByTestId('plan-scale')).toBeTruthy();
+    // The panel sits under the drawing, so a line above it says so.
+    expect(screen.getByText(PLAN_SCALE.below)).toBeTruthy();
     expect(screen.queryByTestId('plan-scale-set-row')).toBeNull();
     await press(screen.getByTestId('plan-edit-redo'));
     await press(screen.getByTestId('plan-edit-save'));

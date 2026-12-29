@@ -19,7 +19,7 @@ import {
   type RateLibrary,
 } from '@tatva/contracts';
 import { screenText } from '@tatva/core';
-import type { DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
@@ -27,7 +27,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { enterScope } from '../../common/firm-scope';
 import { DB } from '../../infra/infra.module';
 import { OtpService } from '../auth/otp.service';
-import { blockedBetween, type Runner } from '../conversations/conversation-views';
+import { type Runner } from '../conversations/conversation-views';
 import { money, QuoteLibraryService } from '../quotation-studio/library.service';
 import { firmRatesNow, percentOf } from '../quotation-studio/firm-rates';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -53,6 +53,11 @@ export const invalid = (path: string, rule: string) =>
 export function screen(...texts: (string | null | undefined)[]): void {
   for (const t of texts) if (t && screenText(t) !== null) throw new ApiError('BLOCKED_TEXT');
 }
+
+/** Invitations `m` whose sender and `userId` have no block between them, either way. */
+const notBlockedBy = (userId: string) =>
+  sql`NOT EXISTS (SELECT 1 FROM users me WHERE me.id = ${userId}
+                   AND ${sql.raw(blockedBetweenSql('m.invited_by_user_id', 'me.id'))})`;
 
 /**
  * The firm's rate version in use, beside a linked professional's rates. A rate file has no
@@ -166,6 +171,7 @@ export class FirmsService {
                 FROM firm_members m JOIN firms f ON f.id = m.firm_id
                 LEFT JOIN users u ON u.id = m.invited_by_user_id AND u.deleted_at IS NULL
                WHERE m.invited_phone_hash = ${hash} AND m.status = 'invited'
+                 AND ${notBlockedBy(actor.userId)}
                  AND m.created_at > now() - make_interval(days => ${INVITE_DAYS}::int)
                ORDER BY m.created_at DESC LIMIT 50`,
         )
@@ -343,8 +349,6 @@ export class FirmsService {
         tx,
         sql`SELECT id FROM users WHERE phone = ${phone} AND deleted_at IS NULL LIMIT 1`,
       );
-      if (found && (await blockedBetween(tx, actor.userId, found.id)))
-        throw new ApiError('NOT_FOUND');
       const [existing] = await rowsOf(
         tx,
         sql`SELECT 1 FROM firm_members
@@ -380,6 +384,7 @@ export class FirmsService {
                SET user_id = ${actor.userId}, status = ${accept ? 'active' : 'declined'},
                    responded_at = now(), invited_phone_hash = NULL, invited_phone_last4 = NULL
              WHERE m.id = ${memberId} AND m.status = 'invited' AND m.invited_phone_hash = ${hash}
+               AND ${notBlockedBy(actor.userId)}
                AND m.created_at > now() - make_interval(days => ${INVITE_DAYS}::int)
                AND NOT EXISTS (SELECT 1 FROM firm_members o
                                 WHERE o.firm_id = m.firm_id AND o.user_id = ${actor.userId}

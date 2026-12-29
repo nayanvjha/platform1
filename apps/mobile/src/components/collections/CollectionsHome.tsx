@@ -1,9 +1,16 @@
 import type { CollectionsHome as Home, TaxonomyKind } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { track } from '@/lib/analytics';
-import { designHref, FAMILY_TITLES, loadHome, loadTree } from '@/lib/collections';
+import {
+  designHref,
+  FAMILY_TITLES,
+  imageUri,
+  loadCovers,
+  loadHome,
+  loadTree,
+} from '@/lib/collections';
 import { color, radius, size, space } from '@/theme';
 import { MasonryGrid } from '../canvas/MasonryGrid';
 import { ErrorState, Skeleton } from '../States';
@@ -19,6 +26,7 @@ import { COLLECTIONS } from './copy';
 export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
   const [home, setHome] = useState<Home | null>(null);
   const [families, setFamilies] = useState<TaxonomyKind[]>([]);
+  const [covers, setCovers] = useState<ReadonlyMap<string, string>>(new Map());
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const load = useCallback(
     () =>
@@ -35,6 +43,7 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
   );
   useEffect(() => {
     void load();
+    void loadCovers().then(setCovers);
   }, [load]);
   const sections = useMemo(
     () =>
@@ -82,19 +91,33 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
               <MasonryGrid items={s.grid} status="end" listLabel={s.title} nested />
             </View>
           ) : null}
-          {s.tiles.map((t) => (
-            <Pressable
-              key={t.path}
-              accessibilityRole="link"
-              style={styles.family}
-              onPress={() => router.push(`/collections/${t.path}`)}
-            >
-              <Text variant="title3">{t.title}</Text>
-              <Text variant="small" tone="secondary">
-                {COLLECTIONS.designs(t.item_count)}
-              </Text>
-            </Pressable>
-          ))}
+          {s.tiles.map((t) => {
+            const cover = covers.get(t.path);
+            const uri = cover ? imageUri(cover, 'display') : null;
+            return (
+              <Pressable
+                key={t.path}
+                accessibilityRole="link"
+                accessibilityLabel={`${t.title}, ${COLLECTIONS.designs(t.item_count)}`}
+                style={uri ? styles.cover : styles.family}
+                onPress={() => router.push(`/collections/${t.path}`)}
+              >
+                {uri ? (
+                  <Image
+                    source={{ uri }}
+                    style={styles.coverImage}
+                    resizeMode="cover"
+                    accessible={false}
+                    testID={`cover-${t.path}`}
+                  />
+                ) : null}
+                <Text variant="title3">{t.title}</Text>
+                <Text variant="small" tone="secondary">
+                  {COLLECTIONS.designs(t.item_count)}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       ))}
       {families.length === 0 && sections.length === 0 ? (
@@ -111,6 +134,14 @@ const styles = StyleSheet.create({
   grid: { marginHorizontal: -size.gutter },
   body: { gap: space[12] },
   section: { gap: space[8], marginTop: space[12] },
+  cover: { gap: space[4], marginBottom: space[12] },
+  coverImage: {
+    width: '100%',
+    aspectRatio: 3 / 2,
+    borderRadius: radius.card,
+    backgroundColor: color.bgSunken,
+    marginBottom: space[4],
+  },
   family: {
     minHeight: 56,
     justifyContent: 'center',

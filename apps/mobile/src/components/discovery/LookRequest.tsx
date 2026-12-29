@@ -48,11 +48,12 @@ export function LookRequest({
     signInFlow.startGated('Sign in to tell us what you need', returnTo);
     router.push('/sign-in');
   };
+  // With a look, budget or city chosen the note is extra; with none it is the whole request.
+  const noteOptional = Boolean(applied.styles.length || applied.budget_band || applied.city);
   const send = async () => {
     if (inFlight.current) return;
     const words = note.trim();
-    if (!words && !applied.styles.length && !applied.budget_band && !applied.city)
-      return setError(C.empty);
+    if (!words && !noteOptional) return setError(C.empty);
     if (parcel.current?.note !== words) parcel.current = { note: words, key: uuidV4() };
     inFlight.current = true;
     setBusy(true);
@@ -133,7 +134,7 @@ export function LookRequest({
             <TextField
               label={C.note}
               helper={C.noteHelp}
-              optional
+              optional={noteOptional}
               multiline
               showCounter
               maxLength={LOOK_REQUEST_NOTE_MAX}

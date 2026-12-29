@@ -15,9 +15,10 @@ import {
   type WorkspacePreferences,
   type WorkspaceStyleItem,
   type WorkspaceVastu,
+  VASTU_INTERPRETATIONS_NOTE,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { t } from './workspace-copy';
 import {
   clearedPreferences,
@@ -112,6 +113,8 @@ export function VastuSection({
   onChange,
   disabled,
   panel = true,
+  guided = null,
+  facing,
 }: {
   on: boolean;
   /** The server's panel; null while the change is being saved (or when it is off). */
@@ -120,8 +123,13 @@ export function VastuSection({
   disabled: boolean;
   /** False for a guest: there is no design to say anything about yet. */
   panel?: boolean;
+  /** The room's own lines for the wall direction given: they take the place of the general ones. */
+  guided?: { lines: readonly string[]; note: string; footer: string } | null;
+  /** The question about the wall's direction, inside the panel (AI-03 FR-7). */
+  facing?: ReactNode;
 }) {
   const id = useId();
+  const lines = guided?.lines ?? vastu?.lines ?? [];
   return (
     <div className={styles.fineRow} data-vastu-row="">
       <label className={styles.switchRow} htmlFor={`${id}-toggle`}>
@@ -147,9 +155,10 @@ export function VastuSection({
             </p>
           ) : (
             <>
-              {vastu.lines.length > 0 ? (
-                <ul className={styles.whyList}>
-                  {vastu.lines.map((line, i) => (
+              {facing}
+              {lines.length > 0 ? (
+                <ul className={styles.whyList} data-vastu-lines="">
+                  {lines.map((line, i) => (
                     <li key={i}>{line}</li>
                   ))}
                 </ul>
@@ -167,8 +176,13 @@ export function VastuSection({
                 </div>
               )}
               <p className={styles.meta} data-vastu-footer="">
-                {vastu.footer}
+                {guided?.footer ?? vastu.footer}
               </p>
+              {facing ? (
+                <p className={styles.meta} data-vastu-note="">
+                  {guided?.note ?? VASTU_INTERPRETATIONS_NOTE}
+                </p>
+              ) : null}
             </>
           )}
         </section>

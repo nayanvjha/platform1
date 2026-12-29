@@ -21,12 +21,12 @@ import {
   type PatchBoardMember,
   type SharedWithMe,
 } from '@tatva/contracts';
-import { normalisePhone } from '@tatva/core';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { clientHasFeature } from '../../common/request-context';
+import { OtpService } from '../auth/otp.service';
 import { blockedBetween, type Runner } from '../conversations/conversation-views';
 import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
@@ -52,6 +52,7 @@ export class BoardMembersService {
     private readonly flags: FeatureFlagsService,
     private readonly boards: BoardsService,
     private readonly notifications: NotificationService,
+    private readonly otp: OtpService,
   ) {}
 
   private get db() {
@@ -91,11 +92,17 @@ export class BoardMembersService {
              to_timestamp(0) AS at
         FROM users u WHERE u.id = ${board.owner_user_id}
       UNION ALL
-      SELECT u.id, coalesce(nullif(u.name, ''), 'Tatva member'), m.role::text, m.status::text,
+      -- Someone asked by number shows that number's last four digits, and is named once they join; a professional was picked by name.
+      SELECT u.id, CASE WHEN m.status = 'invited' AND NOT m.is_professional THEN 'Invited person'
+                        ELSE coalesce(nullif(u.name, ''), 'Tatva member') END, m.role::text, m.status::text,
              m.is_professional, 1, m.created_at
         FROM board_members m JOIN users u ON u.id = m.user_id
        WHERE m.board_id = ${boardId}
          ${role === 'owner' ? sql`` : sql`AND m.status = 'active'`}
+      UNION ALL
+      SELECT n.id, coalesce('Number ending ' || n.invited_phone_last4, 'Invited person'), n.role::text, 'invited', false, 1, n.created_at
+        FROM board_number_invites n
+       WHERE n.board_id = ${boardId} AND ${role === 'owner'}
        ORDER BY ord, at, user_id`)) as unknown as BoardMembers['members'];
     return {
       board_id: boardId,
@@ -110,10 +117,19 @@ export class BoardMembersService {
     };
   }
 
+  /** The hash invitations to the caller's own number wait under; null without a number. */
+  private async myHash(runner: Runner, me: string): Promise<string | null> {
+    const [u] = (await runner.execute(sql`
+      SELECT phone FROM users WHERE id = ${me} AND deleted_at IS NULL`)) as unknown as {
+      phone: string | null;
+    }[];
+    return u?.phone ? this.otp.phoneHash(u.phone) : null;
+  }
+
   /**
-   * POST /boards/{id}/members (owner only). A phone number that has no account, or names the owner,
-   * or a member blocked either way, still answers "sent" and stores nothing, so the answer never
-   * says whether a number has an account (section 11). A professional is added by their id.
+   * POST /boards/{id}/members (owner only). An invitation to a phone number waits under the number's
+   * hash until that number answers, so the answer, the list, the limit and "Recent" are the same
+   * for every number (section 11). A professional is added by their id.
    */
   async invite(
     actor: UserActor,
@@ -124,66 +140,95 @@ export class BoardMembersService {
     const me = actor.userId;
     return this.db.transaction(async (tx) => {
       await this.access.owned(tx, me, boardId, true);
-      let target: string | null = null;
-      let professional = false;
-      if ('phone' in body) {
-        const phone = normalisePhone(body.phone);
-        if (!phone) {
-          throw new ApiError('VALIDATION_FAILED', {
-            fields: [{ path: 'phone', rule: 'phone_invalid' }],
-          });
-        }
-        const [u] = (await tx.execute(sql`
-          SELECT id FROM users WHERE phone = ${phone} AND status = 'active' LIMIT 1`)) as unknown as {
-          id: string;
-        }[];
-        target = u?.id ?? null;
-      } else {
-        const [p] = (await tx.execute(sql`
-          SELECT user_id FROM professionals WHERE id = ${body.professional_id}`)) as unknown as {
-          user_id: string;
-        }[];
-        // A professional is picked from a conversation or a profile, so an unknown id is an error.
-        if (!p) throw new ApiError('NOT_FOUND');
-        target = p.user_id;
-        professional = true;
-      }
-      if (!target || target === me || (await blockedBetween(tx, me, target))) return SENT;
-      await this.checkRoom(tx, boardId, target);
-      const inserted = (await tx.execute(sql`
-        INSERT INTO board_members (board_id, user_id, role, invited_by, is_professional)
-        VALUES (${boardId}, ${target}, ${body.role}, ${me}, ${professional})
-        ON CONFLICT (board_id, user_id) DO NOTHING
-        RETURNING user_id, extract(epoch FROM created_at)::text AS at`)) as unknown as {
-        user_id: string;
-        at: string;
-      }[];
-      if (inserted.length > 0) {
-        await this.log(tx, boardId, me, 'member_invited', { user_id: target, role: body.role });
-        // PT-05 FR: the invited person hears about it (in the app, and by push on every ready
-        // device, Android and iPhone alike). Only an existing account is reached, so the answer to
-        // the owner stays "sent" either way. First name only, never the board name.
-        const [o] = (await tx.execute(sql`
-          SELECT name FROM users WHERE id = ${me}`)) as unknown as { name: string | null }[];
-        await this.notifications.emit(tx, {
-          userId: target,
-          copy: NTF.boardInvited(o?.name?.trim().split(/\s+/)[0] || 'Someone'),
-          entity: { type: 'board', id: boardId },
-          // Per invitation, not per pair: an invitation after a removal or a leave notifies again.
-          dedupeKey: `boardinvite:${boardId}:${target}:${inserted[0]!.at}`,
-          actorUserId: me,
-        });
-      }
+      if ('phone' in body) await this.inviteNumber(tx, me, boardId, body.phone, body.role);
+      else await this.inviteProfessional(tx, me, boardId, body.professional_id, body.role);
       return SENT;
     });
   }
 
+  private async inviteNumber(
+    tx: Tx,
+    me: string,
+    boardId: string,
+    raw: string,
+    role: BoardMemberRole,
+  ): Promise<void> {
+    const phone = this.otp.normalise(raw);
+    const hash = this.otp.phoneHash(phone);
+    if (hash === (await this.myHash(tx, me))) return;
+    const [u] = (await tx.execute(sql`
+      SELECT u.id, EXISTS (SELECT 1 FROM board_members m
+                            WHERE m.board_id = ${boardId} AND m.user_id = u.id) AS here
+        FROM users u WHERE u.phone = ${phone} AND u.status = 'active' LIMIT 1`)) as unknown as {
+      id: string;
+      here: boolean;
+    }[];
+    if (u?.here) return;
+    await this.checkRoom(tx, boardId, { hash });
+    const [made] = (await tx.execute(sql`
+      INSERT INTO board_number_invites (board_id, phone_hash, invited_phone_last4, role, invited_by)
+      VALUES (${boardId}, ${hash}, ${phone.slice(-4)}, ${role}, ${me})
+      ON CONFLICT (board_id, phone_hash) DO NOTHING RETURNING id`)) as unknown as { id: string }[];
+    if (!made) return;
+    await this.log(tx, boardId, me, 'member_invited', { invite_id: made.id, role });
+    if (u && !(await blockedBetween(tx, me, u.id)))
+      await this.notify(tx, me, u.id, boardId, made.id);
+  }
+
+  private async inviteProfessional(
+    tx: Tx,
+    me: string,
+    boardId: string,
+    professionalId: string,
+    role: BoardMemberRole,
+  ): Promise<void> {
+    const [p] = (await tx.execute(sql`
+      SELECT user_id FROM professionals WHERE id = ${professionalId}`)) as unknown as {
+      user_id: string;
+    }[];
+    // A professional is picked from a conversation or a profile, so an unknown id is an error.
+    if (!p) throw new ApiError('NOT_FOUND');
+    const target = p.user_id;
+    if (target === me || (await blockedBetween(tx, me, target))) return;
+    await this.checkRoom(tx, boardId, { user: target });
+    const [made] = (await tx.execute(sql`
+      INSERT INTO board_members (board_id, user_id, role, invited_by, is_professional)
+      VALUES (${boardId}, ${target}, ${role}, ${me}, true)
+      ON CONFLICT (board_id, user_id) DO NOTHING
+      RETURNING extract(epoch FROM created_at)::text AS at`)) as unknown as { at: string }[];
+    if (!made) return;
+    await this.log(tx, boardId, me, 'member_invited', { user_id: target, role });
+    await this.notify(tx, me, target, boardId, `${target}:${made.at}`);
+  }
+
+  /**
+   * PT-05 FR: the invited person hears about it (in the app, and by push on every ready device,
+   * Android and iPhone alike). Only an existing account is reached. First name only, never the
+   * board name. Per invitation: one after a removal or a leave notifies again.
+   */
+  private async notify(tx: Tx, me: string, to: string, boardId: string, key: string) {
+    const [o] = (await tx.execute(sql`
+      SELECT name FROM users WHERE id = ${me}`)) as unknown as { name: string | null }[];
+    await this.notifications.emit(tx, {
+      userId: to,
+      copy: NTF.boardInvited(o?.name?.trim().split(/\s+/)[0] || 'Someone'),
+      entity: { type: 'board', id: boardId },
+      dedupeKey: `boardinvite:${boardId}:${key}`,
+      actorUserId: me,
+    });
+  }
+
   /** At most BOARD_MEMBERS_MAX people including the owner; a repeat invitation is not counted. */
-  private async checkRoom(tx: Tx, boardId: string, target: string): Promise<void> {
+  private async checkRoom(
+    tx: Tx,
+    boardId: string,
+    who: { user?: string; hash?: string },
+  ): Promise<void> {
     const [row] = (await tx.execute(sql`
-      SELECT count(*)::int AS n,
-             bool_or(user_id = ${target}) AS already
-        FROM board_members WHERE board_id = ${boardId}`)) as unknown as {
+      SELECT count(*)::int AS n, bool_or(p.who = ${who.user ?? who.hash ?? ''}) AS already
+        FROM (SELECT user_id::text AS who FROM board_members WHERE board_id = ${boardId}
+              UNION ALL
+              SELECT phone_hash FROM board_number_invites WHERE board_id = ${boardId}) p`)) as unknown as {
       n: number;
       already: boolean | null;
     }[];
@@ -191,6 +236,35 @@ export class BoardMembersService {
     if ((row?.n ?? 0) + 1 >= BOARD_MEMBERS_MAX) {
       throw new ApiError('LIMIT_REACHED', { limit: BOARD_MEMBERS_MAX });
     }
+  }
+
+  /**
+   * Takes the invitation waiting for the caller's number on this board, if there is one, and lets
+   * "Recent" name them from here on. The caller of this adds them to the board.
+   */
+  private async takeNumberInvite(
+    tx: Tx,
+    me: string,
+    boardId: string,
+  ): Promise<{ role: BoardMemberRole; invited_by: string } | null> {
+    const hash = await this.myHash(tx, me);
+    if (!hash) return null;
+    const [n] = (await tx.execute(sql`
+      DELETE FROM board_number_invites n
+       USING boards b, (SELECT id AS user_id FROM users WHERE id = ${me}) m
+       WHERE n.board_id = ${boardId} AND n.phone_hash = ${hash}
+         AND b.id = n.board_id AND b.deleted_at IS NULL AND ${NOT_BLOCKED}
+      RETURNING n.id, n.role::text AS role, n.invited_by`)) as unknown as {
+      id: string;
+      role: BoardMemberRole;
+      invited_by: string;
+    }[];
+    if (!n) return null;
+    await tx.execute(sql`
+      UPDATE board_activity
+         SET detail = (detail - 'invite_id') || jsonb_build_object('user_id', ${me}::text)
+       WHERE board_id = ${boardId} AND detail->>'invite_id' = ${n.id}`);
+    return n;
   }
 
   /** PATCH /boards/{id}/members/{userId} (owner only): effective on the member's next request. */
@@ -208,7 +282,18 @@ export class BoardMembersService {
          WHERE board_id = ${boardId} AND user_id = ${userId}`)) as unknown as {
         is_professional: boolean;
       }[];
-      if (!m) throw new ApiError('NOT_FOUND');
+      if (!m) {
+        // Not joined yet: the row the list shows is the invitation itself.
+        const asked = (await tx.execute(sql`
+          UPDATE board_number_invites SET role = ${body.role}
+           WHERE board_id = ${boardId} AND id = ${userId} RETURNING id`)) as unknown as unknown[];
+        if (asked.length === 0) throw new ApiError('NOT_FOUND');
+        await this.log(tx, boardId, actor.userId, 'member_role_changed', {
+          invite_id: userId,
+          role: body.role,
+        });
+        return;
+      }
       if (m.is_professional && body.role === 'viewer') {
         throw new ApiError('VALIDATION_FAILED', { field: 'role', rule: 'professional_role' });
       }
@@ -238,14 +323,24 @@ export class BoardMembersService {
           DELETE FROM board_members
            WHERE board_id = ${boardId} AND user_id = ${me} AND status = 'invited'
           RETURNING user_id`)) as unknown as unknown[];
-        if (declined.length > 0) return;
+        if (declined.length > 0 || (await this.takeNumberInvite(tx, me, boardId))) {
+          await this.notifications.answered(tx, me, 'NTF-65', boardId);
+          return;
+        }
       }
       if (leaving) await this.access.accessible(tx, me, boardId, 'viewer', true, true);
       else await this.access.owned(tx, me, boardId, true);
       const gone = (await tx.execute(sql`
         DELETE FROM board_members WHERE board_id = ${boardId} AND user_id = ${userId}
         RETURNING user_id`)) as unknown as unknown[];
-      if (gone.length === 0) throw new ApiError('NOT_FOUND');
+      if (gone.length === 0) {
+        const asked = (await tx.execute(sql`
+          DELETE FROM board_number_invites WHERE board_id = ${boardId} AND id = ${userId}
+          RETURNING id`)) as unknown as unknown[];
+        if (asked.length === 0) throw new ApiError('NOT_FOUND');
+        await this.log(tx, boardId, me, 'member_removed', { invite_id: userId });
+        return;
+      }
       await this.log(tx, boardId, me, leaving ? 'member_left' : 'member_removed', {
         user_id: userId,
       });
@@ -262,7 +357,15 @@ export class BoardMembersService {
          WHERE m.board_id = ${boardId} AND m.user_id = ${actor.userId} AND m.status = 'invited'
            AND b.id = m.board_id AND b.deleted_at IS NULL AND ${NOT_BLOCKED}
         RETURNING m.user_id`)) as unknown as unknown[];
-      if (done.length === 0) throw new ApiError('BOARD_NOT_FOUND');
+      if (done.length === 0) {
+        const asked = await this.takeNumberInvite(tx, actor.userId, boardId);
+        if (!asked) throw new ApiError('BOARD_NOT_FOUND');
+        await tx.execute(sql`
+          INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+          VALUES (${boardId}, ${actor.userId}, ${asked.role}, 'active', ${asked.invited_by}, now())
+          ON CONFLICT (board_id, user_id) DO NOTHING`);
+      }
+      await this.notifications.answered(tx, actor.userId, 'NTF-65', boardId);
       await this.log(tx, boardId, actor.userId, 'member_joined');
     });
     return this.list(actor, boardId);
@@ -271,14 +374,21 @@ export class BoardMembersService {
   /** GET /boards/invitations: the caller's unanswered invitations to live boards. */
   async invitations(actor: UserActor): Promise<BoardInvitations> {
     await this.assertOn();
+    const me = actor.userId;
+    const hash = await this.myHash(this.db, me);
     const rows = (await this.db.execute(sql`
       SELECT b.id AS board_id, b.name AS board_name,
-             coalesce(nullif(o.name, ''), 'Tatva member') AS owner_name, m.role::text AS role,
+             coalesce(nullif(o.name, ''), 'Tatva member') AS owner_name, m.role,
              to_char(m.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS invited_at
-        FROM board_members m
+        FROM (SELECT board_id, user_id, role::text AS role, created_at FROM board_members
+               WHERE user_id = ${me} AND status = 'invited'
+              UNION ALL
+              SELECT n.board_id, u.id, n.role::text, n.created_at
+                FROM board_number_invites n JOIN users u ON u.id = ${me}
+               WHERE n.phone_hash = ${hash}) m
         JOIN boards b ON b.id = m.board_id AND b.deleted_at IS NULL
         JOIN users o ON o.id = b.owner_user_id
-       WHERE m.user_id = ${actor.userId} AND m.status = 'invited' AND ${NOT_BLOCKED}
+       WHERE ${NOT_BLOCKED}
        ORDER BY m.created_at DESC, b.id`)) as unknown as BoardInvitations['data'];
     return { data: rows };
   }
@@ -365,7 +475,8 @@ export class BoardMembersService {
   private async privacyState(runner: Runner, boardId: string): Promise<BoardPrivacyState> {
     const [row] = (await runner.execute(sql`
       SELECT CASE WHEN b.privacy = 'private'
-                   AND EXISTS (SELECT 1 FROM board_members m WHERE m.board_id = b.id)
+                   AND (EXISTS (SELECT 1 FROM board_members m WHERE m.board_id = b.id)
+                        OR EXISTS (SELECT 1 FROM board_number_invites n WHERE n.board_id = b.id))
                   THEN 'collaborative' ELSE b.privacy::text END AS privacy,
              (SELECT to_char(l.expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
                 FROM board_invite_links l
@@ -468,18 +579,20 @@ export class BoardMembersService {
         status: string;
       }[];
       if (had?.status === 'active') return { board_id: link.board_id, role: had.role };
+      const asked = had ? null : await this.takeNumberInvite(tx, me, link.board_id);
       if (had) {
         await tx.execute(sql`
           UPDATE board_members SET status = 'active', accepted_at = now()
            WHERE board_id = ${link.board_id} AND user_id = ${me}`);
       } else {
-        await this.checkRoom(tx, link.board_id, me);
+        if (!asked) await this.checkRoom(tx, link.board_id, { user: me });
         await tx.execute(sql`
           INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
-          VALUES (${link.board_id}, ${me}, 'viewer', 'active', ${link.created_by}, now())`);
+          VALUES (${link.board_id}, ${me}, ${asked?.role ?? 'viewer'}, 'active',
+                  ${asked?.invited_by ?? link.created_by}, now())`);
       }
       await this.log(tx, link.board_id, me, 'member_joined', { via: 'link' });
-      return { board_id: link.board_id, role: had?.role ?? 'viewer' };
+      return { board_id: link.board_id, role: had?.role ?? asked?.role ?? 'viewer' };
     });
   }
 
@@ -494,8 +607,14 @@ export class BoardMembersService {
       SELECT a.id, a.kind,
              coalesce(nullif(u.name, ''), CASE WHEN u.id IS NULL THEN NULL ELSE 'Tatva member' END)
                AS actor_name,
-             CASE WHEN s.id IS NULL THEN NULL ELSE coalesce(nullif(s.name, ''), 'Tatva member') END
-               AS subject_name,
+             CASE WHEN s.id IS NULL THEN NULL
+                  WHEN EXISTS (SELECT 1 FROM board_activity j
+                                WHERE j.board_id = a.board_id AND j.kind = 'member_joined'
+                                  AND j.actor_user_id = s.id)
+                    OR EXISTS (SELECT 1 FROM board_members bm
+                                WHERE bm.board_id = a.board_id AND bm.user_id = s.id
+                                  AND bm.is_professional)
+                  THEN coalesce(nullif(s.name, ''), 'Tatva member') END AS subject_name,
              a.detail->>'role' AS role,
              (a.detail->>'count')::int AS count, a.actor_user_id,
              CASE WHEN a.kind = 'items_added'

@@ -93,7 +93,7 @@ export default async function CommunityPage({
     >
       <div className={styles.sectionHead}>
         <h2 id="c-pros" className="t-title-2">
-          Verified professionals
+          {pros.some((p) => p.is_sample) ? 'Professionals' : 'Verified professionals'}
         </h2>
         <Link href="/professionals" className={styles.more}>
           See all professionals
@@ -120,7 +120,7 @@ export default async function CommunityPage({
                 )}
                 <span className={styles.name}>
                   <span className="t-title-3">{p.display_name}</span>
-                  <VerifiedMark />
+                  {p.is_sample ? null : <VerifiedMark />}
                 </span>
                 <span className={styles.meta}>{proMeta(p)}</span>
               </Link>
@@ -134,7 +134,9 @@ export default async function CommunityPage({
   const projectsSection = (
     <section key="projects" id="projects" className={styles.section} aria-labelledby="c-projects">
       <h2 id="c-projects" className="t-title-2">
-        Real homes by verified professionals
+        {profiles.some((x) => x.is_sample)
+          ? 'Homes by professionals'
+          : 'Real homes by verified professionals'}
       </h2>
       {projects.length === 0 ? (
         <EmptyState icon="gallery" title="No projects published yet">

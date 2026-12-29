@@ -48,9 +48,12 @@ const phoneOf = async (m: Member) =>
   (await h.db.sql<{ phone: string }[]>`SELECT phone FROM users WHERE id = ${m.userId}`)[0]!.phone;
 const invite = (b: string, body: object, who: Member = owner) =>
   call('post', `/${b}/members`, who).send(body);
+/** Everyone on a board, and every invitation still waiting for a number. */
 const memberRows = (b: string) =>
   h.db.sql<{ user_id: string; role: string; status: string }[]>`
-    SELECT user_id, role::text, status::text FROM board_members WHERE board_id = ${b}`;
+    SELECT user_id, role::text, status::text FROM board_members WHERE board_id = ${b}
+    UNION ALL
+    SELECT id, role::text, 'invited' FROM board_number_invites WHERE board_id = ${b}`;
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 12 });
@@ -125,7 +128,8 @@ describe('collaborative boards (PT-05)', () => {
     // The push never names the board or the owner.
     expect(JSON.stringify(rows)).not.toMatch(/Push board|Asha/);
     // Leave no open invitation behind for the later tests.
-    await call('delete', `/${b}/members/${family.userId}`).expect(204);
+    for (const row of await memberRows(b))
+      await call('delete', `/${b}/members/${row.user_id}`).expect(204);
   });
 
   it('inviting again after a removal notifies again; Invite only stops a live link', async () => {
@@ -138,7 +142,16 @@ describe('collaborative boards (PT-05)', () => {
            WHERE user_id = ${family.userId} AND event_code = 'NTF-65' AND entity_id = ${b}`
       )[0]!.n;
     await invite(b, { phone, role: 'viewer' }).expect(200);
+    const notice = async () =>
+      (
+        await h.db.sql<{ body: string | null; seen: boolean }[]>`
+          SELECT body, read_at IS NOT NULL AS seen FROM notifications
+           WHERE user_id = ${family.userId} AND event_code = 'NTF-65' AND entity_id = ${b}`
+      )[0];
+    expect(await notice()).toEqual({ body: 'Open Boards to accept or decline.', seen: false });
     await call('post', `/invitations/${b}/accept`, family).expect(200);
+    // Answered: the notice is read and stops asking.
+    expect(await notice()).toEqual({ body: null, seen: true });
     await call('delete', `/${b}/members/${family.userId}`).expect(204);
     await new Promise((r) => setTimeout(r, 15));
     await invite(b, { phone, role: 'viewer' }).expect(200);
@@ -151,7 +164,8 @@ describe('collaborative boards (PT-05)', () => {
       .set(bearer(stranger.token))
       .send({ token: link.token })
       .expect(404);
-    await call('delete', `/${b}/members/${family.userId}`).expect(204);
+    for (const row of await memberRows(b))
+      await call('delete', `/${b}/members/${row.user_id}`).expect(204);
   });
 
   it('the web session cookie reaches the board routes the web page calls', async () => {
@@ -172,6 +186,14 @@ describe('collaborative boards (PT-05)', () => {
     const b = await board('Our flat');
     const sent = await invite(b, { phone: await phoneOf(family), role: 'editor' }).expect(200);
     expect(sent.body).toEqual({ status: 'sent' });
+    // The owner typed a number: whose it is stays unsaid until they join.
+    const asked = BoardMembers.parse((await call('get', `/${b}/members`).expect(200)).body);
+    expect(asked.members.map((m) => [m.name, m.status])).toEqual([
+      ['Asha Iyer', 'active'],
+      [`Number ending ${(await phoneOf(family)).slice(-4)}`, 'invited'],
+    ]);
+    const early = BoardActivity.parse((await call('get', `/${b}/activity`).expect(200)).body);
+    expect(early.data[0]).toMatchObject({ kind: 'member_invited', subject_name: null });
     // Invited is not yet a member: the board reads 404, the invitation is listed.
     await call('get', `/${b}/as-member`, family).expect(404);
     const inv = BoardInvitations.parse(
@@ -208,23 +230,60 @@ describe('collaborative boards (PT-05)', () => {
     expect(act.data[1]).toMatchObject({ actor_name: 'Asha Iyer', subject_name: 'Ravi Iyer' });
   });
 
-  it('an unknown number, the owner and a blocked member all read "sent" and store nothing', async () => {
+  it('every number reads the same to the owner, with an account, without one or blocked', async () => {
     const b = await board('Quiet board');
-    await invite(b, { phone: '9000000001', role: 'viewer' }).expect(200, { status: 'sent' });
+    await call('put', `/${b}/privacy`).send({ privacy: 'private' }).expect(200);
     await invite(b, { phone: await phoneOf(owner), role: 'viewer' }).expect(200, {
       status: 'sent',
+    });
+    const read = async () => {
+      const m = BoardMembers.parse((await call('get', `/${b}/members`).expect(200)).body);
+      const a = BoardActivity.parse((await call('get', `/${b}/activity`).expect(200)).body);
+      return {
+        people: m.members.slice(1).map(({ user_id: _id, ...x }) => x),
+        ids: m.members.slice(1).map((x) => x.user_id),
+        lines: a.data.map((l) => [l.kind, l.subject_name]),
+      };
+    };
+    expect((await read()).people).toEqual([]);
+    await invite(b, { phone: 'not a phone', role: 'viewer' }).expect(400);
+    const waiting = (phone: string) => ({
+      name: `Number ending ${phone.slice(-4)}`,
+      role: 'viewer',
+      status: 'invited',
+      is_professional: false,
     });
     await h.db
       .sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${stranger.userId}, ${owner.userId})`;
     try {
-      await invite(b, { phone: await phoneOf(stranger), role: 'viewer' }).expect(200, {
-        status: 'sent',
-      });
+      const numbers = ['9000000001', await phoneOf(family), await phoneOf(stranger)];
+      for (const phone of [...numbers, ...numbers])
+        await invite(b, { phone, role: 'viewer' }).expect(200, { status: 'sent' });
+      const seen = await read();
+      expect(seen.people).toEqual(numbers.map(waiting));
+      expect(seen.lines).toEqual(numbers.map(() => ['member_invited', null]));
+      // No account's id is given away before it joins.
+      expect(seen.ids).not.toContain(family.userId);
+      expect(seen.ids).not.toContain(stranger.userId);
+      const asked = async (who: Member) =>
+        BoardInvitations.parse((await call('get', '/invitations', who).expect(200)).body).data.map(
+          (i) => i.board_id,
+        );
+      expect(await asked(family)).toContain(b);
+      expect(await asked(stranger)).not.toContain(b);
+      await call('post', `/invitations/${b}/accept`, stranger).expect(404);
+      // The owner changes or takes back an invitation from the row the list shows.
+      await call('patch', `/${b}/members/${seen.ids[1]}`).send({ role: 'editor' }).expect(200);
+      await call('delete', `/${b}/members/${seen.ids[0]}`).expect(204);
+      await call('delete', `/${b}/members/${seen.ids[0]}`).expect(404);
+      await call('post', `/invitations/${b}/accept`, family).expect(200);
+      expect((await read()).people).toEqual([
+        waiting(numbers[2]!),
+        { ...waiting(numbers[1]!), name: 'Ravi Iyer', role: 'editor', status: 'active' },
+      ]);
     } finally {
       await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${stranger.userId}`;
     }
-    expect(await memberRows(b)).toEqual([]);
-    await invite(b, { phone: 'not a phone', role: 'viewer' }).expect(400);
   });
 
   it('strangers read 404 everywhere; collaborators cannot invite, change roles or remove others', async () => {

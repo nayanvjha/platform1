@@ -248,6 +248,29 @@ describe('ShortlistScreen', () => {
     expect(screen.getByText('AR', { includeHiddenElements: true })).toBeTruthy();
   });
 
+  it('a sample says Sample and is asked for no consultation', async () => {
+    const face = { photo: null, rating_avg: null, review_count: null };
+    mockRequest.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/faces')
+          ? {
+              faces: [
+                { ...face, professional_id: P1, is_sample: true },
+                { ...face, professional_id: P2, is_sample: false },
+              ],
+            }
+          : list(path.startsWith('/me/') ? [] : [entry(P1, 'Asha Rao'), entry(P2, 'Ravi Kumar')]),
+      ),
+    );
+    mockConsult = true;
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.getByText('Sample · Architects, Asha Rao')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /consultation with Ravi Kumar/ })).toBeTruthy();
+    expect(screen.getByText('Architects, Ravi Kumar')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /consultation with Asha Rao/ })).toBeNull();
+    mockConsult = false;
+  });
+
   it('someone no longer available loses their photo with their name, before any new answer', async () => {
     const face = { professional_id: P1, photo: null, rating_avg: 4.25, review_count: 4 };
     mockRequest.mockResolvedValue({ faces: [face] });

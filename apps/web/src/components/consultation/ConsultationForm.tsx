@@ -70,6 +70,7 @@ export function ConsultationForm({
   professionalName,
   slug,
   replies,
+  sample = false,
   share = false,
   concepts = false,
   look = null,
@@ -83,6 +84,8 @@ export function ConsultationForm({
   slug: string;
   /** The professional's usual reply time, in words; null when there is no figure yet. */
   replies: string | null;
+  /** A made-up profile, for trying Tatva. */
+  sample?: boolean;
   /** `enquiry_project_share` is on: the owner may tick things from a project to share. */
   share?: boolean;
   /** Tatva AI concepts too (`ai_redesign` and `sharing`). */
@@ -206,8 +209,9 @@ export function ConsultationForm({
   // An area that is no longer listed is not shown, so it is not sent either.
   const place = places.find((l) => l.id === pick('locality')) ?? null;
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     const next: Record<string, string> = {};
     if (!room) next.room = CONSULT_COPY.needRoom;
     if (!band) next.band = CONSULT_COPY.needBudget;
@@ -229,7 +233,13 @@ export function ConsultationForm({
     else if (new Set(asked.map((w) => `${w.date}:${w.part}`)).size !== asked.length)
       next.windows = CONSULT_COPY.sameTime;
     setErrors(next);
-    if (Object.keys(next).length > 0 || !room || !band || !timeline) return;
+    if (Object.keys(next).length > 0 || !room || !band || !timeline) {
+      // The button is under the form: go to the first thing missing once it is marked.
+      requestAnimationFrame(() =>
+        form.querySelector<HTMLElement>('[aria-invalid="true"], [data-problem]')?.focus(),
+      );
+      return;
+    }
     setBusy(true);
     setProblem(null);
     const body = {
@@ -291,9 +301,11 @@ export function ConsultationForm({
   return (
     <div className={styles.accountPage} data-testid="consult-form">
       <h1 className={styles.display}>{CONSULT_COPY.title}</h1>
-      <p className={styles.muted}>{CONSULT_COPY.intro(professionalName)}</p>
+      <p className={styles.muted}>
+        {sample ? CONSULT_COPY.introSample : CONSULT_COPY.intro(professionalName)}
+      </p>
       <p className={styles.muted} data-testid="consult-reply">
-        {replies ?? CONSULT_COPY.newToTatva}
+        {sample ? CONSULT_COPY.sampleNote : (replies ?? CONSULT_COPY.newToTatva)}
       </p>
       {Object.keys(known).some((k) => fromProject(k as PrefillField)) ? (
         <p className={styles.muted} data-testid="consult-prefilled">
@@ -414,7 +426,11 @@ export function ConsultationForm({
               </button>
             </div>
           ))}
-          {errors.windows ? <p className={styles.error}>{errors.windows}</p> : null}
+          {errors.windows ? (
+            <p className={styles.error} tabIndex={-1} data-problem="">
+              {errors.windows}
+            </p>
+          ) : null}
           {windows.length < CONSULTATION_WINDOWS_MAX ? (
             <button
               type="button"

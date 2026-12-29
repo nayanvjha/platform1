@@ -273,6 +273,20 @@ describe('the professional answers', () => {
     });
   });
 
+  it('says a sample professional will not answer', async () => {
+    detail = {
+      counterpart: { kind: 'professional', display_name: 'Kavya', standing: 'sample' },
+      can_send: true,
+    };
+    await open();
+    expect(host.querySelector('[data-testid=thread-sample]')?.textContent).toBe(
+      CONSULT_COPY.sampleNote,
+    );
+    expect(host.querySelector('[data-testid=consult-status]')?.textContent).toBe(
+      'Sent to a sample profile. Nobody will answer.',
+    );
+  });
+
   it('offers no answer to the homeowner or in a read-only conversation', async () => {
     detail = { counterpart: { kind: 'professional', display_name: 'Rohit' }, can_send: true };
     await open();

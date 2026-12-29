@@ -184,6 +184,7 @@ export const HANDOVER = {
   packRetry: 'Try again',
   packLimited: 'You have made the most packs allowed today. Try again tomorrow.',
   packOpenFailed: 'The pack could not be opened. Try again.',
+  packGone: 'The file for this pack is no longer available. Make it again below.',
   // W4.03 the homeowner accepts handover, which closes the job
   acceptTitle: 'Accept handover',
   acceptIntro: (first: string) =>

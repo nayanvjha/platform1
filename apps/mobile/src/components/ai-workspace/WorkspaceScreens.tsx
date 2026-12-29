@@ -1084,7 +1084,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const surfacesOn = featureOn(features, 'mvx_ai_surfaces') && p.edits_state !== 'off';
   // One of the two focused editors at a time; both fill the same places of the screen.
   const surfacesOpen = surfaceEdit.pieces(p);
-  const surfacePieces = surfacesOpen.open ? surfacesOpen : objectEdit.pieces(p);
+  const objectPieces = objectEdit.pieces(p);
+  const surfacePieces = surfacesOpen.open ? surfacesOpen : objectPieces;
   // ARD 10: the Chat tab, only while `chat_state` is on or not set up (absent or off: no tab).
   const chatShown = p.chat_state === 'on' || p.chat_state === 'not_set_up';
   // RR-5: chat first once there is a result (only while chat is on; otherwise Settings first).
@@ -1631,6 +1632,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     <>
       <WorkspaceShell
         canvasShare={sel.image?.ai && !editPieces.open ? RESULT_CANVAS_SHARE : undefined}
+        sheetRaiseKey={surfacesOpen.open ? null : objectPieces.raise}
         topBar={
           <WorkspaceTopBar
             onBack={() => (router.canGoBack() ? router.back() : router.replace('/ai/workspace'))}

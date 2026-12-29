@@ -226,7 +226,8 @@ export const ROOM_OPTIONS: { value: string; label: string }[] = [
   ['pooja', 'Pooja room'],
   ['foyer', 'Foyer'],
   ['utility', 'Utility'],
-  ['other', 'Other'],
+  // One value for both: a home done as a whole has no room of its own.
+  ['other', 'Whole home, or other'],
 ].map(([value, label]) => ({ value: value!, label: label! }));
 
 export const BUDGET_OPTIONS = BUDGET_BANDS.map((b) => ({ value: b.id, label: b.label }));
@@ -366,7 +367,8 @@ export function answerProblem(err: unknown): string {
 }
 
 /** Where the request stands, in words, for the side that reads it. */
-export function statusLine(r: ConsultationRequest, pro: boolean): string {
+export function statusLine(r: ConsultationRequest, pro: boolean, sample = false): string {
+  if (sample && r.status === 'requested') return 'Sent to a sample profile. Nobody will answer.';
   switch (r.status) {
     case 'requested':
       return pro ? 'Waiting for your answer' : 'Waiting for their answer';

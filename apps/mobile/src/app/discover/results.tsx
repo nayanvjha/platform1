@@ -4,7 +4,7 @@ import {
   normaliseSearchText,
   type CategoryRef,
 } from '@tatva/contracts';
-import { cityName, citySlug } from '@tatva/core';
+import { cityName, citySlug, nobodyInCityLine } from '@tatva/core';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -440,8 +440,10 @@ export default function ResultsScreen() {
           ? RESULTS.digits
           : undefined;
   const items = r.items ?? [];
+  const samples = items.some((c) => c.is_sample);
   const meta = r.meta;
   const total = meta?.result_count ?? items.length;
+  const elsewhere = nobodyInCityLine(meta?.ordering_explained?.split('\n') ?? []);
   // Words that are no filter ("Noida") can be what empties the list: say what is there without them.
   const wordsHide =
     ran &&
@@ -575,7 +577,7 @@ export default function ResultsScreen() {
         />
         {!r.nextCursor && !r.fromCache ? (
           <OrderingFooter
-            line={total === 1 ? RESULTS.seenOne : RESULTS.seenAll(total)}
+            line={total === 1 ? RESULTS.seenOne(samples) : RESULTS.seenAll(total, samples)}
             onOrdering={() => setSheet('ordering')}
           />
         ) : null}
@@ -654,6 +656,11 @@ export default function ResultsScreen() {
         {said && said.notUsed.length > 0 ? (
           <Text variant="small" tone="secondary" testID="results-not-used">
             {`${UNDERSTOOD.notHere}: ${said.notUsed.join(', ')}`}
+          </Text>
+        ) : null}
+        {elsewhere && items.length > 0 && !r.searching ? (
+          <Text variant="small" tone="secondary" testID="results-elsewhere">
+            {elsewhere}
           </Text>
         ) : null}
         {relax.length > 0 && items.length > 0 ? (

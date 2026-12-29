@@ -376,7 +376,14 @@ describe('invitations and roles (DS-059 items 1, 3, 4, 11, 12)', () => {
     await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
                     VALUES (${stranger.userId}, ${owner.userId})`;
     try {
-      await invite(plan.id, phoneOf(4), 'viewer').expect(404);
+      // The answer is the one any number gets, and the person never hears of it.
+      const m = PlanMember.parse((await invite(plan.id, phoneOf(4), 'viewer').expect(201)).body);
+      expect(m).toMatchObject({ status: 'invited', first_name: null, pending_account: true });
+      const mine = SharedPlanList.parse(
+        (await as(stranger.token).get('/api/v1/plans/shared-with-me').expect(200)).body,
+      );
+      expect(mine.items.map((i) => i.plan_id)).not.toContain(plan.id);
+      await as(owner.token).del(`/api/v1/plans/${plan.id}/members/${m.id}`).expect(204);
     } finally {
       await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${stranger.userId}`;
     }
@@ -400,6 +407,21 @@ describe('invitations and roles (DS-059 items 1, 3, 4, 11, 12)', () => {
 });
 
 describe('pending invitations by phone (DS-059 item 3)', () => {
+  it('reads the same whether or not the number has an account', async () => {
+    const plan = await newPlan(owner.token, 'Two numbers');
+    const known = PlanMember.parse((await invite(plan.id, phoneOf(1), 'viewer').expect(201)).body);
+    const other = PlanMember.parse(
+      (await invite(plan.id, '9752399999', 'viewer').expect(201)).body,
+    );
+    const shape = { role: 'viewer', status: 'invited', first_name: null, pending_account: true };
+    expect(known).toMatchObject({ ...shape, phone_last4: phoneOf(1).slice(-4) });
+    expect(other).toMatchObject({ ...shape, phone_last4: '9999' });
+    const list = PlanShareList.parse(
+      (await as(owner.token).get(`/api/v1/plans/${plan.id}/shares`).expect(200)).body,
+    );
+    expect(list.members).toEqual([known, other]);
+  });
+
   it('keeps only a hash and four digits, sends no SMS, and attaches at sign-in', async () => {
     const plan = await newPlan(owner.token, 'For later');
     const sms = h.app.get<DevLogSmsSender>(SMS_SENDER);

@@ -1,6 +1,6 @@
 import { ServiceList, ServicesResult, type Category, type Service } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Row, Stack } from '@/components/Layout';
 import { useToast } from '@/components/Overlays';
@@ -66,6 +66,20 @@ export default function ServicesStep() {
 
   const offered = (sections ?? []).some((s) => s.services.length > 0);
   const chosen = selected ?? new Set<string>();
+
+  // Tatva has listed none for these trades: a question with no answers is passed over. If the step
+  // cannot be saved, the screen stays and says so (D-P4-02).
+  const empty = !edit && !changed && !offline && sections !== null && !offered;
+  const passed = useRef(false);
+  useEffect(() => {
+    if (!empty || passed.current) return;
+    passed.current = true;
+    trackProStep('services');
+    saveStep('P-05').then(
+      () => router.replace('/onboarding/pro/extras'),
+      () => undefined,
+    );
+  }, [empty]);
 
   function toggle(id: string) {
     const next = new Set(chosen);

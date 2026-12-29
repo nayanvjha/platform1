@@ -10,7 +10,6 @@
 
 import {
   LOOKS_COPY as COPY,
-  VASTU_INTERPRETATIONS_NOTE,
   VastuWallFacing,
   allLooks,
   firstLooks,
@@ -411,7 +410,7 @@ const FACING: Readonly<Record<VastuWallFacing, string>> = {
   unsure: 'Not sure',
 };
 
-/** FR-7: the direction the person gives (Tatva never guesses it), its lines and the note. */
+/** FR-7: the direction the person gives (Tatva never guesses it). `VastuSection` says its lines. */
 export function VastuFacing({
   control,
   disabled,
@@ -436,16 +435,6 @@ export function VastuFacing({
         }}
         disabled={disabled || control.saving}
       />
-      {options.vastu?.lines.length ? (
-        <ul className={styles.whyList} data-vastu-lines="">
-          {options.vastu.lines.map((l) => (
-            <li key={l}>{l}</li>
-          ))}
-        </ul>
-      ) : null}
-      <p className={styles.meta} data-vastu-note="">
-        {options.vastu?.note ?? VASTU_INTERPRETATIONS_NOTE}
-      </p>
     </div>
   );
 }

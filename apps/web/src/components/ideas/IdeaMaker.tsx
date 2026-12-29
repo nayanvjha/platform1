@@ -28,7 +28,9 @@ export function IdeaMaker({
   const areas = profile?.localities.map((l) => l.name) ?? [];
   const more = areas.length - AREAS_SHOWN;
   const facts = [
-    profile ? verifiedLine(profile.verification.checks, profile.verification.verified_at) : null,
+    profile && !profile.is_sample
+      ? verifiedLine(profile.verification.checks, profile.verification.verified_at)
+      : null,
     areas.length > 0
       ? `${C.worksIn} ${areas.slice(0, AREAS_SHOWN).join(', ')}${more > 0 ? ` +${more}` : ''}`
       : null,

@@ -447,6 +447,7 @@ export function ProjectScreen({
               <Text variant="title1" accessibilityRole="header">
                 {p.title}
               </Text>
+              {p.is_sample ? <SampleTag /> : null}
               {p.viewer?.reported_at ? (
                 <Banner
                   tone="info"
@@ -569,7 +570,11 @@ export function ProjectScreen({
               })}
               <Pressable
                 accessibilityRole="link"
-                accessibilityLabel={PROJECT.strip(name, p.professional.primary_category.name)}
+                accessibilityLabel={PROJECT.strip(
+                  name,
+                  p.professional.primary_category.name,
+                  p.is_sample,
+                )}
                 onPress={() =>
                   router.push({
                     pathname: '/professionals/[slug]',
@@ -585,8 +590,7 @@ export function ProjectScreen({
                     {name}
                   </Text>
                   <View style={styles.stripMarks}>
-                    <VerifiedBadge compact />
-                    {p.is_sample ? <SampleTag /> : null}
+                    {p.is_sample ? <SampleTag /> : <VerifiedBadge compact />}
                   </View>
                   <Text variant="small" tone="secondary">
                     {p.professional.primary_category.name}

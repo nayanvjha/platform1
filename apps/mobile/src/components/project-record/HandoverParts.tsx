@@ -243,7 +243,7 @@ export function PackPanel({
       const fresh = await handoverApi.getExport(projectId, exp.id);
       setExp(fresh);
       if (fresh.status === 'ready' && fresh.url) await Linking.openURL(fresh.url);
-      else setError(HANDOVER.packOpenFailed);
+      else setError(fresh.status === 'ready' ? HANDOVER.packGone : HANDOVER.packOpenFailed);
     } catch {
       setError(HANDOVER.packOpenFailed);
     } finally {

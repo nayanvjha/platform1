@@ -73,7 +73,7 @@ const project = (o: Partial<SpineProject> = {}): SpineProject => ({
 });
 const step = (o: Partial<HomeNextStep> = {}): HomeNextStep => ({
   id: 'find_ideas',
-  title: 'Find ideas for this room',
+  title: 'Find ideas for your home',
   line: 'Save the photos you like.',
   action: { label: 'Find ideas', route: `/canvas?project=${A}` },
   reason: 'Suggested by your project',
@@ -249,13 +249,13 @@ describe('Projects list', () => {
   it('UX-07: each home says its rooms, and the others their next step in a line', async () => {
     projects = [project(), project({ id: B, name: 'TEST Old house', last_activity_at: T })];
     cards = [
-      { id: A, rooms: 4, next: { id: 'find_ideas', title: 'Find ideas for this room' } },
+      { id: A, rooms: 4, next: { id: 'find_ideas', title: 'Find ideas for your home' } },
       { id: B, rooms: 1, next: { id: 'add_brief', title: 'Add your room and budget' } },
     ];
     await list();
     expect(within(screen.getByTestId('project-lead')).getByText(/4 rooms/)).toBeTruthy();
     // The one that leads draws its step in full, so it is not said twice.
-    expect(screen.queryByText('Next: Find ideas for this room')).toBeNull();
+    expect(screen.queryByText('Next: Find ideas for your home')).toBeNull();
     const row = within(screen.getByTestId('more-projects'));
     expect(row.getByText(/1 room(?!s)/)).toBeTruthy();
     expect(row.getByText('Next: Add your room and budget')).toBeTruthy();
@@ -378,7 +378,7 @@ describe('Project page', () => {
     fireEvent.press(screen.getByTestId('project-next-not-now'));
     await flush();
     expect(asked('/next-step/dismiss')).toBe(1);
-    expect(screen.queryByText('Find ideas for this room')).toBeNull();
+    expect(screen.queryByText('Find ideas for your home')).toBeNull();
   });
 
   it('the add-a-step form opens on a press', async () => {

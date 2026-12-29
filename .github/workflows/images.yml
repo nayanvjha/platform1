@@ -195,7 +195,9 @@ jobs:
           base="ghcr.io/${REPO,,}"
           for app in api worker web; do
             docker tag "tatva-$app:ci" "$base-$app:tree-$tree"
-            docker push -q "$base-$app:tree-$tree"
+            # The registry drops a connection now and then: three tries, then it is a real failure.
+            docker push -q "$base-$app:tree-$tree" || { sleep 10; docker push -q "$base-$app:tree-$tree"; } \
+              || { sleep 30; docker push -q "$base-$app:tree-$tree"; }
           done
           echo "published $base-{api,worker,web}:tree-$tree"
       - name: Logs on failure

@@ -424,6 +424,18 @@ const ASKED_FOR: readonly AiCapability[] = [
   'image_enhance',
   'image_upscale',
 ];
+/** Words-only steps inside a design or a plan: there is nothing of theirs to open, so no list shows them. */
+const STEPS: readonly AiCapability[] = [
+  'reference_analysis',
+  'design_spec',
+  'room_segment',
+  'design_turn',
+  'room_check',
+  'spatial_explain',
+  'plan_edit',
+  'plan_explain',
+];
+export const isStep = (run: AiRunSummary) => STEPS.includes(run.capability);
 export const askedFor = (run: AiRunSummary) => ASKED_FOR.includes(run.capability);
 
 /** 058 V2: the four states a list of runs is read by. */

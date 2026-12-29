@@ -207,6 +207,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/verification': 'P-11',
   // HZ-03: the claims list belongs to Verification.
   'pro/claims': 'P-11',
+  // The website's list address: a redirect, as `discover`.
+  professionals: null,
   'professionals/[slug]': 'H-32',
   // HZ-05: the one-time review link screen; no screen id yet (the ScreenId list is a contract).
   'review/[token]': null,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { MEMBER_SESSION_COOKIE } from '@tatva/contracts';
+import { nobodyInCity } from '@tatva/core';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -112,4 +113,20 @@ describe('the directory opened from a project', () => {
     expect(guest.textContent).not.toContain('Choose a project');
     expect(io.read).not.toHaveBeenCalled();
   });
+});
+
+it('says in the open when the city that was typed was left out', async () => {
+  const line = nobodyInCity('Noida');
+  io.context = false;
+  io.post.mockResolvedValue({
+    kind: 'ok',
+    data: {
+      data: [],
+      next_cursor: null,
+      meta: { ordering_explained: 'A', filter_lines: [line], result_count: 2, relax: [] },
+    },
+  });
+  const host = await show({ q: 'plumber noida' });
+  const said = [...host.querySelectorAll('p')].filter((x) => x.textContent === line);
+  expect(said.some((x) => !x.closest('details'))).toBe(true);
 });

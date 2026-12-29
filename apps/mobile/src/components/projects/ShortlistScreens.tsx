@@ -24,8 +24,9 @@ import {
   shortlistOn,
 } from '@/lib/shortlist';
 import { color, radius, space } from '@/theme';
+import { ProjectShortlists } from './ProjectShortlists';
 import { SavedProfessionals } from './SavedProfessionals';
-import { ratingWords, ShortlistPhoto, useShortlistFaces } from './ShortlistFace';
+import { ratingWords, sampleWord, ShortlistPhoto, useShortlistFaces } from './ShortlistFace';
 
 /**
  * HZ-08 SCR-54: a project's shortlist. Cards with the name, trade and the member's note, a
@@ -147,7 +148,10 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
       }
     >
       {on && !projectId ? (
-        <SavedProfessionals showEmpty />
+        <>
+          <ProjectShortlists />
+          <SavedProfessionals showEmpty />
+        </>
       ) : !on || gone ? (
         <ErrorState
           variant="not-available"
@@ -189,6 +193,7 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
                 supporting={
                   e.available
                     ? [
+                        sampleWord(faces.get(e.professional_id)),
                         [e.trade, e.display_name].filter(Boolean).join(', '),
                         ratingWords(faces.get(e.professional_id)),
                       ]
@@ -211,7 +216,8 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
                   {e.note}
                 </Text>
               ) : null}
-              {consult && e.available && e.slug ? (
+              {/* A sample answers nobody, so nothing is asked of one here. */}
+              {consult && e.available && e.slug && !faces.get(e.professional_id)?.is_sample ? (
                 <View style={styles.row}>
                   <Button
                     label={C.consult}

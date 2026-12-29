@@ -191,6 +191,13 @@ describe('EditorShell3D (AHS-P05.1)', () => {
     }
   });
 
+  it('says when the connection is gone, as the 2D plan does', () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    show({ width: 'wide' });
+    expect(host.querySelector('[data-testid="studio-offline"]')).not.toBeNull();
+    online.mockRestore();
+  });
+
   it('every way back goes to the 2D plan', () => {
     const onBack = vi.fn();
     show({ width: 'wide', onBack });

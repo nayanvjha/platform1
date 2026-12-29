@@ -437,6 +437,23 @@ describe('G-07: home, numbered pages, views, save, sitemaps', () => {
     expect(keys).not.toContain('styles');
   });
 
+  it('home: the named collections come before every other section', async () => {
+    await h.db
+      .sql`UPDATE collections SET kind = 'editorial', primary_node_id = NULL WHERE id = ${collectionId}`;
+    try {
+      const home = (await get('/collections/home').expect(200)).body as {
+        sections: { key: string; tiles: { path: string }[] }[];
+      };
+      const keys = home.sections.map((s) => s.key);
+      expect(keys[0]).toBe('collections');
+      expect(keys).toContain('recent');
+      expect(home.sections[0]!.tiles.map((t) => t.path)).toEqual(['c/kitchens']);
+    } finally {
+      await h.db
+        .sql`UPDATE collections SET kind = 'taxonomy', primary_node_id = ${await nodeId('rooms', 'kitchen')} WHERE id = ${collectionId}`;
+    }
+  });
+
   it('views: one per visitor per day; a member counts by id; unknown item 404', async () => {
     const id = items[2]!;
     const session = 'abcdefghijklmnop1234';

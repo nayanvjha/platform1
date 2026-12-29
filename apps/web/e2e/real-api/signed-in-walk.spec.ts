@@ -472,8 +472,14 @@ test('a visitor saves ideas, then turns them into a project', async ({ page, req
     await expect(page.getByText('In project: My home').first()).toBeVisible();
   });
 
-  const mine = await must<{ data: { id: string }[] }>(page, 200, 'GET', '/me/projects');
-  const home = mine.data[0];
+  const mine = await must<{ data: { id: string; name: string }[] }>(
+    page,
+    200,
+    'GET',
+    '/me/projects',
+  );
+  // The hourly job may file the board under "My designs" while this runs (5 minutes past the hour).
+  const home = mine.data.find((p) => p.name === 'My home');
   await part('The project stays in view', async () => {
     for (const [path, name] of [
       [`/boards/${boardId}`, '77-board'],

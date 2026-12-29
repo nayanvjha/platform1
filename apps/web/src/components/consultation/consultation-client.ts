@@ -1,4 +1,6 @@
 import {
+  CLIENT_FEATURE,
+  HEADER,
   type ConsultationCreate,
   ConsultationCreated,
   ConsultationRequest,
@@ -36,7 +38,9 @@ export const threadApi = {
       { headers: DRAWS },
     ),
   detail: (conversationId: string) =>
-    memberFetch(`/conversations/${enc(conversationId)}`, ConversationDetail),
+    memberFetch(`/conversations/${enc(conversationId)}`, ConversationDetail, {
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.chatStanding },
+    }),
   /** The request on the conversation; 404 when there is none. */
   request: (conversationId: string) =>
     memberFetch(`/conversations/${enc(conversationId)}/consultation`, ConsultationRequest),

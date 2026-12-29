@@ -106,13 +106,13 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       ],
       ['expo-font', { fonts: fontFiles(projectRoot) }],
       [
-        // Photos for the profile image and portfolio (P5). No microphone: the app never records video.
+        // Photos for rooms, messages, the profile image and the portfolio. Store review reads these words. No microphone: the app never records video.
         'expo-image-picker',
         {
           photosPermission:
-            'Tatva opens your photos when you choose one for your profile or your portfolio.',
+            'Tatva opens your photos when you choose one, for example a room to redesign, a message, your profile or your portfolio.',
           cameraPermission:
-            'Tatva uses the camera when you take a photo for your profile or your portfolio.',
+            'Tatva uses the camera when you take a photo, for example of a room to redesign, a message, your profile or your portfolio.',
           microphonePermission: false,
         },
       ],

@@ -665,6 +665,39 @@ export function relaxFor(ctx: Ctx, cause: CannotFitCause, fromSearch: boolean): 
   });
 }
 
+/**
+ * One bathroom fewer, when the search (not the area) refused: it keeps every bedroom, so it is
+ * offered first. Said only after the generator has drawn a home that way for this very plot. The
+ * kind is `remove_extra`, because an installed app refuses an answer with a kind it does not know.
+ */
+function fewerBathrooms(ctx: Ctx, options: GenerateHomeOptions): RelaxSuggestion[] {
+  const { brief } = ctx;
+  if (ctx.engine !== 'v2' || brief.bathrooms < 2) return [];
+  const n = brief.bathrooms - 1;
+  const s: RelaxSuggestion = {
+    kind: 'remove_extra',
+    label: `Ask for ${n} bathroom${n === 1 ? '' : 's'} instead of ${brief.bathrooms}.`,
+    brief_patch: {
+      bathrooms: n,
+      ...(brief.attached_baths !== undefined
+        ? { attached_baths: Math.min(brief.attached_baths, n) }
+        : {}),
+    },
+  };
+  const less = relaxed(s, ctx);
+  if (!passesPrecheck(less.brief, less.site, less.floors)) return [];
+  try {
+    const drawn = generatePlansV2({ brief: less.brief, site: less.site }, () => {}, {
+      ...(options.overTime ? { overTime: options.overTime } : {}),
+      ...(options.budget ? { budget: options.budget } : {}),
+      isHard: isHardFinding,
+    });
+    return drawn.ok ? [s] : [];
+  } catch {
+    return [];
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The entry point
 
@@ -1076,7 +1109,15 @@ function fromRefusal(
     const fallback: CannotFitCause = ctx.engine === 'v2-mf' ? 'stair_no_space' : 'too_narrow';
     const { cause, per } = removalCause(byCause, fallback);
     const numbers = numbersForRemoval(ctx, removed, per, area);
-    const cf: CannotFit = { cause, numbers, relax_suggestions: relaxFor(ctx, cause, true) };
+    const cf: CannotFit = {
+      cause,
+      numbers,
+      // The contract carries at most ten.
+      relax_suggestions: [...fewerBathrooms(ctx, options), ...relaxFor(ctx, cause, true)].slice(
+        0,
+        10,
+      ),
+    };
     const explained =
       removed.count > 0 ||
       (numbers.frame_depth_mm !== undefined &&

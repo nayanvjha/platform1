@@ -241,6 +241,7 @@ export const PLAN_EDIT = localised({
     openStamped: (pages: number) =>
       `Open the approved set (${pages} ${pages === 1 ? 'page' : 'pages'})`,
     filesNotReady: 'The files are not ready yet. Check back in a minute.',
+    fileGone: 'The file for this revision is no longer available.',
     openFailed: 'The file could not be opened. Try again.',
     // Estimate views (068)
     byTrade: 'By trade',
@@ -284,6 +285,8 @@ export const PLAN_3D = localised({
 export const PLAN_SCALE = localised({
   en: {
     title: 'Not scaled yet',
+    /** Above the plan, since the way to set it sits under the drawing. */
+    below: 'Not scaled yet. See what to do under the plan.',
     /** The row that stays once the scale is set, in the website's words. */
     isSet: 'Scale set from a length you typed',
     a11ySet: 'Scale: set from a length you typed.',

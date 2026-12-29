@@ -17,7 +17,8 @@ export function VerifiedPill() {
 
 /**
  * The "Sample" label (first-open, D-FO-01): shown on a staging sample professional's profile and
- * projects so nobody mistakes the record for real work. Small, next to the Verified pill.
+ * projects so nobody mistakes the record for real work. It takes the place of every verified mark,
+ * as on the phone: nobody was checked.
  */
 export function SamplePill() {
   return (
@@ -56,7 +57,7 @@ export function ProfileHeader({
   mark?: boolean;
 }) {
   const v = profile.verification;
-  const line = verifiedLine(v.checks, v.verified_at);
+  const line = profile.is_sample ? null : verifiedLine(v.checks, v.verified_at);
   const others = profile.categories.filter((c) => c.id !== profile.primary_category.id);
   // Devanagari names are set in the Devanagari face (WEB-PROFILE "Hindi name").
   const lang = (text: string | null) => (text && /[\u0900-\u097F]/.test(text) ? 'hi' : undefined);
@@ -79,7 +80,7 @@ export function ProfileHeader({
         ) : null}
       </div>
       <div className={styles.pills}>
-        {mark ? <VerifiedPill /> : null}
+        {mark && !profile.is_sample ? <VerifiedPill /> : null}
         {profile.is_sample ? <SamplePill /> : null}
       </div>
       {line ? (

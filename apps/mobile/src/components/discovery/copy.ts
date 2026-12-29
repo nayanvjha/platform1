@@ -156,14 +156,18 @@ export const DISCOVER = {
   allTrades: 'All trades',
   tradesFailed: "The list of trades didn't load.",
   tradesRetry: 'Load the trades again',
-  heading: (area: string | null) => `Verified professionals in ${area ?? 'Gurugram'}`,
+  /** With a sample in the list, the heading does not call everyone in it verified. */
+  heading: (area: string | null, samples = false) =>
+    `${samples ? 'Professionals' : 'Verified professionals'} in ${area ?? 'Gurugram'}`,
   loading: 'Loading professionals',
   loadMore: 'Load more',
   loadingMore: 'Loading',
   moreFailed: "We couldn't load more. Try again.", // PROPOSED
   verifiedOnly: 'Only verified professionals appear on Tatva.',
+  withSamples: 'Profiles marked Sample are examples and do not reply. Everyone else is verified.',
   ordering: 'How results are ordered',
-  seenBoth: (area: string) => `You've seen both verified professionals in ${area}.`, // PROPOSED
+  seenBoth: (area: string, samples = false) =>
+    `You've seen both ${samples ? '' : 'verified '}professionals in ${area}.`, // PROPOSED
   showAllGurugram: 'Show all of Gurugram',
   zeroTrade: (trade: string, area: string | null) =>
     `No verified ${trade} professionals in ${area ?? 'Gurugram'} yet.`,
@@ -207,8 +211,10 @@ export const RESULTS = {
   failed: "We couldn't run this search.", // PROPOSED
   failedBody: 'Check your connection and try again.',
   keptFailed: "We couldn't refresh results. Try again.",
-  seenOne: "You've seen the 1 verified professional.", // PROPOSED
-  seenAll: (n: number) => `You've seen all ${n} verified professionals.`, // PROPOSED
+  seenOne: (sample = false) =>
+    sample ? "You've seen the 1 professional." : "You've seen the 1 verified professional.", // PROPOSED
+  seenAll: (n: number, samples = false) =>
+    `You've seen all ${n} ${samples ? '' : 'verified '}professionals.`, // PROPOSED
   years: (n: number) => `${n}+ years`,
   /** Over results kept on the phone, opened with no connection (HZ-06 section 6). */
   saved: 'Saved results',
@@ -217,6 +223,8 @@ export const RESULTS = {
 
 /** H-32 profile (tatva-professional-profile, tatva-global-states). */
 const PROFILE_EN = {
+  /** On a staging sample: it was never checked, so it never says Verified. */
+  sampleNote: 'This is a sample profile, for trying the app. Nobody will answer it.',
   loading: 'Loading the profile',
   share: 'Share profile',
   back: 'Back',
@@ -307,7 +315,8 @@ export const PROJECT = {
   goneTitle: 'This project is no longer available',
   goneBody: 'The professional may have hidden or removed it.',
   seeProfile: (first: string) => `See ${first}'s profile`,
-  strip: (name: string, trade: string) => `${name}, ${trade}, verified. View profile`,
+  strip: (name: string, trade: string, sample = false) =>
+    `${name}, ${trade}, ${sample ? 'sample' : 'verified'}. View profile`,
   viewProfile: 'View profile',
   photoAlt: (n: number, total: number, title: string) => `Photo ${n} of ${total}, ${title}`,
 } as const;
@@ -342,15 +351,17 @@ const HOME_EN = {
   /** Only with a real `remaining` 0 and `reset_at` from GET /ai/status (OD-08: never invented). */
   aiLimit: (date: string) => `You've used your Tatva AI designs for now. They renew on ${date}.`,
   aiOffline: 'Needs a connection.',
-  welcomeLine: 'Here are verified professionals who work in Gurugram.', // PROPOSED
+  welcomeLine: 'Here are professionals who work in Gurugram.', // PROPOSED
   search: 'Search by name, trade or service',
   searchLabel: 'Search professionals',
   areaTitle: 'Where is your home?', // PROPOSED
   areaBody: 'Tell us your area to see professionals who work there first.', // PROPOSED
   areaAction: 'Choose your area', // PROPOSED
   trades: 'Trades',
-  near: (locality: string) => `Verified professionals near ${locality}`,
-  inGurugram: 'Verified professionals in Gurugram',
+  near: (locality: string, samples = false) =>
+    `${samples ? 'Professionals' : 'Verified professionals'} near ${locality}`,
+  inGurugram: (samples = false) =>
+    samples ? 'Professionals in Gurugram' : 'Verified professionals in Gurugram',
   reason: 'They work in your area.', // PROPOSED
   seeAll: 'See all',
   empty: (locality: string) => `We're still verifying professionals near ${locality}.`,
@@ -364,6 +375,9 @@ const HOME_EN = {
     'Our team checks every professional before they appear.', // PROPOSED
     'See their real work, then message them on Tatva.', // PROPOSED
   ],
+  /** The first of the two while a sample stands in the list above it. */
+  howSamples:
+    'Profiles marked Sample are examples. Our team checks everyone else before they appear.',
   howLink: 'How verification works',
   lastUpdated: (time: string) => `Last updated ${time}`,
 } as const;
@@ -396,15 +410,16 @@ export const HOME = localised({
     aiLimit: (date: string) =>
       `आपने इस महीने के डिज़ाइन इस्तेमाल कर लिए हैं। ये ${date} को फिर मिलेंगे।`,
     aiOffline: 'इंटरनेट कनेक्शन चाहिए।',
-    welcomeLine: 'ये सत्यापित प्रोफ़ेशनल Gurugram में काम करते हैं।',
+    welcomeLine: 'ये प्रोफ़ेशनल Gurugram में काम करते हैं।',
     search: 'नाम, काम या सेवा से खोजें',
     searchLabel: 'प्रोफ़ेशनल खोजें',
     areaTitle: 'आपका घर कहाँ है?',
     areaBody: 'अपना इलाका बताएँ, ताकि वहाँ काम करने वाले प्रोफ़ेशनल पहले दिखें।',
     areaAction: 'अपना इलाका चुनें',
     trades: 'काम के प्रकार',
-    near: (locality: string) => `${locality} के पास सत्यापित प्रोफ़ेशनल`,
-    inGurugram: 'Gurugram में सत्यापित प्रोफ़ेशनल',
+    near: (locality: string, samples = false) =>
+      `${locality} के पास ${samples ? '' : 'सत्यापित '}प्रोफ़ेशनल`,
+    inGurugram: (samples = false) => `Gurugram में ${samples ? '' : 'सत्यापित '}प्रोफ़ेशनल`,
     reason: 'ये आपके इलाके में काम करते हैं।',
     seeAll: 'सभी देखें',
     empty: (locality: string) => `हम अभी ${locality} के पास के प्रोफ़ेशनल की जाँच कर रहे हैं।`,
@@ -418,6 +433,8 @@ export const HOME = localised({
       'हमारी टीम हर प्रोफ़ेशनल को दिखने से पहले जाँचती है।',
       'उनका असली काम देखें, फिर Tatva पर उन्हें संदेश भेजें।',
     ],
+    howSamples:
+      'Sample लिखी प्रोफ़ाइल केवल उदाहरण हैं। बाकी सबको दिखने से पहले हमारी टीम जाँचती है।',
     howLink: 'सत्यापन कैसे होता है',
     lastUpdated: (time: string) => `आख़िरी अपडेट ${time}`,
   },

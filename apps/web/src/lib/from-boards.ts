@@ -42,6 +42,13 @@ export interface SavedLinks {
   byBoard: ReadonlyMap<string, BoardLink[]>;
 }
 
+/**
+ * The project the server keeps for saves nobody has sorted: every hour it files each loose board there.
+ * That is not a project the member chose, so such a board still counts as loose, and the step to a
+ * project stays on offer. A board they put there themselves, or a renamed project, counts as usual.
+ */
+const LOOSE = 'My designs';
+
 /** 60 a page, so this covers 600 linked boards; past that a chip may be missing, never wrong. */
 const MAX_PAGES = 10;
 
@@ -50,7 +57,9 @@ export async function loadSavedLinks(): Promise<SavedLinks | null> {
   const mine = await memberFetch('/me/projects', SpineProjectList);
   if (!mine.ok) return null;
   const projects = mine.data.data.filter((p) => !p.invite_id);
-  const editable = projects.filter((p) => p.role === 'owner' || p.role === 'editor');
+  const editable = projects.filter(
+    (p) => (p.role === 'owner' && p.name !== LOOSE) || p.role === 'editor',
+  );
   const byBoard = new Map<string, BoardLink[]>();
   if (projects.length === 0) return { editable, byBoard };
   const byId = new Map(projects.map((p) => [p.id, p]));
@@ -61,12 +70,13 @@ export async function loadSavedLinks(): Promise<SavedLinks | null> {
     for (const a of list.data.data) {
       const project = byId.get(a.project_id);
       if (!project || !a.ref_id) continue;
+      if (project.name === LOOSE && a.provenance.linked_by === 'backfill') continue;
       const links = byBoard.get(a.ref_id) ?? [];
       links.push({
         projectId: project.id,
         projectName: project.name,
         assetId: a.id,
-        canUnlink: editable.includes(project),
+        canUnlink: project.role === 'owner' || project.role === 'editor',
       });
       byBoard.set(a.ref_id, links);
     }

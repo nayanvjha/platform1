@@ -58,6 +58,8 @@ export const ShortlistFaces = z
           photo: PublicImage.nullable(),
           rating_avg: z.number().min(1).max(5).nullable(),
           review_count: z.number().int().min(0).nullable(),
+          /** A sample profile. Only for a client that sent `CLIENT_FEATURE.shortlistSample`. */
+          is_sample: z.boolean().optional(),
         })
         .strict(),
     ),

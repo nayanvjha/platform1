@@ -12,6 +12,7 @@ import {
   ProjectExport,
   type ProjectEventCardPayload,
 } from '@tatva/contracts';
+import { MILESTONE_CONFIRM_WORDING_VERSION } from '@tatva/core';
 import { PROJECT_EXPORT_JOB } from '@tatva/storage';
 import type { Queue } from 'bullmq';
 import request from 'supertest';
@@ -313,6 +314,27 @@ describe('requesting handover', () => {
       reason: 'Client moved house',
     });
     expect(cancel.status).toBe(409);
+  });
+});
+
+describe('a milestone still waiting when handover is asked for', () => {
+  it('can be confirmed by the homeowner, and only confirmed', async () => {
+    const { project } = await active();
+    const [m] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM project_milestones WHERE project_id = ${project.id}`;
+    const step = (action: string, token: string, body: object = {}) =>
+      call('post', `/projects/${project.id}/milestones/${m!.id}/${action}`, token, body);
+    await step('start', pro.token).expect(200);
+    await step('submit', pro.token).expect(200);
+    await requestHandover(project.id).expect(200);
+    const words = { wording_version: MILESTONE_CONFIRM_WORDING_VERSION };
+    expect((await step('confirm', pro.token, words)).status).not.toBe(200);
+    const moved = await step('move', pro.token, { to_date: await day(20), reason: 'Late glass' });
+    expect(moved.status).toBe(409);
+    const done = await step('confirm', ho.token, words);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect((done.body as { status: string }).status).toBe('confirmed');
+    expect(await statusOf(project.id)).toBe('handover');
   });
 });
 

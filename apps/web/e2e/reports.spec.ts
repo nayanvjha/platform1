@@ -110,10 +110,15 @@ test.describe('ADM-21 Reports queue', () => {
         ? { status: 500, body: apiError('INTERNAL_ERROR') }
         : null,
     );
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(
-      page.getByText("We couldn't refresh reports. These rows may be out of date."),
-    ).toBeVisible();
+    // The rows render on the server and the focus handler attaches after hydration, so a first focus
+    // can land before it (CI 29 Dec 2026). A focus before hydration changes nothing, so send it
+    // again until the page answers.
+    await expect(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(
+        page.getByText("We couldn't refresh reports. These rows may be out of date."),
+      ).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
     await expect(page.getByRole('link', { name: /^Message,/ })).toBeVisible();
   });
 

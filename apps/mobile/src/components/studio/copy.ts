@@ -4,10 +4,12 @@
  */
 export const STUDIO = {
   title: 'Design Studio',
+  /** One picture's page, opened from Ideas, a board or search. */
+  ideaTitle: 'Idea',
   entryEyebrow: 'New',
-  entryBody: 'Curated Indian homes by verified professionals, by room and style.',
+  entryBody: 'Homes and rooms to save, by room and style.',
   entryLabel: 'Open Design Studio',
-  intro: 'Real homes by verified professionals. Save what you love to a board.',
+  intro: 'Homes, rooms and ideas, each with its source. Save what you love to a board.',
   all: 'All',
   categories: 'Categories',
   /** The Studio category chips on C-01 (TC2.5, D-TC-09). */
@@ -114,7 +116,7 @@ export const STUDIO = {
   peopleEmptyBody: 'Type the name of a design firm or studio to find verified professionals.',
   peopleNone: (q: string) => `No professionals match ${q}.`,
   personLabel: (name: string, trade: string, sample: boolean) =>
-    `${name}, ${trade}, verified${sample ? ', sample' : ''}`,
+    `${name}, ${trade}, ${sample ? 'sample' : 'verified'}`,
   rateLimitedTitle: 'Too many searches',
   rateLimitedBody: 'Wait a moment, then try again.',
   feedAll: 'Designs',

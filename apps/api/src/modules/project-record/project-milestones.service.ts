@@ -156,6 +156,15 @@ export class ProjectMilestonesService {
     if (row.status !== 'active') throw state(row.status);
   }
 
+  /**
+   * A stage sent before handover was asked for can still be confirmed: accepting the handover waits
+   * on it, and nothing else may change it then.
+   */
+  private assertConfirming(row: ProjectRow) {
+    this.records.assertLive(row);
+    if (row.status !== 'active' && row.status !== 'handover') throw state(row.status);
+  }
+
   private async detail(
     runner: Runner,
     projectId: string,
@@ -422,7 +431,7 @@ export class ProjectMilestonesService {
       const { row } = await this.records.project(tx, actor, id, { seat: 'homeowner', lock: true });
       const m = await this.milestone(tx, row.id, mid, true);
       if (m.status === 'confirmed') return this.detail(tx, row.id, mid, row, me);
-      this.assertMoving(row);
+      this.assertConfirming(row);
       if (m.status !== 'submitted') throw state(m.status);
       if (body.wording_version !== MILESTONE_CONFIRM_WORDING_VERSION) {
         throw invalid([{ path: '$.wording_version', rule: 'wording_changed' }]);

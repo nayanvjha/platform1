@@ -275,9 +275,9 @@ export function topFacingFor(facing: Facing | null, entranceWorld: Point): Facin
 }
 
 /**
- * The frame for a brief with no site (v1's convention: outer walls on the plot's edges) or with a
- * site's buildable envelope (outer walls' outer faces on the envelope: the centre line is the
- * envelope moved in by half an outer wall).
+ * The frame for a brief with no site (the plot's rectangle) or with a site's buildable envelope.
+ * Either way the outer walls' outer faces stand on that line, so a home is never larger than the
+ * size the person gave: the centre line is the line moved in by half an outer wall.
  *
  * BF-042: with a site and `capMm2` (the allowed footprint from `allowedFootprint`), a frame whose
  * outer area is over the cap is shrunk by `shrinkFrame` (D-BF-0420); `minDepthMm` defaults to
@@ -296,13 +296,14 @@ export function makeFrame(
   let up = QUARTER_UP[0]!;
   let fromSite = false;
   if (!site || !envelope) {
-    const W = Math.round(brief.plot_width_mm / 50) * 50;
-    const D = Math.round(brief.plot_depth_mm / 50) * 50;
+    const half = EXTERIOR_WALL_MM / 2;
+    const W = Math.round(brief.plot_width_mm) - half;
+    const D = Math.round(brief.plot_depth_mm) - half;
     world = [
-      { x: 0, y: 0 },
-      { x: W, y: 0 },
+      { x: half, y: half },
+      { x: W, y: half },
       { x: W, y: D },
-      { x: 0, y: D },
+      { x: half, y: D },
     ];
   } else {
     const half = EXTERIOR_WALL_MM / 2;
@@ -400,6 +401,20 @@ export function makeFrame(
     entranceFromSite: fromSite,
     ...(cap ? { cap } : {}),
   };
+}
+
+/** The plot a new scene records: the site's bounding box, else the size the person gave. Not the
+ * frame, which is the outer walls' centre line inside it. */
+export function plotSize(
+  brief: Pick<PlanBrief, 'plot_width_mm' | 'plot_depth_mm'>,
+  site: PlanSite | null | undefined,
+): { width_mm: number; depth_mm: number } {
+  return site
+    ? {
+        width_mm: Math.max(...site.plot.map((p) => p.x_mm)),
+        depth_mm: Math.max(...site.plot.map((p) => p.y_mm)),
+      }
+    : { width_mm: Math.round(brief.plot_width_mm), depth_mm: Math.round(brief.plot_depth_mm) };
 }
 
 export type StrategyKey = 'A' | 'B' | 'C';

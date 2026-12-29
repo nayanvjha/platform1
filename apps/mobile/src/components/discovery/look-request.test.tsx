@@ -103,6 +103,8 @@ it('shows what is sent, keeps the note when it fails, retries with the same key,
 it('sends nothing with nothing to say, and nothing offline', async () => {
   const view = show({ ...full, city: null, styles: [], budget_band: null });
   open();
+  // The note is the whole request here, so it is not called optional.
+  expect(screen.queryByText(/optional/)).toBeNull();
   await send();
   expect(screen.getByText(/Write a short note first/)).toBeTruthy();
   view.unmount();

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cityMatches, cityNamed, citySlug } from './city-search';
+import {
+  cityInSearch,
+  cityMatches,
+  cityNamed,
+  citySlug,
+  nobodyInCity,
+  nobodyInCityLine,
+} from './city-search';
 import { cityName } from './places';
 
 const city = (slug: string) => ({ slug, name: cityName(slug) });
@@ -63,5 +70,30 @@ describe('citySlug (INT-01 FR-6)', () => {
     expect(citySlug('  ,  ')).toBeNull();
     expect(citySlug('मेरा शहर')).toBeNull();
     expect(citySlug('a'.repeat(61))).toBeNull();
+  });
+});
+
+describe('cityInSearch', () => {
+  it.each([
+    ['plumber Noida', ['noida'], 'plumber'],
+    ['plumber in greater noida', ['greater-noida'], 'plumber'],
+    ['Gurgaon carpenter', ['gurugram'], 'carpenter'],
+    ['carpenter, Bangalore', ['bengaluru'], 'carpenter'],
+    ['नोएडा में plumber', ['noida'], 'plumber'],
+    ['architect new delhi', ['new-delhi', 'delhi'], 'architect'],
+    ['Pune', ['pune'], ''],
+  ])('%s', (typed, slugs, rest) => {
+    expect(cityInSearch(typed)).toEqual({ slugs, rest });
+  });
+  it.each(['plumber', 'goan tiles', 'home in a hurry', ''])('no city in "%s"', (typed) => {
+    expect(cityInSearch(typed)).toBeNull();
+  });
+});
+
+describe('nobodyInCityLine', () => {
+  it('finds the line that says a city was left out, and only that', () => {
+    const line = nobodyInCity('Noida');
+    expect(nobodyInCityLine(['City: Pune', line])).toBe(line);
+    expect(nobodyInCityLine(['City: Noida'])).toBeNull();
   });
 });

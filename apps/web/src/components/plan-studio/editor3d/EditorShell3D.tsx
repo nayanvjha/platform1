@@ -4,6 +4,7 @@ import { Icon } from '@tatva/icons/web';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Modal } from '../Modal';
 import { ModeSwitch } from '../ModeSwitch';
+import { OfflineChip } from '../OfflineChip';
 import type { PlanMode } from '../prefs';
 import studio from '../studio.module.css';
 import { DOCK_TAB_EMPTY, DOCK_TAB_LABEL, SHELL_COPY } from './copy';
@@ -259,6 +260,7 @@ export function EditorShell3D({
           </button>
         ) : null}
         <span className={styles.grow} />
+        <OfflineChip />
         {!layout.editable ? (
           <span
             className={styles.viewOnly}

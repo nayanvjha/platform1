@@ -1,3 +1,4 @@
+import { nobodyInCity } from '@tatva/core';
 import type { TrustBadge } from '@tatva/contracts';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
@@ -546,6 +547,21 @@ describe('directory v2 screens', () => {
     });
     const last = mockRequest.mock.calls.filter(([p]) => p === '/professionals/directory').at(-1)!;
     expect(last[1]!.body).not.toHaveProperty('pincode');
+  });
+
+  it('says when the city that was typed was left out, over the results', async () => {
+    const line = nobodyInCity('Noida');
+    const list = page([card()], []);
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path === '/professionals/directory'
+          ? { ...list, meta: { ...list.meta, filter_lines: [line] } }
+          : { data: [] },
+      ),
+    );
+    handOffFilters({ ...NO_FILTERS, languages: ['hi'] });
+    await openResults();
+    expect(screen.getByTestId('results-elsewhere')).toHaveTextContent(line);
   });
 
   it('opened with no connection, shows the last results as saved, without verification marks', async () => {

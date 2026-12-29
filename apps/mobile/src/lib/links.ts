@@ -4,12 +4,18 @@ import { api } from './api';
 import { API_BASE_URL } from './config';
 
 /**
- * Links out of the app. One website setting, EXPO_PUBLIC_SITE_URL (D-DA-S-07, D-DA-A-09). Sign-in
- * links (Terms, Privacy, help) fall back to the API's origin so they always open something; the
- * Account rows (Help and support, Terms, Privacy notice) stay off until the setting exists. The
- * support address waits for the founder (MVP-D-046, D-P3-27).
+ * Links out of the app (D-DA-S-07, D-DA-A-09). The legal and help pages are on Tatva's own website in
+ * every build; the web app does not serve them. Every other page (Plan Studio, the 3D view) is on the
+ * web app: EXPO_PUBLIC_SITE_URL, else the address share links use. The support address waits for the
+ * founder (MVP-D-046, D-P3-27).
  */
-const SITE = (process.env.EXPO_PUBLIC_SITE_URL || '').replace(/\/+$/, '') || null;
+const PAGES = 'https://tatvaenvironment.com';
+const onPages = (path: string) => /^\/(legal|help|trust)(\/|$)/.test(path);
+const SITE =
+  (process.env.EXPO_PUBLIC_SITE_URL || process.env.EXPO_PUBLIC_PUBLIC_WEB_URL || '').replace(
+    /\/+$/,
+    '',
+  ) || null;
 export const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || null;
 
 const join = (base: string, path: string) =>
@@ -18,11 +24,13 @@ const join = (base: string, path: string) =>
 /** A page on the website, falling back to the API origin. Notice `body_url` values are paths. */
 export function siteUrl(path: string): string {
   if (/^https?:\/\//.test(path)) return path;
+  if (onPages(path)) return join(PAGES, path);
   return join(SITE ?? new URL(API_BASE_URL).origin, path);
 }
 
-/** A page on the website, or null while EXPO_PUBLIC_SITE_URL is not set. */
+/** A page on the website, or null when it is a web app page and no web address is set. */
 export function websiteUrl(path: string): string | null {
+  if (onPages(path)) return join(PAGES, path);
   return SITE ? join(SITE, path) : null;
 }
 

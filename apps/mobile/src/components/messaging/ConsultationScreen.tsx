@@ -15,7 +15,7 @@ import { containsPhoneNumber, IdempotencyKeys, notesAsMessage } from '@tatva/cor
 import { useAskConcept } from '@/lib/ask-concept';
 import { useAuth } from '@/lib/auth';
 import { commentsApi } from '@/lib/canvas/comments';
-import { featureState, useFeatures } from '@/lib/features';
+import { useFeatures } from '@/lib/features';
 import { discoverHref } from '@/lib/nav-v3';
 import { discoveryApi, useLocalities, usePublicRead } from '@/lib/discovery';
 import {
@@ -62,6 +62,7 @@ import { Button } from '../Button';
 import { Checkbox } from '../Choice';
 import { Dialog, useToast } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
+import { RevealOn } from '../RevealOn';
 import { RoleSwitchSheet } from '../RoleSwitchSheet';
 import { Select } from '../Select';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
@@ -290,6 +291,9 @@ export function ConsultationScreen({
   // An area that is no longer listed is not shown, so it is not sent either.
   const place = places.value?.find((l) => l.id === filled('locality')) ?? null;
   const anyFilled = (['room', 'area', 'budget', 'timeline', 'pincode'] as const).some(fromProject);
+  /** The first thing missing when Send was pressed: the page goes there. */
+  const [missing, setMissing] = useState({ first: '', press: 0 });
+  const pressOn = (issue: string) => (missing.first === issue ? missing.press : 0);
   const issues = consultationIssues({ room, budget, timeline, area, pincode });
   // The project's answers are still on their way: Send waits for them, unless nothing is missing.
   const filling =
@@ -305,6 +309,7 @@ export function ConsultationScreen({
 
   const send = async (skipNotice = false) => {
     setTried(true);
+    if (issues[0]) setMissing((m) => ({ first: issues[0]!, press: m.press + 1 }));
     if (!p || issues.length > 0 || sending) return;
     if (!me) {
       // FR-8: sign in, then back here with the answers kept (in memory, on this phone).
@@ -419,7 +424,8 @@ export function ConsultationScreen({
         <Skeleton preset="card" />
       ) : (
         <View style={styles.column}>
-          {p ? (
+          {p?.is_sample ? <Banner tone="warning" title={PROFILE.sampleNote} /> : null}
+          {p?.is_sample ? null : p ? (
             <Text variant="small" tone="secondary" testID="consultation-reply">
               {replies ?? C.newToTatva}
             </Text>
@@ -446,39 +452,47 @@ export function ConsultationScreen({
             </Text>
           ) : null}
           {problem ? <Banner tone="warning" title={problem} /> : null}
-          <Select
-            label={C.room}
-            value={room}
-            options={ROOM_OPTIONS}
-            onChange={(v) => set({ room: v })}
-            helper={tag('room')}
-            error={tried && !room ? C.needRoom : null}
-          />
-          <TextField
-            label={C.area}
-            value={area}
-            onChangeText={(v) => set({ area: v.replace(/[^0-9]/g, '').slice(0, 6) })}
-            keyboardType="number-pad"
-            optional
-            helper={tag('area')}
-            error={tried && issues.includes(C.badArea) ? C.badArea : null}
-          />
-          <Select
-            label={C.budget}
-            value={budget}
-            options={BUDGET_OPTIONS}
-            onChange={(v) => set({ budget: v })}
-            helper={tag('budget')}
-            error={tried && !budget ? C.needBudget : null}
-          />
-          <Select
-            label={C.timeline}
-            value={timeline}
-            options={TIMELINE_OPTIONS}
-            onChange={(v) => set({ timeline: v })}
-            helper={tag('timeline')}
-            error={tried && !timeline ? C.needTimeline : null}
-          />
+          <RevealOn press={pressOn(C.needRoom)}>
+            <Select
+              label={C.room}
+              value={room}
+              options={ROOM_OPTIONS}
+              onChange={(v) => set({ room: v })}
+              helper={tag('room')}
+              error={tried && !room ? C.needRoom : null}
+            />
+          </RevealOn>
+          <RevealOn press={pressOn(C.badArea)}>
+            <TextField
+              label={C.area}
+              value={area}
+              onChangeText={(v) => set({ area: v.replace(/[^0-9]/g, '').slice(0, 6) })}
+              keyboardType="number-pad"
+              optional
+              helper={tag('area')}
+              error={tried && issues.includes(C.badArea) ? C.badArea : null}
+            />
+          </RevealOn>
+          <RevealOn press={pressOn(C.needBudget)}>
+            <Select
+              label={C.budget}
+              value={budget}
+              options={BUDGET_OPTIONS}
+              onChange={(v) => set({ budget: v })}
+              helper={tag('budget')}
+              error={tried && !budget ? C.needBudget : null}
+            />
+          </RevealOn>
+          <RevealOn press={pressOn(C.needTimeline)}>
+            <Select
+              label={C.timeline}
+              value={timeline}
+              options={TIMELINE_OPTIONS}
+              onChange={(v) => set({ timeline: v })}
+              helper={tag('timeline')}
+              error={tried && !timeline ? C.needTimeline : null}
+            />
+          </RevealOn>
           {places.value && places.value.length > 0 ? (
             <Select
               label={C.locality}
@@ -492,15 +506,17 @@ export function ConsultationScreen({
               optional
             />
           ) : null}
-          <TextField
-            label={C.pincode}
-            value={pincode}
-            onChangeText={(v) => set({ pincode: v.replace(/[^0-9]/g, '').slice(0, 6) })}
-            keyboardType="number-pad"
-            optional
-            helper={tag('pincode')}
-            error={tried && issues.includes(C.badPincode) ? C.badPincode : null}
-          />
+          <RevealOn press={pressOn(C.badPincode)}>
+            <TextField
+              label={C.pincode}
+              value={pincode}
+              onChangeText={(v) => set({ pincode: v.replace(/[^0-9]/g, '').slice(0, 6) })}
+              keyboardType="number-pad"
+              optional
+              helper={tag('pincode')}
+              error={tried && issues.includes(C.badPincode) ? C.badPincode : null}
+            />
+          </RevealOn>
           {project ? (
             <Checkbox
               label={C.updateProject}

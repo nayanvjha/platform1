@@ -115,7 +115,7 @@ export async function runPlanSheets(
         planName: plan.title,
         statusLabel: PLAN_STATUS_LABEL[plan.status] ?? plan.status,
         outputLevelLabel: outputLevelLabel(level),
-        outputLevelHint: planHint(level, scene),
+        outputLevelHint: planHint(level, scene, plan.status),
         scaleGate: await switchOn(sql, 'mvx_plan_scale_gate'),
         ...(await exportGeometryHash(sql, scene)),
         date: pdfDate((deps.now ?? (() => new Date()))()),

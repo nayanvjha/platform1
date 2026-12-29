@@ -375,6 +375,9 @@ describe('migrations', () => {
       // Tatva AI on a person's own room, and the credit every AI call is held to.
       '0477',
       '0478',
+      // PT-05: an invitation to a board by number waits for that number.
+      '0479',
+      '0480',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -3059,8 +3062,11 @@ describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-T
   };
 
   /** A published asset with its design; returns the ids so a test can break one gate. */
-  const published = async (fileKind: 'tatva_owned' | 'licensed' = 'tatva_owned') => {
-    const lic = await licence();
+  const published = async (
+    fileKind: 'tatva_owned' | 'licensed' = 'tatva_owned',
+    licenceId?: string,
+  ) => {
+    const lic = licenceId ?? (await licence());
     const file = await libraryFile(fileKind);
     const [d] = await temp.sql<{ id: string }[]>`
       INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
@@ -3467,10 +3473,18 @@ describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-T
     await temp.sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${assetExpired.asset}`;
     expect(await eligible(assetExpired.design)).toBe(false);
 
-    const licenceExpired = await published();
+    // Began yesterday and ended an hour ago: an end 1 ms after the start raced the clock.
+    const [old] = await temp.sql<{ id: string }[]>`
+      INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_commercial,
+                                    allowed_edit, attribution_required, attribution_text,
+                                    hotlink_only, starts_at, review_due_at)
+      VALUES (${source}, 'tatva-assignment', 'Tatva Environment', true, false, true,
+              'Photo for Tatva (test)', false, now() - interval '1 day', now() + interval '180 days')
+      RETURNING id`;
+    const licenceExpired = await published('tatva_owned', old!.id);
+    expect(await eligible(licenceExpired.design)).toBe(true);
     await temp.sql`
-      UPDATE content_licences SET expires_at = starts_at + interval '1 millisecond'
-       WHERE id = ${licenceExpired.licence}`;
+      UPDATE content_licences SET expires_at = now() - interval '1 hour' WHERE id = ${old!.id}`;
     expect(await eligible(licenceExpired.design)).toBe(false);
 
     const notApproved = await published();

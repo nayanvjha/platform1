@@ -95,10 +95,11 @@ export const OBJECT_EDIT_COPY = {
   redone: 'Your edit is back.',
   close: 'Close',
   cancel: 'Cancel',
-  locked: 'This part is locked. Unlock it to change it.',
+  locked: 'You chose to keep this part. Take it out of your kept parts to change it.',
   lockedWhole:
-    'You locked a part of this picture, so the whole picture cannot be changed. Mark a smaller area, or unlock the part first.',
-  lockedLight: 'The lighting is locked. Unlock it to change the light.',
+    'You chose to keep a part of this picture, so the whole picture cannot be changed. Mark a smaller area, or take that part out of your kept parts first.',
+  lockedLight:
+    'You chose to keep the lighting. Take it out of your kept parts to change the light.',
   chainFull: 'You have made 20 edits in a row. Start a new version from this one to carry on.',
   startNew: 'Start a new version from this one',
   failed: 'The edit did not work. No edit was used. Try again.',

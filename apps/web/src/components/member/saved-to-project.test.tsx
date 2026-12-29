@@ -117,6 +117,24 @@ describe('Turn these into a project (UX-06 FR-3)', () => {
     expect(takeProjectNotice('p9')).toBeNull();
   });
 
+  it('boards the server filed under My designs still count as loose', async () => {
+    projects = [{ id: 'p0', name: 'My designs', role: 'owner', invite_id: null }];
+    const filed = (id: string, ref: string, linked_by: string) => ({
+      ...asset(id, 'p0', ref),
+      provenance: { origin: 'board', linked_by },
+    });
+    library.first = {
+      data: [filed('a1', 'b1', 'backfill'), filed('a2', 'b2', 'member')],
+      next_cursor: null,
+    };
+    await show();
+    // Offered as a first project, and only the board they put there themselves says where it is.
+    expect(text()).toContain(C.turnInto);
+    expect(text().split('In project: My designs')).toHaveLength(2);
+    await press(C.create);
+    expect(boxes().map((b) => b.checked)).toEqual([true, false]);
+  });
+
   it('a retry is the same request, and a changed choice is a new one', async () => {
     onPost = () => fail(500);
     await show();

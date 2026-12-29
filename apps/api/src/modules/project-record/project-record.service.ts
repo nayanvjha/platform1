@@ -287,7 +287,8 @@ export class ProjectRecordService {
   /**
    * W4.02: no block between the pair and both people still members, whatever the state. Handover
    * writes (request, withdraw, line checks, the homeowner's snag) check their own state on top; estimate
-   * and milestone writes keep `assertWritable`, so they stay refused during handover (D-S2-4201).
+   * and milestone writes keep `assertWritable`, so they stay refused during handover (D-S2-4201),
+   * except the homeowner's confirm of a milestone already sent: accepting the handover waits on it.
    */
   assertLive(row: ProjectRow) {
     if (row.blocked) throw state('frozen');

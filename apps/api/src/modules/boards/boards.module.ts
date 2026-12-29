@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { CatalogueModule } from '../catalogue/catalogue.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { LibraryModule } from '../library/library.module';
@@ -23,7 +24,7 @@ import { SharesService } from './shares.service';
  * conversation. Depends on conversations, never the reverse (prompt 04 section 7).
  */
 @Module({
-  imports: [ConversationsModule, LibraryModule, CatalogueModule, NotificationsModule],
+  imports: [AuthModule, ConversationsModule, LibraryModule, CatalogueModule, NotificationsModule],
   // PT-05: members first, so `boards/invitations` and `boards/shared-with-me` beat `boards/:id`.
   controllers: [
     BoardsSearchController,

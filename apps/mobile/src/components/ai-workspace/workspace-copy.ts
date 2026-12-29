@@ -448,8 +448,9 @@ export const WS = {
   'ws.edit.box': 'Box',
   'ws.edit.tap': 'Tap to select',
   'ws.edit.tap_help': 'Tap an object to select it.',
+  'ws.edit.tap_chosen': 'Chosen: {names}',
   'ws.edit.size': 'Brush size',
-  'ws.edit.undo': 'Undo',
+  'ws.edit.undo': 'Undo the last mark',
   'ws.edit.redo': 'Redo',
   'ws.edit.clear': 'Clear selection',
   'ws.edit.instruction': 'What should change here?',
@@ -1170,6 +1171,7 @@ export const WS = {
   'ws.need.keep_sentence': 'Keep unchanged from the photo: {items}.',
   'ws.need.budget_q': 'A rough budget?',
   // T2 lock elements: keep parts of a generated design and redesign the rest.
+  'ws.lock.where': 'It is under More, "Keep parts and redesign the rest".',
   'ws.lock.open': 'Keep parts and redesign the rest',
   'ws.lock.title': 'Keep parts, redesign the rest',
   'ws.lock.help':

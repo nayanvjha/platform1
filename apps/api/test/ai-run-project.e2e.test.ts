@@ -73,6 +73,26 @@ describe('the project on a Tatva AI run', () => {
     expect(Object.keys(one.body as object)).not.toContain('project_name');
   });
 
+  it('carries the picture of a run for a build that shows it, and none once it is deleted', async () => {
+    const id = await run(null);
+    const file = randomUUID();
+    const key = `ai/${file}`;
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, size_bytes, width, height, sha256,
+                         variants, scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind)
+      VALUES (${file}, ${me.userId}, 'ai_output', 'private', ${key}, 'image/jpeg', 100, 10, 10, ${'d'.repeat(64)},
+              ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb, 'clean', 'pending', true, now(),
+              'ai_output')`;
+    await h.db.sql`
+      INSERT INTO ai_run_outputs (id, run_id, variant_index, file_id) VALUES (${randomUUID()}, ${id}, 0, ${file})`;
+    const first = async (features?: string) =>
+      ((await get('/ai/runs', features).expect(200)).body as AiRunList).data[0]!;
+    expect(await first()).not.toHaveProperty('cover_file_id');
+    expect(AiRunSummary.parse(await first(CLIENT_FEATURE.aiRunCover)).cover_file_id).toBe(file);
+    await h.db.sql`UPDATE files SET deleted_at = now() WHERE id = ${file}`;
+    expect((await first(CLIENT_FEATURE.aiRunCover)).cover_file_id).toBeNull();
+  });
+
   it("names someone else's project only while the member is on it", async () => {
     const theirs = await project(other.userId, 'TEST Shared home');
     const id = await run(theirs);

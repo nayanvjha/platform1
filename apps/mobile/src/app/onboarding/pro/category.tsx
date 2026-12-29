@@ -364,7 +364,7 @@ export default function CategoryStep() {
         : !primary
           ? 'Choose a main category to continue'
           : years === null
-            ? 'Add your years of experience to continue'
+            ? 'Add your years of experience, further down, to continue'
             : coaMissing
               ? COA_ERROR
               : firmMissing

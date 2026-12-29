@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AiProviderError, TURN_STEP_JSON_SCHEMA, type TurnStep } from '@tatva/contracts';
+import {
+  AiProviderError,
+  TURN_STEP_JSON_SCHEMA,
+  TurnIntent,
+  type TurnStep,
+} from '@tatva/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   TURN_BUSY_REPLY,
@@ -291,6 +296,25 @@ describe('workspaceTurn (ARD 10)', () => {
       status: 'planned',
       planned_changes: [],
     });
+  });
+
+  it('while a part is being found, short words come back as a button that sends them again', async () => {
+    const step = { ...FLOOR, intent: { ...FLOOR.intent, target: { label: 'sofa' } } };
+    const ask = async (memberWords: string) =>
+      TurnIntent.parse(
+        (
+          await workspaceTurn({
+            facts: facts({ segmentLabels: null }),
+            injection: false,
+            memberWords,
+            call: model(step),
+            tools: tools(),
+          })
+        ).intent,
+      );
+    expect(await ask(' Make the sofa green ')).toMatchObject({ options: ['Make the sofa green'] });
+    expect(await ask(`Make the sofa green ${'and soft '.repeat(6)}`)).not.toHaveProperty('options');
+    expect(await ask('Make <b>it</b> green')).not.toHaveProperty('options');
   });
 
   it('a global restyle queues a generation; busy queues nothing', async () => {

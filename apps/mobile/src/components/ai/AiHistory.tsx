@@ -16,6 +16,7 @@ import {
   AI_UNDO_MS,
   aiApi,
   askedFor,
+  isStep,
   IMAGE_CAPABILITIES,
   isAiRunReported,
   isTerminalShown,
@@ -42,6 +43,7 @@ import {
   HISTORY,
   type AiRole,
 } from './copy';
+import { PrivateImage } from './PrivateImage';
 import { openHref, RunRow, runPill, runPlace } from './RunRow';
 import { UsageMeter } from './UsageMeter';
 import { useAiConsent } from './useAiConsent';
@@ -53,7 +55,7 @@ const STATES: readonly RunState[] = ['any', 'going', 'ready', 'failed'];
  * AI-10 groups (68.1), "Not kept yet" and "Kept".
  */
 export function historyGroups(runs: AiRunSummary[], state: RunState = 'any') {
-  const mine = runs.filter((r) => state === 'any' || runState(r) === state);
+  const mine = runs.filter((r) => !isStep(r) && (state === 'any' || runState(r) === state));
   const shown = mine.filter(isTerminalShown);
   const byNewest = (a: AiRunSummary, b: AiRunSummary) => b.created_at.localeCompare(a.created_at);
   return {
@@ -123,6 +125,15 @@ function HistoryRow({
         {image ? (
           <View style={styles.thumb}>
             <Icon name="ai" size={size.iconMd} color={color.textTertiary} />
+            {run.cover_file_id ? (
+              <PrivateImage
+                fileId={run.cover_file_id}
+                variant="thumb"
+                style={StyleSheet.absoluteFill}
+                label={name.title}
+                spokenByParent
+              />
+            ) : null}
             <AITagCorner variant="icon" />
           </View>
         ) : (

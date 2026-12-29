@@ -8,7 +8,7 @@ import {
   ProjectContext,
   type DirectoryCard as DirectoryResult,
 } from '@tatva/contracts';
-import { cityName, citySlug } from '@tatva/core';
+import { cityName, citySlug, nobodyInCityLine } from '@tatva/core';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ApplyFilters } from '@/components/directory/ApplyFilters';
@@ -126,6 +126,7 @@ export default async function ProfessionalsPage({
       ? `/professionals?${directoryQuery(filters, next)}`
       : `/professionals?cursor=${encodeURIComponent(next)}`
     : null;
+  const samples = list.some((p) => p.is_sample);
   const badges = await loadCardBadges(list.map((p) => p.id));
   return (
     <>
@@ -162,10 +163,13 @@ export default async function ProfessionalsPage({
       ) : null}
       <section className={styles.page} aria-labelledby="pros-title">
         <h1 id="pros-title" className="t-title-1">
-          Verified professionals in {filters.city ? cityName(filters.city) : 'Gurugram'}
+          {samples ? 'Professionals' : 'Verified professionals'} in{' '}
+          {filters.city ? cityName(filters.city) : 'Gurugram'}
         </h1>
         <p className={styles.lede}>
-          Each one has passed Tatva&apos;s document checks. Open a profile to see their work.
+          {samples
+            ? 'Profiles marked Sample are examples and do not reply. Everyone else has passed Tatva’s document checks.'
+            : 'Each one has passed Tatva’s document checks. Open a profile to see their work.'}
         </p>
         {projectOn || filters.city ? (
           <div className={styles.project}>
@@ -320,6 +324,9 @@ export default async function ProfessionalsPage({
               ) : null}
             </div>
           </form>
+        ) : null}
+        {dirMeta && nobodyInCityLine(dirMeta.filter_lines) ? (
+          <p>{nobodyInCityLine(dirMeta.filter_lines)}</p>
         ) : null}
         {dirMeta ? (
           <details className={styles.ordering}>
