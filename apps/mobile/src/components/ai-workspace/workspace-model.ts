@@ -473,13 +473,17 @@ export interface GenInput {
  * the allowance words ('This uses 1 design. 19 of 20 designs left.'), instead of the older uses
  * line, while `mvx_ai_allowance` is on.
  */
-export function allowanceLine(a: {
-  remaining: number;
-  limit: number;
-  next_free_at: string | null;
-}): string {
+export function allowanceLine(
+  a: {
+    remaining: number;
+    limit: number;
+    next_free_at: string | null;
+  },
+  /** What this press uses: one design, unless the job says otherwise (two steps use two). */
+  cost: string = ALLOWANCE.costLine,
+): string {
   const left = ALLOWANCE.left(a.remaining, a.limit, ALLOWANCE.noun(a.limit));
-  if (a.remaining > 0) return `${ALLOWANCE.costLine} ${left}`;
+  if (a.remaining > 0) return `${cost} ${left}`;
   return a.next_free_at ? `${left} ${ALLOWANCE.frees(shortDate(a.next_free_at))}` : left;
 }
 

@@ -505,8 +505,13 @@ export async function runProviderImage(ctx: ProviderContext) {
       } catch (err) {
         // W2.03 AC-08: a provider failure after some pictures were stored keeps them; the run ends
         // failed and is charged for the pictures it produced only.
-        if (stored > 0 && !(err instanceof EngineFailure) && ctx.mapError)
-          return await end({ status: 'failed', error_code: ctx.mapError(err).code });
+        if (stored > 0 && !(err instanceof EngineFailure) && ctx.mapError) {
+          const { code } = ctx.mapError(err);
+          return await end({
+            status: code === 'CANCELLED' ? 'cancelled' : 'failed',
+            error_code: code,
+          });
+        }
         throw err;
       }
       if (withheld > 0) return await end({ status: 'failed', error_code: 'CHECK_FAILED' });
