@@ -30,7 +30,8 @@ interface MemberRow {
   user_id: string | null;
   role: ProjectMemberRole;
   status: ProjectMember['status'];
-  invited_phone_last4: string | null;
+  /** Of the number that was invited, whether or not it has an account. */
+  phone_last4: string | null;
   name: string | null;
   created_at: string | Date;
 }
@@ -67,20 +68,22 @@ export class ProjectMembersService {
   }
 
   private toMember(r: MemberRow): ProjectMember {
+    const waiting = r.status === 'invited';
     return {
       id: r.id,
       role: r.role,
       status: r.status,
-      first_name: r.user_id ? firstName(r.name) : null,
-      phone_last4: r.user_id ? null : r.invited_phone_last4,
-      pending_account: r.user_id === null,
+      // Until they answer, an invitation reads the same for every number: the digits as typed.
+      first_name: waiting ? null : firstName(r.name),
+      phone_last4: waiting ? r.phone_last4 : null,
+      pending_account: waiting,
       created_at: iso(r.created_at),
     };
   }
 
   private async memberRow(runner: Runner, id: string): Promise<ProjectMember> {
     const [r] = (await runner.execute(sql`
-      SELECT m.id, m.user_id, m.role, m.status, m.invited_phone_last4, m.created_at, u.name
+      SELECT m.id, m.user_id, m.role, m.status, coalesce(m.invited_phone_last4, right(u.phone, 4)) AS phone_last4, m.created_at, u.name
         FROM project_members m LEFT JOIN users u ON u.id = m.user_id
        WHERE m.id = ${id}`)) as unknown as MemberRow[];
     if (!r) throw new ApiError('PROJECT_NOT_FOUND');
@@ -92,7 +95,7 @@ export class ProjectMembersService {
     const head = await projectAccess(this.db, actor.userId, projectId, 'view');
     const owner = head.role === 'owner';
     const rows = (await this.db.execute(sql`
-      SELECT m.id, m.user_id, m.role, m.status, m.invited_phone_last4, m.created_at, u.name
+      SELECT m.id, m.user_id, m.role, m.status, coalesce(m.invited_phone_last4, right(u.phone, 4)) AS phone_last4, m.created_at, u.name
         FROM project_members m LEFT JOIN users u ON u.id = m.user_id
        WHERE m.project_id = ${projectId}
          AND m.status IN ${owner ? sql`('invited', 'active')` : sql`('active')`}

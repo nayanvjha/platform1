@@ -4,6 +4,8 @@
  */
 export const STUDIO = {
   title: 'Design Studio',
+  /** One picture's page, opened from Ideas, a board or search. */
+  ideaTitle: 'Idea',
   entryEyebrow: 'New',
   entryBody: 'Homes and rooms to save, by room and style.',
   entryLabel: 'Open Design Studio',

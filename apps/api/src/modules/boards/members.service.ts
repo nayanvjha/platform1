@@ -91,7 +91,9 @@ export class BoardMembersService {
              to_timestamp(0) AS at
         FROM users u WHERE u.id = ${board.owner_user_id}
       UNION ALL
-      SELECT u.id, coalesce(nullif(u.name, ''), 'Tatva member'), m.role::text, m.status::text,
+      -- Someone asked by number is named once they join; a professional was picked by name.
+      SELECT u.id, CASE WHEN m.status = 'invited' AND NOT m.is_professional THEN 'Invited person'
+                        ELSE coalesce(nullif(u.name, ''), 'Tatva member') END, m.role::text, m.status::text,
              m.is_professional, 1, m.created_at
         FROM board_members m JOIN users u ON u.id = m.user_id
        WHERE m.board_id = ${boardId}
@@ -494,8 +496,14 @@ export class BoardMembersService {
       SELECT a.id, a.kind,
              coalesce(nullif(u.name, ''), CASE WHEN u.id IS NULL THEN NULL ELSE 'Tatva member' END)
                AS actor_name,
-             CASE WHEN s.id IS NULL THEN NULL ELSE coalesce(nullif(s.name, ''), 'Tatva member') END
-               AS subject_name,
+             CASE WHEN s.id IS NULL THEN NULL
+                  WHEN EXISTS (SELECT 1 FROM board_activity j
+                                WHERE j.board_id = a.board_id AND j.kind = 'member_joined'
+                                  AND j.actor_user_id = s.id)
+                    OR EXISTS (SELECT 1 FROM board_members bm
+                                WHERE bm.board_id = a.board_id AND bm.user_id = s.id
+                                  AND bm.is_professional)
+                  THEN coalesce(nullif(s.name, ''), 'Tatva member') END AS subject_name,
              a.detail->>'role' AS role,
              (a.detail->>'count')::int AS count, a.actor_user_id,
              CASE WHEN a.kind = 'items_added'

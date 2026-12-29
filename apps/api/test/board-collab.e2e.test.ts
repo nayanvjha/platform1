@@ -172,6 +172,14 @@ describe('collaborative boards (PT-05)', () => {
     const b = await board('Our flat');
     const sent = await invite(b, { phone: await phoneOf(family), role: 'editor' }).expect(200);
     expect(sent.body).toEqual({ status: 'sent' });
+    // The owner typed a number: whose it is stays unsaid until they join.
+    const asked = BoardMembers.parse((await call('get', `/${b}/members`).expect(200)).body);
+    expect(asked.members.map((m) => [m.name, m.status])).toEqual([
+      ['Asha Iyer', 'active'],
+      ['Invited person', 'invited'],
+    ]);
+    const early = BoardActivity.parse((await call('get', `/${b}/activity`).expect(200)).body);
+    expect(early.data[0]).toMatchObject({ kind: 'member_invited', subject_name: null });
     // Invited is not yet a member: the board reads 404, the invitation is listed.
     await call('get', `/${b}/as-member`, family).expect(404);
     const inv = BoardInvitations.parse(
