@@ -227,10 +227,11 @@ export function useChat({
 
   const offlineOrState = offline
     ? t('ws.chat.offline')
-    : notSetUp
-      ? t('ws.chat.not_set_up')
-      : paused
-        ? t('ws.chat.paused')
+    : // While Tatva AI is paused the server also answers "not set up" for the chat: the pause is why.
+      paused
+      ? t('ws.chat.paused')
+      : notSetUp
+        ? t('ws.chat.not_set_up')
         : undefined;
 
   return {
@@ -252,7 +253,7 @@ export function useChat({
     canSend,
     showEarlier,
     offlineOrState,
-    paused: paused && !offline && !notSetUp,
+    paused: paused && !offline,
     submit,
     decide,
     decidingId,
