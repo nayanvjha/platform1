@@ -16,6 +16,7 @@ import { useAppFlags } from '@/lib/boards';
 import { featureOn, useFeatures } from '@/lib/features';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { shortlistOn } from '@/lib/shortlist';
+import { ProjectShortlists } from './ProjectShortlists';
 import { SavedProfessionals } from './SavedProfessionals';
 import { SpineProjectsScreen } from './SpineScreens';
 
@@ -92,6 +93,7 @@ export function ProjectsTabScreen() {
     return (
       <Screen tab="projects" title={SPINE_COPY.projects} appBar={rootBar}>
         {tabs}
+        <ProjectShortlists />
         <SavedProfessionals showEmpty />
       </Screen>
     );
