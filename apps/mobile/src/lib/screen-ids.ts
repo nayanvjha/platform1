@@ -20,6 +20,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   '(tabs)/create': null,
   // One bedroom: no analytics screen id yet (the ScreenId list is a contract).
   room: null,
+  // PT-07 Find this look: no analytics screen id yet (the ScreenId list is a contract).
+  'find-look': null,
   // Tatva's web pages inside the app, and the firm's pages among them.
   'room/send': null,
   'room/quotation': null,
