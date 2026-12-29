@@ -413,6 +413,9 @@ describe('AI-12 FR-5: opening a design somebody sent', () => {
     expect(screen.getByText('Style: Japandi')).toBeTruthy();
     expect(screen.getByText('Do you like it?')).toBeTruthy();
     expect(screen.getByTestId('before-after-frame')).toBeTruthy();
+    // The photo is the sender's, not the reader's.
+    expect(screen.getAllByLabelText(/^Their photo/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByLabelText(/Your photo/)).toHaveLength(0);
   });
 
   it('from a conversation it reads the conversation share', async () => {

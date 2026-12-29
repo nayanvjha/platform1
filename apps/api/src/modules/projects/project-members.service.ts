@@ -292,6 +292,7 @@ export class ProjectMembersService {
         owner_user_id: string;
       }[];
       if (!row) throw new ApiError('PROJECT_NOT_FOUND');
+      await this.notifications.answered(tx, actor.userId, 'NTF-86', row.project_id);
       if (accept) {
         const [me] = (await tx.execute(sql`
           SELECT name FROM users WHERE id = ${actor.userId}`)) as unknown as {

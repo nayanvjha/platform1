@@ -1796,6 +1796,7 @@ export function CanvasScreen({
                 );
               }}
               onCamera={() => addPhoto('camera')}
+              onSuggest={hub.suggest}
             />
           ) : null}
           {canStyle && edit && one && scene.canFade(one) ? (

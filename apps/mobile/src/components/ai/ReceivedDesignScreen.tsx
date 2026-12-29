@@ -17,9 +17,9 @@ import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { HonestyLabel } from '../states/StateKit';
-import { BeforeAfter } from './BeforeAfter';
+import { BeforeAfter, type BeforeAfterLabels } from './BeforeAfter';
 import { OutputLevelBadge } from './OutputLevelBadge';
-import { RECEIVED } from './redesign-copy';
+import { RECEIVED, VERSIONS } from './redesign-copy';
 
 type Design = ReceivedRedesign | RedesignFromPerson;
 type Load =
@@ -27,6 +27,15 @@ type Load =
   | { status: 'failed'; offline: boolean }
   | { status: 'gone' }
   | { status: 'ready'; design: Design };
+
+/** The photo is the sender's, not the reader's (a homeowner's or a family member's). */
+const THEIRS: BeforeAfterLabels = {
+  before: 'Their photo',
+  after: VERSIONS.afterTag,
+  divider: VERSIONS.divider,
+  showBefore: VERSIONS.showBefore,
+  showAfter: VERSIONS.showAfter,
+};
 
 /** Read again this long before the picture links end, so the screen never shows a broken picture. */
 const REFRESH_EARLY_MS = 30_000;
@@ -128,6 +137,7 @@ function Ready({ design: d }: { design: Design }) {
         <BeforeAfter
           sample={{ before: { uri: d.before_url }, after: { uri: d.image_url } }}
           afterLabel={picture}
+          labels={THEIRS}
           captioned
         />
       ) : (

@@ -609,7 +609,13 @@ describe('invitations, leaving and removal', () => {
     );
     expect(list.data.find((m) => m.id === a.id)).toEqual(a);
     expect(await said(`/home-projects/${projectId}/people`)).not.toContain('Nila');
+    const notice = () => h.db.sql<{ body: string | null; seen: boolean }[]>`
+      SELECT body, read_at IS NOT NULL AS seen FROM notifications
+       WHERE user_id = ${known.userId} AND event_code = 'NTF-86' AND entity_id = ${projectId}`;
+    expect(await notice()).toEqual([{ body: 'Open Projects to accept or decline.', seen: false }]);
     await as(known.token).post(`/me/project-invites/${a.id}/accept`).expect(200);
+    // Answered: nothing is left to accept, so the notice is read and stops asking.
+    expect(await notice()).toEqual([{ body: null, seen: true }]);
     expect(await said(`/home-projects/${projectId}/members`)).toContain('Nila');
     expect(await said(`/home-projects/${projectId}/people`)).toContain('Nila');
     for (const m of [a, b])

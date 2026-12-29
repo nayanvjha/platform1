@@ -323,7 +323,10 @@ export class BoardMembersService {
           DELETE FROM board_members
            WHERE board_id = ${boardId} AND user_id = ${me} AND status = 'invited'
           RETURNING user_id`)) as unknown as unknown[];
-        if (declined.length > 0 || (await this.takeNumberInvite(tx, me, boardId))) return;
+        if (declined.length > 0 || (await this.takeNumberInvite(tx, me, boardId))) {
+          await this.notifications.answered(tx, me, 'NTF-65', boardId);
+          return;
+        }
       }
       if (leaving) await this.access.accessible(tx, me, boardId, 'viewer', true, true);
       else await this.access.owned(tx, me, boardId, true);
@@ -362,6 +365,7 @@ export class BoardMembersService {
           VALUES (${boardId}, ${actor.userId}, ${asked.role}, 'active', ${asked.invited_by}, now())
           ON CONFLICT (board_id, user_id) DO NOTHING`);
       }
+      await this.notifications.answered(tx, actor.userId, 'NTF-65', boardId);
       await this.log(tx, boardId, actor.userId, 'member_joined');
     });
     return this.list(actor, boardId);
