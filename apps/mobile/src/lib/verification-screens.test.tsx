@@ -717,6 +717,8 @@ describe('P-06 verification documents', () => {
     await readyForm();
     await press('Submit for review');
     expect(mockReplace).toHaveBeenCalledWith('/pro/verification');
+    // Home asks for the profile until the member is read again.
+    expect(mockRequest.mock.calls.some(([path]) => path === '/me')).toBe(true);
   });
 
   it('submit failed: files and typing stay, the primary reads Try again and resends the same key', async () => {

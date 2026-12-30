@@ -62,7 +62,9 @@ export function MoodboardStartSheet({
   const mine = (projects.data?.data ?? []).filter(
     (p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'),
   );
-  const [picked, setPicked] = useState<string | null>(projectId);
+  // A choice made in this sheet holds for the project the page is on: when that changes, it leads.
+  const [choice, setChoice] = useState<{ on: string | null; id: string } | null>(null);
+  const picked = choice?.on === projectId ? choice.id : projectId;
   const [step, setStep] = useState<Step>('start');
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -193,7 +195,7 @@ export function MoodboardStartSheet({
                 label={p.name}
                 selected={p.id === project?.id}
                 onSelect={() => {
-                  setPicked(p.id);
+                  setChoice({ on: projectId, id: p.id });
                   setStep('start');
                 }}
               />
@@ -213,7 +215,7 @@ export function MoodboardStartSheet({
                 offline={offline}
                 onMade={(p) => {
                   setMade(p);
-                  setPicked(p.id);
+                  setChoice({ on: projectId, id: p.id });
                   projects.reload();
                 }}
               />
