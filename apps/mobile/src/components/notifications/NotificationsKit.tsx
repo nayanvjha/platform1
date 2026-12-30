@@ -39,7 +39,7 @@ export const KIT_NOTICES: Notification[] = [
     event_code: 'NTF-10',
     event_group: 'verification',
     title: 'You are verified',
-    body: 'Your profile is now visible to homeowners in Gurugram.',
+    body: 'Open Tatva to see what homeowners see.',
     deep_link: '/pro/verification',
     entity_type: 'professional',
     entity_id: id(2),

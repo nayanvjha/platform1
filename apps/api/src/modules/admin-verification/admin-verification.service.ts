@@ -40,6 +40,7 @@ import { DB } from '../../infra/infra.module';
 import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { ProfessionalClaimsService, claimView } from '../professionals/professional-claims.service';
+import { listedNow } from '../verification/listed';
 import { proposedField } from '../verification/rereview';
 import {
   decisionBlockers,
@@ -523,7 +524,7 @@ export class AdminVerificationService {
             : // No screen keeps a refused change, so staff's note to them travels with the notice.
               { ...ntf50ChangeNotApproved(field, reasonText), body: refusalNote(body, reasonText) }
           : body.outcome === 'verified'
-            ? ntf10Verified()
+            ? ntf10Verified(await listedNow(tx, pro.id))
             : ntf12Rejected(reasonText);
     await this.notifications.emit(tx, {
       userId: pro.userId,

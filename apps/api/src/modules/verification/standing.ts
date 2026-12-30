@@ -7,6 +7,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import type { Tx } from '../../common/database/transaction';
 import { professionalStandingLine } from '../conversations/standing-lines';
 import { NotificationService } from '../notifications/notification.service';
+import { listedNow } from './listed';
 import { professionalTransition } from './state';
 
 /**
@@ -168,9 +169,10 @@ export async function reinstateVerification(
       },
       after: { verification_status: 'verified' },
     });
+    const listed = await listedNow(tx, pro.id);
     await new NotificationService(handle).emit(tx, {
       userId: pro.userId,
-      copy: ntf51Reinstated(),
+      copy: ntf51Reinstated(listed),
       entity: { type: 'professional', id: pro.id },
       dedupeKey: verificationStandingDedupeKey('NTF-51', pro.id, event!.id),
     });
@@ -179,8 +181,10 @@ export async function reinstateVerification(
     return {
       ok: true,
       message:
-        `Reinstated verification of professional ${pro.id}. The profile and ${published} ` +
-        `published project${published === 1 ? '' : 's'} are visible again.`,
+        `Reinstated verification of professional ${pro.id}. ` +
+        (listed
+          ? `The profile and ${published} published project${published === 1 ? '' : 's'} are visible again.`
+          : 'The profile stays hidden until it has everything homeowners need.'),
     } as const;
   });
 }
