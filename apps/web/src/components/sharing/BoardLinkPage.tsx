@@ -17,7 +17,7 @@ export function BoardLinkPage({ token, board }: { token: string; board: BoardLin
         <p className={styles.quiet}>{C.lede(board.expires_at)}</p>
       </header>
       {board.items.length ? (
-        <ul className={ideas.grid}>
+        <ul className={`${ideas.grid} ${styles.items}`}>
           {board.items.map((item, i) => (
             <li key={i} className={ideas.card}>
               <Item item={item} />
