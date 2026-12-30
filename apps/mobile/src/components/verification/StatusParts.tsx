@@ -120,10 +120,18 @@ export function VerificationItem({
 
 /**
  * Fact lines (x-facts): what homeowners read, each with circle-check in bronze; `plain` is the
- * "What changes now" list with a neutral check.
+ * "What changes now" list with a neutral check; `missing` is what is still to add, never a tick.
  */
-export function FactList({ facts, plain = false }: { facts: string[]; plain?: boolean }) {
-  const icon = plain ? 'check' : 'status-success';
+export function FactList({
+  facts,
+  plain = false,
+  missing = false,
+}: {
+  facts: string[];
+  plain?: boolean;
+  missing?: boolean;
+}) {
+  const icon = missing ? 'status-not-started' : plain ? 'check' : 'status-success';
   return (
     <View accessibilityRole="list" style={styles.facts}>
       {facts.map((f) => (
@@ -132,7 +140,7 @@ export function FactList({ facts, plain = false }: { facts: string[]; plain?: bo
             <Icon
               name={icon}
               size={size.iconSm}
-              color={plain ? color.textTertiary : color.verifiedIcon}
+              color={plain || missing ? color.textTertiary : color.verifiedIcon}
             />
           </View>
           <Text variant="small" tone="secondary" style={styles.factText}>
