@@ -1,7 +1,6 @@
 import { wrongSideTitle, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { WrongSide } from '@/components/WrongSide';
 import {
-  QUOTE_BUILDER_WORDS,
   QUOTE_WORDS,
   type Estimate,
   type EstimateStaleness,
@@ -27,6 +26,7 @@ import {
   ShoppingList,
 } from '@/components/quotes/QuoteDocumentView';
 import { QuoteShareActions } from '@/components/quotes/QuoteShareActions';
+import { QW } from '@/components/quotes/quote-copy';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useIsOffline } from '@/lib/connection';
@@ -41,6 +41,8 @@ import {
 } from '@/lib/project-record';
 import { jobStartHead } from '@/lib/job-start-head';
 import { quoteApi } from '@/lib/quotes';
+import { useLocale } from '@/lib/i18n';
+import { catalogued, t } from '@/lib/t';
 import { color, size, space } from '@/theme';
 import { readJobStartAhead } from '../quotes/job-start-ahead';
 import { useRecordCopy } from './job-words-copy';
@@ -72,6 +74,29 @@ type Load =
 /** The newest version that replaced the one on screen, when a refresh or a refusal finds it. */
 type Stale = { newest: number | null; agreed?: boolean } | null;
 
+/** The quote page's own words that `QW` does not hold; `QUOTE_WORDS` has the same English. */
+const WORDS = catalogued({
+  tabShopping: 'quote.screen.tab_shopping',
+  tabsLabel: 'quote.screen.tabs_label',
+  chooseOption: 'quote.screen.choose_option',
+  refused: {
+    expired: 'quote.screen.refused_expired',
+    already_accepted: 'quote.screen.refused_accepted',
+    fee_option_required: 'quote.screen.refused_option',
+    cancelled: 'quote.screen.refused_cancelled',
+  },
+  reasonBlocked: 'quote.screen.reason_blocked',
+  compareOpen: 'quote.screen.compare_open',
+  accept: 'quote.screen.accept_this',
+  acceptTitle: 'quote.screen.accept_title',
+  acceptOption: (title: string, total: string) => t('quote.screen.accept_option', { title, total }),
+  declineReason: 'quote.screen.decline_reason',
+  declineReasonHelp: 'quote.screen.decline_reason_help',
+  revise: 'quote.screen.revise_this',
+  loading: 'quote.screen.loading',
+  seeOptions: 'quote.screen.see_options',
+});
+
 /** "Ask for changes" (PR-02, PR-03): the chat composer with the prefix filled in; declines nothing. */
 export function askForChanges(conversationId: string) {
   requestComposerText(conversationId, ESTIMATE.askPrefill);
@@ -87,6 +112,7 @@ export function askForChanges(conversationId: string) {
  * a record entry, not a cancellation. The professional reads the same page with no actions.
  */
 export function EstimateScreen({ id, version }: { id: string; version: number }) {
+  useLocale();
   const copy = useRecordCopy();
   const offline = useIsOffline();
   const toast = useToast();
@@ -250,13 +276,13 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
   // A quote that could not be read may hold fee options, so it is not accepted unseen.
   const needsOption = !expired && options.length > 0 && !chosen;
   const hold = expired
-    ? QUOTE_WORDS.expiredAsk(first)
+    ? QW.expiredAsk(first)
     : studio && !quote
       ? docFailed
-        ? QUOTE_WORDS.loadFailed
-        : 'Loading the quote'
+        ? QW.loadFailed
+        : WORDS.loading
       : needsOption
-        ? QUOTE_WORDS.chooseOption
+        ? WORDS.chooseOption
         : null;
 
   const meta =
@@ -318,19 +344,19 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       if (problem.kind === 'state' && problem.reason === 'professional_not_verified')
         setError(copy.ESTIMATE.notVerified(first));
       else if (problem.kind === 'state' && problem.reason === 'already_accepted') {
-        setError(QUOTE_WORDS.refused.already_accepted);
+        setError(WORDS.refused.already_accepted);
         reload();
       } else if (problem.kind === 'state' && problem.reason === 'cancelled')
-        setError(QUOTE_WORDS.refused.cancelled);
+        setError(WORDS.refused.cancelled);
       else if (problem.kind === 'state' && problem.reason === 'stages_over_option')
-        setError(QUOTE_WORDS.stagesOverAccept(chosen?.title ?? ''));
-      else if (problem.kind === 'fee_option') setError(QUOTE_WORDS.refused.fee_option_required);
+        setError(QW.stagesOverAccept(chosen?.title ?? ''));
+      else if (problem.kind === 'fee_option') setError(WORDS.refused.fee_option_required);
       else if (
         problem.kind === 'stale' &&
         err instanceof ApiError &&
         err.details.reason === 'expired'
       ) {
-        setError(QUOTE_WORDS.refused.expired);
+        setError(WORDS.refused.expired);
         reload();
       } else if (!onStale(problem))
         setError(problem.kind === 'offline' ? ESTIMATE.offline : ESTIMATE.failed);
@@ -354,7 +380,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       reload();
     } catch (err) {
       const problem = recordProblemOf(err);
-      if (problem.kind === 'blocked_text') setError(QUOTE_WORDS.reasonBlocked);
+      if (problem.kind === 'blocked_text') setError(WORDS.reasonBlocked);
       else if (!onStale(problem))
         setError(problem.kind === 'offline' ? ESTIMATE.offline : ESTIMATE.failed);
     } finally {
@@ -530,12 +556,12 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
             <>
               <Tabs
                 tabs={[
-                  { key: 'quote', label: QUOTE_WORDS.tabs.quote },
-                  { key: 'shopping', label: QUOTE_WORDS.tabs.shopping },
+                  { key: 'quote', label: t('quote.name') },
+                  { key: 'shopping', label: WORDS.tabShopping },
                 ]}
                 value={tab}
                 onChange={setTab}
-                label={QUOTE_WORDS.tabsLabel}
+                label={WORDS.tabsLabel}
                 testID="quote-tabs"
               />
               {tab === 'shopping' ? (
@@ -564,7 +590,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
               {revisable ? (
                 <View style={styles.block}>
                   <Button
-                    label={QUOTE_BUILDER_WORDS.revise}
+                    label={WORDS.revise}
                     variant="secondary"
                     onPress={() => router.push(jobHref(id, ['edit']))}
                   />
@@ -573,7 +599,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
               {homeowner && homeId ? (
                 <View style={styles.block}>
                   <Button
-                    label={QUOTE_WORDS.compareOpen}
+                    label={WORDS.compareOpen}
                     variant="secondary"
                     onPress={() => router.push(quotesHref(homeId, id))}
                     testID="quote-compare-open"
@@ -628,7 +654,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
           ) : null}
           {needsOption && canAct ? (
             <Button
-              label="See the fee options"
+              label={WORDS.seeOptions}
               onPress={() => {
                 setTab('quote');
                 setSeek((n) => n + 1);
@@ -637,7 +663,7 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
             />
           ) : (
             <Button
-              label={quote ? QUOTE_WORDS.accept : ESTIMATE.accept}
+              label={quote ? WORDS.accept : ESTIMATE.accept}
               disabled={!canAct || offline || hold !== null}
               onPress={() => {
                 setError(null);
@@ -655,10 +681,10 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       ) : null}
       <AcceptSheet
         visible={sheet === 'accept'}
-        title={quote ? QUOTE_WORDS.acceptTitle : ESTIMATE.acceptTitle}
+        title={quote ? WORDS.acceptTitle : ESTIMATE.acceptTitle}
         body={quote ? QUOTE_WORDS.acceptBody : ESTIMATE.acceptBody(e.version, name)}
         professional={name}
-        confirm={quote ? QUOTE_WORDS.accept : ESTIMATE.accept}
+        confirm={quote ? WORDS.accept : ESTIMATE.accept}
         busy={busy}
         error={error}
         onConfirm={() => void accept()}
@@ -672,14 +698,14 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
         {/* A quote's figures and GST are its document's; the plain band knows one GST rate only. */}
         {quote ? (
           <TotalsBox>
-            <TotalsRow label={QUOTE_WORDS.total} value={quote.totals.total.display} total />
+            <TotalsRow label={QW.total} value={quote.totals.total.display} total />
           </TotalsBox>
         ) : (
           <TotalsBand totals={totalsOf(e)} gst={e} by={first} />
         )}
         {chosen ? (
           <Text variant="label" testID="accept-option">
-            {QUOTE_WORDS.acceptOption(chosen.title, chosen.total.display)}
+            {WORDS.acceptOption(chosen.title, chosen.total.display)}
           </Text>
         ) : null}
         {quote ? <AgreedAmounts doc={quote} optionId={option} /> : null}
@@ -714,8 +740,8 @@ export function EstimateScreen({ id, version }: { id: string; version: number })
       >
         {quote ? (
           <TextField
-            label={QUOTE_WORDS.declineReason}
-            helper={QUOTE_WORDS.declineReasonHelp}
+            label={WORDS.declineReason}
+            helper={WORDS.declineReasonHelp}
             value={reason}
             onChangeText={setReason}
             maxLength={300}
