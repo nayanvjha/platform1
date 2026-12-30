@@ -12,6 +12,7 @@ import { resetGuidance } from '@/components/verification/DocumentsScreen';
 import type * as ApiModule from '@/lib/api';
 import type * as ScreenFocus from '@/lib/screen-focus';
 import type * as UploadModule from '@/lib/upload';
+import { resetProjectsCache } from '@/lib/portfolio';
 import { DRAFT_TTL_MS, resetVerificationCache, WAITING_POLL_MS } from '@/lib/verification';
 
 // Tests live outside src/app so expo-router never treats them as routes.
@@ -760,6 +761,29 @@ describe('P-06 verification documents', () => {
     await press('Submit for review');
     expect(screen.getByText("A reference can't be your own number.")).toBeTruthy();
     expect(screen.getByText('Fix the reference numbers to submit.')).toBeTruthy();
+  });
+
+  it('says before the form that a first project is needed, and stops once there is one', async () => {
+    const line = 'You also need a first project with at least 3 photos before you submit.';
+    const list = (n: number) => ({
+      ...standard(),
+      'GET /professionals/me/portfolio-projects': () =>
+        Promise.resolve({ data: n ? [{ id: id(1), image_count: n }] : [] }),
+    });
+    resetProjectsCache();
+    serve(list(0));
+    const first = show(<VerificationDocuments />);
+    expect(await screen.findByText(line)).toBeTruthy();
+    await press('Your first project');
+    expect(mockPush).toHaveBeenCalledWith('/portfolio');
+    first.unmount();
+
+    resetProjectsCache();
+    serve(list(3));
+    show(<VerificationDocuments />);
+    await screen.findByText('Government photo ID');
+    await act(() => Promise.resolve());
+    expect(screen.queryByText(line)).toBeNull();
   });
 
   it('missing at submit: the summary names each gap and the rows are outlined', async () => {

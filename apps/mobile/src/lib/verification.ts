@@ -363,6 +363,11 @@ export const P06_COPY = {
   missingCount: (n: number) => (n === 1 ? '1 thing is missing.' : `${n} things are missing.`),
   /** Written for the server's first-project rule (D-P7-98). */
   firstProject: 'Your first project',
+  /** Said before the form, so it is not first heard at Submit. */
+  firstProjectFirst: (n: number) =>
+    n > 0
+      ? `You also need a first project with at least ${n} ${n === 1 ? 'photo' : 'photos'} before you submit.`
+      : 'You also need a first project before you submit.',
   fileChecking: 'A file is still being checked. Try again in a moment.',
   rateLimited: (m: number) => `Too many attempts. Try again in ${minutes(m)}.`,
   rateReason: (m: number) => `You can submit again in ${minutes(m)}.`,
