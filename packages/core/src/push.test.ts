@@ -94,7 +94,7 @@ describe('push catalogue (P11)', () => {
     );
     expect(pushCopy({ code: 'NTF-10' })).toEqual({
       title: 'You are verified',
-      body: 'Your profile is now visible to homeowners in Gurugram.',
+      body: 'Open Tatva to see what homeowners see.',
     });
     expect(pushCopy({ code: 'NTF-14' })).toBeNull();
     expect(pushCopy({ code: 'NTF-37' })).toBeNull();

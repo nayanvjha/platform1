@@ -1,14 +1,16 @@
 import type {
+  ProfileCompleteness,
   VerificationEventKind,
   VerificationStatusView,
   VerificationDocType,
 } from '@tatva/contracts';
 import { publicFacts as corePublicFacts, REVOCATION_REASON_TEXT } from '@tatva/core';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { formatDay } from '@/lib/dates';
 import { supportMailto, websiteUrl } from '@/lib/links';
+import { completenessOn, fetchCompleteness } from '@/lib/pro-completeness';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useProfessional } from '@/lib/professional';
 import {
@@ -68,6 +70,12 @@ export const P11_COPY = {
   privateClosing: 'Your documents are stored privately and never shown to homeowners.',
   verifiedLine:
     'Your profile is public. Homeowners see what Tatva checked and when, never your documents.',
+  /** HZ-02 FR-3: verified, but the published minimum is not met, so homeowners cannot find them yet. */
+  hiddenLine: 'Homeowners cannot see your profile yet. Add what is missing below.',
+  privateLine: 'Homeowners see what Tatva checked and when, never your documents.',
+  addThese: 'Add these before homeowners can see you',
+  openChecklist: 'Open the checklist',
+  willSee: 'What homeowners will see',
   viewPublic: 'View public page',
   whatHomeownersSee: 'What homeowners see',
   whatChangesNow: 'What changes now',
@@ -78,7 +86,7 @@ export const P11_COPY = {
   ],
   whatTatvaChecked: 'What Tatva checked',
   changeUnderReview: 'Change under review',
-  changeStays: 'Your current details stay public until we decide.',
+  changeStays: 'Your current details stay as they are until we decide.',
   refsErased: 'Contacted and confirmed. Their details have been erased.',
   coaItem: 'Council of Architecture registration',
   submitAgainLine: 'You can fix this and submit again.',
@@ -321,6 +329,30 @@ function PrimaryAction({
   );
 }
 
+type Missing = ProfileCompleteness['missing'];
+
+/**
+ * What homeowners see of a verified professional: 'public', the items still missing, or 'unknown'
+ * until the server has answered. Verified is not enough while `mvx_pro_gate` is on (HZ-02 FR-3), so
+ * the page never says "public" on verification alone.
+ */
+function useListing(verified: boolean): 'public' | 'unknown' | Missing {
+  const f = useFeatures();
+  const ask = verified && completenessOn(f) && featureOn(f, 'mvx_pro_gate');
+  const [answer, setAnswer] = useState<ProfileCompleteness | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!ask) return;
+      fetchCompleteness()
+        .then(setAnswer)
+        .catch(() => undefined);
+    }, [ask]),
+  );
+  if (!ask) return 'public';
+  if (!answer) return 'unknown';
+  return answer.missing.length === 0 ? 'public' : answer.missing;
+}
+
 function StatusBody({
   view,
   references,
@@ -337,6 +369,7 @@ function StatusBody({
   writesOff: boolean;
   onDocuments: (resubmit: boolean) => void;
 }) {
+  const listing = useListing(view.verification_status === 'verified');
   const c = view.current_case;
   const state = view.verification_status;
 
@@ -498,6 +531,7 @@ function StatusBody({
   }
 
   if (state === 'verified') {
+    const hidden = listing !== 'public' && listing !== 'unknown' ? listing : null;
     const at = view.verified_at;
     const initial = c?.kind === 'initial' ? c : null;
     const refCount = initial?.references.length || references;
@@ -509,21 +543,39 @@ function StatusBody({
         <VerificationStatusBlock
           pill={OWNER_STATE.verified}
           sentence={at ? `Verified on ${dayOnly(at)}` : OWNER_STATE.verified.label}
-          lines={[P11_COPY.verifiedLine]}
+          lines={[
+            hidden
+              ? P11_COPY.hiddenLine
+              : listing === 'public'
+                ? P11_COPY.verifiedLine
+                : P11_COPY.privateLine,
+          ]}
         />
-        <View style={styles.start}>
-          <Button
-            label={P11_COPY.viewPublic}
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            onPress={() =>
-              slug
-                ? router.push({ pathname: '/professionals/[slug]', params: { slug } })
-                : router.push('/onboarding/pro/preview')
-            }
-          />
-        </View>
+        {listing === 'public' ? (
+          <View style={styles.start}>
+            <Button
+              label={P11_COPY.viewPublic}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() =>
+                slug
+                  ? router.push({ pathname: '/professionals/[slug]', params: { slug } })
+                  : router.push('/onboarding/pro/preview')
+              }
+            />
+          </View>
+        ) : null}
+        {hidden ? (
+          <VerificationSection title={P11_COPY.addThese}>
+            <FactList plain facts={hidden.map((m) => m.label)} />
+            <Button
+              label={P11_COPY.openChecklist}
+              variant="secondary"
+              onPress={() => router.push('/pro/completeness')}
+            />
+          </VerificationSection>
+        ) : null}
         {change ? (
           <VerificationSection title={P11_COPY.changeUnderReview}>
             <View style={styles.change}>
@@ -538,10 +590,10 @@ function StatusBody({
             </View>
           </VerificationSection>
         ) : null}
-        <VerificationSection title={P11_COPY.whatHomeownersSee}>
+        <VerificationSection title={hidden ? P11_COPY.willSee : P11_COPY.whatHomeownersSee}>
           <PublicFacts facts={publicFacts(view, refCount)} />
         </VerificationSection>
-        {change ? null : (
+        {change || listing !== 'public' ? null : (
           <VerificationSection title={P11_COPY.whatChangesNow}>
             <FactList plain facts={[...P11_COPY.changesNow]} />
           </VerificationSection>

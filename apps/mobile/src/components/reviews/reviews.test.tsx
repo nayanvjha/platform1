@@ -225,6 +225,8 @@ describe('HZ-05 the job review card', () => {
     await features();
     wrap(<JobReviewCard projectId={JOB} jobTitle="Kitchen" offline={false} />);
     await flush();
+    expect(screen.getByText(REVIEW_COPY.fromClient)).toBeTruthy();
+    expect(screen.queryByText(REVIEW_COPY.askTitle)).toBeNull();
     fireEvent.changeText(screen.getByTestId('review-reply'), 'Thank you.');
     fireEvent.press(screen.getByTestId('review-reply-send'));
     await flush();

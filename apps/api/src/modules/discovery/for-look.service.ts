@@ -28,7 +28,7 @@ import { loadCards } from './cards';
 import { categoryId } from './discovery.service';
 import { notReportedSql } from '../safety/reported-sql';
 import { publicImage, type PublicFile } from './images';
-import { scoped } from './query';
+import { SAMPLE_TIER, scoped } from './query';
 
 /** PostgreSQL `query_canceled` (statement timeout). */
 const QUERY_CANCELED = '57014';
@@ -133,7 +133,7 @@ export class ForLookService {
     const match = (nearby: readonly string[], from: number) => sql<Row[]>`
       WITH t AS (
           SELECT pr.id, pr.last_portfolio_published_at AS recent,
-                 (s.k0 = 0) AS is_primary,
+                 (s.k0 % ${SAMPLE_TIER}::int = 0) AS is_primary, pr.is_sample,
                  (SELECT count(*)::int FROM portfolio_projects mp
                    WHERE mp.professional_id = pr.id AND ${publicProject}
                      AND EXISTS (SELECT 1 FROM portfolio_project_styles s
@@ -177,7 +177,7 @@ export class ForLookService {
              bool_or(t.styled_projects > 0 OR t.declared_styles IS NOT NULL) OVER () AS style_any,
              (SELECT array_agg(DISTINCT n) FROM t w, unnest(w.near) n WHERE NOT w.in_city) AS near_any
         FROM t
-       ORDER BY t.in_city DESC, t.styled_projects DESC,
+       ORDER BY t.in_city DESC, t.is_sample, t.styled_projects DESC,
                 COALESCE(array_length(t.declared_styles, 1), 0) DESC,
                 t.budget_ok DESC, t.recent DESC NULLS LAST, t.id
        LIMIT ${limit} OFFSET ${from}`;

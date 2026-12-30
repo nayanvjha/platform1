@@ -1,5 +1,6 @@
 import {
   FileStatus,
+  Me,
   ResubmitVerification,
   SubmitVerification,
   VerificationStatusView,
@@ -169,7 +170,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
   const toast = useToast();
   const offline = useOffline();
   const role = useProfessionalRole();
-  const { forget } = useAuth();
+  const { forget, setMe } = useAuth();
   const navigation = useNavigation();
   const params = useLocalSearchParams<{ mode?: string }>();
   const requirements = useVerificationRequirements();
@@ -589,6 +590,11 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
       });
       await verificationDraft.clear();
       setDeclared(false);
+      // Sent for checking counts as finished: read the member again so Home stops asking for it.
+      void api
+        .request('/me', { schema: Me })
+        .then(setMe)
+        .catch(() => undefined);
       if (mode === 'resubmit') {
         toast(P.sentToast);
         router.replace('/pro/verification');

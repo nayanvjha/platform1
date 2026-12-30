@@ -1,8 +1,10 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import type * as React from 'react';
 import { Modal } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { moodboardsApi } from '@/lib/moodboards';
+import { spineApi } from '@/lib/project-spine';
 import { wrap as render } from '../project-record/testing';
 import { MoodboardListScreen } from './MoodboardListScreen';
 import { MOODBOARD } from './copy';
@@ -75,4 +77,23 @@ it('switched off: says so, with a way back', () => {
   expect(screen.getByText(MOODBOARD.off)).toBeTruthy();
   expect(screen.getByLabelText('Back')).toBeTruthy();
   mockEntry = 'on';
+});
+
+it('a new one is saved to the project the page is on, also after another is chosen at the top', async () => {
+  mockOffline = false;
+  list.mockRejectedValue(new ApiError('UNEXPECTED_RESPONSE', 500, 'req-3'));
+  const mine = (id: string, name: string) => ({ id, name, role: 'owner', invite_id: null });
+  jest.spyOn(spineApi, 'projects').mockResolvedValue({
+    data: [mine('p-1', 'My designs'), mine('p-2', 'Asha home')],
+  } as unknown as Awaited<ReturnType<typeof spineApi.projects>>);
+  let choose: (id: string) => void = () => undefined;
+  function Page() {
+    const [project, setProject] = useState<string | null>(null);
+    choose = setProject;
+    return <MoodboardListScreen projectId={project} start />;
+  }
+  render(<Page />);
+  expect(await screen.findByText(MOODBOARD.savingTo('My designs'))).toBeTruthy();
+  act(() => choose('p-2'));
+  expect(await screen.findByText(MOODBOARD.savingTo('Asha home'))).toBeTruthy();
 });
