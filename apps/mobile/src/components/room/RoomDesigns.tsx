@@ -1,4 +1,4 @@
-import { ROOM_DESIGN_LINE, type RoomDesigns as Designs } from '@tatva/contracts';
+import { ROOM_DESIGN_LINE, ROOM_FURNISH_LINE, type RoomDesigns as Designs } from '@tatva/contracts';
 import { bedroom } from '@tatva/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -21,6 +21,7 @@ const why = (e: unknown): string =>
 interface Seen {
   typed: string;
   round: number;
+  full: boolean;
   got: Designs;
 }
 /** The last designs shown, so that another tab and back does not work them out again. */
@@ -34,48 +35,57 @@ export function RoomDesigns({
   room,
   version: v,
   off,
+  furnish = false,
 }: {
   room: RoomProject;
   version: RoomVersion;
   off: boolean;
+  /** Furniture, walls and ceiling may be asked for too (`lab_room_furnish`). */
+  furnish?: boolean;
 }) {
   const key = `${room.id}/${v.n}`;
   const [now, setNow] = useState<Seen | null>(seen?.key === key ? seen.now : null);
   const [busy, setBusy] = useState(!now);
-  const [problem, setProblem] = useState<{ why: string; typed: string; round: number } | null>(
-    null,
-  );
+  const [problem, setProblem] = useState<{
+    why: string;
+    typed: string;
+    round: number;
+    full: boolean;
+  } | null>(null);
   const [text, setText] = useState(now?.typed ?? '');
   const [open, setOpen] = useState<string | null>(null);
+  /** What the next ask is for: the plain look, or furniture and ceiling as well. */
+  const [full, setFull] = useState(now?.full ?? false);
   /** Only the newest ask may answer. */
   const turn = useRef(0);
   const { facts } = room;
   const ask = useCallback(
-    async (typed: string, round: number) => {
+    async (typed: string, round: number, full: boolean) => {
       const mine = ++turn.current;
       try {
-        const got = await bedroomApi.designs(bedroom.designsAsk(facts, v, typed, round));
+        const got = await bedroomApi.designs(bedroom.designsAsk(facts, v, typed, round, full));
         if (mine !== turn.current) return;
-        seen = { key, now: { typed, round, got } };
+        seen = { key, now: { typed, round, full, got } };
         setNow(seen.now);
         setOpen(null);
       } catch (e) {
         if (mine !== turn.current) return;
-        setProblem({ why: why(e), typed, round });
+        setProblem({ why: why(e), typed, round, full });
       }
       setBusy(false);
     },
     [facts, v, key],
   );
-  const go = (typed: string, round: number) => {
+  const go = (typed: string, round: number, all = full) => {
+    setFull(all);
     setText(typed);
     setProblem(null);
     setBusy(true);
-    void ask(typed, round);
+    void ask(typed, round, all);
   };
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (seen?.key !== key) void ask('', 0);
+    if (seen?.key !== key) void ask('', 0, false);
     return () => {
       turn.current += 1;
     };
@@ -93,7 +103,7 @@ export function RoomDesigns({
       {open === id ? (
         <View style={styles.lines}>
           {lines.map((l) => (
-            <View key={l.head} accessible>
+            <View key={l.head + l.body} accessible>
               <Text variant="small" tone="secondary">
                 {l.head}
               </Text>
@@ -110,8 +120,21 @@ export function RoomDesigns({
         <Text variant="title3" accessibilityRole="header">
           {T.title}
         </Text>
-        <Text tone="secondary">{T.lede}</Text>
+        <Text tone="secondary">{full ? T.furnishLede : T.lede}</Text>
       </View>
+      {furnish ? (
+        <View style={styles.chips} accessibilityLabel={T.choose}>
+          {[false, true].map((all) => (
+            <FilterChip
+              key={String(all)}
+              label={all ? T.furnish : T.plain}
+              selected={full === all}
+              disabled={busy || off}
+              onPress={() => full !== all && go(text, 0, all)}
+            />
+          ))}
+        </View>
+      ) : null}
       <TextField
         label={T.ask}
         value={text}
@@ -139,7 +162,7 @@ export function RoomDesigns({
         variant="secondary"
         size="md"
         loading={busy}
-        loadingLabel={T.working}
+        loadingLabel={full ? T.furnishWorking : T.working}
         disabled={off}
         onPress={() => go(text, 0)}
         testID="room-designs-show"
@@ -154,7 +177,7 @@ export function RoomDesigns({
               variant="tertiary"
               size="md"
               fullWidth={false}
-              onPress={() => go(problem.typed, problem.round)}
+              onPress={() => go(problem.typed, problem.round, problem.full)}
             />
           }
         />
@@ -184,6 +207,23 @@ export function RoomDesigns({
               </View>
             ))}
           </View>
+          {d.pieces?.length
+            ? row(
+                `room-pieces-${i}`,
+                T.pieces,
+                d.pieces.map((p) => ({
+                  head: T.size(p.size_mm),
+                  body: [p.what, p.why.join(', ')].filter(Boolean).map(bedroom.sentence).join(' '),
+                })),
+              )
+            : null}
+          {d.surfaces?.length
+            ? row(
+                `room-surfaces-${i}`,
+                T.surfaces,
+                d.surfaces.map((s) => ({ head: s.where, body: bedroom.sentence(s.what) })),
+              )
+            : null}
           {row(`room-why-${i}`, T.why, [
             ...d.reasons.map((r) => ({
               head: r.topic,
@@ -206,7 +246,7 @@ export function RoomDesigns({
       ))}
       {designs.length ? (
         <Text variant="small" tone="secondary">
-          {ROOM_DESIGN_LINE}
+          {now?.full ? ROOM_FURNISH_LINE : ROOM_DESIGN_LINE}
         </Text>
       ) : null}
       {now && designs.length && now.round < bedroom.LAST_ROUND ? (

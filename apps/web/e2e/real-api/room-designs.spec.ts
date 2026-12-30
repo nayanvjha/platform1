@@ -14,7 +14,7 @@ test('a guest sees three designs for their own room, says what they like and kee
 }) => {
   await query(
     `UPDATE settings SET value = '{"enabled":true}'::jsonb
-      WHERE key IN ('features.lab_room_page', 'features.lab_room_designs')`,
+      WHERE key IN ('features.lab_room_page', 'features.lab_room_designs', 'features.lab_room_furnish')`,
   );
   const [room] = await madeRooms();
   await routeToRealApi(page);
@@ -49,6 +49,13 @@ test('a guest sees three designs for their own room, says what they like and kee
   await expect(designs.getByText('Working out three designs')).toHaveCount(0);
   await expect(designs.getByRole('heading', { level: 3 })).toHaveCount(3);
   await shot('03-words');
+  // Furniture and ceiling too: a second choice beside the plain designs, in the same words.
+  await designs.getByRole('button', { name: 'Furniture and ceiling too' }).click();
+  await expect(designs.getByText('A maker has to confirm every piece')).toBeVisible();
+  await designs.getByText('Furniture and lamps', { exact: true }).first().click();
+  await designs.getByText('Walls, ceiling and fan', { exact: true }).first().click();
+  await expect(designs.getByText('1,200 × 600 × 740 mm').first()).toBeVisible();
+  await shot('04-furniture');
   for (const width of [390, 768]) {
     await page.setViewportSize({ width, height: 844 });
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

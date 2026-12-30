@@ -29,6 +29,7 @@ export function RoomPage({
   quotation = false,
   looks = false,
   designs = false,
+  furnish = false,
   picture = false,
   fetcher,
 }: {
@@ -44,6 +45,8 @@ export function RoomPage({
   looks?: boolean;
   /** Three designs of its look can be asked for (`lab_room_designs`). */
   designs?: boolean;
+  /** Those designs can hold furniture, walls and ceiling too (`lab_room_furnish`). */
+  furnish?: boolean;
   /** A realistic picture of the room can be asked for (`lab_room_picture`). */
   picture?: boolean;
   fetcher?: typeof fetch;
@@ -186,7 +189,15 @@ export function RoomPage({
         looks={looks}
         designs={
           designs
-            ? (x) => <RoomDesigns key={x.n} project={project} version={x} fetcher={fetcher} />
+            ? (x) => (
+                <RoomDesigns
+                  key={x.n}
+                  project={project}
+                  version={x}
+                  furnish={furnish}
+                  fetcher={fetcher}
+                />
+              )
             : undefined
         }
         picture={

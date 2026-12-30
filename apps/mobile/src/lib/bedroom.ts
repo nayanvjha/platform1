@@ -147,6 +147,8 @@ export const looksOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_l
 export const walkOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_walk');
 /** Three designs of its look, with their reasons. */
 export const designsOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_designs');
+/** Furniture, walls and ceiling designed for it too, beside the plain designs. */
+export const furnishOn = (f: Features) => designsOn(f) && featureOn(f, 'lab_room_furnish');
 /** A realistic picture of the planned room. */
 export const pictureOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_picture');
 /** Sending a kept room, and reading a quotation against it. */

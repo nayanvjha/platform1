@@ -32,6 +32,7 @@ export default async function Page({
         quotation={features.quoteCheck === true}
         looks={flags.lab_room_looks?.state === 'on'}
         designs={flags.lab_room_designs?.state === 'on'}
+        furnish={flags.lab_room_furnish?.state === 'on'}
         picture={flags.lab_room_picture?.state === 'on'}
       />
     </WalkSwitch>

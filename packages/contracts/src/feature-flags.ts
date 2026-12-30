@@ -349,6 +349,7 @@ export const FeatureFlagId = z.enum([
   'lab_room_picture',
   // Three designs of the look of a planned bedroom, with their reasons.
   'lab_room_designs',
+  'lab_room_furnish',
   // Continue with Google, beside the phone code.
   'google_sign_in',
 ]);
@@ -2670,7 +2671,19 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['lab_room_page'],
     needs: [],
     testingDefault: false,
-    note: 'Under "Look" on /studio/room: three designs of colours, cloth and light for the room as it is planned, each with its reasons, where it falls short and a drawing of the room. A person can say what they like and ask for others. Tatva\u2019s room service works them out and draws them; no AI model is asked and nothing is paid. Walls, doors, windows, furniture and price stay as they are, and nothing is saved. Off: the section does not show and the route answers 404. Seeded off everywhere (seed 538).',
+    note: 'Under "Look" on /studio/room: three designs of colours, cloth and light for the room as it is planned, each with its reasons, where it falls short and a drawing of the room. A person can say what they like and ask for others. Tatva\u2019s room service works them out and draws them; no AI model is asked and nothing is paid. Walls, doors, windows, furniture and price stay as they are, and nothing is saved. Off: the section does not show and the route answers 404. Seeded off everywhere (seed 540).',
+  },
+  {
+    id: 'lab_room_furnish',
+    title: 'Furniture, walls and ceiling designed for a planned bedroom',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('lab_room_furnish')],
+    requires: ['lab_room_designs'],
+    needs: [],
+    testingDefault: false,
+    note: 'A second choice beside the three plain designs, never in their place: furniture and lamps designed for this room, with a wall, a ceiling and a fan, drawn in the person\u2019s own plan. Tatva\u2019s room service works them out and draws them; no AI model is asked and nothing is paid. The page says that they are ideas, not in the price, and need a maker and a contractor to confirm them. The plan and price stay as they are, and nothing is saved. Off: the choice does not show and asking for it answers 404. Seeded off everywhere (seed 541).',
   },
   {
     id: 'google_sign_in',

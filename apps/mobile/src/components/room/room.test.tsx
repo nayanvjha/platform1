@@ -3,6 +3,7 @@ import {
   BEDROOM_LOOKS,
   LOOK_PICTURE_LABEL,
   ROOM_DESIGN_LINE,
+  ROOM_FURNISH_LINE,
   ROOM_PICTURE_LABEL,
   type AppFeatures,
   type FeatureFlagId,
@@ -273,6 +274,31 @@ describe('a bedroom on the phone', () => {
         return [b.words, b.round];
       }),
     ).toEqual([['', 0], ['Deep and quiet', 0], ['Deep and quiet', 1]]); // prettier-ignore
+  });
+
+  it('asks for furniture and ceiling too only where that is on, and says who has to confirm them', async () => {
+    const full = {
+      ...DESIGNS,
+      designs: DESIGNS.designs.map((d) => ({
+        ...d,
+        pieces: [{ what: 'a made-up table', size_mm: { width: 1200, depth: 600, height: 740 }, why: ['room for the knees'] }], // prettier-ignore
+        surfaces: [{ where: 'Ceiling', what: 'made-up beams' }],
+      })),
+    };
+    // A design kept from an earlier look at this room is shown without an ask.
+    const furnished = () =>
+      (sent('POST /room/designs').at(-1)!.body as { furnish?: boolean }).furnish;
+    await serve({ 'POST /room/designs': () => Promise.resolve(furnished() ? full : DESIGNS) }, ['lab_room_page', 'lab_room_designs', 'lab_room_furnish']); // prettier-ignore
+    await start();
+    fireEvent.press(screen.getByText(ROOM.look));
+    expect(await screen.findByText(ROOM_DESIGN_LINE)).toBeTruthy();
+    fireEvent.press(screen.getByText('Furniture and ceiling too'));
+    expect(await screen.findByText(ROOM_FURNISH_LINE)).toBeTruthy();
+    expect(furnished()).toBe(true);
+    fireEvent.press(screen.getByTestId('room-pieces-0'));
+    expect(screen.getByText('A made-up table. Room for the knees.')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('room-surfaces-0'));
+    expect(screen.getByText('Made-up beams.')).toBeTruthy();
   });
 
   it('offers no picture to a person who is not signed in', async () => {

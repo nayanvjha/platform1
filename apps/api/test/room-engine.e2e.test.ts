@@ -114,6 +114,47 @@ describe('POST /room/step', () => {
     expect(got.designs.map((d) => d.drawing)).toEqual(['iVBORw0K', null]);
     expect(got.open).toEqual(['The floor is not recorded.']);
     await ask({ ...body, seed: 'mine' }).expect(400);
+    // Furniture and ceiling too: a switch of its own, and what the service remembers stays behind.
+    const more = { ...body, furnish: true };
+    await ask(more).expect(404);
+    const furnish = (enabled: boolean) =>
+      h.db.sql`UPDATE settings SET value = ${JSON.stringify({ enabled })}::text::jsonb
+                WHERE key = 'features.lab_room_furnish'`;
+    await furnish(true);
+    const lamp = 'a lamp with a round shade';
+    const size_mm = { width: 300, depth: 300, height: 500 };
+    answer = {
+      status: 200,
+      body: {
+        designs: [design],
+        previews: [],
+        furnished: {
+          memory: 'inside words',
+          apart: 'inside words',
+          designs: [{ id: 'inside words', pieces: [{ what: lamp, size_mm, use: ['glows softly'], form: 'inside words' }] }], // prettier-ignore
+          directions: [
+            {
+              points: [
+                { topic: 'Theme', says: ['inside words'] },
+                { topic: 'Ceiling', says: ['Wooden beams', 'Room for everybody to stand'] },
+                { topic: 'Lights and fan', says: ['A lamp with a round shade'] },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    const full = RoomDesigns.parse((await ask(more).expect(200)).body);
+    expect(seen.at(-1)).toMatchObject({ body: { furnish: { shell: true } } });
+    expect(JSON.stringify(full)).not.toContain('inside words');
+    expect(full.designs[0]).toMatchObject({
+      pieces: [{ what: lamp, size_mm, why: ['glows softly'] }],
+      surfaces: [{ where: 'Ceiling', what: 'Wooden beams. Room for everybody to stand' }],
+    });
+    // The plain ask stays plain.
+    expect((await ask(body).expect(200)).body.designs[0]).not.toHaveProperty('pieces');
+    expect(JSON.stringify(seen.at(-1))).not.toContain('furnish');
+    await furnish(false);
     await on(false);
     answer = { status: 200, body: done };
   });

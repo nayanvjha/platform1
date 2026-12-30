@@ -6440,6 +6440,35 @@
                   "missing"
                 ]
               },
+              "lab_room_furnish": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source",
+                        "row_rules"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "google_sign_in": {
                 "type": "object",
                 "properties": {
@@ -6701,6 +6730,7 @@
                     "lab_room_talk",
                     "lab_room_picture",
                     "lab_room_designs",
+                    "lab_room_furnish",
                     "google_sign_in"
                   ]
                 },
@@ -6936,6 +6966,7 @@
                     "lab_room_talk",
                     "lab_room_picture",
                     "lab_room_designs",
+                    "lab_room_furnish",
                     "google_sign_in",
                     null
                   ]
@@ -7150,6 +7181,7 @@
                       "lab_room_talk",
                       "lab_room_picture",
                       "lab_room_designs",
+                      "lab_room_furnish",
                       "google_sign_in"
                     ]
                   }
@@ -222533,6 +222565,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 20
+                  },
+                  "furnish": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -222688,6 +222723,81 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "pieces": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "what": {
+                                  "type": "string",
+                                  "maxLength": 400
+                                },
+                                "size_mm": {
+                                  "type": "object",
+                                  "properties": {
+                                    "width": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 20000
+                                    },
+                                    "depth": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 20000
+                                    },
+                                    "height": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 20000
+                                    }
+                                  },
+                                  "required": [
+                                    "width",
+                                    "depth",
+                                    "height"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "why": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 400
+                                  },
+                                  "maxItems": 8
+                                }
+                              },
+                              "required": [
+                                "what",
+                                "size_mm",
+                                "why"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 16
+                          },
+                          "surfaces": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "where": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "what": {
+                                  "type": "string",
+                                  "maxLength": 400
+                                }
+                              },
+                              "required": [
+                                "where",
+                                "what"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "maxItems": 6
                           }
                         },
                         "required": [

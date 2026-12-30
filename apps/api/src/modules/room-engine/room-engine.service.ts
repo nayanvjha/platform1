@@ -35,6 +35,7 @@ const COLOUR_OF: Record<string, string> = {
   cushion: 'Cushions',
 };
 const D = RoomDesigns.shape.designs.element.shape;
+const Piece = D.pieces.unwrap().element;
 /** What a page needs of the service's answer. Anything else in it is left behind here. */
 const Designed = z.object({
   designs: z.array(
@@ -50,7 +51,47 @@ const Designed = z.object({
     }),
   ),
   previews: z.array(z.base64()),
+  furnished: z
+    .object({
+      designs: z.array(
+        z.object({
+          pieces: z.array(
+            z.object({
+              what: Piece.shape.what,
+              size_mm: Piece.shape.size_mm,
+              use: Piece.shape.why,
+            }),
+          ),
+        }),
+      ),
+      directions: z.array(
+        z.object({ points: z.array(z.object({ topic: z.string(), says: z.array(z.string()) })) }),
+      ),
+    })
+    .optional(),
 });
+/** What is done to the room itself, under the names a person is shown. */
+const SURFACE_OF: Record<string, string> = {
+  Walls: 'Wall behind the bed',
+  Ceiling: 'Ceiling',
+  'Lights and fan': 'Fan and other light',
+};
+
+/** The furniture and the room itself of one design. What the service remembers stays behind. */
+function furnishedOf(f: z.infer<typeof Designed>['furnished'], i: number) {
+  const pieces = f?.designs[i]?.pieces ?? [];
+  const own = new Set(pieces.map((p) => p.what.toLowerCase()));
+  return {
+    pieces: pieces.map(({ what, size_mm, use }) => ({ what, size_mm, why: use })),
+    surfaces: Object.entries(SURFACE_OF).flatMap(([topic, where]) => {
+      // A lamp that is one of the pieces is not said twice.
+      const says = (f?.directions[i]?.points.find((p) => p.topic === topic)?.says ?? []).filter(
+        (s) => !own.has(s.toLowerCase()),
+      );
+      return says.length ? [{ where, what: says.join('. ').slice(0, 400) }] : [];
+    }),
+  };
+}
 
 /**
  * Tatva's side of the room service. It knows the shape of a request and an
@@ -79,11 +120,18 @@ export class RoomEngineService {
   }
 
   /** Three designs for the look of the room. The same ask gets the same ones, so none is kept. */
-  async designs({ round, ...ask }: RoomDesignsAsk): Promise<RoomDesigns> {
+  async designs({ round, furnish, ...ask }: RoomDesignsAsk): Promise<RoomDesigns> {
     await this.flags.assertOn('lab_room_designs');
-    const { designs, previews } = await this.ask(
+    if (furnish) await this.flags.assertOn('lab_room_furnish');
+    const { designs, previews, furnished } = await this.ask(
       'design',
-      { ...ask, seed: `round-${round}`, previews: true },
+      {
+        ...ask,
+        seed: `round-${round}`,
+        previews: true,
+        // Nothing is remembered between asks, so the service learns nothing about anybody.
+        ...(furnish && { furnish: { shell: true, at: new Date().toISOString() } }),
+      },
       Designed,
     );
     return {
@@ -99,6 +147,7 @@ export class RoomEngineService {
         light,
         weak,
         drawing: previews[i] ?? null,
+        ...(furnish && furnishedOf(furnished, i)),
       })),
       open: [...new Set(designs.flatMap((d) => d.open))],
     };
