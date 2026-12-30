@@ -215,6 +215,7 @@ export function SettingsPanel({
   more,
   understanding,
   startOpen = false,
+  staysAsked = 0,
   budget,
   vastuFacing,
   roomState = false,
@@ -279,12 +280,20 @@ export function SettingsPanel({
   understanding?: ReactNode;
   /** RR-3: start with "More options" and the room and style pickers open (tests and tablets). */
   startOpen?: boolean;
+  /** AI-02: each new number opens "More options", where "What stays" is. */
+  staysAsked?: number;
 }) {
   const [fineOpen, setFineOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(startOpen);
+  const [moreOpen, setMoreOpen] = useState(startOpen || staysAsked > 0);
   // Once opened, "More options" stays mounted while folded, so an inspiration upload or a typed
   // seed is not lost when the member folds it again.
-  const [moreSeen, setMoreSeen] = useState(startOpen);
+  const [moreSeen, setMoreSeen] = useState(startOpen || staysAsked > 0);
+  const [staysShown, setStaysShown] = useState(staysAsked);
+  if (staysShown !== staysAsked) {
+    setStaysShown(staysAsked);
+    setMoreSeen(true);
+    setMoreOpen(true);
+  }
   const [assumeOpen, setAssumeOpen] = useState(startOpen);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
   const [improving, setImproving] = useState(false);
