@@ -72,3 +72,20 @@ export const BOARD_INVITE_COPY = {
   open: 'Open in the Tatva app',
   help: 'Nothing opens? Open this link on the phone that has the Tatva app, and sign in there first.',
 } as const;
+
+/** PT-05 FR-6: the board itself, opened from its link. PROPOSED until the OD-12 wording is approved. */
+export const BOARD_LINK_COPY = {
+  lede: (expires: string) =>
+    `Shared with you to look at. This link works until ${new Date(expires).toLocaleDateString(
+      'en-IN',
+      { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' },
+    )}, unless the person who shared it stops it sooner.`,
+  empty: 'This board is empty for now.',
+  by: (name: string) => `By ${name}`,
+  join: 'Want to follow this board? Open it in the Tatva app and sign in.',
+  label: {
+    made_with_ai: 'Made with Tatva AI',
+    sample: 'Sample',
+    product_photo: 'Product photo',
+  },
+} as const;

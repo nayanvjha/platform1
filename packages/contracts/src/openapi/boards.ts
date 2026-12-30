@@ -36,6 +36,7 @@ import {
   BoardCommentsQuery,
   CreateBoardComment,
   BoardInviteLink,
+  BoardLinkView,
   BoardPrivacyState,
   JoinBoardByLink,
   JoinedBoard,
@@ -742,6 +743,19 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     security: session,
     request: { body: json(JoinBoardByLink) },
     responses: { 200: ok('Joined', JoinedBoard), ...common },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/shared/board/{token}',
+    operationId: 'viewBoardByLink',
+    summary: 'PT-05: a board read with a live view-only link, no sign-in; anything else is 404',
+    tags,
+    request: { params: z.object({ token: z.string().min(32).max(128) }) },
+    responses: {
+      200: ok('The board', registry.register('BoardLinkView', BoardLinkView)),
+      404: error('FEATURE_OFF, BOARD_NOT_FOUND'),
+      429: error('RATE_LIMITED'),
+    },
   });
   registry.registerPath({
     method: 'get',

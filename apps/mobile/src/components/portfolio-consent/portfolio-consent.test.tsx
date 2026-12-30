@@ -277,12 +277,38 @@ describe('093 Portfolio request (offline)', () => {
 
     mockFetchMode.offline = true;
     wrap(<PortfolioConsentScreen id={ID} />);
+    act(() => emitConnection(false, false));
     await flush();
     expect(screen.getByTestId('consent-offline')).toBeTruthy();
     expect(screen.getByText(CONSENT.heading('Meera Nair'))).toBeTruthy();
     expect(isDisabled(screen.getByTestId('consent-allow'))).toBe(true);
     expect(isDisabled(screen.getByTestId('consent-deny'))).toBe(true);
     expect(screen.getByText(CONSENT.offlineFoot)).toBeTruthy();
+  });
+
+  it('online again but not refreshed: says so, and Try again brings the answers back', async () => {
+    mockRequest.mockResolvedValue(consent());
+    const first = wrap(<PortfolioConsentScreen id={ID} />);
+    await flush();
+    first.unmount();
+
+    mockFetchMode.offline = true;
+    wrap(<PortfolioConsentScreen id={ID} />);
+    act(() => emitConnection(false, false));
+    await flush();
+    expect(screen.queryByTestId('consent-retry')).toBeNull();
+    // The phone is back, and the one read it makes by itself fails too.
+    act(() => emitConnection(true, true));
+    await flush();
+    expect(screen.getByText(CONSENT.cachedTitle)).toBeTruthy();
+    expect(screen.queryByText(CONSENT.offlineFoot)).toBeNull();
+    expect(isDisabled(screen.getByTestId('consent-allow'))).toBe(true);
+
+    mockFetchMode.offline = false;
+    fireEvent.press(screen.getByTestId('consent-retry'));
+    await flush();
+    expect(screen.queryByTestId('consent-offline')).toBeNull();
+    expect(isDisabled(screen.getByTestId('consent-allow'))).toBe(false);
   });
 
   it('with nothing saved, says nothing has loaded', async () => {
