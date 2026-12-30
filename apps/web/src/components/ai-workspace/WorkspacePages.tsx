@@ -35,6 +35,7 @@ import {
   removeRefusal,
   runFailureLine,
   chatMadeVersions,
+  showsChatMade,
   designInUse,
 } from '@tatva/contracts';
 import { useRouter } from 'next/navigation';
@@ -777,18 +778,26 @@ export function ProjectWorkspace({
   // AI-08: a change asked for in the chat becomes the picture on screen when it is ready, once.
   const chatMade = ws.project ? chatMadeVersions(ws.project) : null;
   const [chatSeen, setChatSeen] = useState<string[] | null>(null);
-  const [chatReady, setChatReady] = useState<string | null>(null);
+  const [chatReady, setChatReady] = useState<{ id: string; shown: boolean } | null>(null);
   useEffect(() => {
-    if (chatReady) toast(t('ws.edit.done'));
+    if (chatReady) toast(t(chatReady.shown ? 'ws.edit.done' : 'ws.edit.ready_in_versions'));
   }, [chatReady, toast]);
-  if (chatMade && chatSeen === null) setChatSeen(chatMade);
+  if (chatMade && chatSeen === null) setChatSeen(chatMade.map((x) => x.versionId));
   const chatNew =
-    chatSeen && chatMade ? chatMade.filter((v) => !chatSeen.includes(v)).at(-1) : undefined;
-  if (chatNew && chatMade) {
-    setChatSeen(chatMade);
-    setChatReady(chatNew);
-    setCompare(false);
-    ws.select({ kind: 'version', versionId: chatNew });
+    chatSeen && chatMade
+      ? chatMade.filter((x) => !chatSeen.includes(x.versionId)).at(-1)
+      : undefined;
+  if (chatNew && chatMade && ws.project) {
+    setChatSeen(chatMade.map((x) => x.versionId));
+    const on = resolveSelection(ws.project, ws.selected);
+    const onScreen =
+      on.kind === 'concept' ? on.concept.version_id : on.kind === 'version' ? on.version.id : null;
+    const shown = showsChatMade(chatNew, onScreen);
+    setChatReady({ id: chatNew.versionId, shown });
+    if (shown) {
+      setCompare(false);
+      ws.select({ kind: 'version', versionId: chatNew.versionId });
+    }
   }
 
   const p = ws.project;

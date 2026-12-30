@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useHomeNextStep } from '@/lib/home-next-step';
+import { stepWords } from '@/lib/journey-words';
 import { activeWhen } from '@/lib/me-home';
 import { projectHref } from '@/lib/project-routes';
 import { ROLE_LABEL, SPINE_COPY } from '@/lib/project-spine';
@@ -100,7 +101,7 @@ export function ProjectRow({
   menu?: ReactNode;
 }) {
   const line = projectLine(p, card);
-  const next = card?.next ? SPINE_COPY.next(card.next.title) : null;
+  const next = card?.next ? SPINE_COPY.next(stepWords(card.next).title) : null;
   return (
     <View style={[styles.row, styles.ruled]}>
       <Pressable

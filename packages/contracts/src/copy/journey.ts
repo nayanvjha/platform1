@@ -88,6 +88,10 @@ export const JOURNEY = defineCopy({
   // The Projects tab and what was chosen on a project's page.
   'journey.projects.title': { en: 'Projects', hi: 'प्रोजेक्ट', review: 'draft' },
   'journey.projects.homes': { en: 'Homes', hi: 'घर', review: 'draft' },
+  'journey.projects.boards': { en: 'Boards', hi: 'बोर्ड', review: 'draft' },
+  'journey.projects.item': { en: '{n} item', hi: '{n} चीज़', review: 'draft' },
+  'journey.projects.items': { en: '{n} items', hi: '{n} चीज़ें', review: 'draft' },
+  'journey.projects.next': { en: 'Next: {title}', hi: 'आगे: {title}', review: 'draft' },
   'journey.projects.professionals': { en: 'Professionals', hi: 'प्रोफ़ेशनल', review: 'draft' },
   'journey.projects.more': { en: 'More projects', hi: 'और प्रोजेक्ट', review: 'draft' },
   'journey.projects.new': { en: 'New project', hi: 'नया प्रोजेक्ट', review: 'draft' },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatMadeVersions, designInUse } from './workspace-shown';
+import { chatMadeVersions, designInUse, showsChatMade } from './workspace-shown';
 import { whatStays } from './workspace-jobs';
 
 type P = Parameters<typeof designInUse>[0];
@@ -59,6 +59,7 @@ describe('versions made from the chat', () => {
       id,
       status,
       result_version_id: result,
+      base_version_id: `base-${id}`,
       current_moved: id === 'e4',
       created_at: at(m),
     });
@@ -78,7 +79,13 @@ describe('versions made from the chat', () => {
         edit('e4', 5, 'done', 'v4'),
       ],
     } as unknown as Parameters<typeof chatMadeVersions>[0];
-    expect(chatMadeVersions(p)).toEqual(['v1', 'v2']);
+    const made = chatMadeVersions(p);
+    expect(made.map((x) => x.versionId)).toEqual(['v1', 'v2', 'v4']);
+    const moved = made[2]!;
+    // Refining a look that is on screen but is not the current version (30 Dec 2026).
+    expect(showsChatMade(moved, moved.baseId)).toBe(true);
+    expect(showsChatMade(moved, 'another')).toBe(false);
+    expect(showsChatMade(made[0]!, 'another')).toBe(true);
   });
 });
 

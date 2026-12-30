@@ -53,3 +53,14 @@ export function catalogued<const T extends Ids>(ids: T): Words<T> {
   }
   return out as Words<T>;
 }
+
+/**
+ * `base` with some words said differently. A spread would read every word once, in the language of
+ * the moment; this keeps each one a look-up.
+ */
+export function reworded<T extends object>(base: T, words: { [K in keyof T]?: T[K] | string }): T {
+  return Object.defineProperties(
+    Object.defineProperties({}, Object.getOwnPropertyDescriptors(base)),
+    Object.getOwnPropertyDescriptors(words) as PropertyDescriptorMap,
+  ) as T;
+}

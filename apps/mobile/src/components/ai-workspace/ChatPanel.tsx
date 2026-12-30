@@ -125,6 +125,8 @@ export function useChat({
   const [useSelection, setUseSelection] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<ChatRefusal | null>(null);
+  /** AI-08: the answer to a proposal that did not get through, for its own Try again. */
+  const [lost, setLost] = useState<{ turnId: string; yes: boolean } | null>(null);
   const [earlier, setEarlier] = useState<WorkspaceTurn[]>([]);
   const [cursor, setCursor] = useState<string | null | undefined>(undefined);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
@@ -163,6 +165,7 @@ export function useChat({
     };
     setPending(body);
     setRefusal(null);
+    setLost(null);
     const r = await send(req);
     setPending(null);
     if (r.ok) {
@@ -186,6 +189,7 @@ export function useChat({
     deciding.current = turnId;
     setDecidingId(turnId);
     setRefusal(null);
+    setLost(null);
     let n = confirmNonce.current.get(turnId);
     if (!n) {
       n = uuidV4();
@@ -198,6 +202,7 @@ export function useChat({
     if (r.aborted) return false;
     const why = chatRefusalOf(r);
     setRefusal(why);
+    setLost({ turnId, yes });
     if (yes && why.kind === 'consent') askConsent(() => void decide(turnId, true));
     return false;
   }
@@ -257,6 +262,7 @@ export function useChat({
     submit,
     decide,
     decidingId,
+    lost,
     showOlder,
     askConsent,
   };
@@ -330,9 +336,16 @@ export function ChatThread({
   /** AI-08: the cost line on a proposal card, from the server's allowance. */
   costLine?: (kind: 'generate' | 'edit') => string;
   /** AI-08: Make it started the change (the screen brings the picture into view). */
-  onMade?: () => void;
+  onMade?: (turnId: string) => void;
 }) {
   const { turns, pending, refusal, offline } = chat;
+  const decide = (turnId: string, yes: boolean) =>
+    void chat.decide(turnId, yes).then((made) => {
+      if (made && yes) onMade?.(turnId);
+    });
+  // What failed was the message, or the answer to a proposal: each is sent again as itself.
+  const again = () =>
+    chat.lost ? decide(chat.lost.turnId, chat.lost.yes) : void chat.submit(chat.text, target);
   // AI-08: while a picture or an edit is being made, Make it waits (the server would say busy).
   const imageBusy = p.runs.some(isActiveRun) || !!activeEditOf(p);
   const working = workingTurnId(turns, p);
@@ -397,10 +410,7 @@ export function ChatThread({
                 disabled: chat.offline || chat.notSetUp || chat.paused,
                 busy: imageBusy,
                 cost: (k) => (costLine ? costLine(k) : ''),
-                onDecide: (yes) =>
-                  void chat.decide(turn.id, yes).then((made) => {
-                    if (made && yes) onMade?.();
-                  }),
+                onDecide: (yes) => decide(turn.id, yes),
               }}
               onSeeVersion={onSeeVersion}
               onSeeDesigns={onSeeDesigns}
@@ -432,7 +442,7 @@ export function ChatThread({
               variant="secondary"
               small
               disabled={offline}
-              onPress={() => void chat.submit(chat.text, target)}
+              onPress={again}
             />
           }
         />
@@ -446,7 +456,7 @@ export function ChatThread({
               label={t('ws.chat.retry')}
               variant="secondary"
               small
-              onPress={() => chat.askConsent(() => void chat.submit(chat.text, target))}
+              onPress={() => chat.askConsent(again)}
             />
           }
         />
@@ -455,7 +465,7 @@ export function ChatThread({
         <WsNote
           testID="ws-chat-send-failed"
           tone="danger"
-          title={t('ws.chat.send_failed')}
+          title={t(chat.lost ? 'ws.chat.answer_failed' : 'ws.chat.send_failed')}
           action={
             <WsButton
               testID="ws-chat-retry"
@@ -463,7 +473,7 @@ export function ChatThread({
               variant="secondary"
               small
               disabled={offline}
-              onPress={() => void chat.submit(chat.text, target)}
+              onPress={again}
             />
           }
         />

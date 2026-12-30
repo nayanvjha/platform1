@@ -2,7 +2,6 @@ import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-rou
 import { useCallback, useState } from 'react';
 import { useRootBar } from '@/components/AccountAvatar';
 import { MyBoards } from '@/components/boards/MyBoards';
-import { BOARDS } from '@/components/boards/copy';
 import { Button } from '@/components/Button';
 import { SavedItemsList } from '@/components/saved/SavedItemsList';
 import { SAVED_ITEMS } from '@/components/saved/saved-items-copy';
@@ -26,7 +25,7 @@ type Segment = 'homes' | 'boards' | 'ideas' | 'products' | 'professionals';
 const label = (s: Segment): string =>
   ({
     homes: t('journey.projects.homes'),
-    boards: BOARDS.segBoards,
+    boards: t('journey.projects.boards'),
     ideas: SAVED_ITEMS.ideas,
     products: SAVED_ITEMS.products,
     professionals: t('journey.projects.professionals'),

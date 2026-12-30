@@ -576,7 +576,7 @@ describe('every settings control changes the request', () => {
     const f = await open(project({ runs: [done] }), {
       extra: (u, init) => {
         if (!u.endsWith('/generations')) return null;
-        const again = (JSON.parse(String(init?.body)) as { regenerate: boolean }).regenerate;
+        const again = (JSON.parse(init?.body as string) as { regenerate: boolean }).regenerate;
         const next = run({ run_id: ID(21), status: 'queued', stage: 'queued', concepts: [] });
         return json(202, again ? next : done);
       },

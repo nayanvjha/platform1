@@ -6,6 +6,7 @@ import {
 } from '@tatva/contracts';
 import type { IconName } from '@tatva/icons/native';
 import { firstOf, shortDay } from '@/lib/project-record';
+import { reworded, t } from '@/lib/t';
 
 /**
  * Design parity P2.4 (screens 026 and 028): the words of the job's Activity screen. Every row is
@@ -14,7 +15,9 @@ import { firstOf, shortDay } from '@/lib/project-record';
  */
 export const ACTIVITY = {
   title: 'Activity',
-  open: 'Activity',
+  get open() {
+    return t('job.hub.activity');
+  },
   openSub: 'Everything that has happened on this project',
   filterAll: 'All',
   filters: {
@@ -45,12 +48,13 @@ export const ACTIVITY = {
 } as const;
 
 /** UX-07: while `mvx_project_words` is on, the work between the two people is a job. */
-export const ACTIVITY_JOB = {
-  ...ACTIVITY,
-  openSub: 'Everything that has happened on this job',
+export const ACTIVITY_JOB = reworded(ACTIVITY, {
+  get openSub() {
+    return t('job.hub.activity_sub');
+  },
   filters: { ...ACTIVITY.filters, project: 'Job' },
   backToProject: 'Back to the job',
-} as const;
+});
 
 /** The row icon per kind, from the existing icon set. */
 export const ACTIVITY_ICON: Record<ProjectEventKind, IconName> = {

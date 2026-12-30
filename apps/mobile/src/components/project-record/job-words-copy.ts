@@ -5,6 +5,7 @@
  */
 import { QUOTE_WORDS } from '@tatva/contracts';
 import { featureOn, useFeatures } from '@/lib/features';
+import { useLocale } from '@/lib/i18n';
 import { useProjectWords } from '@/lib/project-words';
 import { catalogued, t } from '@/lib/t';
 import { ACTIVITY, ACTIVITY_JOB } from './activity-copy';
@@ -81,6 +82,7 @@ export const QUOTE_CARD = catalogued({
 });
 
 export function useRecordCopy() {
+  useLocale();
   const jobs = useProjectWords();
   const quotes = featureOn(useFeatures(), 'quotation_studio');
   return {

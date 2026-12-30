@@ -99,7 +99,9 @@ function badgeHindi(code: TrustBadgeCode, label: string, how: string): Words {
       const hours = r.medianReplyMaxS / 3600;
       return {
         label: t('home.pro.badge.replies', { hours }),
-        how: t('home.pro.badge.replies_how', { n, of, median: value('median'), hours }),
+        how: /median \d/.test(how)
+          ? t('home.pro.badge.replies_how', { n, of, median: value('median'), hours })
+          : t('home.pro.badge.replies_none', { n, of, hours }),
       };
     }
     case 'jobs_on_tatva':

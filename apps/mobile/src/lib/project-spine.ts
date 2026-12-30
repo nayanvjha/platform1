@@ -210,9 +210,9 @@ export const SPINE_COPY = {
   gone: 'This project is not available',
   goneBody: 'It may have been deleted, or you may no longer have access.',
   invited: (name: string | null) => `${name ?? 'Someone'} invited you to a home project`,
-  items: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
+  items: (n: number) => t(n === 1 ? 'journey.projects.item' : 'journey.projects.items', { n }),
   rooms: (n: number) => `${n} ${n === 1 ? 'room' : 'rooms'}`,
-  next: (title: string) => `Next: ${title}`,
+  next: (title: string) => t('journey.projects.next', { title }),
   sharedBy: (name: string | null) => (name ? `Shared by ${name}` : 'Shared with you'),
   get moreProjects() {
     return t('journey.projects.more');

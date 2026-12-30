@@ -70,6 +70,7 @@ const makeWs = () => ({
   startSegments: jest.fn(() => Promise.resolve({ ok: true, data: { run_id: wsId(5) } })),
   select: jest.fn(),
   restore: jest.fn((id: string) => Promise.resolve(list(id))),
+  removeVersion: jest.fn((_id: string) => Promise.resolve(list(base.id))),
   branch: jest.fn(() => Promise.resolve(list(wsId(3)))),
 });
 type Ws = ReturnType<typeof makeWs>;
@@ -223,12 +224,13 @@ describe('AI-05 edit one object on the phone', () => {
     expect(ws.restore).toHaveBeenLastCalledWith(result.id);
   });
 
-  it('Discard goes back to the picture and moves nothing', async () => {
+  it('Discard removes the preview and goes back to the picture', async () => {
     const { ws, show } = await open();
     await removeSofa();
     show(project({ edits: [edit()] }));
     await press('object-discard');
     expect(ws.restore).not.toHaveBeenCalled();
+    expect(ws.removeVersion).toHaveBeenCalledWith(result.id);
     expect(ws.select).toHaveBeenLastCalledWith({ kind: 'version', versionId: base.id });
   });
 
