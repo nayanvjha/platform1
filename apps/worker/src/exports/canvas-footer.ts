@@ -13,8 +13,9 @@ export const SIZE_CONFIRMED = 'Size confirmed by the maker';
 const C = tokens.color;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** `DD MMM YYYY`, in UTC so a server's own zone never moves the day. */
-export function footerDate(d: Date): string {
+/** `DD MMM YYYY`, the day in India (5 h 30 min ahead of UTC), whatever the server's own zone is. */
+export function footerDate(at: Date): string {
+  const d = new Date(at.getTime() + 330 * 60_000);
   return `${String(d.getUTCDate()).padStart(2, '0')} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 

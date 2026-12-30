@@ -686,7 +686,7 @@ export const WS = {
     'Puts this picture on your home project as a concept picture, not a plan, not a quote.',
   'ws.saveshare.share': 'Share a link',
   'ws.saveshare.share_says':
-    'A private link to this picture only. They see this picture, not your settings or other versions. You can stop a link any time.',
+    'A private link to this picture and the photo it was made from. They see those two, not your settings or other versions. You can stop a link any time.',
   'ws.saveshare.download': 'Download',
   'ws.saveshare.download_says': 'A picture file with the Tatva AI mark drawn on it. It is free.',
   'ws.saveshare.moodboard_failed': 'The moodboard could not be made. Try again.',

@@ -45,11 +45,17 @@ export const SAVE_SHARE_COPY = {
 export const removeRefusal = (details: Record<string, unknown>): string =>
   SAVE_SHARE_COPY.removeRefused[String(details.reason)] ?? SAVE_SHARE_COPY.removeFailed;
 
-/** "Tatva AI concept, not measured. Not to scale. 19 Dec 2026" (the date is the picture's own). */
+/** India is 5 h 30 min ahead of UTC all year. */
+const IST_MS = 330 * 60_000;
+
+/**
+ * "Tatva AI concept, not measured. Not to scale. 19 Dec 2026" (the date is the picture's own, the
+ * day it was in India, as every other date a member reads).
+ */
 export function aiConceptLabelLine(isoDate: string | null): string {
   const base = `${AI_CONCEPT_LABEL}. ${AI_CONCEPT_NOT_TO_SCALE}.`;
   if (!isoDate) return base;
-  const d = new Date(isoDate);
+  const d = new Date(new Date(isoDate).getTime() + IST_MS);
   if (Number.isNaN(d.getTime())) return base;
   const MONTHS = [
     'Jan',
