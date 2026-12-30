@@ -624,7 +624,7 @@ describe('AHS-P06.7 structure preservation checks (report only)', () => {
       unknown
     > & { preservation?: Record<string, unknown> };
   };
-  const turnOn = async (mode: 'off' | 'report', photoTools: boolean) => {
+  const turnOn = async (mode: 'off' | 'report' | 'block', photoTools: boolean) => {
     await setting(temp.sql, 'ai.checks', { enabled: false, preservation: { ...REPORT, mode } });
     await setting(temp.sql, 'features.ahs_photo_tools', { enabled: photoTools });
   };
@@ -670,6 +670,17 @@ describe('AHS-P06.7 structure preservation checks (report only)', () => {
       null,
       null,
     ]);
+  });
+
+  it('AI-02 FR-10: an edit is never held back, even while drifted designs are', async () => {
+    await turnOn('block', true);
+    await setting(temp.sql, 'features.mvx_ai_gate_blocking', { enabled: true });
+    const { runId } = await edit(await photoVersion(), { kind: 'lighting', scope: 'whole' });
+    expect((await runAiJob(deps(), runId)).status).toBe('done');
+    const p = (await stored(runId)).preservation!;
+    expect(p.verdict).toBeDefined();
+    expect(p.gate).toBeUndefined();
+    await setting(temp.sql, 'features.mvx_ai_gate_blocking', { enabled: false });
   });
 
   it('nothing is written while the mode is off or the photo switch is off', async () => {

@@ -92,6 +92,10 @@ export async function runAiRetention(
               AND source_file_id IN (SELECT unnest(input_file_ids) FROM ai_runs
                                       WHERE id = ${data.runId} AND params->>'kind' = 'room_visual')
               AND NOT EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.master_file_id = files.id))
+          -- AI-02: designs held back because they changed the room, named by the run's gate events.
+          OR (purpose = 'ai_master' AND id::text IN (
+                SELECT detail->>'held_file_id' FROM ai_run_events
+                 WHERE run_id = ${data.runId} AND step LIKE 'gate:%'))
           -- G-11: the run's mask goes with it (the guard keeps it while a live run or edit uses it).
           OR (purpose = 'ai_mask' AND id = (SELECT mask_file_id FROM ai_runs WHERE id = ${data.runId})))
       RETURNING purpose::text AS purpose`;
@@ -154,6 +158,15 @@ export async function runAiRetention(
        AND (r.deleted_at IS NOT NULL
             OR f.created_at < now() - make_interval(days => ${retention.input_days}))
        AND NOT EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.master_file_id = f.id)`;
+  // AI-02: a design held back because it changed the room goes with its run, or after the days an
+  // unkept picture is kept. It has no output row, so nothing can keep it.
+  await sql`
+    UPDATE files f SET deleted_at = now()
+      FROM ai_run_events e JOIN ai_runs r ON r.id = e.run_id
+     WHERE e.step LIKE 'gate:%' AND e.detail ? 'held_file_id' AND f.id::text = e.detail->>'held_file_id'
+       AND f.purpose = 'ai_master' AND f.deleted_at IS NULL
+       AND (r.deleted_at IS NOT NULL
+            OR f.created_at < now() - make_interval(days => ${retention.unkept_output_days}))`;
   // G-11: masks of deleted runs (a live run or edit that uses one keeps it through the guard).
   await sql`
     UPDATE files f SET deleted_at = now()
