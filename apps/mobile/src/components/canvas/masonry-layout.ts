@@ -77,3 +77,44 @@ export function toColumns<T>(placed: readonly Placed<T>[], columns: number): Pla
   for (const p of placed) out[p.column]!.push(p);
   return out;
 }
+
+/** The most and the fewest items in one row of the windowed list. */
+export const BATCH_MAX = 20;
+export const BATCH_MIN = 14;
+
+/**
+ * The rows of the windowed list. Every row starts level in all columns, so each one is placed from
+ * zero and ends where its columns are level again (within one gap), or at twenty items. Placing one
+ * long run and cutting it at twenty left a blank picture's height between rows. Where a row ends
+ * depends only on the items before it, so a new page never moves the tiles already drawn.
+ */
+export function batchColumns<T extends { aspect: number }>(
+  items: readonly T[],
+  columns: number,
+  colWidth: number,
+  extra = 0,
+): Placed<T>[][][] {
+  const rows: Placed<T>[][][] = [];
+  for (let from = 0; from < items.length;) {
+    const run = distribute(items.slice(from, from + BATCH_MAX), columns, colWidth, extra).placed;
+    const heights = Array.from({ length: columns }, () => 0);
+    let end = run.length;
+    for (let i = 0; i < run.length; i += 1) {
+      heights[run[i]!.column]! +=
+        colWidth / clampAspect(run[i]!.item.aspect, 1) + extra + MASONRY_GAP;
+      if (i + 1 >= BATCH_MIN && Math.max(...heights) - Math.min(...heights) <= MASONRY_GAP) {
+        end = i + 1;
+        break;
+      }
+    }
+    const start = from;
+    rows.push(
+      toColumns(
+        run.slice(0, end).map((p) => ({ ...p, index: start + p.index })),
+        columns,
+      ),
+    );
+    from += end;
+  }
+  return rows;
+}
