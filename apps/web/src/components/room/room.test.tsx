@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { BEDROOM_LOOKS, LOOK_PICTURE_LABEL, ROOM_PICTURE_LABEL, type room } from '@tatva/contracts';
+import {
+  BEDROOM_LOOKS,
+  LOOK_PICTURE_LABEL,
+  ROOM_DESIGN_LINE,
+  ROOM_PICTURE_LABEL,
+  type room,
+  type RoomDesignsAsk,
+} from '@tatva/contracts';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +14,7 @@ import { serverEngine, type Engine } from './room-engine';
 import { loadRoom, side, startWords, toggle, type Start } from './room-model';
 import { RoomPage } from './RoomPage';
 import { recordedStep } from './testing/recorded-room';
+import DESIGNS from '../../../../../packages/core/testing/room-designs.json';
 
 type Project = room.Project;
 type RoomJob = room.RoomJob;
@@ -533,5 +541,80 @@ describe('a realistic picture of the room', () => {
     await see();
     await until(() => document.body.textContent?.includes('used your Tatva AI pictures'));
     expect(button('Make the picture').getAttribute('aria-disabled')).toBe('true');
+  }, 40_000);
+});
+
+describe('three designs for the look of the room', () => {
+  const kept = async () => (await work(null, { do: 'start', words: startWords(START) })).project;
+  let asked: RoomDesignsAsk[] = [];
+  let answer: () => Response = () => Response.json(DESIGNS);
+  const fetcher = ((url: string, init?: RequestInit) => {
+    if (!url.endsWith('/room/designs')) return Promise.resolve(Response.json({}));
+    asked.push(JSON.parse(init!.body as string) as RoomDesignsAsk);
+    return Promise.resolve(answer());
+  }) as typeof fetch;
+  const open = async () => {
+    await show(<RoomPage engine={engine} designs fetcher={fetcher} />);
+    await until(price);
+    const tab = [...document.querySelectorAll<HTMLElement>('label, button')].find(
+      (x) => x.textContent === 'Look',
+    )!;
+    await act(() => Promise.resolve(tab.click()));
+  };
+  const cards = () => document.querySelectorAll('section[aria-labelledby="room-designs"] h3');
+  beforeEach(async () => {
+    asked = [];
+    answer = () => Response.json(DESIGNS);
+    localStorage.setItem('tatva-room-1', JSON.stringify(await kept()));
+  });
+  afterEach(leave);
+
+  it('shows them with colours, reasons and what is not known, and changes nothing', async () => {
+    await open();
+    await until(() => cards().length === 3);
+    expect(asked).toEqual([
+      expect.objectContaining({ words: '', round: 0, budget_paise: 30_000_000 }),
+    ]);
+    const all = document.body.textContent;
+    for (const said of [
+      'Walls: moss',
+      'Moss walls. An example reason.',
+      'It is darker than you asked for.',
+      'A lamp by the bed, about 400 lumens.',
+      'The floor is not recorded.',
+      ROOM_DESIGN_LINE,
+    ])
+      expect(all).toContain(said);
+    expect(document.querySelector('img[alt="Drawing of your room as “Example one”"]')).toBeTruthy();
+    expect(loadRoom(window.localStorage)!.versions).toHaveLength(1);
+  }, 40_000);
+
+  it('asks again in the person’s words, for others, and after a failure', async () => {
+    await open();
+    await until(() => cards().length === 3);
+    await press('Show three others');
+    await until(() => asked.length === 2);
+    await until(() => button('Deep and quiet').disabled === false);
+    await press('Deep and quiet');
+    await until(() => asked.length === 3);
+    await until(() => button('Deep and quiet').disabled === false);
+    expect(asked.map((a) => [a.words, a.round])).toEqual([['', 0], ['', 1], ['Deep and quiet', 0]]); // prettier-ignore
+    answer = () =>
+      Response.json({ error: { code: 'RATE_LIMITED', message: '', details: {} } }, { status: 429 });
+    await press('Show three others');
+    await until(() => document.querySelector('[role="alert"]'));
+    expect(document.body.textContent).toContain('Wait a minute');
+    // What was there stays, and trying again asks the same.
+    expect(cards()).toHaveLength(3);
+    answer = () => Response.json(DESIGNS);
+    await press('Try again');
+    await until(() => !document.querySelector('[role="alert"]'));
+    expect(asked.slice(-2).map((a) => [a.words, a.round])).toEqual([['Deep and quiet', 1], ['Deep and quiet', 1]]); // prettier-ignore
+  }, 40_000);
+
+  it('says so when a room cannot be designed', async () => {
+    answer = () => Response.json({ designs: [], open: [] });
+    await open();
+    await until(() => document.body.textContent?.includes('cannot be designed yet'));
   }, 40_000);
 });

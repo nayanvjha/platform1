@@ -5,6 +5,8 @@ import {
   HomeRoomQuery,
   HomeRoomRead,
   HomeRoomSaved,
+  RoomDesigns,
+  RoomDesignsAsk,
   RoomDrawingAsk,
   RoomDrawingDone,
   RoomPictureAsk,
@@ -60,6 +62,14 @@ export function registerRoomEngine(registry: OpenAPIRegistry, { error, requestId
     });
   route('/room/step', 'takeRoomStep', 'Take one step on a room', RoomStep, RoomStepDone);
   route('/room/drawing', 'drawRoom', 'The shapes of a room in 3D', RoomDrawingAsk, RoomDrawingDone);
+
+  route(
+    '/room/designs',
+    'designRoom',
+    'Three designs for the look of a room, with their reasons',
+    RoomDesignsAsk,
+    RoomDesigns,
+  );
 
   registry.registerPath({
     method: 'post',

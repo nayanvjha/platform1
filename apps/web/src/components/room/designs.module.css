@@ -1,0 +1,114 @@
+/* Three designs of a room's look, one under the other: the drawing beside its words where there is room. */
+.designs {
+  display: grid;
+  justify-items: start;
+  gap: var(--tv-space-16);
+  min-width: 0;
+}
+.designs > * {
+  min-width: 0;
+}
+.top {
+  display: grid;
+  gap: var(--tv-space-4);
+}
+.form,
+.cards {
+  width: 100%;
+}
+.form {
+  display: grid;
+  gap: var(--tv-space-8);
+}
+.form label {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}
+.designs summary:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+.cards,
+.colours,
+.open ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cards {
+  display: grid;
+  gap: var(--tv-space-32);
+}
+.cards[aria-busy='true'] {
+  opacity: 0.5;
+}
+.cards img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: var(--tv-radius-img);
+  background: var(--tv-surface-card);
+}
+.words {
+  display: grid;
+  gap: var(--tv-space-12);
+  padding-top: var(--tv-space-12);
+}
+.words h3,
+.words h4 {
+  margin: 0;
+  color: var(--tv-text-primary);
+}
+.colours {
+  display: grid;
+  gap: var(--tv-space-4);
+}
+.colours li {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.swatch {
+  flex: none;
+  width: var(--tv-space-24);
+  height: var(--tv-space-24);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+  border-radius: var(--tv-radius-round);
+}
+.designs summary {
+  min-height: var(--tv-space-48);
+  align-content: center;
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+  cursor: pointer;
+}
+.words dl {
+  display: grid;
+  gap: var(--tv-space-12);
+  margin: 0 0 var(--tv-space-12);
+}
+.words dt {
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.words dd {
+  margin: 0;
+}
+.words strong {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}
+@media (min-width: 48rem) {
+  .cards > li {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--tv-space-24);
+  }
+  .words {
+    padding-top: 0;
+  }
+}

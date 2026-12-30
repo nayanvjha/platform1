@@ -347,6 +347,8 @@ export const FeatureFlagId = z.enum([
   'lab_room_talk',
   // A realistic picture of a planned bedroom, for named testers.
   'lab_room_picture',
+  // Three designs of the look of a planned bedroom, with their reasons.
+  'lab_room_designs',
   // Continue with Google, beside the phone code.
   'google_sign_in',
 ]);
@@ -2656,6 +2658,18 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     uses: ['plan_render'],
     testingDefault: false,
     note: '"Picture" on /studio/room, for signed-in people named as testers in ai.credits who agreed to Tatva AI. Tatva\u2019s room service draws the planned room furnished; the image model makes that drawing look real, once for each ask. The picture is not measured against the plan and changes nothing; under it the page names what is in neither the plan nor the price. The drawing leaves India. The worker needs the room service set up as the API has it. Off: no control shows and the route answers 404. Seeded off everywhere (seed 537).',
+  },
+  {
+    id: 'lab_room_designs',
+    title: 'Three designs for the look of a planned bedroom',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('lab_room_designs')],
+    requires: ['lab_room_page'],
+    needs: [],
+    testingDefault: false,
+    note: 'Under "Look" on /studio/room: three designs of colours, cloth and light for the room as it is planned, each with its reasons, where it falls short and a drawing of the room. A person can say what they like and ask for others. Tatva\u2019s room service works them out and draws them; no AI model is asked and nothing is paid. Walls, doors, windows, furniture and price stay as they are, and nothing is saved. Off: the section does not show and the route answers 404. Seeded off everywhere (seed 538).',
   },
   {
     id: 'google_sign_in',

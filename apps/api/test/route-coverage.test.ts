@@ -1132,6 +1132,7 @@ describe('route coverage', () => {
       'POST /api/v1/reviews/:id/dispute session',
       'POST /api/v1/reviews/:id/reply session',
       'POST /api/v1/room-shares/:id/withdraw session',
+      'POST /api/v1/room/designs optional',
       'POST /api/v1/room/drawing optional',
       'POST /api/v1/room/picture session',
       'POST /api/v1/room/step optional',

@@ -627,6 +627,7 @@ describe('openapi', () => {
       '/reports',
       '/resolve/project/{id}',
       '/room-shares/{id}/withdraw',
+      '/room/designs',
       '/room/drawing',
       '/room/picture',
       '/room/step',
