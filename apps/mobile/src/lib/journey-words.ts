@@ -8,8 +8,10 @@ import {
 import { orServer, t } from './t';
 
 /** The one next step in the phone's language; the server sends it in English. */
+export const stepTitle = (s: Pick<HomeNextStep, 'id' | 'title'>) =>
+  orServer(s.title, () => t(`home.step.${s.id}.title`));
 export const stepWords = (s: HomeNextStep) => ({
-  title: orServer(s.title, () => t(`home.step.${s.id}.title`)),
+  title: stepTitle(s),
   line: orServer(s.line, () => t(`home.step.${s.id}.line`)),
   go: orServer(s.action.label, () => t(`home.step.${s.id}.go`)),
 });

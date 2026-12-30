@@ -791,7 +791,7 @@ export function ProjectWorkspace({
     setChatSeen(chatMade.map((x) => x.versionId));
     const on = resolveSelection(ws.project, ws.selected);
     const onScreen =
-      on.kind === 'concept' ? on.concept.version_id : on.kind === 'version' ? on.version.id : null;
+      on.kind === 'concept' ? on.versionId : on.kind === 'version' ? on.version.id : null;
     const shown = showsChatMade(chatNew, onScreen);
     setChatReady({ id: chatNew.versionId, shown });
     if (shown) {
