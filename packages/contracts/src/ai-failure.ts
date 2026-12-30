@@ -9,7 +9,8 @@
  *   spend cap (D-SB-06) and the kill switch give the same answer today, so the words must be true
  *   for both (a separate server reason for the cap is a recorded follow-up).
  * - `refused`: a policy block (422 `AI_POLICY_BLOCKED`, run `POLICY_BLOCKED`), or a picture whose
- *   projected cost passes the per-run ceiling (422 `AI_RUN_TOO_LARGE`, AI-10 FR-5).
+ *   projected cost passes the per-run ceiling (422 `AI_RUN_TOO_LARGE`, AI-10 FR-5), or a run whose
+ *   designs all changed the room (run `IMAGE_GATE_HELD`, AI-02; `runFailureLine` has its words).
  * - `timed_out`: run `TIMED_OUT`, or `STALE_RUN` (stopped after it stopped moving).
  * - `provider_down`: the outside service failed (run `PROVIDER_UNAVAILABLE`, `PROVIDER_RATE_LIMITED`;
  *   `AI_DISABLED` `provider_unavailable` or `unavailable`).
@@ -81,6 +82,7 @@ export function aiFailureOfRun(code: string | null | undefined): AiFailureKind |
     case 'STALE_RUN':
       return 'timed_out';
     case 'POLICY_BLOCKED':
+    case 'IMAGE_GATE_HELD':
       return 'refused';
     case 'PROVIDER_UNAVAILABLE':
     case 'PROVIDER_RATE_LIMITED':

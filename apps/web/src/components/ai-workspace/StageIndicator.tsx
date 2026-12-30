@@ -9,7 +9,14 @@
 
 import { AI_USAGE_COPY, type WorkspaceRun } from '@tatva/contracts';
 import { useState } from 'react';
-import { askedConcepts, isActiveRun, madeConcepts, runView, stageLine } from './workspace-model';
+import {
+  askedConcepts,
+  isActiveRun,
+  madeConcepts,
+  runView,
+  stageLine,
+  tryingAgain,
+} from './workspace-model';
 import styles from './workspace.module.css';
 
 /** AI-10 (`mvx_ai_allowance`): the plain stage words, the usual time and Cancel. */
@@ -23,7 +30,7 @@ export interface StageProgress {
 /** FR-8: one plain line for each stage; a run of several keeps "Making concept 2 of 3". */
 export function progressLine(run: WorkspaceRun): string {
   const v = runView(run);
-  if (v === 'generating' && run.of && run.of > 1) return stageLine(run);
+  if (tryingAgain(run) || (v === 'generating' && run.of && run.of > 1)) return stageLine(run);
   return v in AI_USAGE_COPY.stages
     ? AI_USAGE_COPY.stages[v as keyof typeof AI_USAGE_COPY.stages]
     : stageLine(run);

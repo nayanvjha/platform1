@@ -2225,7 +2225,11 @@ export type WsScenario =
   // furnished room (`jobs`) or an empty one (`jobsempty`).
   | 'jobs'
   | 'jobsempty'
-  | 'surfaces';
+  | 'surfaces'
+  // AI-02: every design changes the room. `held` hides them (blocking on), `roomcheck` shows them
+  // with the note (report only).
+  | 'held'
+  | 'roomcheck';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -2240,7 +2244,13 @@ interface Concept {
   style_slug: string | null;
   palette: string[];
   preservation: 'strict' | 'flexible' | 'conceptual' | null;
-  checks: { size: boolean; aspect: boolean; blank: boolean; unchanged: boolean } | null;
+  checks: {
+    size: boolean;
+    aspect: boolean;
+    blank: boolean;
+    unchanged: boolean;
+    preservation?: Record<string, unknown>;
+  } | null;
 }
 interface Run {
   run_id: string;
@@ -2258,6 +2268,10 @@ interface Run {
   description_dropped: boolean;
   references_as_words: number;
   created_at: string;
+  /** AI-02. */
+  held_count?: number;
+  held_reason?: string;
+  trying_again?: true;
 }
 interface Version {
   id: string;
@@ -3139,6 +3153,22 @@ function advance(s: State, p: Project) {
       s.remaining += 1;
     } else if (r.stage === 'generating') {
       r.stage = 'checking';
+    } else if (r.stage === 'checking' && s.scenario === 'held') {
+      // Drawn again once, then held; the use comes back.
+      if (!r.trying_again) Object.assign(r, { stage: 'generating', trying_again: true });
+      else {
+        delete r.trying_again;
+        Object.assign(r, {
+          status: 'failed',
+          stage: 'failed',
+          error_code: 'IMAGE_GATE_HELD',
+          use_returned: true,
+          concept: null,
+          held_count: of,
+          held_reason: 'window_moved',
+        });
+        s.remaining += 1;
+      }
     } else if (r.stage === 'checking') {
       const n = r.concepts.length;
       const f = CONCEPT_FIXTURES[n % CONCEPT_FIXTURES.length]!;
@@ -3170,7 +3200,22 @@ function advance(s: State, p: Project) {
         palette: f.palette,
         preservation:
           (p.settings.preservation as 'strict' | 'flexible' | 'conceptual' | undefined) ?? 'strict',
-        checks: { size: true, aspect: true, blank: true, unchanged: true },
+        checks: {
+          size: true,
+          aspect: true,
+          blank: true,
+          unchanged: true,
+          ...(s.scenario === 'roomcheck'
+            ? {
+                preservation: {
+                  verdict: n === 0 ? 'drifted' : 'kept',
+                  reason: n === 0 ? 'layout_changed' : null,
+                  checked: ['room_lines'],
+                  thresholds_version: 'placeholder',
+                },
+              }
+            : {}),
+        },
       });
       if ((r.concept ?? 1) < of)
         Object.assign(r, { stage: 'generating', concept: (r.concept ?? 1) + 1 });

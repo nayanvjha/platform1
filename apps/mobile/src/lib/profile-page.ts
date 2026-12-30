@@ -59,7 +59,7 @@ export const PROFILE_V2 = {
   checkedTitle: 'Checked by Tatva',
   bandsTitle: 'Budget and languages',
   bands: 'Project sizes',
-  languages: 'Works in',
+  languages: 'Languages',
   styles: 'Styles',
   remote: 'Video consultation available',
   travel: (km: number) => `Travels up to ${km} km`,

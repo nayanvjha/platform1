@@ -321,6 +321,8 @@ export const FeatureFlagId = z.enum([
   'mvx_ai_project_records',
   'mvx_ai_object_edit',
   'mvx_ai_references',
+  // AI-02 (TATVA-MVP-EXPERIENCE).
+  'mvx_ai_gate_blocking',
   // One bedroom as a plan, in 3D and with an example price, and what can be done with it.
   'lab_room_page',
   'lab_room_save',
@@ -2422,6 +2424,17 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     requires: ['ai_workspace', 'ai_workspace_references'],
     testingDefault: false,
     note: "AI-07: a reference picture chosen from the member's own photos, their moodboards or a saved idea they may use, with a plain line saying what will be taken from it that they can edit, one picture per part and two for style, and a design started from a moodboard. An idea whose owner has not allowed it is refused. Reading a picture stays the existing reference_analysis capability with its own switch and caps: this switch opens no spend by itself. Seed 487 (off) until the phone walk passes and D-MVX-01 is recorded.",
+  },
+  {
+    id: 'mvx_ai_gate_blocking',
+    title: 'Tatva AI: Hold back a design that changed the room',
+    area: 'Room photo and Tatva AI',
+    brief: false,
+    built: true,
+    backing: [feature('mvx_ai_gate_blocking')],
+    requires: ['ai_workspace', 'ahs_photo_tools'],
+    testingDefault: false,
+    note: 'AI-02: with this switch on AND ai.checks.preservation.mode set to block, a new design made from a photo that changed the room is not shown. It is drawn once more when the run stays within ai.run_ceiling_paise; if it drifts again it is held (kept privately for staff) and a run with nothing to show gives its use back. While this switch is off, block behaves as report: every design is shown, with a note. Founder gate D-AIB-08: keep off for everyone until that decision is recorded. The thresholds are placeholders, not calibrated, until AI-11 sets them from a baseline. The second drawing is a paid call when a paid service is set. Off everywhere (seed 539).',
   },
   {
     id: 'lab_room_page',

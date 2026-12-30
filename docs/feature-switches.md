@@ -226,6 +226,7 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_ai_project_records` | Tatva AI results as project records | People and projects | yes | off | off |
 | `mvx_ai_object_edit` | Tatva AI: Edit one object | Room photo and Tatva AI | yes | off | off |
 | `mvx_ai_references` | Tatva AI: References and moodboards | Room photo and Tatva AI | yes | off | off |
+| `mvx_ai_gate_blocking` | Tatva AI: Hold back a design that changed the room | Room photo and Tatva AI | yes | off | off |
 | `lab_room_page` | One bedroom as a plan, in 3D and with an example price | House plans | yes | off | off |
 | `lab_room_save` | A designed room kept in the member’s project | House plans | yes | off | off |
 | `lab_room_looks` | A look chosen from pictures, seen on the room | House plans | yes | off | off |

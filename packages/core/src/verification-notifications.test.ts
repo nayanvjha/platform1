@@ -40,6 +40,11 @@ describe('verification notices (11 NTF-08 to NTF-13, SRS §22 NTF-49 to NTF-51)'
     expect(ntf50ChangeNotApproved('business_name', 'Does not match.').title).toBe(
       'We could not approve your change to your business name. Reason: Does not match. Your profile still shows the earlier value.',
     );
+    // A verified profile that still misses something is hidden (HZ-02 FR-3): never "visible".
+    for (const c of [ntf10Verified(false), ntf51Reinstated(false)]) {
+      expect(c.title).toContain('See what is left before homeowners can find you.');
+      expect(c.title).not.toMatch(/visible|can find you and/);
+    }
     expect(ntf51Reinstated()).toMatchObject({ code: 'NTF-51', priority: 'high' });
   });
 

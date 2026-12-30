@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { api } from './api';
 import { MISSING_LABEL } from './professional';
+import { t } from './t';
 
 export const PHOTO_CHECKS_PATH = '/professionals/me/photo-checks';
 
@@ -47,5 +48,5 @@ export function projectPhotosWaiting(checks: ProfessionalPhotoChecks | null): bo
 /** What a missing item asks for; photos that were sent are being checked, not missing. */
 export const missingLabel = (item: MissingItem, checks: ProfessionalPhotoChecks | null): string =>
   item === 'portfolio_images' && projectPhotosWaiting(checks)
-    ? 'Your project photos are being checked'
+    ? t('home.pro.add.photos_checking')
     : MISSING_LABEL[item];

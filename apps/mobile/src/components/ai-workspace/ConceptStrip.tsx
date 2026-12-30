@@ -8,7 +8,12 @@
  * `thumb` variant, so only the canvas decodes a picture at full size (low-end Android rule).
  */
 
-import type { WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
+import {
+  AI_GATE_COPY,
+  type GateVerdict,
+  type WorkspaceProject,
+  type WorkspaceRun,
+} from '@tatva/contracts';
 import { ScrollView, StyleSheet } from 'react-native';
 import { size, space } from '@/theme';
 import { StripTile } from './StripTile';
@@ -26,6 +31,8 @@ export interface StripItem {
   label: string;
   /** ARD 13: `checking` while the image check has not approved it. */
   review?: 'checking' | 'held';
+  /** AI-02 FR-7: whether the design kept the room; absent when nobody looked. */
+  room?: GateVerdict;
 }
 
 /** Every concept slot of the runs worth showing, newest run first (the web's `stripGroups`). */
@@ -53,6 +60,9 @@ export function stripItems(p: Pick<WorkspaceProject, 'runs'>): StripItem[] {
           kept: cpt?.kept ?? false,
           state,
           ...(cpt?.review ? { review: cpt.review } : {}),
+          ...(state === 'ready' && cpt?.checks?.preservation
+            ? { room: cpt.checks.preservation.verdict }
+            : {}),
           label: cpt?.concept_label
             ? t('ws.concepts.item_named', { n, name: cpt.concept_label })
             : t('ws.concepts.item', { n }),
@@ -132,6 +142,7 @@ export function ConceptStrip({
               ? t('ws.canvas.kept')
               : t('ws.canvas.not_kept')
             : null,
+          item.room ? AI_GATE_COPY.chip[item.room] : null,
         ]
           .filter(Boolean)
           .join(', ');
@@ -154,6 +165,7 @@ export function ConceptStrip({
             selected={on}
             disabled={item.state !== 'ready'}
             checked={item.kept}
+            room={item.room}
             onPress={item.state === 'ready' ? () => onSelect(item) : undefined}
           />
         );

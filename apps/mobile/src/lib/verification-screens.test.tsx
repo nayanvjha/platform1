@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { VerificationRequirementsDetail, VerificationStatusView } from '@tatva/contracts';
 import { PROFESSIONAL_DECLARATION } from '@tatva/core';
 import * as SecureStore from 'expo-secure-store';
+import type * as ReactModule from 'react';
 import { AppState, Keyboard } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import VerificationStep from '@/app/onboarding/pro/verification';
@@ -47,6 +48,7 @@ jest.mock('expo-image-picker', () => ({}));
 const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, []>();
+let mockOn: string[] = [];
 let mockParams: Record<string, string> = {};
 let mockBeforeRemove:
   ((e: { preventDefault: () => void; data: { action: unknown } }) => void) | null = null;
@@ -64,7 +66,11 @@ jest.mock('expo-router', () => ({
     canGoBack: () => true,
   },
   useLocalSearchParams: () => mockParams,
-  useFocusEffect: () => undefined,
+  // Runs only for the pages that ask on focus: with a switch of theirs on.
+  useFocusEffect: (fn: () => void) =>
+    jest.requireActual<typeof ReactModule>('react').useEffect(() => {
+      if (mockOn.length > 0) fn();
+    }, [fn]),
   useNavigation: () => ({
     addListener: (_: string, cb: typeof mockBeforeRemove) => {
       mockBeforeRemove = cb;
@@ -194,6 +200,20 @@ const show = (ui: React.ReactElement) =>
   );
 
 type Route = (opts?: RequestOpts) => Promise<unknown>;
+jest.mock('@/lib/features', () => {
+  const real = jest.requireActual<{ useFeatures: () => object }>('@/lib/features');
+  return {
+    ...real,
+    useFeatures: () => ({
+      ...real.useFeatures(),
+      ...Object.fromEntries(mockOn.map((k) => [k, { state: 'on', missing: [] }])),
+    }),
+  };
+});
+afterEach(() => {
+  mockOn = [];
+});
+
 function serve(routes: Record<string, Route>) {
   mockRequest.mockImplementation((path, opts) => {
     const key = `${opts?.method ?? 'GET'} ${path}`;
@@ -697,6 +717,8 @@ describe('P-06 verification documents', () => {
     await readyForm();
     await press('Submit for review');
     expect(mockReplace).toHaveBeenCalledWith('/pro/verification');
+    // Home asks for the profile until the member is read again.
+    expect(mockRequest.mock.calls.some(([path]) => path === '/me')).toBe(true);
   });
 
   it('submit failed: files and typing stay, the primary reads Try again and resends the same key', async () => {
@@ -1484,6 +1506,68 @@ describe('P-11 verification status', () => {
     expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/preview');
   });
 
+  const LISTED_NOW: VerificationStatusView = {
+    ...BASE_STATUS,
+    verification_status: 'verified',
+    verified_at: SAT,
+    current_case: caseOf({ status: 'verified', decided_at: SAT }),
+    facts: { verified_at: SAT, checked_doc_types: ['gov_photo_id'], coa_checked_at: null },
+  };
+  const completeness = (missing: object[]) => ({
+    'GET /professionals/me/completeness': () =>
+      Promise.resolve({
+        missing,
+        visible: missing.length === 0,
+        reason_if_hidden: null,
+        rule: 'r',
+      }),
+  });
+
+  it('verified, but something homeowners need is missing: never says the profile is public', async () => {
+    mockOn = ['mvx_pro_completeness', 'mvx_pro_gate'];
+    serve({
+      ...statusRoutes(LISTED_NOW),
+      ...completeness([
+        {
+          code: 'cover',
+          label: 'A logo or a cover picture',
+          reason: 'r',
+          jump_to: 'profile.cover',
+        },
+      ]),
+    });
+    show(<VerificationStatus />);
+    expect(await screen.findByText('A logo or a cover picture')).toBeTruthy();
+    expect(screen.getByText('Add these before homeowners can see you')).toBeTruthy();
+    expect(
+      screen.getByText('Homeowners cannot see your profile yet. Add what is missing below.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/public/)).toBeNull();
+    expect(screen.queryByText('Homeowners can send you enquiries.')).toBeNull();
+    await press('Open the checklist');
+    expect(mockPush).toHaveBeenCalledWith('/pro/completeness');
+  });
+
+  it('verified with nothing missing: public, as before', async () => {
+    mockOn = ['mvx_pro_completeness', 'mvx_pro_gate'];
+    serve({ ...statusRoutes(LISTED_NOW), ...completeness([]) });
+    show(<VerificationStatus />);
+    expect(await screen.findByText('View public page')).toBeTruthy();
+    expect(screen.queryByText('Add these before homeowners can see you')).toBeNull();
+  });
+
+  it('verified while the answer is not known: neither public nor missing', async () => {
+    mockOn = ['mvx_pro_completeness', 'mvx_pro_gate'];
+    serve({
+      ...statusRoutes(LISTED_NOW),
+      'GET /professionals/me/completeness': () => Promise.reject(new Error('down')),
+    });
+    show(<VerificationStatus />);
+    expect(await screen.findByText('Verified on 3 Oct 2026')).toBeTruthy();
+    expect(screen.queryByText('View public page')).toBeNull();
+    expect(screen.queryByText('Add these before homeowners can see you')).toBeNull();
+  });
+
   it('verified, architect: the fourth fact and row', async () => {
     serve(
       statusRoutes({
@@ -1528,7 +1612,7 @@ describe('P-11 verification status', () => {
         "Business name from 'Kumar Interior Works' to 'Kumar Design Studio'.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Your current details stay public until we decide.')).toBeTruthy();
+    expect(screen.getByText('Your current details stay as they are until we decide.')).toBeTruthy();
     expect(screen.getByText('Sent Tue 13 Oct 2026')).toBeTruthy();
     expect(screen.queryByText('What changes now')).toBeNull();
   });

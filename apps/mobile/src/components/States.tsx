@@ -9,6 +9,7 @@ import { activeLocale } from '@/lib/i18n';
 import { useLastSync } from '@/lib/last-sync';
 import { setOfflineStripHeight } from '@/lib/offline-strip';
 import { useRevealInSheet } from '@/lib/sheet-reveal';
+import { t } from '@/lib/t';
 import { color, elevation, motion, radius, size, space, toneColor, type Tone } from '@/theme';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
@@ -238,8 +239,8 @@ export function ErrorState({
       </Text>
       {onRetry && variant !== 'not-available' ? (
         <Button
-          label="Try again"
-          loadingLabel="Trying again"
+          label={t('states.error.again')}
+          loadingLabel={t('states.error.again_busy')}
           loading={retrying}
           onPress={retry}
           variant={region ? 'secondary' : 'primary'}
@@ -250,7 +251,7 @@ export function ErrorState({
       {action}
       {code ? (
         <Text variant="caption" tone="tertiary">
-          Code: {code}
+          {t('states.error.code', { code })}
         </Text>
       ) : null}
     </View>

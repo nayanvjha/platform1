@@ -25,6 +25,8 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { SelectionFacts } from './SelectionFacts';
 import { RoomSheet } from './UseInProject';
+import { t } from '@/lib/t';
+import { useLocale } from '@/lib/i18n';
 
 const fileKey = (id: string) => `ai-selections-${id}`;
 /** FR-4: Undo stays this long. The server keeps it for 30 days. */
@@ -33,8 +35,8 @@ export const UNDO_MS = 8_000;
 const roleWord = (s: AiSelection, canEdit: boolean) =>
   s.role === 'selected'
     ? canEdit
-      ? C.chosen
-      : C.chosenViewer
+      ? t('journey.chosen.mine')
+      : t('journey.chosen.other')
     : s.role === 'product'
       ? C.product
       : C.concept;
@@ -64,6 +66,7 @@ export function HubSelections({
   /** Called once it is known whether there is something to show. */
   onSettled?: (shows: boolean) => void;
 }) {
+  useLocale();
   const on = aiRecordsOn(useFeatures());
   const offline = useOffline();
   const toast = useToast();
@@ -165,21 +168,26 @@ export function HubSelections({
   return (
     <View style={styles.section} testID="project-ai-selections">
       <Text variant="title2" accessibilityRole="header">
-        {C.sectionTitle}
+        {t('journey.chosen.title')}
       </Text>
       {state === 'loading' ? <Skeleton preset="row" /> : null}
       {state === 'failed' ? (
         <>
-          <Text tone="secondary">{C.loadFailed}</Text>
-          <Button label={C.retry} variant="secondary" onPress={load} testID="selections-retry" />
+          <Text tone="secondary">{t('journey.chosen.failed')}</Text>
+          <Button
+            label={t('journey.chosen.retry')}
+            variant="secondary"
+            onPress={load}
+            testID="selections-retry"
+          />
         </>
       ) : null}
       {list && list.selections.length === 0 ? (
         <>
-          <Text tone="secondary">{C.empty}</Text>
+          <Text tone="secondary">{t('journey.chosen.empty')}</Text>
           {canEdit ? (
             <Button
-              label={C.emptyAction}
+              label={t('journey.chosen.create')}
               variant="secondary"
               onPress={() => router.push('/ai/workspace')}
               testID="selections-create"
@@ -284,7 +292,7 @@ export function HubSelections({
       <BottomSheet
         visible={current !== null && !rooming && ask === null}
         onClose={() => setOpen(null)}
-        title={current ? current.room_name : C.sectionTitle}
+        title={current ? current.room_name : t('journey.chosen.title')}
       >
         {current ? (
           <View style={styles.sheet}>

@@ -75,12 +75,17 @@ const professional = (
   deepLink: VERIFICATION_STATUS_LINK,
 });
 
-/** NTF-10: verified (11 in-app copy). */
-export function ntf10Verified(): SharedInAppCopy {
+/** NTF-10 and NTF-51 when the profile still misses something homeowners need (HZ-02 FR-3). */
+const NOT_LISTED = 'See what is left before homeowners can find you.';
+
+/** NTF-10: verified (11 in-app copy). `listed`: homeowners can find the profile now. */
+export function ntf10Verified(listed = true): SharedInAppCopy {
   return professional(
     'NTF-10',
     'critical',
-    'Your profile is verified and now visible to homeowners.',
+    listed
+      ? 'Your profile is verified and now visible to homeowners.'
+      : `Your profile is verified. ${NOT_LISTED}`,
   );
 }
 
@@ -167,11 +172,13 @@ export function ntf50ChangeNotApproved(field: string, reasonText: string): Share
 }
 
 /** NTF-51: verification restored by the CLI reinstate (SRS §22 in-app copy). */
-export function ntf51Reinstated(): SharedInAppCopy {
+export function ntf51Reinstated(listed = true): SharedInAppCopy {
   return professional(
     'NTF-51',
     'high',
-    'Your verification was restored. Homeowners can find you and send enquiries again.',
+    listed
+      ? 'Your verification was restored. Homeowners can find you and send enquiries again.'
+      : `Your verification was restored. ${NOT_LISTED}`,
   );
 }
 

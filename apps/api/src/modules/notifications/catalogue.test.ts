@@ -339,7 +339,7 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
   /** The builders `@tatva/core` shares with the worker, the push wording of NTF-16 included. */
   const SHARED: Record<string, Built[]> = {
     ntf08SlaPassed: [core.ntf08SlaPassed(id, 30)],
-    ntf10Verified: [core.ntf10Verified()],
+    ntf10Verified: [true, false].map((l) => core.ntf10Verified(l)),
     ntf11NeedsMore: [1, 3].map((n) => core.ntf11NeedsMore(n)),
     ntf12Rejected: [...Object.values(core.VERIFICATION_REASON_TEXT), ...reasonWords].map((t) =>
       core.ntf12Rejected(t),
@@ -397,7 +397,7 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ntf50ChangeNotApproved: [...Object.values(core.VERIFICATION_REASON_TEXT), ...reasonWords].map(
       (t) => core.ntf50ChangeNotApproved('gstin', t),
     ),
-    ntf51Reinstated: [core.ntf51Reinstated()],
+    ntf51Reinstated: [true, false].map((l) => core.ntf51Reinstated(l)),
     ntf56JobStarted: [core.ntf56JobStarted(who, job, id)],
     ntf67AiRunReady: Object.values(AI_COMPLETION_NOTICE).map((t) => core.ntf67AiRunReady(t)),
     ntf64ClaimDecided: (['verified', 'rejected'] as const).map((d) => core.ntf64ClaimDecided(d)),

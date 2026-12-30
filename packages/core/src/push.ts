@@ -171,10 +171,8 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
     title: 'You were invited to a home project',
     body: 'Open Tatva to accept or decline.',
   },
-  'NTF-10': {
-    title: 'You are verified',
-    body: 'Your profile is now visible to homeowners in Gurugram.',
-  },
+  // Fixed lines, so they hold for a profile that still misses something homeowners need (HZ-02 FR-3).
+  'NTF-10': { title: 'You are verified', body: 'Open Tatva to see what homeowners see.' },
   'NTF-11': {
     title: 'Action needed on your verification',
     body: 'Some documents need updating. See what to do.',
@@ -195,7 +193,7 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-50': { title: 'Profile change not approved', body: 'See the reason in Tatva.' },
   'NTF-51': {
     title: 'Your verification is restored',
-    body: 'Your profile is visible to homeowners again.',
+    body: 'Open Tatva to see what homeowners see.',
   },
   // P14 publishing suspension and restore (SRS NTF-54, NTF-55 at 10210 and 10211).
   'NTF-54': { title: 'Publishing paused on your profile', body: 'See why in Tatva.' },

@@ -182,6 +182,26 @@ describe('discovery ordering (D-P8-09)', () => {
     expect(await countMatches(temp.sql, none)).toBe(5);
   });
 
+  it('lists a sample after every real professional, with pages still whole', async () => {
+    const all = (await pagePositions(temp.sql, none, null, 50)).positions.map((p) => p.id);
+    const first = all[0]!;
+    await temp.sql`UPDATE professionals SET is_sample = true WHERE id = ${first}`;
+    try {
+      const seen: string[] = [];
+      let after: Awaited<ReturnType<typeof pagePositions>>['positions'][number] | null = null;
+      for (;;) {
+        const { positions } = await pagePositions(temp.sql, none, after, 1);
+        if (!positions[0]) break;
+        seen.push(positions[0].id);
+        if (positions.length === 1) break;
+        after = positions[0];
+      }
+      expect(seen).toEqual([...all.slice(1), first]);
+    } finally {
+      await temp.sql`UPDATE professionals SET is_sample = false WHERE id = ${first}`;
+    }
+  });
+
   it('puts primary holders of the requested category before additional holders', async () => {
     const f = { ...none, categoryId: cat.carpenter! };
     expect(keysOf(await all(f))).toEqual(['a', 'c', 'b']);

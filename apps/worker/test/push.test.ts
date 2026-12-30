@@ -68,7 +68,7 @@ async function queued(
     INSERT INTO notification_deliveries (notification_id, channel, template_version, status, next_attempt_at,
                                          device_id, push_title, push_body)
     VALUES (${n!.id}, 'push', 1, 'queued', now(), ${deviceId}, 'You are verified',
-            'Your profile is now visible to homeowners in Gurugram.')
+            'Open Tatva to see what homeowners see.')
     RETURNING id`;
   return { notificationId: n!.id, deliveryId: d!.id };
 }

@@ -592,6 +592,64 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
+  it('AI-02 held: the card says why, Try again asks for a new design, Change what stays opens it', async () => {
+    const sent: unknown[] = [];
+    serve(
+      {
+        project: wsProject({
+          runs: [
+            wsRun({
+              status: 'failed',
+              stage: 'failed',
+              of: 1,
+              error_code: 'IMAGE_GATE_HELD',
+              use_returned: true,
+              held_count: 1,
+              held_reason: 'window_moved',
+            }),
+          ],
+        }),
+      },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: (opts) => {
+          sent.push(opts?.body);
+          return Promise.reject(new ApiError('AI_DISABLED', 503, 'r', { reason: 'not_set_up' }));
+        },
+      },
+    );
+    await openProject();
+    expect(screen.getByText(/This one moved your window, so we did not show it\./)).toBeTruthy();
+    expect(screen.queryByTestId('ws-failure')).toBeNull();
+    await press(screen.getByTestId('ws-held-again'));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ regenerate: true });
+    // "What stays" is inside More options, folded until it is asked for.
+    expect(screen.queryByRole('radio', { name: 'Strict' })).toBeNull();
+    await press(screen.getByTestId('ws-held-stays'));
+    expect(screen.getByRole('radio', { name: 'Strict' })).toBeTruthy();
+  });
+
+  it('AI-02 part held: the design that kept the room shows, with a line about the other', async () => {
+    serve({
+      project: wsProject({
+        runs: [
+          wsRun({
+            status: 'done',
+            stage: 'done',
+            of: 2,
+            held_count: 1,
+            held_reason: 'layout_changed',
+            concepts: [wsConcept(1)],
+          }),
+        ],
+      }),
+    });
+    await openProject();
+    expect(screen.getByText('1 option was not shown because it changed your room.')).toBeTruthy();
+    expect(screen.queryByTestId('ws-held')).toBeNull();
+    expect(screen.queryByText('Concept 2 could not be made')).toBeNull();
+  });
+
   it('not set up (feature): the not-set-up note in the canvas, Generate off, settings still work', async () => {
     serve({ flags: { ai: 'on', ai_workspace: 'on', ai_redesign: 'not_set_up' } });
     await openProject();
