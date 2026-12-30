@@ -26,6 +26,7 @@ import {
   AI_USAGE_COPY,
   REFERENCE_COPY,
   limitLine,
+  partHeldLine,
   runFailureLine,
   chatMadeVersions,
   designInUse,
@@ -80,6 +81,7 @@ import { ConceptWhy } from './ConceptWhy';
 import { DesignChanges } from './DesignChanges';
 import { DesignCanvas, type CanvasImage } from './DesignCanvas';
 import { GenerateBar } from './GenerateBar';
+import { HeldDesignCard } from './HeldDesignCard';
 import { IdeaEntry } from './IdeaEntry';
 import { PictureTools, toolsOn } from './PictureTools';
 import { StudioMoreStarts, StudioSteps } from './StudioSteps';
@@ -93,6 +95,7 @@ import { useRegionEdit } from './RegionEdit';
 import { useObjectEdit } from './ObjectEdit';
 import { useSurfaceEdit } from './SurfaceEdit';
 import { ResultThumbs } from './ResultThumbs';
+import { RoomVerdict } from './RoomChip';
 import { ResultActionRow } from './ResultActions';
 import { RESULTS_COPY, ResultsRefine } from './ResultsRefine';
 import { proposalCost } from './proposal';
@@ -738,6 +741,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // ARD 10: the sheet's tab (Settings or Chat) and the full version history sheet. RR-5: until the
   // member picks a tab, the sheet opens on Chat once there is a result and chat is on.
   const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | 'spec' | 'checks' | null>(null);
+  // AI-02: "Change what stays" on a held design; each press opens the options again.
+  const [staysAsked, setStaysAsked] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
@@ -1129,6 +1134,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     : allowanceOn && newest
       ? runFailureLine(newest)
       : null;
+  const heldRun = newest && lastFailed && newest.error_code === 'IMAGE_GATE_HELD' ? newest : null;
   const failedPanel =
     newest && lastFailed && ws.selected === null && plainFailure ? (
       <View accessible style={st.panel} accessibilityRole="alert" testID="ws-failure">
@@ -1149,29 +1155,41 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     ) : null;
   // RR-4: the success words only once a concept picture is stored (it has a file id).
   const finishedHere = newest && watched.includes(newest.run_id) && successShown(newest);
-  const overlay = active ? (
-    <StageIndicator
-      run={active}
-      {...(allowanceOn
-        ? {
-            progress: {
-              typicalSeconds,
-              onCancel: () => ws.cancelGeneration(active.run_id).then((r) => r.ok),
-            },
-          }
-        : {})}
-      note={openedRunning === active.run_id ? t('ws.state.reopened_running') : null}
-    />
-  ) : failedPanel ? (
-    failedPanel
-  ) : finishedHere && newest ? (
-    // The good news steps aside: the pictures themselves are what the person came to see.
-    <Passing key={newest.run_id}>
-      <StageIndicator run={newest} />
-    </Passing>
-  ) : notSetUp && !sel.image?.ai ? (
-    <NotSetUp need="ai_key" />
-  ) : null;
+  const overlay = (controls: { openFull: () => void }) =>
+    active ? (
+      <StageIndicator
+        run={active}
+        {...(allowanceOn
+          ? {
+              progress: {
+                typicalSeconds,
+                onCancel: () => ws.cancelGeneration(active.run_id).then((r) => r.ok),
+              },
+            }
+          : {})}
+        note={openedRunning === active.run_id ? t('ws.state.reopened_running') : null}
+      />
+    ) : heldRun && ws.selected === null ? (
+      <HeldDesignCard
+        run={heldRun}
+        disabled={gen.disabled || gen.action === 'none'}
+        onTryAgain={moreLike}
+        onChangeStays={() => {
+          setSheetTab('settings');
+          setStaysAsked((n) => n + 1);
+          controls.openFull();
+        }}
+      />
+    ) : failedPanel ? (
+      failedPanel
+    ) : finishedHere && newest ? (
+      // The good news steps aside: the pictures themselves are what the person came to see.
+      <Passing key={newest.run_id}>
+        <StageIndicator run={newest} />
+      </Passing>
+    ) : notSetUp && !sel.image?.ai ? (
+      <NotSetUp need="ai_key" />
+    ) : null;
 
   // RR-3: the reading and the approximate room sit inside "More options"; a refused photo still
   // shows its note in the open, because the member must choose another photo.
@@ -1659,7 +1677,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             }
           />
         }
-        canvas={
+        canvas={(controls) => (
           <>
             {previewsShown ? <ShowPicture key={previewsShown} /> : null}
             {editPieces.open || surfacePieces.canvas ? (
@@ -1677,7 +1695,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                 photo={
                   photoTools ? { beforeIsOriginal: !parentVersion, onSwipe: swipeIdea } : undefined
                 }
-                overlay={surfacePieces.overlay ?? editPieces.overlay ?? overlay}
+                overlay={surfacePieces.overlay ?? editPieces.overlay ?? overlay(controls)}
                 empty={
                   <WsText variant="small" tone="secondary">
                     {t(review === 'held' ? 'ws.review.held' : 'ws.canvas.empty_body')}
@@ -1702,7 +1720,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               />
             )}
           </>
-        }
+        )}
         strip={(controls) => (
           <>
             {passBar}
@@ -1797,6 +1815,9 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               />
             ) : null}
             {refusal?.kind === 'message' ? <WsNote tone="danger" title={refusal.text} /> : null}
+            {newest?.held_count && madeConcepts(newest).length > 0 ? (
+              <WsNote testID="ws-part-held" title={partHeldLine(newest.held_count)} />
+            ) : null}
             {newest?.description_dropped ? (
               <WsNote testID="ws-description-dropped" title={t('ws.describe.not_used')} />
             ) : null}
@@ -1939,6 +1960,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                         </WsText>
                       ) : null}
                       <DesignStatusChip status={statuses.get(conceptSelected.concept.output_id)} />
+                      <RoomVerdict check={conceptSelected.concept.checks?.preservation} />
                       <DesignChanges
                         outputId={conceptSelected.outputId}
                         n={conceptSelected.run.concepts.indexOf(conceptSelected.concept) + 1}
@@ -1951,6 +1973,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   ) : null}
                   {readingRefused ? readingPanel : null}
                   <SettingsPanel
+                    staysAsked={staysAsked}
                     draft={ws.draft}
                     roomState={photoTools}
                     flow={

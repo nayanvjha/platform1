@@ -52,7 +52,7 @@ const navV3 = process.env.NAV_V3_E2E === 'on';
 // PS-02, PS-04, PS-05: the plan scale, export hash and approval switches on in the stub, for the
 // plan-gates project only.
 const planGates = planStudio && process.env.PLAN_GATES_E2E === 'on';
-const AI_WORKSPACE_SPECS = /ai-workspace.*\.spec\.ts$/;
+const AI_WORKSPACE_SPECS = /ai-(workspace.*|output-gate)\.spec\.ts$/;
 // W0.07 (WP-06): REAL_API_E2E=on runs only the `real-api` projects, against the real API, worker and
 // a temporary database (e2e/real-api/stack.ts), with the web test server pointed at that API. The
 // stub is not started, so nothing can fall back to it (AC-05). One worker: one stack, one database.

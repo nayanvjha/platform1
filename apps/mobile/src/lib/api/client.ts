@@ -61,6 +61,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.chatStanding,
   CLIENT_FEATURE.onboardingAnswers,
   CLIENT_FEATURE.rightsHeld,
+  CLIENT_FEATURE.aiGate,
 ].join(',');
 
 /**

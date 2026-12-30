@@ -5802,6 +5802,35 @@
                   "missing"
                 ]
               },
+              "mvx_ai_gate_blocking": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source",
+                        "row_rules"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "lab_room_page": {
                 "type": "object",
                 "properties": {
@@ -6621,6 +6650,7 @@
                     "mvx_ai_project_records",
                     "mvx_ai_object_edit",
                     "mvx_ai_references",
+                    "mvx_ai_gate_blocking",
                     "lab_room_page",
                     "lab_room_save",
                     "lab_room_looks",
@@ -6854,6 +6884,7 @@
                     "mvx_ai_project_records",
                     "mvx_ai_object_edit",
                     "mvx_ai_references",
+                    "mvx_ai_gate_blocking",
                     "lab_room_page",
                     "lab_room_save",
                     "lab_room_looks",
@@ -7066,6 +7097,7 @@
                       "mvx_ai_project_records",
                       "mvx_ai_object_edit",
                       "mvx_ai_references",
+                      "mvx_ai_gate_blocking",
                       "lab_room_page",
                       "lab_room_save",
                       "lab_room_looks",
@@ -30334,6 +30366,12 @@
                   },
                   "use_returned": {
                     "type": "boolean"
+                  },
+                  "again": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -30463,6 +30501,7 @@
                   "PROVIDER_BAD_REQUEST",
                   "INPUT_REJECTED",
                   "CHECK_FAILED",
+                  "IMAGE_GATE_HELD",
                   null
                 ]
               },
@@ -30753,6 +30792,12 @@
                         },
                         "use_returned": {
                           "type": "boolean"
+                        },
+                        "again": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
                         }
                       },
                       "required": [
@@ -30882,6 +30927,7 @@
                         "PROVIDER_BAD_REQUEST",
                         "INPUT_REJECTED",
                         "CHECK_FAILED",
+                        "IMAGE_GATE_HELD",
                         null
                       ]
                     },
@@ -63132,6 +63178,12 @@
               },
               "use_returned": {
                 "type": "boolean"
+              },
+              "again": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
               }
             },
             "required": [
@@ -63261,6 +63313,7 @@
               "PROVIDER_BAD_REQUEST",
               "INPUT_REJECTED",
               "CHECK_FAILED",
+              "IMAGE_GATE_HELD",
               null
             ]
           },
@@ -71139,6 +71192,7 @@
                     "PROVIDER_BAD_REQUEST",
                     "INPUT_REJECTED",
                     "CHECK_FAILED",
+                    "IMAGE_GATE_HELD",
                     null
                   ]
                 },
@@ -71254,6 +71308,55 @@
                           },
                           "copied_reference": {
                             "type": "boolean"
+                          },
+                          "preservation": {
+                            "type": "object",
+                            "properties": {
+                              "verdict": {
+                                "type": "string",
+                                "enum": [
+                                  "kept",
+                                  "drifted",
+                                  "unreadable"
+                                ]
+                              },
+                              "reason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "window_moved",
+                                  "door_moved",
+                                  "ceiling_changed",
+                                  "layout_changed",
+                                  null
+                                ]
+                              },
+                              "checked": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "room_lines",
+                                    "windows_doors"
+                                  ]
+                                },
+                                "maxItems": 2
+                              },
+                              "thresholds_version": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              }
+                            },
+                            "required": [
+                              "verdict",
+                              "reason",
+                              "checked",
+                              "thresholds_version"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -71334,6 +71437,26 @@
                   ]
                 },
                 "copied_reference": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "held_count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "held_reason": {
+                  "type": "string",
+                  "enum": [
+                    "window_moved",
+                    "door_moved",
+                    "ceiling_changed",
+                    "layout_changed"
+                  ]
+                },
+                "trying_again": {
                   "type": "boolean",
                   "enum": [
                     true
@@ -73794,6 +73917,7 @@
                   "PROVIDER_BAD_REQUEST",
                   "INPUT_REJECTED",
                   "CHECK_FAILED",
+                  "IMAGE_GATE_HELD",
                   null
                 ]
               },
@@ -74450,6 +74574,7 @@
               "PROVIDER_BAD_REQUEST",
               "INPUT_REJECTED",
               "CHECK_FAILED",
+              "IMAGE_GATE_HELD",
               null
             ]
           },
@@ -74565,6 +74690,55 @@
                     },
                     "copied_reference": {
                       "type": "boolean"
+                    },
+                    "preservation": {
+                      "type": "object",
+                      "properties": {
+                        "verdict": {
+                          "type": "string",
+                          "enum": [
+                            "kept",
+                            "drifted",
+                            "unreadable"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "window_moved",
+                            "door_moved",
+                            "ceiling_changed",
+                            "layout_changed",
+                            null
+                          ]
+                        },
+                        "checked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "room_lines",
+                              "windows_doors"
+                            ]
+                          },
+                          "maxItems": 2
+                        },
+                        "thresholds_version": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        }
+                      },
+                      "required": [
+                        "verdict",
+                        "reason",
+                        "checked",
+                        "thresholds_version"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -74645,6 +74819,26 @@
             ]
           },
           "copied_reference": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "held_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "held_reason": {
+            "type": "string",
+            "enum": [
+              "window_moved",
+              "door_moved",
+              "ceiling_changed",
+              "layout_changed"
+            ]
+          },
+          "trying_again": {
             "type": "boolean",
             "enum": [
               true
@@ -76215,6 +76409,7 @@
               "PROVIDER_BAD_REQUEST",
               "INPUT_REJECTED",
               "CHECK_FAILED",
+              "IMAGE_GATE_HELD",
               null
             ]
           },
@@ -82085,6 +82280,7 @@
               "PROVIDER_BAD_REQUEST",
               "INPUT_REJECTED",
               "CHECK_FAILED",
+              "IMAGE_GATE_HELD",
               null
             ]
           },
@@ -89590,6 +89786,7 @@
                       "PROVIDER_BAD_REQUEST",
                       "INPUT_REJECTED",
                       "CHECK_FAILED",
+                      "IMAGE_GATE_HELD",
                       null
                     ]
                   },
@@ -98354,6 +98551,7 @@
                     "PROVIDER_BAD_REQUEST",
                     "INPUT_REJECTED",
                     "CHECK_FAILED",
+                    "IMAGE_GATE_HELD",
                     null
                   ]
                 },

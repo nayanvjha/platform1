@@ -195,3 +195,37 @@ export async function storeAiOutput(
     throw err;
   }
 }
+
+/**
+ * AI-02 FR-4: a design that changed the room, kept for staff and never shown. Only the private master
+ * is written (never served by `GET /files/{id}`), with no `ai_run_outputs` row, so every list, count
+ * and use return treats it as not made. The run's `gate:n` event names it, and the AI retention sweep
+ * removes it with the run or after the days an unkept picture is kept.
+ */
+export async function storeHeldPicture(
+  deps: { sql: Sql; storage: Storage },
+  input: Pick<StoreAiOutputInput, 'runId' | 'ownerUserId' | 'concept' | 'sourceFileId'>,
+): Promise<string> {
+  await stopIfCancelled(deps.sql, input.runId);
+  const id = randomUUID();
+  const m = await encodeMaster(input.concept.bytes);
+  const key = masterKey(id, m.ext);
+  const sha = createHash('sha256').update(m.bytes).digest('hex');
+  try {
+    await deps.storage.write(key, m.bytes, m.mime);
+    await deps.sql`
+      INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, sniffed_mime, size_bytes,
+                         width, height, sha256, variants, variants_meta, scan_status, moderation_status,
+                         exif_stripped, upload_completed_at, source_kind, source_file_id, derivation)
+      VALUES (${id}, ${input.ownerUserId}, 'ai_master', 'private', ${key}, ${m.mime}, ${m.mime},
+              ${m.bytes.length}, ${m.width}, ${m.height}, ${sha},
+              ${JSON.stringify({ original: key })}::jsonb,
+              ${JSON.stringify({ original: { w: m.width, h: m.height, bytes: m.bytes.length } })}::jsonb,
+              'clean', 'pending', true, now(), 'ai_output', ${input.sourceFileId},
+              ${input.sourceFileId === null ? null : 'ai_output'})`;
+    return id;
+  } catch (err) {
+    await deps.storage.remove(key).catch(() => undefined);
+    throw err;
+  }
+}

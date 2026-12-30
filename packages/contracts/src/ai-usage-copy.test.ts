@@ -5,9 +5,11 @@ import { AiCapabilityLive } from './ai';
 import {
   AI_FAILURE_COPY,
   AI_USAGE_COPY,
+  AI_GATE_COPY,
   allowanceLine,
   costLine,
   limitLine,
+  partHeldLine,
   runFailureLine,
   usageLine,
 } from './ai-usage-copy';
@@ -108,5 +110,32 @@ describe('AI-10 changed screens', () => {
       .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
     expect(source.length).toBeGreaterThan(100);
     expect(source.split('\n').filter((line) => PAY.test(line))).toEqual([]);
+  });
+});
+
+describe('AI-02: a design that changed the room', () => {
+  const held = { status: 'failed', error_code: 'IMAGE_GATE_HELD', use_returned: true };
+
+  it('says what moved, that nothing was used and what to do next', () => {
+    expect(runFailureLine({ ...held, held_count: 1, held_reason: 'window_moved' })).toBe(
+      'This one moved your window, so we did not show it. No design was used. Try again, or choose Keep the room exactly.',
+    );
+    expect(runFailureLine({ ...held, held_count: 3 })).toMatch(/^None of the designs kept/);
+    expect(runFailureLine({ ...held, use_returned: false })).not.toMatch(/No design was used/);
+    expect(partHeldLine(1)).toBe('1 option was not shown because it changed your room.');
+    expect(partHeldLine(2)).toBe('2 options were not shown because they changed your room.');
+  });
+
+  it('shows no number, no percent sign, no long dash and no bare AI', () => {
+    const words = (v: unknown): string[] =>
+      typeof v === 'string'
+        ? [v]
+        : typeof v === 'function'
+          ? [(v as (s: string) => string)('walls')]
+          : Object.values(v as object).flatMap(words);
+    for (const w of words(AI_GATE_COPY)) {
+      expect(w).not.toMatch(/[\d%\u2013\u2014]/);
+      expect(w).not.toMatch(/(?<!Tatva )\bAI\b/);
+    }
   });
 });

@@ -24,6 +24,7 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
 }));
 let mockOn = true;
+let mockChecklist = false;
 let mockStatus = 'active';
 jest.mock('@/lib/auth', () => ({
   useAuth: () => ({ state: { kind: 'signed_in', me: { status: mockStatus, suspension: null } } }),
@@ -35,7 +36,8 @@ jest.mock('@/components/States', () => ({
 }));
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
-  featureOn: (_f: unknown, id: string) => mockOn && id === 'mvx_pro_pipeline',
+  featureOn: (_f: unknown, id: string) =>
+    (mockOn && id === 'mvx_pro_pipeline') || (mockChecklist && id === 'mvx_pro_completeness'),
 }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -306,6 +308,37 @@ describe('Leads pipeline', () => {
     expect(screen.getByText('Consultation with Client1')).toBeTruthy();
     expect(screen.getByText('30 Dec, evening')).toBeTruthy();
     expect(screen.getByText('1 finished job has no review request')).toBeTruthy();
+  });
+
+  it('Today names what hides the profile, apart from the "Finish your profile" list', async () => {
+    mockChecklist = true;
+    serve([]);
+    const served = mockRequest.getMockImplementation()!;
+    const need = (code: string, label: string) => ({ code, label, reason: 'r', jump_to: 'x' });
+    const project = need('project_photos', 'One published project with at least 3 photos');
+    const answer = (missing: object[]) =>
+      mockRequest.mockImplementation((...a: Parameters<typeof served>) =>
+        a[0] === '/professionals/me/completeness'
+          ? Promise.resolve({ missing, visible: false, reason_if_hidden: 'Hidden', rule: 'r' })
+          : served(...a),
+      );
+    const settle = () =>
+      act(async () => {
+        for (let i = 0; i < 8; i += 1) await Promise.resolve();
+      });
+    answer([project]);
+    render(<PipelineToday />);
+    await settle();
+    expect(screen.getByText('Hidden from clients, 1 thing missing')).toBeTruthy();
+    expect(screen.getByText('One published project with at least 3 photos')).toBeTruthy();
+    expect(screen.queryByText('Finish your profile')).toBeNull();
+    screen.unmount();
+    answer([need('bio', 'About you'), project]);
+    render(<PipelineToday />);
+    await settle();
+    mockChecklist = false;
+    expect(screen.getByText('Hidden from clients, 2 things missing')).toBeTruthy();
+    expect(screen.getByText('About you, and 1 more')).toBeTruthy();
   });
 
   it("Today keeps last visit's room until its answer lands, then takes its own height", async () => {

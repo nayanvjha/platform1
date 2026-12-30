@@ -6,7 +6,7 @@ import { ListRow } from '@/components/Display';
 import { Text } from '@/components/Text';
 import { useFeatures } from '@/lib/features';
 import { useKeptCounts } from '@/lib/kept-counts';
-import { completenessOn, fetchCompleteness } from '@/lib/pro-completeness';
+import { completenessOn, fetchCompleteness, statusLine } from '@/lib/pro-completeness';
 import { consultationWords, fetchPipeline, stageSummary } from '@/lib/pro-pipeline';
 import { space } from '@/theme';
 
@@ -46,7 +46,7 @@ export function PipelineToday({ held }: { held?: number }) {
     .slice(0, 3);
   // A read that failed says nothing about today, so the kept numbers go too.
   const counts = data ?? (failed ? null : kept);
-  const missing = profile?.missing.length ?? 0;
+  const missing = profile?.missing ?? [];
   const reviews = data?.review_requests_due ?? 0;
 
   return (
@@ -82,10 +82,15 @@ export function PipelineToday({ held }: { held?: number }) {
           onPress={() => router.push(`/messages/${l.conversation_id}`)}
         />
       ))}
-      {missing > 0 ? (
+      {profile && missing[0] ? (
+        // Not "Finish your profile": that block on Home lists other items, and these hide the profile.
         <ListRow
-          title="Finish your profile"
-          supporting={`${missing} ${missing === 1 ? 'thing' : 'things'} missing`}
+          title={statusLine(profile).title}
+          supporting={
+            missing.length === 1
+              ? missing[0].label
+              : `${missing[0].label}, and ${missing.length - 1} more`
+          }
           onPress={() => router.push('/pro/completeness')}
         />
       ) : null}

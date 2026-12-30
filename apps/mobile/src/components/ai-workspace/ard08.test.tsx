@@ -179,6 +179,21 @@ describe('Inspiration section (E.19)', () => {
     Dimensions.set({ window: before });
   });
 
+  it('the words under a picture have room at a large text size, on a short Remove', async () => {
+    const before = Dimensions.get('window');
+    Dimensions.set({ window: { ...before, fontScale: 1.3 } });
+    const r = ref(1, { status: 'ready' });
+    slots({ references: [r] });
+    await flush();
+    const col = screen.getByTestId(`ws-ref-${r.id}`).props as {
+      style: StyleProp<ViewStyle>;
+    };
+    expect(StyleSheet.flatten(col.style).width).toBe(120);
+    expect(screen.getByText('Remove')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove reference 1' })).toBeTruthy();
+    Dimensions.set({ window: before });
+  });
+
   it('the one-time note shows before the first add and never again (kept on the phone)', async () => {
     const note =
       'Use photos you took or are allowed to use. Tatva uses their colours, materials and furniture ideas, never copies the room. Photos with people are not accepted.';

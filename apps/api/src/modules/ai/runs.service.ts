@@ -24,6 +24,7 @@ import { randomBytes } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { OUTPUT_NOT_DELETED } from './deleted-output';
+import { gateErrorCode, gateRunFields } from './gate-answer';
 import { enterFirmOf, isFirmStaff } from '../../common/firm-scope';
 import { assertAiOutputReleasable } from './output-review';
 import { rememberWrongStyle } from '../workspace/preferences';
@@ -150,7 +151,8 @@ export class AiRunsService {
     const r = await this.own(actor, id);
     const names = await this.projectNames(actor, [r.id]);
     const outs = await this.outputs([r.id]);
-    const progress = r.progress as AiRun['progress'];
+    const read = gateRunFields(r.progress, r.output);
+    const progress = read.progress as AiRun['progress'] | null;
     return {
       id: r.id,
       capability: r.capability,
@@ -160,7 +162,7 @@ export class AiRunsService {
       cover_output_id: outs.find((o) => o.file_id)?.id ?? null,
       ...(names ? { project_name: names.get(r.id) ?? null } : {}),
       progress: progress?.stage ? progress : { stage: 'queued' },
-      output: r.output,
+      output: read.output,
       outputs: outs.map(toOutput),
       provenance: {
         provider: r.provider,
@@ -169,7 +171,7 @@ export class AiRunsService {
         prompt_version: r.prompt_version,
         data_left_india: r.data_left_india,
       },
-      error_code: (r.error_code as AiRun['error_code']) ?? null,
+      error_code: gateErrorCode((r.error_code as AiRun['error_code']) ?? null),
       finished_at: isoOrNull(r.finished_at),
     };
   }

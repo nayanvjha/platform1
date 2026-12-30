@@ -1,3 +1,4 @@
+import { Icon } from '@tatva/icons/native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -415,6 +416,12 @@ describe('Status parts (P-11)', () => {
     );
     expect(screen.getByLabelText('Note from Tatva: The lower half is cut off.')).toBeTruthy();
     expect(screen.getByText('"The lower half is cut off."')).toBeTruthy();
+  });
+
+  it('what is still to add never carries a tick', () => {
+    render(<FactList missing facts={['One published project']} />);
+    const icons = screen.UNSAFE_getAllByType(Icon).map((i) => (i.props as { name: string }).name);
+    expect(icons).toEqual(['status-not-started']);
   });
 
   it('note, facts and what homeowners see', () => {

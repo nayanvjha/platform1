@@ -568,7 +568,7 @@ function StatusBody({
         ) : null}
         {hidden ? (
           <VerificationSection title={P11_COPY.addThese}>
-            <FactList plain facts={hidden.map((m) => m.label)} />
+            <FactList missing facts={hidden.map((m) => m.label)} />
             <Button
               label={P11_COPY.openChecklist}
               variant="secondary"

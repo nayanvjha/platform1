@@ -465,7 +465,7 @@ export function useSurfaceEdit({
           label={C.surfaces[surface]}
           options={SurfaceLabel.options.map((l) => ({
             value: l,
-            label: draft.picks[l] ? `${C.surfaces[l]} ·` : C.surfaces[l],
+            label: draft.picks[l] ? `${C.surfaces[l]}, changed` : C.surfaces[l],
           }))}
           value={surface}
           onChange={setSurface}
