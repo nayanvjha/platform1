@@ -1,10 +1,12 @@
 import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Image } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable } from 'react-native';
 import type { AiRunSummary, AiStatus, Me } from '@tatva/contracts';
 import type * as Zod from 'zod';
 import { AiHistory, historyGroups } from '@/components/ai/AiHistory';
 import { AiHub } from '@/components/ai/AiHub';
+import { useToast } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { NetworkError } from '@/lib/api';
 import { baseMe, emitConnection, proMe, show } from '@/lib/testing/fixtures';
@@ -420,6 +422,51 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
   });
 
+  it('Undo still works after the page is left, and is gone before the deletion', async () => {
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] });
+    serve([R2, R1]);
+    const Leaves = () => {
+      const [here, setHere] = useState(true);
+      return (
+        <>
+          {here ? <AiHistory /> : null}
+          <Pressable testID="leave" onPress={() => setHere(false)} />
+        </>
+      );
+    };
+    show(<Leaves />);
+    await flush();
+    fireEvent.press(screen.getByRole('button', { name: 'Discard Redesign, Tue 22 Sep 2026' }));
+    fireEvent.press(screen.getByTestId('leave'));
+    expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
+    fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    act(() => jest.advanceTimersByTime(AI_UNDO_MS + 100));
+    expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
+  });
+
+  it('nothing is deleted while its "Undo" was never on the screen', async () => {
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] });
+    serve([R2, R1]);
+    const Busy = () => {
+      const toast = useToast();
+      return (
+        <Pressable testID="busy" onPress={() => toast('Another message', undefined, 60_000)} />
+      );
+    };
+    show(
+      <>
+        <Busy />
+        <AiHistory />
+      </>,
+    );
+    await flush();
+    fireEvent.press(screen.getByTestId('busy'));
+    fireEvent.press(screen.getByRole('button', { name: 'Discard Redesign, Tue 22 Sep 2026' }));
+    act(() => jest.advanceTimersByTime(AI_UNDO_MS * 3));
+    expect(screen.queryByText('Discarded.')).toBeNull();
+    expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
+  });
+
   it('Discard without Undo removes the run from the server after 4,000 ms', async () => {
     jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] });
     serve([R2, R1]);
@@ -427,6 +474,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     await flush();
     fireEvent.press(screen.getByRole('button', { name: 'Discard Redesign, Tue 22 Sep 2026' }));
     act(() => jest.advanceTimersByTime(AI_UNDO_MS - 100));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
     act(() => jest.advanceTimersByTime(200));
     await flush();

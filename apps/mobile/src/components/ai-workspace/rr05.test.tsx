@@ -190,7 +190,8 @@ describe('the thread (ChatPanel)', () => {
     const send = jest.fn();
     const Paused = () => {
       const chat = useChat({
-        project: wsProject({ chat_state: 'on' }),
+        // What the server answers while everything is paused.
+        project: wsProject({ chat_state: 'not_set_up' }),
         offline: false,
         paused: true,
         send,

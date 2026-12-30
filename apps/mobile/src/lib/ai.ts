@@ -451,6 +451,8 @@ export function isTerminalShown(run: AiRunSummary): boolean {
 
 /** Discard waits this long for "Undo" before the run is removed from the server (prompt 68.1). */
 export const AI_UNDO_MS = 4_000;
+/** "Undo" stays this long: it has faded away before the change goes, so it is never offered too late. */
+export const AI_UNDO_SHOWN_MS = AI_UNDO_MS - 400;
 
 /** Rewrites the offline copy after a change, so an offline read matches what the screen showed. */
 export function rememberAiRuns(runs: AiRunSummary[]): void {

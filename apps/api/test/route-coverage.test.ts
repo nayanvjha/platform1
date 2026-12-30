@@ -591,6 +591,7 @@ describe('route coverage', () => {
       'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId/canvas session',
       'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId/details session',
       'GET /api/v1/shared-boards/by-conversation/:conversationId/:boardId/extras session',
+      'GET /api/v1/shared/board/:token optional',
       'GET /api/v1/shared/canvas/:token optional',
       'GET /api/v1/shared/canvas/:token/files/:fileId optional',
       'GET /api/v1/site-visits session',

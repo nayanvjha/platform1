@@ -727,6 +727,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [removeBusy, setRemoveBusy] = useState(false);
   const toProject = useAttachToProject();
   const [title, setTitle] = useState<string | null>(null);
+  const [naming, setNaming] = useState(false);
   const [titleSaved, setTitleSaved] = useState(false);
   const [watched, setWatched] = useState<string[]>([]);
   /** The key of a press whose answer was lost, and the newest run on the screen when it was made. */
@@ -1648,7 +1649,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   setTitleSaved(false);
                   setTitle(v);
                 }}
+                onFocus={() => setNaming(true)}
+                onBlur={() => setNaming(false)}
                 onEndEditing={() => void saveTitle()}
+                // At rest a long name shows its beginning: Android leaves the field at its end.
+                selection={naming ? undefined : { start: 0, end: 0 }}
                 style={st.titleInput}
               />
             }

@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { localised } from '@/lib/i18n';
+import { useOnFrontScreen } from '@/lib/nav-focus';
 import { useQuickSlide } from '@/lib/quick-slide';
 import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -285,6 +286,11 @@ export function Dialog({
 export interface ToastAction {
   label: string;
   onPress: () => void;
+  /**
+   * Called when the message is really on the screen. A deletion that relies on "Undo" starts counting
+   * here, so nothing goes for good behind a message nobody was shown.
+   */
+  onShown?: () => void;
 }
 
 interface ToastMessage {
@@ -330,6 +336,10 @@ function ToastSurface({
     </Pressable>
   );
   const two = action && 'length' in action ? action : null;
+  const shown = useRef(action);
+  useEffect(() => {
+    for (const a of [shown.current ?? []].flat()) a.onShown?.();
+  }, []);
   return (
     <View
       style={[styles.toast, two && styles.toastTall]}
@@ -350,7 +360,11 @@ function ToastSurface({
           )}
         </View>
       ) : action && !('length' in action) ? (
-        button(action, action.onPress)
+        // Pressed, it has done its work: "Discarded." must not stay over a row that is back.
+        button(action, () => {
+          onDone();
+          action.onPress();
+        })
       ) : null}
     </View>
   );
@@ -370,7 +384,11 @@ const ToastOverSheetContext = createContext<{
 function useToastOverSheet(visible: boolean): ReactNode {
   const layer = useContext(ToastOverSheetContext);
   const hold = layer?.hold;
-  useEffect(() => (visible && hold ? hold() : undefined), [visible, hold]);
+  // A sheet left open on a page that another page now covers is not on the screen. It draws the
+  // message for itself, but must not keep the page in front from drawing it.
+  const front = useOnFrontScreen();
+  const holds = visible && front;
+  useEffect(() => (holds && hold ? hold() : undefined), [holds, hold]);
   return visible ? (layer?.current ?? null) : null;
 }
 
@@ -407,17 +425,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       duration: fade.current,
       useNativeDriver: true,
     }).start();
-    const t = setTimeout(
-      () => {
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: fade.current,
-          useNativeDriver: true,
-        }).start(() => setQueue((q) => q.slice(1)));
-      },
-      current.durationMs ?? (current.action ? ACTION_TOAST_MS : motion.toast),
-    );
-    return () => clearTimeout(t);
+    const stays = current.durationMs ?? (current.action ? ACTION_TOAST_MS : motion.toast);
+    // The clock ends a message, never the fade: a fade whose end is not reported (its view went
+    // away, the app was in the background) would leave this one first in line for good.
+    const fades = setTimeout(() => {
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: fade.current,
+        useNativeDriver: true,
+      }).start();
+    }, stays);
+    const ends = setTimeout(() => {
+      setQueue((q) => (q[0]?.id === current.id ? q.slice(1) : q));
+    }, stays + fade.current);
+    return () => {
+      clearTimeout(fades);
+      clearTimeout(ends);
+    };
   }, [current, opacity]);
 
   const [sheets, setSheets] = useState(0);
@@ -430,6 +454,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       current ? (
         <Animated.View style={[styles.toastFade, { opacity }]} pointerEvents="box-none">
           <ToastSurface
+            key={current.id}
             text={current.text}
             action={current.action}
             onDone={() => setQueue((q) => (q[0]?.id === current.id ? q.slice(1) : q))}

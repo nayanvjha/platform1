@@ -292,8 +292,9 @@ export function WillSeeBox({ first, lines }: { first: string; lines: string[] })
         <Icon name="show" size={size.iconMd} color={color.textSecondary} />
         <Text variant="label">{PROJECT_SHARE.willSee(first)}</Text>
       </View>
-      {lines.map((l) => (
-        <Text key={l} variant="body">
+      {lines.map((l, i) => (
+        // Two boards may have the same name, so the place in the list is part of the key.
+        <Text key={`${i}:${l}`} variant="body">
           {`• ${l}`}
         </Text>
       ))}

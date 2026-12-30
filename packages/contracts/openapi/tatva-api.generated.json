@@ -4439,6 +4439,35 @@
                   "missing"
                 ]
               },
+              "mvx_board_link_view": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "on",
+                      "off",
+                      "not_set_up"
+                    ]
+                  },
+                  "missing": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ai_key",
+                        "rate_source",
+                        "vastu_source",
+                        "row_rules"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "state",
+                  "missing"
+                ]
+              },
               "mvx_plan_upload_in_project": {
                 "type": "object",
                 "properties": {
@@ -6574,6 +6603,7 @@
                     "mvx_idea_source_labels",
                     "mvx_save_v2",
                     "mvx_board_collab",
+                    "mvx_board_link_view",
                     "mvx_plan_upload_in_project",
                     "mvx_moodboard_entry",
                     "mvx_ai_results",
@@ -6807,6 +6837,7 @@
                     "mvx_idea_source_labels",
                     "mvx_save_v2",
                     "mvx_board_collab",
+                    "mvx_board_link_view",
                     "mvx_plan_upload_in_project",
                     "mvx_moodboard_entry",
                     "mvx_ai_results",
@@ -7019,6 +7050,7 @@
                       "mvx_idea_source_labels",
                       "mvx_save_v2",
                       "mvx_board_collab",
+                      "mvx_board_link_view",
                       "mvx_plan_upload_in_project",
                       "mvx_moodboard_entry",
                       "mvx_ai_results",
@@ -25755,6 +25787,153 @@
           "unsorted_item_ids",
           "rooms_to_add",
           "collage"
+        ],
+        "additionalProperties": false
+      },
+      "BoardLinkView": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "picture",
+                    "note",
+                    "colour",
+                    "words"
+                  ]
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 200
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 120
+                },
+                "image": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "width": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "alt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "width",
+                    "height",
+                    "alt"
+                  ],
+                  "additionalProperties": false
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "made_with_ai",
+                    "sample",
+                    "product_photo",
+                    null
+                  ]
+                },
+                "credit": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                },
+                "colour": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^#[0-9a-f]{6}$"
+                }
+              },
+              "required": [
+                "kind",
+                "title",
+                "by",
+                "image",
+                "label",
+                "credit",
+                "note",
+                "colour"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "expires_at",
+          "items"
         ],
         "additionalProperties": false
       },
@@ -119901,6 +120080,83 @@
           },
           "404": {
             "description": "Boards off, or not the caller's board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shared/board/{token}": {
+      "get": {
+        "operationId": "viewBoardByLink",
+        "summary": "PT-05: a board read with a live view-only link, no sign-in; anything else is 404",
+        "tags": [
+          "Boards"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 128
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The board",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FEATURE_OFF, BOARD_NOT_FOUND",
             "headers": {
               "X-Request-Id": {
                 "schema": {

@@ -83,6 +83,23 @@ export async function encodeMaster(bytes: Uint8Array): Promise<{
   throw new Error('master encoding failed');
 }
 
+/** The member pressed Cancel before this picture was stored. `mapError` ends the run `cancelled`. */
+export class AiRunCancelled extends Error {
+  constructor() {
+    super('CANCELLED');
+  }
+}
+
+/**
+ * AI-10 FR-7: pictures are asked for together, so Cancel nearly always comes while the provider is
+ * drawing. A picture that arrives after it is dropped here, on every path, and the use goes back.
+ */
+async function stopIfCancelled(sql: Sql, runId: string): Promise<void> {
+  const [run] = await sql<{ cancel_requested_at: unknown }[]>`
+    SELECT cancel_requested_at FROM ai_runs WHERE id = ${runId}`;
+  if (run?.cancel_requested_at) throw new AiRunCancelled();
+}
+
 /**
  * Hands one AI concept to the media pipeline (MB-8 T11). The adapter's bytes are decoded and
  * re-encoded through sharp (payload stripping), the corner tag is burned in, the XMP manifest is
@@ -100,6 +117,7 @@ export async function storeAiOutput(
   deps: { sql: Sql; storage: Storage },
   input: StoreAiOutputInput,
 ): Promise<StoredAiOutput> {
+  await stopIfCancelled(deps.sql, input.runId);
   const fileId = randomUUID();
   const masterId = randomUUID();
   const master = await encodeMaster(input.concept.bytes);
@@ -137,6 +155,7 @@ export async function storeAiOutput(
     await write(variants.display, display.bytes, 'image/jpeg');
     await write(variants.thumb, thumb.bytes, 'image/jpeg');
     const outputId = await deps.sql.begin(async (tx) => {
+      await stopIfCancelled(tx as unknown as Sql, input.runId);
       await tx`
         INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, sniffed_mime, size_bytes,
                            width, height, sha256, variants, variants_meta, scan_status, moderation_status,

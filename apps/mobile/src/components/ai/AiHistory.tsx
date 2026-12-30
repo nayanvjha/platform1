@@ -14,6 +14,7 @@ import { Banner, ErrorState, RestrictedNotice, Skeleton } from '@/components/Sta
 import { Text } from '@/components/Text';
 import {
   AI_UNDO_MS,
+  AI_UNDO_SHOWN_MS,
   aiApi,
   askedFor,
   isStep,
@@ -273,18 +274,6 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
     }
   }
 
-  // A discard still reaches the server when the screen closes inside the Undo window.
-  useEffect(() => {
-    const pending = timers.current;
-    return () => {
-      for (const [id, t] of pending) {
-        clearTimeout(t);
-        void aiApi.remove(id).catch(() => undefined);
-      }
-      pending.clear();
-    };
-  }, []);
-
   const unhide = (id: string) =>
     setHidden((h) => {
       const next = new Set(h);
@@ -311,7 +300,7 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
   function discard(run: AiRunSummary) {
     setProblem(null);
     setHidden((h) => new Set(h).add(run.id));
-    const t = setTimeout(() => {
+    const commit = () => {
       timers.current.delete(run.id);
       aiApi.remove(run.id).then(
         () => {
@@ -323,17 +312,31 @@ export function AiHistory({ focus }: { focus?: string } = {}) {
           setProblem(HISTORY.deleteFailed);
         },
       );
-    }, AI_UNDO_MS);
-    timers.current.set(run.id, t);
-    toast(HISTORY.discardedToast, {
-      label: HISTORY.undo,
-      onPress: () => {
-        const pending = timers.current.get(run.id);
-        if (pending) clearTimeout(pending);
-        timers.current.delete(run.id);
-        unhide(run.id);
+    };
+    // It goes on counting after this page is left, and so does "Undo", which every page shows.
+    // Counted from the moment "Undo" is on the screen. If it never shows, nothing is deleted.
+    let counting = false;
+    toast(
+      HISTORY.discardedToast,
+      {
+        label: HISTORY.undo,
+        onShown: () => {
+          if (counting) return;
+          counting = true;
+          timers.current.set(run.id, setTimeout(commit, AI_UNDO_MS));
+        },
+        onPress: () => {
+          const pending = timers.current.get(run.id);
+          // Too late to take back: the row must not return only to be gone on the next visit.
+          if (!pending) return;
+          clearTimeout(pending);
+          timers.current.delete(run.id);
+          unhide(run.id);
+        },
       },
-    });
+      // "Undo" leaves before the deletion, so it is never offered after it.
+      AI_UNDO_SHOWN_MS,
+    );
   }
 
   async function confirmDelete() {

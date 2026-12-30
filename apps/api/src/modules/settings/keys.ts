@@ -600,6 +600,8 @@ export const SETTING = {
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */
   mvxBoardCollabFeatures: { key: 'features.mvx_board_collab', schema: FeatureSwitchSetting },
+  /** PT-05 FR-6: a board's link opens on the web (seed 538). */
+  mvxBoardLinkViewFeatures: { key: 'features.mvx_board_link_view', schema: FeatureSwitchSetting },
   /** PT-10: moderation v2, the privacy report reason (seed 377). */
   mvxModerationV2Features: { key: 'features.mvx_moderation_v2', schema: FeatureSwitchSetting },
   /** PT-10 part 2: public rights notices and counter-notices (seed 378). */

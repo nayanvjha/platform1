@@ -17,7 +17,14 @@ import { BottomSheet, Dialog, useToast } from '@/components/Overlays';
 import { Banner, Skeleton } from '@/components/States';
 import { TaskScreen } from '@/components/TaskScreen';
 import { Text } from '@/components/Text';
-import { AI_UNDO_MS, aiApi, isTestAnswer, roomRunCacheKey, useAiStatus } from '@/lib/ai';
+import {
+  AI_UNDO_MS,
+  AI_UNDO_SHOWN_MS,
+  aiApi,
+  isTestAnswer,
+  roomRunCacheKey,
+  useAiStatus,
+} from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
 import { featureState, useFeatures } from '@/lib/features';
 import { readCache, writeCache } from '@/lib/offline-cache';
@@ -239,13 +246,17 @@ export function RoomReading({ id, fileId, uri }: { id: string; fileId?: string; 
     const next = furniture.filter((f) => f !== slug);
     setEdits((e) => ({ ...e, furniture: next }));
     clearTimeout(undo.current ?? undefined);
-    toast(READING.removed(slugName(slug)), {
-      label: READING.undo,
-      onPress: () => {
-        clearTimeout(undo.current ?? undefined);
-        setEdits((e) => ({ ...e, furniture: before }));
+    toast(
+      READING.removed(slugName(slug)),
+      {
+        label: READING.undo,
+        onPress: () => {
+          clearTimeout(undo.current ?? undefined);
+          setEdits((e) => ({ ...e, furniture: before }));
+        },
       },
-    });
+      AI_UNDO_SHOWN_MS,
+    );
     if (manual) return;
     undo.current = setTimeout(() => void send({ furniture: next }), AI_UNDO_MS);
   }

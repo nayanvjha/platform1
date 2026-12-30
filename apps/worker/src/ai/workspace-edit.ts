@@ -288,7 +288,7 @@ export async function runRoomEdit(ctx: EditRunContext) {
 
   const failEdit = async (code: string) => {
     await sql`
-      UPDATE workspace_edits SET status = 'failed', failure_code = ${code}
+      UPDATE workspace_edits SET status = ${code === 'CANCELLED' ? 'cancelled' : 'failed'}, failure_code = ${code}
        WHERE id = ${editId} AND status IN ('queued', 'running')`;
   };
   const end = async (

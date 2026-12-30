@@ -168,6 +168,48 @@ describe('the switch', () => {
   });
 });
 
+describe('a board saved to a shared project', () => {
+  const collab = (on: boolean) => h.db.sql`
+    INSERT INTO settings (key, value)
+    VALUES ('features.flags', ${JSON.stringify({ overrides: { mvx_board_collab: on } })}::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+  it('is offered only to people who can open the board', async () => {
+    await setFlag('features.boards', true);
+    const [b] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner.userId}, 'Asha kitchen') RETURNING id`;
+    await h.db.sql`
+      INSERT INTO project_assets (project_id, kind, board_id, source_kind, added_by)
+      VALUES (${projectId}, 'board', ${b!.id}, 'board', ${owner.userId})`;
+    const offered = async (who: Who) => {
+      const list = ProjectAssetList.parse(
+        (await as(who.token).get(`/home-projects/${projectId}/assets?kind=board`).expect(200)).body,
+      );
+      const found = LibrarySearch.parse(
+        (await as(who.token).get('/me/library/search?q=Asha%20kitchen').expect(200)).body,
+      );
+      expect(found.items[0]!.asset.available).toBe(list.data[0]!.available);
+      return list.data[0]!.available;
+    };
+    const opens = async (who: Who) =>
+      (await as(who.token).get(`/boards/${b!.id}${who === owner ? '' : '/as-member'}`)).status ===
+      200;
+
+    expect([await offered(owner), await opens(owner)]).toEqual([true, true]);
+    expect([await offered(editor), await opens(editor)]).toEqual([false, false]);
+
+    await collab(true);
+    await h.db.sql`
+      INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+      VALUES (${b!.id}, ${editor.userId}, 'viewer', 'active', ${owner.userId}, now())`;
+    expect([await offered(editor), await opens(editor)]).toEqual([true, true]);
+    expect([await offered(viewer), await opens(viewer)]).toEqual([false, false]);
+    await collab(false);
+    expect([await offered(editor), await opens(editor)]).toEqual([false, false]);
+    await h.db.sql`DELETE FROM project_assets WHERE board_id = ${b!.id}`;
+  });
+});
+
 describe('access matrix', () => {
   let assetId: string;
 
@@ -489,6 +531,27 @@ describe('save to project from collections, rights and the library', () => {
 });
 
 describe('MVP-T15: a board belongs to the home project', () => {
+  it('a renamed board has its new name in the project too (087)', async () => {
+    await setFlag('features.boards', true);
+    const board = (
+      await as(owner.token).post('/boards', { name: 'Old name' }, randomUUID()).expect(201)
+    ).body as { id: string };
+    await as(owner.token)
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'board', board_id: board.id },
+        randomUUID(),
+      )
+      .expect(201);
+    await as(owner.token).patch(`/boards/${board.id}`, { name: 'New name' }).expect(200);
+    const list = ProjectAssetList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/assets?kind=board`).expect(200)).body,
+    );
+    expect(list.data.map((a) => a.title)).toContain('New name');
+    expect(list.data.map((a) => a.title)).not.toContain('Old name');
+    await h.db.sql`DELETE FROM project_assets WHERE board_id = ${board.id}`;
+  });
+
   it('the owner attaches their board once; members read it; strangers and other people cannot', async () => {
     await setFlag('features.boards', true);
     const board = (
