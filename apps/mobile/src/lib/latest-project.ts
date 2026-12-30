@@ -72,7 +72,11 @@ export function useLatestProject(active: boolean): LatestProject | null {
 }
 
 /** The same read, also saying whether it has answered, so "no project" is told from "not yet". */
-export function useLatestProjectLoad(active: boolean): {
+export function useLatestProjectLoad(
+  active: boolean,
+  /** Home's next-step card: the project last seen on this phone stands until the server answers. */
+  savedFirst = false,
+): {
   latest: LatestProject | null;
   loaded: boolean;
   failed: boolean;
@@ -100,6 +104,14 @@ export function useLatestProjectLoad(active: boolean): {
   useEffect(() => {
     if (!active) return;
     let live = true;
+    if (savedFirst)
+      void readCache(CACHE_KEY, Saved).then((saved) => {
+        // Only a known project: "no project yet" is said by the server, never by an old copy.
+        if (live && saved?.value)
+          setState((was) =>
+            was.loaded ? was : { latest: saved.value, loaded: true, failed: false },
+          );
+      });
     Promise.resolve()
       .then(() =>
         Promise.all([
@@ -126,6 +138,6 @@ export function useLatestProjectLoad(active: boolean): {
     return () => {
       live = false;
     };
-  }, [active, remembers, returns, attempt]);
+  }, [active, remembers, returns, attempt, savedFirst]);
   return { ...state, retry };
 }

@@ -36,10 +36,15 @@ export function NextStepCard({
   quiet?: boolean;
 }) {
   useLocale();
-  const { latest, loaded, failed, retry: retryLatest } = useLatestProjectLoad(enabled);
+  const { latest, loaded, failed, retry: retryLatest } = useLatestProjectLoad(enabled, true);
   const firstStep = onboardingOn(useFeatures());
   const newProject = useNewProject();
-  const { load, retry, dismiss } = useHomeNextStep(latest?.id ?? null, enabled && !!latest);
+  const { load, retry, dismiss } = useHomeNextStep(
+    latest?.id ?? null,
+    enabled && !!latest,
+    '',
+    true,
+  );
   const offline = useOffline();
   if (!enabled) return null;
   if (!loaded) return <Skeleton preset="card" />;
