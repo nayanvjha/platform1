@@ -1784,7 +1784,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             ) : null}
             {newest?.held_count && madeConcepts(newest).length > 0 && !active ? (
               // Beside the pictures it is about: on the passing card or under Versions it was missed.
-              <View testID="ws-part-held" accessibilityLiveRegion="polite">
+              <View
+                testID="ws-part-held"
+                accessibilityLiveRegion="polite"
+                style={{ marginBottom: space[12] }}
+              >
                 <WsText variant="small" tone="secondary">
                   {partHeldLine(newest.held_count)}
                 </WsText>
