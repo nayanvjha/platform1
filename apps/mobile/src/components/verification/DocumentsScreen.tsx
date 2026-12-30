@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
+import { useProjects } from '@/lib/portfolio';
 import { saveProblem, useProfessionalRole, useRateLimit } from '@/lib/pro-onboarding';
 import { saveStep } from '@/lib/professional';
 import { pickImage, type PickedImage } from '@/lib/upload';
@@ -136,6 +137,23 @@ type Problem =
   | { kind: 'checking' }
   | { kind: 'accepted' }
   | { kind: 'missing'; names: string[]; slots: string[]; refs: number[]; firstProject: boolean };
+
+/**
+ * Says at the top of the form that a first project is needed too, so nobody fills in everything and
+ * learns it from Submit. The server still decides; while the projects cannot be read, nothing shows.
+ */
+function FirstProjectNotice({ minPhotos, open }: { minPhotos: number; open: () => void }) {
+  const { projects, error, refresh } = useProjects();
+  useFocusEffect(refresh);
+  if (!projects || error || projects.some((p) => p.image_count >= minPhotos)) return null;
+  return (
+    <Banner
+      tone="info"
+      title={P.firstProjectFirst(minPhotos)}
+      action={<LinkAction label={P.firstProject} onPress={open} />}
+    />
+  );
+}
 
 /**
  * P-06 Verification documents (tatva-pro-verification main sheet, every state; media-upload
@@ -709,6 +727,8 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
     <Banner tone="info" icon="locked" title={C.privacyTitle} message={C.privacyMessage} />
   );
 
+  const openProjects = () => router.push(onboarding ? '/onboarding/pro/portfolio' : '/portfolio');
+
   const topBanner = (() => {
     if (!problem) return null;
     switch (problem.kind) {
@@ -730,12 +750,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
             title={P.missingTitle(problem.names)}
             action={
               problem.firstProject ? (
-                <LinkAction
-                  label={P.firstProject}
-                  onPress={() =>
-                    router.push(onboarding ? '/onboarding/pro/portfolio' : '/portfolio')
-                  }
-                />
+                <LinkAction label={P.firstProject} onPress={openProjects} />
               ) : undefined
             }
           />
@@ -1115,6 +1130,12 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
       <>
         {header()}
         {topBanner}
+        {req?.first_project.required && problem?.kind !== 'missing' ? (
+          <FirstProjectNotice
+            minPhotos={req.first_project.min_attached_photos}
+            open={openProjects}
+          />
+        ) : null}
         {privacy}
         <Section title={P.documents}>{formSlots.map((s) => renderSlot(s.slot))}</Section>
         {refCount > 0 ? (
