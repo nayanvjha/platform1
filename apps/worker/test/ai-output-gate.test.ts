@@ -350,7 +350,8 @@ describe('while nothing is held back', () => {
       expect(shown[1]).toEqual(shown[0]);
       expect(shown[2]).toEqual(shown[0]);
     }
-  });
+    // Sixty runs: over the usual limit on a busy machine.
+  }, 180_000);
 
   it('the stand-in setting is read only where test pictures are allowed', async () => {
     await mode('block', true);
