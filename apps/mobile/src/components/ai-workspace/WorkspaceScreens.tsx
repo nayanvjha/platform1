@@ -1209,10 +1209,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     ) : finishedHere && newest ? (
       // The good news steps aside: the pictures themselves are what the person came to see.
       <Passing key={newest.run_id}>
-        <StageIndicator
-          run={newest}
-          note={newest.held_count ? partHeldLine(newest.held_count) : null}
-        />
+        <StageIndicator run={newest} />
       </Passing>
     ) : notSetUp && !sel.image?.ai ? (
       <NotSetUp need="ai_key" />
@@ -1785,6 +1782,14 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                 </WsText>
               </View>
             ) : null}
+            {newest?.held_count && madeConcepts(newest).length > 0 && !active ? (
+              // Beside the pictures it is about: on the passing card or under Versions it was missed.
+              <View testID="ws-part-held" accessibilityLiveRegion="polite">
+                <WsText variant="small" tone="secondary">
+                  {partHeldLine(newest.held_count)}
+                </WsText>
+              </View>
+            ) : null}
             {resultRow(controls)}
           </>
         )}
@@ -1867,9 +1872,6 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               />
             ) : null}
             {refusal?.kind === 'message' ? <WsNote tone="danger" title={refusal.text} /> : null}
-            {newest?.held_count && madeConcepts(newest).length > 0 ? (
-              <WsNote testID="ws-part-held" title={partHeldLine(newest.held_count)} />
-            ) : null}
             {newest?.description_dropped ? (
               <WsNote testID="ws-description-dropped" title={t('ws.describe.not_used')} />
             ) : null}

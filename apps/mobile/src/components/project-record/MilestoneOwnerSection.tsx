@@ -27,12 +27,12 @@ export function ownerText(owner: MilestoneOwner | null, mySide: ProjectSide): st
   return owner.name ?? MILESTONE.ownerHidden;
 }
 
-const ROLE: Record<ProjectSide, string> = {
-  homeowner: MILESTONE.ownerHomeowner,
-  professional: MILESTONE.ownerPro,
-};
 const roleOf = (ref: MilestoneOwnerRef) =>
-  ref === 'homeowner' || ref === 'professional' ? ROLE[ref] : MILESTONE.ownerOnProject;
+  ref === 'homeowner'
+    ? MILESTONE.ownerHomeowner
+    : ref === 'professional'
+      ? MILESTONE.ownerPro
+      : MILESTONE.ownerOnProject;
 
 /**
  * QA-05: who looks after a milestone. Optional, and either person of the job may say so. The list is

@@ -1,24 +1,44 @@
 import type { Ref } from 'react';
 import {
-  quoteUnstagedLine,
+  formatInr,
   QUOTE_WORDS as Q,
   shoppingList,
   agreedOf,
   agreedPreview,
   stageAmountsFor,
   stagesOpen,
+  unstagedPaise,
   type Money,
   type QuoteDocument,
 } from '@tatva/contracts';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useLocale } from '@/lib/i18n';
 import { color, radius, size, space } from '@/theme';
 import { Radio } from '../Choice';
 import { StatusPill } from '../Display';
 import { dateInWords } from '../project-record/milestone-copy';
 import { Text } from '../Text';
+import { QW } from './quote-copy';
 
 /** From this text size an amount goes under its label instead of beside it. */
 const STACK_FROM = 1.25;
+
+/** `agreedPreview`'s parts sentence, in the language shown; the figures are the server's. */
+function partsOf(doc: QuoteDocument, optionId: string | null): string {
+  const option = doc.fee_options.find((o) => o.fee_option_id === optionId)!;
+  return QW.agreedParts(doc.totals.total.display, option.title, option.total.display);
+}
+
+/** `quoteUnstagedLine` in the language shown: what no stage carries yet, or null. */
+function unstagedOf(doc: QuoteDocument, optionId: string | null): string | null {
+  if (stagesOpen(doc, optionId)) return null;
+  const agreed = agreedPreview(doc, optionId);
+  const rest = unstagedPaise(
+    (agreed?.amount ?? doc.totals.total).paise,
+    agreed ? agreed.stages.map((s) => s.amount.paise) : doc.milestones.map((m) => m.amount.paise),
+  );
+  return rest === 0 ? null : QW.unstaged(formatInr(rest));
+}
 
 /** A label and its amount: side by side, or one under the other for large text. */
 export function AmountRow({
@@ -55,22 +75,22 @@ export function QuoteSummary({ doc, name }: { doc: QuoteDocument; name: string }
   return (
     <View style={styles.summary} testID="quote-summary">
       <Text variant="small" tone="secondary">
-        {Q.number(doc.quote_number, doc.version)}
+        {QW.number(doc.quote_number, doc.version)}
       </Text>
       <AmountRow
-        label={settled ? Q.agreedTotal : Q.total}
+        label={settled ? QW.agreedTotal : QW.total}
         value={(settled?.amount ?? doc.totals.total).display}
         strong
       />
       {settled ? (
         <Text variant="small" tone="secondary">
-          {settled.parts}
+          {partsOf(doc, doc.chosen_fee_option_id ?? null)}
         </Text>
       ) : null}
       {doc.expired && doc.status === 'sent' ? (
-        <StatusPill tone="warning" icon="status-attention" label={Q.expired} />
+        <StatusPill tone="warning" icon="status-attention" label={QW.expired} />
       ) : doc.valid_until ? (
-        <Text variant="small">{Q.validUntil(dateInWords(doc.valid_until))}</Text>
+        <Text variant="small">{QW.validUntil(dateInWords(doc.valid_until))}</Text>
       ) : null}
       {doc.business ? <Text variant="body">{doc.business.business_name}</Text> : null}
       {doc.business_note ? (
@@ -80,11 +100,11 @@ export function QuoteSummary({ doc, name }: { doc: QuoteDocument; name: string }
       ) : null}
       {doc.professional_verified === undefined ? null : (
         <Text variant="small" tone="secondary">
-          {doc.professional_verified ? Q.verified : Q.notVerified}
+          {doc.professional_verified ? QW.verified : QW.notVerified}
         </Text>
       )}
       {doc.expired && doc.status === 'sent' ? (
-        <Text variant="small">{Q.expiredAsk(name)}</Text>
+        <Text variant="small">{QW.expiredAsk(name)}</Text>
       ) : null}
       <Text variant="small" tone="secondary">
         {Q.record}
@@ -95,13 +115,13 @@ export function QuoteSummary({ doc, name }: { doc: QuoteDocument; name: string }
 
 function Rooms({ doc }: { doc: QuoteDocument }) {
   return doc.rooms.map((r, i) => {
-    const room = r.room ?? Q.noRoom;
+    const room = r.room ?? QW.noRoom;
     return (
       <View key={`${room}-${i}`} style={styles.section} testID={`quote-room-${i}`}>
         <View
           accessible
           accessibilityRole="header"
-          accessibilityLabel={Q.roomTotal(room, r.total.display)}
+          accessibilityLabel={QW.roomTotal(room, r.total.display)}
           style={styles.roomHead}
         >
           <Text variant="title3" style={styles.grow}>
@@ -121,8 +141,8 @@ function Rooms({ doc }: { doc: QuoteDocument }) {
             ) : null}
             <Text variant="caption" tone="tertiary">
               {[
-                Q.quantity(String(l.quantity), l.unit, l.rate.display),
-                l.discount.paise > 0 ? Q.lineDiscount(l.discount.display) : null,
+                QW.quantity(String(l.quantity), l.unit, l.rate.display),
+                l.discount.paise > 0 ? QW.lineDiscount(l.discount.display) : null,
                 l.tax_rate_percent === null ? null : `${Q.gst} ${l.tax_rate_percent}%`,
               ]
                 .filter(Boolean)
@@ -140,11 +160,11 @@ function Totals({ doc }: { doc: QuoteDocument }) {
   const split = (m: Money | null) => m !== null && m.paise !== 0;
   return (
     <View style={styles.section} testID="quote-totals">
-      <AmountRow label={Q.subtotal} value={t.subtotal.display} />
-      {t.discount.paise > 0 ? <AmountRow label={Q.discount} value={t.discount.display} /> : null}
+      <AmountRow label={QW.subtotal} value={t.subtotal.display} />
+      {t.discount.paise > 0 ? <AmountRow label={QW.discount} value={t.discount.display} /> : null}
       {doc.tax_rows.map((r) => (
         <View key={r.rate_percent} style={styles.line}>
-          <AmountRow label={Q.taxRow(r.rate_percent, r.taxable.display)} value={r.tax.display} />
+          <AmountRow label={QW.taxRow(r.rate_percent, r.taxable.display)} value={r.tax.display} />
           {split(r.cgst) && r.cgst && r.sgst ? (
             <Text variant="caption" tone="tertiary">
               {Q.cgstSgst(r.cgst.display, r.sgst.display)}
@@ -157,9 +177,9 @@ function Totals({ doc }: { doc: QuoteDocument }) {
         </View>
       ))}
       {t.round_off.paise !== 0 ? (
-        <AmountRow label={Q.roundOff} value={t.round_off.display} />
+        <AmountRow label={QW.roundOff} value={t.round_off.display} />
       ) : null}
-      <AmountRow label={Q.total} value={t.total.display} strong />
+      <AmountRow label={QW.total} value={t.total.display} strong />
       {doc.amount_in_words ? (
         <Text variant="caption" tone="secondary">
           {doc.amount_in_words}
@@ -193,11 +213,11 @@ export function FeeOptions({
       accessibilityRole={onChoose ? 'radiogroup' : undefined}
     >
       <Text variant="title3" accessibilityRole="header">
-        {Q.options}
+        {QW.options}
       </Text>
       {settled ? null : (
         <Text variant="small" tone="secondary">
-          {onChoose ? Q.optionsHelp : Q.optionsAdded}
+          {onChoose ? QW.optionsHelp : QW.optionsAdded}
         </Text>
       )}
       {doc.fee_options.map((o) => (
@@ -205,7 +225,7 @@ export function FeeOptions({
           {onChoose ? (
             <Radio
               label={`${o.title}, ${o.total.display}`}
-              description={Q.optionLine(o.fee.display, o.tax.display)}
+              description={QW.optionLine(o.fee.display, o.tax.display)}
               selected={chosen === o.fee_option_id}
               onSelect={() => onChoose(o.fee_option_id)}
             />
@@ -213,18 +233,18 @@ export function FeeOptions({
             <>
               <AmountRow label={o.title} value={o.total.display} strong />
               <Text variant="caption" tone="secondary">
-                {Q.optionLine(o.fee.display, o.tax.display)}
+                {QW.optionLine(o.fee.display, o.tax.display)}
               </Text>
               {settled === o.fee_option_id ? (
-                <StatusPill tone="success" icon="status-success" label={Q.chosen} />
+                <StatusPill tone="success" icon="status-success" label={QW.chosen} />
               ) : null}
             </>
           )}
           {(
             [
-              [Q.scope, o.scope],
-              [Q.deliverables, o.deliverables],
-              [Q.exclusions, o.exclusions],
+              [QW.scope, o.scope],
+              [QW.deliverables, o.deliverables],
+              [QW.exclusions, o.exclusions],
             ] as const
           ).map(([title, words]) =>
             words.trim() ? (
@@ -242,19 +262,19 @@ export function FeeOptions({
 /** What accepting with this option agrees, shown in the confirmation before it is given. */
 export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
   const agreed = agreedPreview(doc, optionId);
-  const rest = quoteUnstagedLine(doc, optionId);
+  const rest = unstagedOf(doc, optionId);
   if (!agreed && !rest) return null;
   return (
     <View style={styles.section} testID="agreed-amounts">
-      {agreed ? <Text variant="label">{Q.toAgree(agreed.amount.display)}</Text> : null}
-      {agreed ? <Text variant="small">{agreed.parts}</Text> : null}
+      {agreed ? <Text variant="label">{QW.toAgree(agreed.amount.display)}</Text> : null}
+      {agreed ? <Text variant="small">{partsOf(doc, optionId)}</Text> : null}
       {agreed?.stages.map((m, i) => (
         <AmountRow key={`${i}-${m.title}`} label={m.title} value={m.amount.display} />
       ))}
       {rest ? <Text variant="small">{rest}</Text> : null}
       {agreed?.over ? (
         <Text variant="small" accessibilityRole="alert">
-          {Q.stagesOverAccept(agreed.option)}
+          {QW.stagesOverAccept(agreed.option)}
         </Text>
       ) : null}
     </View>
@@ -264,21 +284,21 @@ export function AgreedAmounts({ doc, optionId }: { doc: QuoteDocument; optionId:
 function Stages({ doc, optionId }: { doc: QuoteDocument; optionId: string | null }) {
   if (doc.milestones.length === 0) return null;
   const amounts = stageAmountsFor(doc, optionId);
-  const rest = quoteUnstagedLine(doc, optionId);
+  const rest = unstagedOf(doc, optionId);
   const option = doc.fee_options.find((o) => o.fee_option_id === optionId);
   return (
     <View style={styles.section} testID="quote-milestones">
       <Text variant="title3" accessibilityRole="header">
-        {Q.milestones}
+        {QW.milestones}
       </Text>
       {option ? (
         <Text variant="small" tone="secondary">
-          {Q.milestonesFor(option.title)}
+          {QW.milestonesFor(option.title)}
         </Text>
       ) : null}
       {stagesOpen(doc, optionId) ? (
         <Text variant="small" tone="secondary">
-          {Q.stagesDepend}
+          {QW.stagesDepend}
         </Text>
       ) : null}
       {doc.milestones.map((m, i) => (
@@ -325,6 +345,7 @@ export function QuoteDocumentView({
   onChoose?: (id: string) => void;
   optionsAt?: Ref<View>;
 }) {
+  useLocale();
   const option = doc.chosen_fee_option_id ?? chosen;
   const agreed = agreedPreview(doc, chosen);
   return (
@@ -335,26 +356,30 @@ export function QuoteDocumentView({
       <FeeOptions doc={doc} chosen={chosen} onChoose={onChoose} at={optionsAt} />
       {onChoose && agreed ? (
         <View style={styles.section} accessibilityLiveRegion="polite">
-          <Text variant="label">{Q.toAgree(agreed.amount.display)}</Text>
+          <Text variant="label">{QW.toAgree(agreed.amount.display)}</Text>
           <Text variant="small" tone="secondary">
-            {agreed.parts}
+            {partsOf(doc, chosen)}
           </Text>
         </View>
       ) : null}
       <Stages doc={doc} optionId={option} />
-      <Words title={Q.paymentTerms} body={doc.payment_terms} />
-      <Words title={Q.terms} body={doc.terms} />
+      <Words title={QW.paymentTerms} body={doc.payment_terms} />
+      <Words title={QW.terms} body={doc.terms} />
     </View>
   );
 }
 
 /** The quote's items with their quantity, by room. */
 export function ShoppingList({ doc }: { doc: QuoteDocument }) {
-  const rows = shoppingList(doc);
+  useLocale();
+  // A line with no room reads the whole home, in the language shown.
+  const rows = shoppingList({
+    rooms: doc.rooms.map((r) => ({ ...r, room: r.room ?? QW.noRoom })),
+  });
   return (
     <View style={styles.doc} testID="quote-shopping">
       <Text variant="small" tone="secondary">
-        {rows.length === 0 ? Q.shoppingEmpty : Q.shoppingHelp}
+        {rows.length === 0 ? QW.shoppingEmpty : QW.shoppingHelp}
       </Text>
       {rows.map((r) => (
         <View

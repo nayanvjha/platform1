@@ -1,16 +1,16 @@
-import { QUOTE_BUILDER_WORDS as B, quoteShareText } from '@tatva/contracts';
+import { quoteShareText } from '@tatva/contracts';
 import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useIsOffline } from '@/lib/connection';
 import { useCopyLink } from '@/lib/copy-link';
+import { useLocale } from '@/lib/i18n';
 import { proQuoteApi } from '@/lib/quotes';
 import { publicUrl } from '@/lib/share';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { dateInWords } from '../project-record/milestone-copy';
 import { Text } from '../Text';
-
-const FAILED = 'That did not go through. Try again.';
+import { SHARE } from './quote-copy';
 
 /** INT-05 FR-4: the link of a sent quote, its words for WhatsApp, and its PDF. */
 export function QuoteShareActions({
@@ -29,6 +29,7 @@ export function QuoteShareActions({
   /** The homeowner may keep the PDF; the link is the professional's to give. */
   homeowner?: boolean;
 }) {
+  useLocale();
   const offline = useIsOffline();
   const copy = useCopyLink();
   const [busy, setBusy] = useState<'link' | 'whatsapp' | 'pdf' | null>(null);
@@ -56,14 +57,14 @@ export function QuoteShareActions({
       {canLink ? (
         <>
           <Button
-            label={B.copyLink}
+            label={SHARE.copyLink}
             variant="secondary"
             loading={busy === 'link'}
             disabled={offline || busy !== null}
             onPress={() => run('link', async () => copy(await linkOf()))}
           />
           <Button
-            label={B.whatsapp}
+            label={SHARE.whatsapp}
             variant="secondary"
             loading={busy === 'whatsapp'}
             disabled={offline || busy !== null}
@@ -83,10 +84,10 @@ export function QuoteShareActions({
         </>
       ) : null}
       <Button
-        label={B.pdf}
+        label={SHARE.pdf}
         variant="tertiary"
         loading={busy === 'pdf'}
-        loadingLabel="Making the PDF"
+        loadingLabel={SHARE.makingPdf}
         disabled={offline || busy !== null}
         onPress={() =>
           run('pdf', async () => {
@@ -98,7 +99,7 @@ export function QuoteShareActions({
       />
       {failed ? (
         <Text variant="small" tone="danger" accessibilityRole="alert">
-          {FAILED}
+          {SHARE.failed}
         </Text>
       ) : null}
     </View>

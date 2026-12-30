@@ -36,8 +36,8 @@ export const HUB = localised({
   hi: {
     rooms: 'कमरे',
     budget: 'बजट',
-    professional: 'पेशेवर',
-    jobs: (n: number) => `पेशेवरों के साथ काम: ${n}`,
+    professional: 'प्रोफ़ेशनल',
+    jobs: (n: number) => `प्रोफ़ेशनल के साथ काम: ${n}`,
     budgets: {
       budget_friendly: 'किफ़ायती',
       balanced: 'संतुलित',

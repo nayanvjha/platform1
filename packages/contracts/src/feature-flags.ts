@@ -2410,7 +2410,8 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     brief: false,
     built: true,
     backing: [feature('mvx_ai_object_edit')],
-    requires: ['ai_workspace', 'ai_workspace_edits'],
+    // Discard deletes the preview through the versions route, which `mvx_ai_save_share` opens.
+    requires: ['ai_workspace', 'ai_workspace_edits', 'mvx_ai_save_share'],
     testingDefault: false,
     note: 'AI-05: tap one thing in a picture, then Remove, Replace, Change its material or Change its colour. The result is a preview that the member applies or discards; a locked part is refused before anything is used; twenty edits in a row ask for a new start. Runs only on the existing room_edit capability, so its own switch and caps still decide whether any model is called: this switch opens no spend by itself. A preview is a normal version that is not current; Undo and Redo move the current version and delete nothing. Seed 486 (off) until the phone walk passes and D-MVX-01 is recorded.',
   },

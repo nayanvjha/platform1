@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
 import { featureOn, useFeatures } from '@/lib/features';
+import { useLocale } from '@/lib/i18n';
 import { jobHref, projectHref } from '@/lib/project-routes';
 import { quoteApi } from '@/lib/quotes';
 import { color, size, space } from '@/theme';
@@ -21,6 +22,7 @@ import { PushedScreen } from '../PushedScreen';
 import { ErrorState, OffPanel, Skeleton } from '../states/StateKit';
 import { Text } from '../Text';
 import { AmountRow } from './QuoteDocumentView';
+import { QW } from './quote-copy';
 
 const jobsOf = (id: string) =>
   api.request(`/home-projects/${encodeURIComponent(id)}/jobs`, {
@@ -34,6 +36,7 @@ const jobsOf = (id: string) =>
  * says which to take.
  */
 export function QuoteCompareScreen({ projectId, first }: { projectId: string; first?: string }) {
+  useLocale();
   const on = featureOn(useFeatures(), 'mvx_quote_compare');
   const jobs = useLoad(() => jobsOf(projectId), `qc-jobs:${projectId}`);
   // Only the quotes the reader was sent: a job they hold no seat on answers with nothing.
@@ -43,24 +46,24 @@ export function QuoteCompareScreen({ projectId, first }: { projectId: string; fi
   const back = () => (router.canGoBack() ? router.back() : router.replace(projectHref(projectId)));
   if (!on)
     return (
-      <PushedScreen title={Q.compareTitle} onBack={back}>
+      <PushedScreen title={QW.compareTitle} onBack={back}>
         <OffPanel onBack={back} />
       </PushedScreen>
     );
   const toggle = (id: string) =>
     setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
-    <PushedScreen title={Q.compareTitle} onBack={back}>
+    <PushedScreen title={QW.compareTitle} onBack={back}>
       {jobs.error && !jobs.data ? (
-        <ErrorState title={Q.compareTitle} message={Q.loadFailed} onRetry={jobs.reload} />
+        <ErrorState title={QW.compareTitle} message={QW.loadFailed} onRetry={jobs.reload} />
       ) : !jobs.data ? (
         <Skeleton preset="lines" lines={6} />
       ) : open.length < 2 ? (
-        <Text variant="body">{Q.compareNone}</Text>
+        <Text variant="body">{QW.compareNone}</Text>
       ) : (
         <>
           <View style={styles.pick}>
-            <Text variant="body">{Q.comparePick}</Text>
+            <Text variant="body">{QW.comparePick}</Text>
             {open.map((j) => {
               const on = chosen.includes(j.id);
               const full = !on && chosen.length >= COMPARE_JOBS_MAX;
@@ -71,7 +74,7 @@ export function QuoteCompareScreen({ projectId, first }: { projectId: string; fi
                   description={j.professional_name ? j.title : undefined}
                   checked={on}
                   disabled={full}
-                  reason={full ? Q.compareMax : undefined}
+                  reason={full ? QW.compareMax : undefined}
                   onChange={() => toggle(j.id)}
                 />
               );
@@ -93,15 +96,16 @@ function Compared({ projectId, ids }: { projectId: string; ids: string[] }) {
   );
   // Trying again cannot help a reader whose quotes these are not.
   if (!data && error instanceof ApiError && (error.status === 403 || error.status === 404))
-    return <Text variant="body">{Q.compareNotYours}</Text>;
+    return <Text variant="body">{QW.compareNotYours}</Text>;
   if (error && !data)
-    return <ErrorState title={Q.compareTitle} message={Q.loadFailed} onRetry={reload} />;
+    return <ErrorState title={QW.compareTitle} message={QW.loadFailed} onRetry={reload} />;
   if (!data) return <Skeleton preset="lines" lines={8} />;
   return <CompareTable data={data} />;
 }
 
 /** Stacked cards: one per quote, then one per room. Every difference is written in words. */
 export function CompareTable({ data }: { data: JobQuoteCompare }) {
+  useLocale();
   return (
     <View style={styles.table} testID="quote-compare">
       {data.jobs.map((j, i) => (
@@ -110,38 +114,38 @@ export function CompareTable({ data }: { data: JobQuoteCompare }) {
             {j.professional_name}
           </Text>
           <AmountRow
-            label={Q.total}
+            label={QW.total}
             value={j.total.display}
             strong
-            spoken={[`${Q.total}, ${j.total.display}`, j.difference].filter(Boolean).join(', ')}
+            spoken={[`${QW.total}, ${j.total.display}`, j.difference].filter(Boolean).join(', ')}
           />
           <Text variant="small" tone="secondary">
-            {j.difference ?? Q.compareFirst}
+            {j.difference ?? QW.compareFirst}
           </Text>
           <AmountRow label={Q.gst} value={j.tax.display} />
-          <AmountRow label={Q.discount} value={j.discount.display} />
+          <AmountRow label={QW.discount} value={j.discount.display} />
           {j.accepted ? (
             <StatusPill
               tone="success"
               icon="status-success"
-              label={Q.acceptedWith(j.accepted.option)}
+              label={QW.acceptedWith(j.accepted.option)}
             />
           ) : j.expired ? (
-            <StatusPill tone="warning" icon="status-attention" label={Q.expired} />
+            <StatusPill tone="warning" icon="status-attention" label={QW.expired} />
           ) : j.valid_until ? (
-            <Text variant="small">{Q.validUntil(dateInWords(j.valid_until))}</Text>
+            <Text variant="small">{QW.validUntil(dateInWords(j.valid_until))}</Text>
           ) : null}
           {j.fee_options.length ? (
             <Text variant="small" tone="secondary">
-              {Q.optionsExtra}
+              {QW.optionsExtra}
             </Text>
           ) : null}
           {j.fee_options.map((o, n) => (
             <AmountRow key={`${n}-${o.title}`} label={o.title} value={o.total.display} />
           ))}
           <Button
-            label={Q.open}
-            accessibilityLabel={`${Q.open}: ${j.professional_name}`}
+            label={QW.open}
+            accessibilityLabel={QW.openNamed(j.professional_name)}
             variant="secondary"
             onPress={() => router.push(jobHref(j.job_id, ['estimate', j.version]))}
           />
@@ -150,11 +154,11 @@ export function CompareTable({ data }: { data: JobQuoteCompare }) {
       {data.rooms.map((r, i) => (
         <View key={`${r.room}-${i}`} style={styles.card} testID={`compare-room-${i}`}>
           <Text variant="title3" accessibilityRole="header">
-            {r.room ?? Q.noRoom}
+            {r.room ?? QW.noRoom}
           </Text>
           {r.totals.map((t, n) => {
             const name = data.jobs[n]!.professional_name;
-            const value = t?.display ?? Q.noRoomInQuote;
+            const value = t?.display ?? QW.noRoomInQuote;
             const diff = r.differences[n] ?? null;
             return (
               <View key={data.jobs[n]!.job_id}>

@@ -1,3 +1,4 @@
+import { useLocale } from '@/lib/i18n';
 import { wrongSideTitle } from './copy';
 import { WrongSide } from '@/components/WrongSide';
 import {
@@ -74,6 +75,7 @@ type Busy = null | 'start' | 'fix' | 'accept' | 'reopen' | 'edit' | 'remind';
  * or inactive job shows a banner and no actions; offline, actions are disabled.
  */
 export function IssueDetailScreen({ id, issueId }: { id: string; issueId: string }) {
+  useLocale();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });

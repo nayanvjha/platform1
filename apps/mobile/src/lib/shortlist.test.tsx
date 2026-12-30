@@ -6,6 +6,7 @@ import { CompareScreen, ShortlistScreen } from '@/components/projects/ShortlistS
 import { useShortlistFaces } from '@/components/projects/ShortlistFace';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { canCompare, compareRows } from '@/lib/shortlist';
 
 // HZ-08: the shortlist and the facts-only compare on the phone. The server decides who is
@@ -100,6 +101,17 @@ beforeEach(() => {
   mockPush.mockReset();
   mockConsult = false;
   mockOffline = false;
+});
+
+describe('compare in Hindi (draft)', () => {
+  afterEach(() => resetLocale());
+
+  it('names every row and fixed value in Hindi, and in English otherwise', async () => {
+    const columns = [column(P1, 'Asha') as never, column(P2, 'Ravi') as never];
+    expect(compareRows(columns)[0]!.label).toBe('Trade');
+    await setLocaleOverride('hi');
+    for (const row of compareRows(columns)) expect(row.label).toMatch(/[\u0900-\u097F]/);
+  });
 });
 
 describe('compareRows', () => {
