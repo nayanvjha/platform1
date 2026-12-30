@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
+import { useOnReconnect } from '@/lib/connection';
 import { reportImageDrawn, reportImageFailure } from '@/lib/private-image-report';
 import { usePrivateLink } from '@/lib/private-link';
 import { space } from '@/theme';
@@ -71,6 +72,16 @@ export function PrivateImage({
       : outcome?.url === url
         ? outcome.phase
         : 'loading';
+
+  // The connection is back: a picture that failed without it is asked for again (QA-09 walk 6).
+  useOnReconnect(
+    phase === 'failed',
+    useCallback(() => {
+      setAutoRetried(false);
+      setOutcome(null);
+      setAttempt((a) => a + 1);
+    }, []),
+  );
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // When this address started loading, for the drawn report's duration.
