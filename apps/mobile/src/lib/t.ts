@@ -12,6 +12,13 @@ export const t = createT(CATALOGUE, {
   drafts: () => localeOverride() === 'hi',
 });
 
+/**
+ * Words the server also sends, in English: this phone's Hindi where Hindi is shown, else what the
+ * server said, so a reworded server line still reads as sent.
+ */
+export const orServer = (server: string, hindi: () => string): string =>
+  localeOverride() === 'hi' ? hindi() : server;
+
 /** Ids whose words have nothing to fill in, so `t(id)` alone is the whole string. */
 type PlainId = {
   [K in keyof typeof CATALOGUE]: (typeof CATALOGUE)[K]['en'] extends `${string}{${string}`

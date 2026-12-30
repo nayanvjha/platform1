@@ -20,6 +20,7 @@ import { ACTIVITY_COPY, activityActor } from './home-activity-copy';
 import { isPicture, ProjectPictures } from './ProjectPictures';
 import { BRAIN_COPY, DecisionFact, RoomFact } from './ProjectBrainSheet';
 import { projectActivityHref, projectHref } from '@/lib/project-routes';
+import { factWords } from '@/lib/journey-words';
 
 /** 023: the overview's own words for the parts it shows a little of. */
 export const SECTIONS = localised({
@@ -118,12 +119,12 @@ export function HubBrain({ brain, onOpen }: { brain: ProjectBrain; onOpen: () =>
           key={f.key}
           style={styles.fact}
           accessible
-          accessibilityLabel={[f.text, f.detail, BRAIN_COPY.evidence[f.evidence]]
+          accessibilityLabel={[factWords(f.text), f.detail, BRAIN_COPY.evidence[f.evidence]]
             .filter(Boolean)
             .join(BRAIN_COPY.sep)}
         >
           <View style={styles.factWords}>
-            <Text variant="body">{f.text}</Text>
+            <Text variant="body">{factWords(f.text)}</Text>
             {f.detail ? (
               <Text variant="caption" tone="tertiary">
                 {f.detail}

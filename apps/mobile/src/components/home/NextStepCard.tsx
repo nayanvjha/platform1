@@ -14,6 +14,8 @@ import { ErrorState, Skeleton, useOffline } from '../States';
 import { SHELL } from '../nav/shell-copy';
 import { useNewProject } from '../projects/NewProjectSheet';
 import { Text } from '../Text';
+import { stepWords } from '@/lib/journey-words';
+import { useLocale } from '@/lib/i18n';
 
 /**
  * UX-04 FR-1 to FR-3, FR-7: the one "Next step" card on the homeowner Home, above the intents. It
@@ -33,6 +35,7 @@ export function NextStepCard({
   /** UX w2-home: Home's photo lead holds the one filled button, so this one is outlined. */
   quiet?: boolean;
 }) {
+  useLocale();
   const { latest, loaded, failed, retry: retryLatest } = useLatestProjectLoad(enabled);
   const firstStep = onboardingOn(useFeatures());
   const newProject = useNewProject();
@@ -78,14 +81,15 @@ export function NextStepCard({
     );
   if (!load.step) return null;
   const step = load.step;
+  const words = stepWords(step);
   return (
     <StepBody
       quiet={quiet}
-      reason={step.reason}
+      reason={SHELL.home.reason}
       project={latest.name}
-      title={step.title}
-      line={step.line}
-      label={step.action.label}
+      title={words.title}
+      line={words.line}
+      label={words.go}
       onAct={() => router.push(nextStepHref(step))}
       stale={load.offline && load.savedAt ? formatTime(load.savedAt) : null}
       onNotNow={offline ? undefined : () => void dismiss(step)}

@@ -124,9 +124,6 @@ export const VERIFICATION_COPY = {
   reviewCaption: 'All four corners visible. No blur or glare.',
   usePhoto: 'Use this photo',
   retake: 'Retake',
-  statsOff: 'Stats appear once you are verified',
-  statsViews: 'Profile views, last 7 days',
-  statsEnquiries: 'Enquiries, last 7 days',
   notGuarantee:
     'Verification is not a guarantee of work quality. Homeowners read that beside these facts.',
   neverSee: 'Homeowners never see your documents, numbers or references.',

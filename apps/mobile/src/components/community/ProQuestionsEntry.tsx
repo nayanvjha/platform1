@@ -6,6 +6,8 @@ import { communityFollowsApi, questionsOn } from '@/lib/community-follows';
 import { useFeatures } from '@/lib/features';
 import { useKeptCounts } from '@/lib/kept-counts';
 import { HOMES } from './homes-copy';
+import { t } from '@/lib/t';
+import { useLocale } from '@/lib/i18n';
 
 const Waiting = z.object({ n: z.number().int().nonnegative(), more: z.boolean() });
 
@@ -14,6 +16,7 @@ const Waiting = z.object({ n: z.number().int().nonnegative(), more: z.boolean() 
  * a professional who has no Leads page can still answer. A read that fails leaves the plain way in.
  */
 export function ProQuestionsEntry() {
+  useLocale();
   const on = questionsOn(useFeatures());
   const [heard, setHeard] = useState<z.infer<typeof Waiting> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -36,15 +39,15 @@ export function ProQuestionsEntry() {
   return (
     <ListRow
       testID="pro-questions-entry"
-      title={HOMES.proEntry}
+      title={t('home.pro.questions')}
       supporting={
         waiting === null
           ? kept === undefined && !failed
             ? ' '
-            : HOMES.proEntryBody
+            : t('home.pro.questions_line')
           : waiting.n === 0
-            ? HOMES.proNoneWaiting
-            : HOMES.proWaiting(waiting.n, waiting.more)
+            ? t('home.pro.questions_none')
+            : t(waiting.more ? 'home.pro.questions_more' : 'home.pro.questions_n', { n: waiting.n })
       }
       icon="messages"
       onPress={() => router.push('/pro/questions')}

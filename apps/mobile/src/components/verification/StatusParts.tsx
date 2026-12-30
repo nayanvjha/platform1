@@ -5,6 +5,7 @@ import { color, radius, size, space } from '@/theme';
 import { Card, StatusPill, VerifiedBadge } from '../Display';
 import { Text } from '../Text';
 import { VERIFICATION_COPY as C, type PillSpec } from './copy';
+import { t } from '@/lib/t';
 
 /** A titled section inside a phone body (x-sec): title-3, then the content 12 below. */
 export function VerificationSection({ title, children }: { title: string; children: ReactNode }) {
@@ -183,7 +184,7 @@ export function WeekCounts({ counts }: { counts: { views: number; enquiries: num
     return (
       <Card style={styles.statsOff}>
         <Text variant="small" tone="secondary">
-          {C.statsOff}
+          {t('home.pro.stats_off')}
         </Text>
       </Card>
     );
@@ -198,8 +199,8 @@ export function WeekCounts({ counts }: { counts: { views: number; enquiries: num
   );
   return (
     <View style={styles.stats}>
-      {tile(counts.views, C.statsViews)}
-      {tile(counts.enquiries, C.statsEnquiries)}
+      {tile(counts.views, t('home.pro.stats_views'))}
+      {tile(counts.enquiries, t('home.pro.stats_enquiries'))}
     </View>
   );
 }

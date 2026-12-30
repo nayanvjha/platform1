@@ -81,6 +81,7 @@ import { TextField } from '../TextField';
 import { PLAN_APP } from './copy';
 import { RequirementsList } from './RequirementsList';
 import { jobHref, projectActivityHref, projectHref } from '@/lib/project-routes';
+import { orServer, t } from '@/lib/t';
 
 const enc = encodeURIComponent;
 
@@ -320,7 +321,7 @@ function personRole(p: HomeProjectPerson): string {
 /** W0.04: an approvals row in one line: what, version, decision in words, who and when. */
 export function approvalLine(a: Approval): { title: string; detail: string } {
   return {
-    title: `${TEAM_APP.kind[a.subject_kind]}, version ${a.subject_version}. ${APPROVAL_FACTS_COPY.decision[a.decision]}`,
+    title: `${TEAM_APP.kind[a.subject_kind]}, ${orServer('version', () => t('journey.version'))} ${a.subject_version}. ${orServer(APPROVAL_FACTS_COPY.decision[a.decision], () => t(`journey.decision.${a.decision}`))}`,
     detail: `${a.approver_name}, ${TEAM_APP.approverRole[a.approver_role]}. ${formatDay(a.decided_at)}`,
   };
 }

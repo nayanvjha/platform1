@@ -1,4 +1,7 @@
 import {
+  PROFILE_BIO_CHARS,
+  PROFILE_HEADLINE_CHARS,
+  PROFILE_MIN_PROJECT_PHOTOS,
   ProfessionalPreview,
   ProfessionalPreviewFacts,
   ProfileCompleteness,
@@ -9,6 +12,7 @@ import {
 import type { Href } from 'expo-router';
 import { api } from '@/lib/api';
 import { featureOn, type Features } from '@/lib/features';
+import { orServer, t } from '@/lib/t';
 
 /**
  * HZ-02 on the phone: the profile checklist (what clients need before the directory lists the
@@ -52,6 +56,23 @@ const JUMP: Record<string, Href> = {
   portfolio: '/pro/portfolio',
 };
 export const jumpHref = (jumpTo: string): Href => JUMP[jumpTo] ?? '/pro/profile';
+
+/** One missing item: the server's own label, or this phone's Hindi for its code. */
+export const needWords = (m: ProfileCompleteness['missing'][number]): string =>
+  orServer(m.label, () => needHindi(m.code));
+
+function needHindi(code: ProfileMinimumCode): string {
+  switch (code) {
+    case 'headline':
+      return t('home.pro.need.headline', PROFILE_HEADLINE_CHARS);
+    case 'bio':
+      return t('home.pro.need.bio', PROFILE_BIO_CHARS);
+    case 'project_photos':
+      return t('home.pro.need.project_photos', { n: PROFILE_MIN_PROJECT_PHOTOS });
+    default:
+      return t(`home.pro.need.${code}`);
+  }
+}
 
 /** The status line: words first, never colour alone (HZ-02 section 6). */
 export function statusLine(c: ProfileCompleteness): { title: string; message: string } {
