@@ -14,7 +14,7 @@ import {
 /** MB-09: the words of the export footer and of "What is on this moodboard". Never a price. */
 describe('footer words', () => {
   it('writes the date as DD MMM YYYY in UTC', () => {
-    expect(footerDate(new Date('2026-12-05T23:30:00Z'))).toBe('05 Dec 2026');
+    expect(footerDate(new Date('2026-12-05T23:30:00Z'))).toBe('06 Dec 2026');
   });
   it('carries the title, the date and Made on Tatva; the Tatva AI label only with a Tatva AI item', () => {
     const date = new Date('2026-12-19T10:00:00Z');

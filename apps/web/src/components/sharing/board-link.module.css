@@ -12,6 +12,10 @@
 .figure {
   margin: 0;
 }
+/* A board mixes pictures with words, so its columns stand further apart than the Ideas feed's. */
+.page .items {
+  column-gap: var(--tv-space-16);
+}
 .quiet {
   color: var(--tv-text-secondary);
 }
