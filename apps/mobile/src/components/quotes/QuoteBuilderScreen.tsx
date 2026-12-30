@@ -306,19 +306,21 @@ function Builder({
   const missing = unsaved ? storeProblems(body, fees)[0] : undefined;
   const rooms = [...new Set(body.lines.map((l) => l.room))];
   // Worked out here while a change is on its way, by the engine Tatva stores it with; then Tatva's.
+  // A new version opens with items and nothing stored yet, so its figures are worked out here too.
+  const working = unsaved || (!doc && body.lines.length > 0);
   const live = useMemo(
-    () => (unsaved ? liveFigures(registered, body, fees, doc) : null),
-    [unsaved, registered, body, fees, doc],
+    () => (working ? liveFigures(registered, body, fees, doc) : null),
+    [working, registered, body, fees, doc],
   );
-  const amounts = unsaved
+  const amounts = working
     ? live?.amounts
     : new Map(
         (doc?.rooms ?? []).flatMap((r) =>
           r.lines.map((l) => [l.line_id, l.amount.display] as const),
         ),
       );
-  const taxRows = unsaved ? live?.tax_rows : doc?.tax_rows;
-  const total = unsaved ? live?.total : doc?.totals.total;
+  const taxRows = working ? live?.tax_rows : doc?.tax_rows;
+  const total = working ? live?.total : doc?.totals.total;
   const close = () => setPart(null);
   // With no GSTIN a rate changes nothing. One already chosen stays in reach, to be taken off.
   const asksGst = (rate: number | null) => registered || !ready || (rate ?? 0) > 0;
@@ -532,7 +534,7 @@ function Builder({
           <Row
             key={i}
             title={f.title.trim() || `Option ${i + 1}`}
-            value={(unsaved ? live?.fees[i] : doc?.fee_options[i]?.total)?.display ?? ''}
+            value={(working ? live?.fees[i] : doc?.fee_options[i]?.total)?.display ?? ''}
             onPress={() => setPart(`fee:${i}`)}
           />
         ))}

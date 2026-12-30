@@ -340,6 +340,22 @@ it('stores a revision nobody has changed before it asks, so the total is there',
   expect(screen.getByText(/version 2 with a total of ₹590/)).toBeTruthy();
 });
 
+it('shows what each item and the whole come to when a new version is opened', async () => {
+  served = draft({ document: null, saved: false, version: 2, gst_registered: false });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  expect(calls('PUT')).toEqual([]);
+  expect(screen.queryByText(/The total shows once/)).toBeNull();
+  expect(screen.getAllByText('Rs 500.00').length).toBeGreaterThan(1);
+});
+
+it('waits for the stored figures when GST needs the state the business is registered in', async () => {
+  served = draft({ document: null, saved: false, version: 2 });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  expect(screen.getByText(/The total shows once/)).toBeTruthy();
+});
+
 it('names the options its milestones do not fit when the quote is not sent', async () => {
   const answer = mockRequest.getMockImplementation()!;
   mockRequest.mockImplementation((path, o) =>
