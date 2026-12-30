@@ -571,6 +571,24 @@ describe('every settings control changes the request', () => {
     expect(bodyOf(generations(f)[0] as unknown[]).regenerate).toBe(true);
   });
 
+  it('Generate with the choices just used asks once more, for a new design', async () => {
+    const done = run({ status: 'done', stage: 'done' });
+    const f = await open(project({ runs: [done] }), {
+      extra: (u, init) => {
+        if (!u.endsWith('/generations')) return null;
+        const again = (JSON.parse(init?.body as string) as { regenerate: boolean }).regenerate;
+        const next = run({ run_id: ID(21), status: 'queued', stage: 'queued', concepts: [] });
+        return json(202, again ? next : done);
+      },
+    });
+    click(genButton());
+    await flush();
+    const sent = generations(f) as unknown[][];
+    expect(sent.map((c) => bodyOf(c).regenerate)).toEqual([false, true]);
+    const key = (c: unknown[]) => new Headers((c[1] as RequestInit).headers).get('idempotency-key');
+    expect(key(sent[1]!)).not.toBe(key(sent[0]!));
+  });
+
   it('a press whose answer was lost is sent again with the same key', async () => {
     const f = await open(
       project({ runs: [run({ status: 'failed', stage: 'failed', concepts: [] })] }),

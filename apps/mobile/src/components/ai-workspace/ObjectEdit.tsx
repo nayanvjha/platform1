@@ -88,7 +88,10 @@ export function useObjectEdit({
   productSearch = false,
   onMore,
 }: {
-  ws: Pick<WorkspaceProjectHook, 'startEdit' | 'startSegments' | 'select' | 'restore' | 'branch'>;
+  ws: Pick<
+    WorkspaceProjectHook,
+    'startEdit' | 'startSegments' | 'select' | 'restore' | 'removeVersion' | 'branch'
+  >;
   online: boolean;
   withConsent: (run: () => void) => void;
   askConsent: (run: () => void, onCancel?: () => void) => void;
@@ -291,6 +294,16 @@ export function useObjectEdit({
           setAt(at + 1);
           clearDraft();
           setSaid(C.applied);
+        },
+      );
+    /** AI-05 FR-3: Discard takes the preview away, so it does not stand among the versions. */
+    const discard = () =>
+      made &&
+      void move(
+        () => ws.removeVersion(made),
+        () => {
+          showOn(version.id);
+          clearDraft();
         },
       );
     const step = (to: number, line: string) => {
@@ -545,10 +558,8 @@ export function useObjectEdit({
               label={C.discard}
               variant="secondary"
               small
-              onPress={() => {
-                showOn(version.id);
-                clearDraft();
-              }}
+              disabled={moving || !online}
+              onPress={discard}
             />
             <WsButton
               testID="object-again"

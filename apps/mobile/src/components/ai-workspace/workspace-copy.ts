@@ -498,6 +498,7 @@ export const WS = {
   'ws.edit.stage.checking': 'Checking the result',
   'ws.edit.stage.saving': 'Saving the new version',
   'ws.edit.done': 'Your change is ready. Compare it with the version before.',
+  'ws.edit.ready_in_versions': 'Your change is ready. It is in Versions.',
   'ws.edit.ready_not_current': 'Your edit is ready.',
   // AHS-P06.7 on the phone (AHS-P08.5): the outside-the-mark line, the web's words.
   'ws.edit.outside_unchanged': 'Outside your mark: unchanged.',
@@ -685,6 +686,8 @@ export const WS = {
   'ws.chat.offline': "You're offline. Your message stays here until you are back online.",
   'ws.chat.consent': 'To chat about this photo, allow Tatva AI to work on it first.',
   'ws.chat.send_failed': 'Your message was not sent. Try again.',
+  'ws.chat.answer_failed':
+    'Your answer did not get through. Try again. The change is never made twice.',
   'ws.chat.retry': 'Try again',
   'ws.chat.earlier': 'Show earlier messages',
   'ws.chat.option_hint': 'Choose one, or type your own answer',

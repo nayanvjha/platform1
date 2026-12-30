@@ -91,6 +91,7 @@ const makeWs = () => ({
   startSegments: vi.fn(() => Promise.resolve({ ok: true, status: 202, data: { run_id: ID(5) } })),
   select: vi.fn(),
   restore: vi.fn((id: string) => Promise.resolve(list(id))),
+  removeVersion: vi.fn((_id: string) => Promise.resolve(list(base.id))),
   duplicate: vi.fn(() => Promise.resolve(list(ID(3)))),
 });
 type Ws = ReturnType<typeof makeWs>;
@@ -242,7 +243,7 @@ describe('AI-05 edit one object on the web', () => {
     expect(ws.restore).toHaveBeenLastCalledWith(result.id);
   });
 
-  it('Discard goes back to the picture and moves nothing', async () => {
+  it('Discard removes the preview and goes back to the picture', async () => {
     await open();
     await click(radio('Sofa'));
     await click(radio(C.verbs.remove));
@@ -250,6 +251,7 @@ describe('AI-05 edit one object on the web', () => {
     await show(project({ edits: [edit()] }));
     await click(action('discard'));
     expect(ws.restore).not.toHaveBeenCalled();
+    expect(ws.removeVersion).toHaveBeenCalledWith(result.id);
     expect(ws.select).toHaveBeenLastCalledWith({ kind: 'version', versionId: base.id });
   });
 

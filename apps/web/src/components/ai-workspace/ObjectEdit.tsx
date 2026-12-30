@@ -72,7 +72,7 @@ export function useObjectEdit({
 }: {
   ws: Pick<
     WorkspaceProjectHook,
-    'startEdit' | 'startSegments' | 'select' | 'restore' | 'duplicate'
+    'startEdit' | 'startSegments' | 'select' | 'restore' | 'removeVersion' | 'duplicate'
   >;
   online: boolean;
   withConsent: (run: () => void) => void;
@@ -262,6 +262,16 @@ export function useObjectEdit({
           setAt(at + 1);
           clearDraft();
           setSaid(C.applied);
+        },
+      );
+    /** AI-05 FR-3: Discard takes the preview away, so it does not stand among the versions. */
+    const discard = () =>
+      made &&
+      void move(
+        () => ws.removeVersion(made),
+        () => {
+          showOn(version.id);
+          clearDraft();
         },
       );
     const step = (to: number, line: string) => {
@@ -472,10 +482,7 @@ export function useObjectEdit({
               <HonestyLabel kind="ai_concept" />
             </p>
             <div className={styles.row}>
-              {button('discard', C.discard, () => {
-                showOn(version.id);
-                clearDraft();
-              })}
+              {button('discard', C.discard, () => void discard(), moving || !online)}
               {button('again', C.tryAgain, () => {
                 showOn(version.id);
                 setWatched(null);

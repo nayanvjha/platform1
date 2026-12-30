@@ -177,7 +177,7 @@ export const HOME = defineCopy({
   // What each "Waiting on you" row asks for.
   'home.waiting.review_estimate': {
     en: 'Quote to review',
-    hi: 'देखने के लिए अनुमान',
+    hi: 'देखने के लिए कोटेशन',
     review: 'draft',
   },
   'home.waiting.review_change': {
@@ -187,7 +187,7 @@ export const HOME = defineCopy({
   },
   'home.waiting.send_estimate': {
     en: 'Quote to send',
-    hi: 'भेजने के लिए अनुमान',
+    hi: 'भेजने के लिए कोटेशन',
     review: 'draft',
   },
   'home.waiting.confirm_milestone': {
@@ -256,10 +256,10 @@ export const HOME = defineCopy({
     hi: 'ग्राहक के जवाब का इंतज़ार',
     review: 'draft',
   },
-  'home.more.estimate': { en: 'Quote version {v}', hi: 'अनुमान, संस्करण {v}', review: 'draft' },
+  'home.more.estimate': { en: 'Quote version {v}', hi: 'कोटेशन, संस्करण {v}', review: 'draft' },
   'home.more.change': {
     en: 'Changed quote, version {v}',
-    hi: 'बदला हुआ अनुमान, संस्करण {v}',
+    hi: 'बदला हुआ कोटेशन, संस्करण {v}',
     review: 'draft',
   },
   'home.more.milestone': { en: 'Milestone', hi: 'पड़ाव', review: 'draft' },
@@ -592,6 +592,11 @@ export const HOME = defineCopy({
   'home.pro.badge.replies_how': {
     en: '{n} of {of} replies, median {median} (needs {hours} h or less).',
     hi: '{of} में से {n} जवाब, आम तौर पर {median} में ({hours} घंटे या कम चाहिए)।',
+    review: 'draft',
+  },
+  'home.pro.badge.replies_none': {
+    en: '{n} of {of} replies (needs {hours} h or less).',
+    hi: '{of} में से {n} जवाब ({hours} घंटे या कम में चाहिए)।',
     review: 'draft',
   },
   'home.pro.badge.jobs': { en: 'Jobs on Tatva: {n}', hi: 'Tatva पर काम: {n}', review: 'draft' },

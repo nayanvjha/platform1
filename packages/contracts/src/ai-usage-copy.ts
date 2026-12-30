@@ -63,6 +63,12 @@ export const AI_USAGE_COPY = {
  */
 export const AI_GATE_COPY = {
   chip: { kept: 'Room kept', drifted: 'Some layout change', unreadable: 'Not checked' },
+  /** Read aloud beside "Not kept", where "Room kept" alone would be heard as the same thing. */
+  spoken: {
+    kept: 'Room check: room kept',
+    drifted: 'Room check: some layout change',
+    unreadable: 'Room check: not checked',
+  },
   panel: {
     kept: 'Walls and openings kept',
     drifted: 'Some changes to the room layout',
@@ -77,8 +83,8 @@ export const AI_GATE_COPY = {
     ceiling_changed: 'changed your ceiling',
     layout_changed: 'changed the layout of your room',
   },
-  next: 'Try again, or choose Keep the room exactly.',
-  noneKept: 'None of the designs kept your room. Try again or keep the room exactly.',
+  next: 'Try again, or change what stays.',
+  noneKept: 'None of the designs kept your room. Try again, or change what stays.',
   tryAgain: 'Try again',
   changeStays: 'Change what stays',
   why: 'Why was this not shown?',

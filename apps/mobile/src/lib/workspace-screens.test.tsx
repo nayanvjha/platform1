@@ -629,6 +629,55 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByRole('radio', { name: 'Strict' })).toBeTruthy();
   });
 
+  it('AI-02 held: one "Try again", and Generate keeps its name under the card', async () => {
+    serve({
+      project: wsProject({
+        runs: [
+          wsRun({
+            status: 'failed',
+            stage: 'failed',
+            error_code: 'IMAGE_GATE_HELD',
+            use_returned: true,
+            held_count: 1,
+          }),
+        ],
+      }),
+    });
+    await openProject();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+  });
+
+  it('Generate with the choices just used asks once more, for a new design', async () => {
+    const done = wsRun({ status: 'done', stage: 'done', of: 1, concepts: [wsConcept(1)] });
+    const sent: { regenerate: boolean; key: string | undefined }[] = [];
+    let lost = true;
+    serve(
+      { project: wsProject({ runs: [done] }) },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: (opts) => {
+          const { regenerate } = opts?.body as { regenerate: boolean };
+          sent.push({ regenerate, key: opts?.idempotencyKey });
+          // The server takes the same choices for a double press and answers with the ended run.
+          if (!regenerate) return Promise.resolve(done);
+          if (lost) {
+            lost = false;
+            return Promise.reject(new ApiError('INTERNAL_ERROR', 502, 'r'));
+          }
+          return Promise.resolve(wsRun({ run_id: '0190aaaa-0000-7000-8000-0000000000f2' }));
+        },
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-generate'));
+    expect(sent.map((s) => s.regenerate)).toEqual([false, true]);
+    // The answer about the new design was lost: pressing again sends it under the same key.
+    await press(screen.getByTestId('ws-generate'));
+    expect(sent.map((s) => s.regenerate)).toEqual([false, true, false, true]);
+    expect(sent[3]!.key).toBeTruthy();
+    expect(sent[3]!.key).toBe(sent[1]!.key);
+    expect(sent[0]!.key).not.toBe(sent[1]!.key);
+  });
+
   it('AI-02 part held: the design that kept the room shows, with a line about the other', async () => {
     serve({
       project: wsProject({
@@ -2693,7 +2742,11 @@ describe('AHS-P06.6 guided photo designs on the phone', () => {
           },
         },
         {
-          [gens]: () => {
+          [gens]: (opts) => {
+            // Step two asks for something else, so the server makes another run for it.
+            if (!(opts?.body as { photo_pass?: string }).photo_pass) {
+              return Promise.resolve(wsRun({ run_id: '0190aaaa-0000-7000-8000-0000000000f3' }));
+            }
             const run = finished ? done : wsRun();
             project = { ...project, runs: [run], versions: finished ? [wsVersion(1)] : [] };
             return Promise.resolve(run);

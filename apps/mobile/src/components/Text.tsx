@@ -38,6 +38,7 @@ export function Text({
         { color: toneColor[strong ? 'primary' : tone] },
         style,
         scale === 1 ? null : larger(variant, style, scale),
+        hindiHeight(props.children, variant, style, scale),
       ]}
       {...(Platform.OS === 'android' ? hindiFit(props.children) : null)}
     />
@@ -70,6 +71,25 @@ export function hindiFit(children: ReactNode): TextProps | null {
 export function chipFit(label: string): string | null {
   if (Platform.OS !== 'android' || !label.includes(' ') || DEVANAGARI.test(label)) return null;
   return `\u00A0${label}\u00A0`;
+}
+
+/**
+ * Devanagari marks stand above and below the letters, and a heading's Latin line height cut their
+ * tips at large text. Hindi gets at least one and a half times its size.
+ */
+export function hindiHeight(
+  children: ReactNode,
+  variant: TypeRole,
+  style: TextProps['style'],
+  scale = 1,
+): { lineHeight: number } | null {
+  const text = Array.isArray(children)
+    ? children.filter((c) => typeof c === 'string').join('')
+    : children;
+  if (typeof text !== 'string' || !DEVANAGARI.test(text)) return null;
+  const own = { ...typography[variant], ...StyleSheet.flatten(style) };
+  const need = Math.ceil(own.fontSize * scale * 1.5);
+  return Math.round(own.lineHeight * scale) >= need ? null : { lineHeight: need };
 }
 
 /** The size and line height this text would have had, enlarged; a style's own size is enlarged too. */

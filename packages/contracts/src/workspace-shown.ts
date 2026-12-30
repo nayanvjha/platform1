@@ -23,17 +23,30 @@ export function designInUse(
   return { kind: 'version', versionId: current.id };
 }
 
+/** A version a change in the chat made, the version it changed, and whether the design moved on. */
+export interface ChatMade {
+  versionId: string;
+  baseId: string;
+  moved: boolean;
+}
+
 /**
- * AI-08: the versions made by changes asked for in the chat ("Make it"), oldest first. One whose
- * member moved to another version meanwhile (`current_moved`) is not here: it is offered, not shown.
+ * AI-08: the versions made by changes asked for in the chat ("Make it"), oldest first. The page
+ * shows one by itself when the design did not move on, or when the picture it changed is still the
+ * one on screen: `moved` is also set for a look that was picked but never made the current version.
  */
-export function chatMadeVersions(p: Pick<WorkspaceProject, 'turns' | 'edits'>): string[] {
+export function chatMadeVersions(p: Pick<WorkspaceProject, 'turns' | 'edits'>): ChatMade[] {
   const asked = new Set(p.turns.map((turn) => turn.action?.edit_id).filter(Boolean));
   return (p.edits ?? [])
-    .filter(
-      (e) =>
-        asked.has(e.id) && e.status === 'done' && !e.current_moved && e.result_version_id !== null,
-    )
+    .filter((e) => asked.has(e.id) && e.status === 'done' && e.result_version_id !== null)
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map((e) => e.result_version_id!);
+    .map((e) => ({
+      versionId: e.result_version_id!,
+      baseId: e.base_version_id,
+      moved: e.current_moved,
+    }));
 }
+
+/** What the page does with a finished chat change, given the version on screen. */
+export const showsChatMade = (made: ChatMade, onScreen: string | null): boolean =>
+  !made.moved || made.baseId === onScreen;

@@ -1,5 +1,6 @@
 import type { IssueKind, IssueSeverity, IssueStatus } from '@tatva/contracts';
 import { dateInWords } from './milestone-copy';
+import { t } from '@/lib/t';
 
 /**
  * Copy for the snag list (Scenario 2 W4.01, PR-3): PR-05 Issues, PR-05a one snag or issue, the Add
@@ -15,8 +16,12 @@ export const ISSUE = {
   title: 'Snags and issues',
   detailTitle: 'Snag',
   detailTitleIssue: 'Issue',
-  open: 'Snags and issues',
-  openSub: 'What needs fixing, who fixes it and by when',
+  get open() {
+    return t('job.hub.snags');
+  },
+  get openSub() {
+    return t('job.hub.snags_sub');
+  },
   loading: 'Loading snags',
   failedTitle: 'Snags could not load',
   failedBody: 'Check your connection and try again.',
@@ -173,10 +178,13 @@ export const ISSUE = {
   reminded: (first: string) => `${first} was reminded.`,
   keep: 'Keep as it is',
   // PR-01 and PR-04a
-  needsTitle: 'A snag to check',
-  needsBody: (first: string) =>
-    `${first} marked a snag fixed. Check it, then accept the fix or reopen it.`,
-  needsAction: 'See snags',
+  get needsTitle() {
+    return t('job.hub.snag_needs');
+  },
+  needsBody: (first: string) => t('job.hub.snag_needs_body', { first }),
+  get needsAction() {
+    return t('job.hub.snag_see');
+  },
   milestoneOpenIssue: 'An issue is open on this milestone',
   milestoneOpenIssueBody: 'Confirm it once the issue is fixed.',
   seeIssues: 'See snags and issues',

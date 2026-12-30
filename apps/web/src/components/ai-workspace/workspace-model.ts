@@ -58,6 +58,17 @@ export const askedConcepts = (run: WorkspaceRun) =>
 /** AI-02 FR-5: the second drawing of a design that did not keep the room. */
 export const tryingAgain = (run: WorkspaceRun) => !!run.trying_again && isActiveRun(run);
 
+/**
+ * The server answers the same choices, pressed again within ten minutes, with the run it already
+ * made (a double press). When that run had ended on this screen before the press, the person wants
+ * a new design, so the request goes once more as one.
+ */
+export const answeredWithOld = (
+  before: readonly WorkspaceRun[],
+  body: { regenerate: boolean },
+  answer: Pick<WorkspaceRun, 'run_id'>,
+): boolean => !body.regenerate && before.some((r) => r.run_id === answer.run_id && !isActiveRun(r));
+
 export type RunView =
   | 'queued'
   | 'preparing_brief'
@@ -80,7 +91,9 @@ export function runView(run: WorkspaceRun): RunView {
     case 'saving':
       return run.stage;
     case 'partial':
-      return isActiveRun(run) ? 'partial' : 'partial_final';
+      if (isActiveRun(run)) return 'partial';
+      // A design the room check held back is told by its own line, not as one that failed.
+      return run.held_count && made > 0 && made >= askedConcepts(run) ? 'success' : 'partial_final';
     case 'done':
       if (made === 0) return 'failure';
       return made < askedConcepts(run) ? 'partial_final' : 'success';

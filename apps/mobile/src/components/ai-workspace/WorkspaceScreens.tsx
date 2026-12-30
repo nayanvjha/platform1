@@ -29,6 +29,7 @@ import {
   partHeldLine,
   runFailureLine,
   chatMadeVersions,
+  showsChatMade,
   designInUse,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
@@ -75,7 +76,7 @@ import { useProjectMemory } from './MemoryList';
 import { SpecPanel, useDesignSpec } from './SpecPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { FurniturePanel } from './FurniturePanel';
-import { chatFirst } from './chat-model';
+import { chatAction, chatFirst, retryWords } from './chat-model';
 import { ConceptStrip, stripItems } from './ConceptStrip';
 import { ConceptWhy } from './ConceptWhy';
 import { DesignChanges } from './DesignChanges';
@@ -743,6 +744,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | 'spec' | 'checks' | null>(null);
   // AI-02: "Change what stays" on a held design; each press opens the options again.
   const [staysAsked, setStaysAsked] = useState(0);
+  const staysSeen = useCallback(() => setStaysAsked(0), []);
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
@@ -906,20 +908,30 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   // AI-08: a change asked for in the chat becomes the picture on screen when it is ready, once.
   const chatMade = ws.project ? chatMadeVersions(ws.project) : null;
   const [chatSeen, setChatSeen] = useState<string[] | null>(null);
-  const [chatReady, setChatReady] = useState<string | null>(null);
+  const [chatReady, setChatReady] = useState<{ id: string; shown: boolean } | null>(null);
   useEffect(() => {
-    if (chatReady) moodToast(t('ws.edit.done'));
+    if (chatReady) moodToast(t(chatReady.shown ? 'ws.edit.done' : 'ws.edit.ready_in_versions'));
   }, [chatReady, moodToast]);
-  if (chatMade && chatSeen === null) setChatSeen(chatMade);
+  if (chatMade && chatSeen === null) setChatSeen(chatMade.map((x) => x.versionId));
   const chatNew =
-    chatSeen && chatMade ? chatMade.filter((v) => !chatSeen.includes(v)).at(-1) : undefined;
-  if (chatNew && chatMade) {
-    setChatSeen(chatMade);
-    setChatReady(chatNew);
-    setPreviewsShown((n) => n + 1);
-    setCompare(false);
-    ws.select({ kind: 'version', versionId: chatNew });
+    chatSeen && chatMade
+      ? chatMade.filter((x) => !chatSeen.includes(x.versionId)).at(-1)
+      : undefined;
+  if (chatNew && chatMade && ws.project) {
+    setChatSeen(chatMade.map((x) => x.versionId));
+    const on = resolveSelection(ws.project, ws.selected);
+    const onScreen =
+      on.kind === 'concept' ? on.concept.version_id : on.kind === 'version' ? on.version.id : null;
+    const shown = showsChatMade(chatNew, onScreen);
+    setChatReady({ id: chatNew.versionId, shown });
+    if (shown) {
+      setPreviewsShown((n) => n + 1);
+      setCompare(false);
+      ws.select({ kind: 'version', versionId: chatNew.versionId });
+    }
   }
+  // AI-08: the change "Make it" started on this visit, so its failure is told on the page too.
+  const [madeTurn, setMadeTurn] = useState<string | null>(null);
   // T2 lock elements: the saved locks, and the version whose "Keep parts" sheet is open.
   const [keepFor, setKeepFor] = useState<string | null>(null);
 
@@ -1037,6 +1049,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     if (why.kind === 'consent') ai.reload();
   }
 
+  // The held card has its own "Try again"; the bar under it keeps its usual name.
+  const heldBar =
+    gen.action === 'retry' && newest?.error_code === 'IMAGE_GATE_HELD'
+      ? { ...gen, label: t('ws.gen.button') }
+      : gen;
+
   const press = () => {
     if (gen.action === 'consent') {
       setRefusal(null);
@@ -1115,6 +1133,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const chatSelection =
     edit.drawn && edit.drawn.versionId === chatVersionId ? edit.drawn.selection : null;
   const chatTarget = { versionId: chatVersionId, selection: chatSelection };
+  const last = chat.lastAssistant;
+  const lastMade = last && last.id === madeTurn && !chat.sending ? chatAction(last, p) : null;
+  const makeFailed = lastMade?.failed
+    ? { returned: lastMade.returned, words: retryWords(chat.turns, last!.id, p) }
+    : null;
   const seeVersion = (versionId: string) => {
     setCompare(false);
     ws.select({ kind: 'version', versionId });
@@ -1185,7 +1208,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     ) : finishedHere && newest ? (
       // The good news steps aside: the pictures themselves are what the person came to see.
       <Passing key={newest.run_id}>
-        <StageIndicator run={newest} />
+        <StageIndicator
+          run={newest}
+          note={newest.held_count ? partHeldLine(newest.held_count) : null}
+        />
       </Passing>
     ) : notSetUp && !sel.image?.ai ? (
       <NotSetUp need="ai_key" />
@@ -1724,6 +1750,31 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
         strip={(controls) => (
           <>
             {passBar}
+            {makeFailed ? (
+              <WsNote
+                testID="ws-make-failed"
+                tone="danger"
+                title={t('ws.chat.failed')}
+                body={makeFailed.returned ? t('ws.chat.use_returned') : undefined}
+                action={
+                  makeFailed.words ? (
+                    <WsButton
+                      testID="ws-make-failed-again"
+                      label={t('ws.chat.retry')}
+                      variant="secondary"
+                      small
+                      disabled={chat.inputOff || chat.limited}
+                      onPress={() => {
+                        // The plan comes back in the conversation, for the same yes or no.
+                        setSheetTab('chat');
+                        controls.openFull();
+                        void chat.submit(makeFailed.words!, chatTarget);
+                      }}
+                    />
+                  ) : undefined
+                }
+              />
+            ) : null}
             {photoFlow && p.runs.length === 0 ? (
               // Before the first press: what Generate will do, without opening the settings.
               <View style={st.flowLine} testID="ws-flow-line">
@@ -1880,7 +1931,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   memory={memory}
                   costLine={chatCost}
                   // AI-08: after Make it the sheet comes down so the picture being made shows.
-                  onMade={rest}
+                  onMade={(turnId) => {
+                    setMadeTurn(turnId);
+                    rest();
+                  }}
                   onMarkPart={
                     markTarget && p.edits_state !== 'off'
                       ? (words) => {
@@ -1974,6 +2028,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   {readingRefused ? readingPanel : null}
                   <SettingsPanel
                     staysAsked={staysAsked}
+                    onStaysShown={staysSeen}
                     draft={ws.draft}
                     roomState={photoTools}
                     flow={
@@ -2077,7 +2132,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             />
           ) : (
             <GenerateBar
-              state={gen}
+              state={heldBar}
               onPress={() => {
                 rest();
                 press();

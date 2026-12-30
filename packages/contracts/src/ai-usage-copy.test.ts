@@ -118,7 +118,7 @@ describe('AI-02: a design that changed the room', () => {
 
   it('says what moved, that nothing was used and what to do next', () => {
     expect(runFailureLine({ ...held, held_count: 1, held_reason: 'window_moved' })).toBe(
-      'This one moved your window, so we did not show it. No design was used. Try again, or choose Keep the room exactly.',
+      'This one moved your window, so we did not show it. No design was used. Try again, or change what stays.',
     );
     expect(runFailureLine({ ...held, held_count: 3 })).toMatch(/^None of the designs kept/);
     expect(runFailureLine({ ...held, use_returned: false })).not.toMatch(/No design was used/);

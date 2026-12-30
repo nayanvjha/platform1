@@ -1,3 +1,5 @@
+import { t } from '@/lib/t';
+
 /**
  * Copy for agreed milestones (Scenario 2 W4.04, PR-2): PR-04 timeline, PR-04a milestone, PR-12 update,
  * and the milestone parts of PR-02 and PR-11. Rules as `copy.ts` (33-PROJECT-RECORD/02 section 3): a
@@ -44,15 +46,22 @@ const times = (n: number) => `${n} ${n === 1 ? 'time' : 'times'}`;
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 export const MILESTONE = {
-  title: 'Milestones',
+  get title() {
+    return t('job.hub.milestones');
+  },
   detailTitle: 'Milestone',
-  needsTitle: 'A milestone to confirm',
-  needsBody: (first: string, title: string) =>
-    `${first} says "${title}" is done. Look at the photos, then confirm it or say what is missing.`,
-  needsAction: 'See the milestone',
+  get needsTitle() {
+    return t('job.hub.milestone_needs');
+  },
+  needsBody: (first: string, title: string) => t('job.hub.milestone_needs_body', { first, title }),
+  get needsAction() {
+    return t('job.hub.milestone_see');
+  },
   tab: 'Milestones',
   open: 'See the milestones',
-  openSub: 'The stages you agreed, with dates and photos',
+  get openSub() {
+    return t('job.hub.milestones_sub');
+  },
   emptyTitle: 'No milestones yet',
   emptyBodyHome: (first: string) =>
     `Milestones come with an accepted quote. Ask ${first} to add them to the next version.`,

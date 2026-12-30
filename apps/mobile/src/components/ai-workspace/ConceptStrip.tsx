@@ -142,7 +142,7 @@ export function ConceptStrip({
               ? t('ws.canvas.kept')
               : t('ws.canvas.not_kept')
             : null,
-          item.room ? AI_GATE_COPY.chip[item.room] : null,
+          item.room ? AI_GATE_COPY.spoken[item.room] : null,
         ]
           .filter(Boolean)
           .join(', ');
