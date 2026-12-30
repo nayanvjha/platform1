@@ -18,6 +18,7 @@ import {
   MASONRY_OUTER,
   THIN_GUTTER,
   THIN_OUTER,
+  batchColumns,
   clampAspect,
   columnWidth,
   columnsFor,
@@ -35,14 +36,13 @@ export interface MasonryItem {
 
 export type MasonryStatus = 'loading' | 'loaded' | 'end' | 'error' | 'empty';
 
-const BATCH = 20;
 const SKELETON_ASPECTS = [3 / 4, 1, 4 / 3];
 
 /**
  * MasonryGrid (component 69.13, prompt 60.5, resolution R8): two columns under 768 wide, three
  * from 768, never four; 16 outer gutter, 12 gap; every next item goes to the shortest column and
  * every slot is reserved at its aspect before the image loads. The list underneath is a
- * FlatList of batches of 20, placed once across all items so the bottom edge stays even; MB-2
+ * FlatList of batches of 8 to 24, each ending where its columns are nearly level (`batchColumns`); MB-2
  * can swap it for FlashList without touching a caller. Reading order is server order inside a
  * column. The next page is asked for two screens before the end. Status draws the edges: first
  * load (skeleton blocks after 300 ms, no shimmer), loading more (a row after 1 second), the
@@ -123,19 +123,16 @@ export function MasonryGrid({
   const columns = columnsFor(width);
   const colWidth = columnWidth(width, columns, thin);
 
-  const batches = useMemo(() => {
-    const { placed } = distribute(
-      items.map((it) => ({ ...it, aspect: clampAspect(it.aspect, 1) })),
-      columns,
-      colWidth,
-      captionReserve,
-    );
-    const out: ReturnType<typeof toColumns<(typeof placed)[number]['item']>>[] = [];
-    for (let i = 0; i < placed.length; i += BATCH) {
-      out.push(toColumns(placed.slice(i, i + BATCH), columns));
-    }
-    return out;
-  }, [items, columns, colWidth, captionReserve]);
+  const batches = useMemo(
+    () =>
+      batchColumns(
+        items.map((it) => ({ ...it, aspect: clampAspect(it.aspect, 1) })),
+        columns,
+        colWidth,
+        captionReserve,
+      ),
+    [items, columns, colWidth, captionReserve],
+  );
 
   const firstLoad = items.length === 0 && status === 'loading';
   // The shared delay (UX-03): at 300 ms a normal load came in first and left the space blank.

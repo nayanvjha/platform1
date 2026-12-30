@@ -321,7 +321,8 @@ export function CanvasScreen({
   /** MB-04: two fingers on the chosen item: its size and its angle together, saved once. */
   const twist = useRef<{ el: scene.SceneElement; scale: number; degrees: number } | null>(null);
   /** Where the last tap was, so a second one on the spot reaches the item beneath. */
-  const tapped = useRef<{ x: number; y: number } | null>(null);
+  /** The last tap: where on the page, and where on the screen. */
+  const tapped = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
   // Where the chosen item's small bar is, and whether the touch now down began on it. The page
   // hears a press on that bar too, and only after the wait for a second tap, by which time the
   // bar's own button may have moved the page: such a touch is the bar's alone.
@@ -593,9 +594,17 @@ export function CanvasScreen({
       if (ergonomics) {
         const under = hitStack(sc, p);
         const was = tapped.current;
-        const again = was && Math.hypot(was.x - p.x, was.y - p.y) * v.scale <= MINI_TARGET / 2;
+        // The same spot, on the page or under the finger: choosing a photo opens a strip below, which
+        // moves the page between two taps.
+        const again =
+          was &&
+          Math.min(
+            Math.hypot(was.x - p.x, was.y - p.y) * v.scale,
+            Math.hypot(was.sx - e.x, was.sy - e.y),
+          ) <=
+            MINI_TARGET / 2;
         const next = (again ? nextHit(under, one?.id) : under[0]) ?? null;
-        tapped.current = p;
+        tapped.current = { ...p, sx: e.x, sy: e.y };
         if (edit && next && sc.get(next)?.locked) setSaid({ text: EDITOR_WORDS.locked });
         setSelected(next ? [next] : []);
         if (next && hub.openProduct(next)) return;
@@ -608,9 +617,13 @@ export function CanvasScreen({
       if (hit) hub.openProduct(hit);
     });
   // MB-04 FR-9: two fingers tapped together fit everything on the page to the screen.
+  // With no wait: one finger's tap is held until this one fails, and by default that takes 200 ms
+  // more after the finger is up, so choosing an item answered late.
   const fit = Gesture.Tap()
     .runOnJS(true)
+    .withTestId('canvas-fit')
     .minPointers(2)
+    .maxDelay(0)
     .maxDistance(TAP_SLOP * 4)
     .onEnd(() => {
       if (!ergonomics || present !== null) return;

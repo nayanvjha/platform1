@@ -212,6 +212,12 @@ describe('a product on the page (MB-06 FR-2)', () => {
 });
 
 describe('fingers', () => {
+  it('one finger is not kept waiting for the two-finger tap', async () => {
+    await open([PAGE, inPage(2)]);
+    const fit = getByGestureTestId('canvas-fit') as unknown as { config: { maxDelayMs?: number } };
+    expect(fit.config.maxDelayMs).toBe(0);
+  });
+
   it('a second tap on the same spot chooses what lies beneath', async () => {
     await open([PAGE, inPage(2), inPage(3)]);
     await tap(50, 50);
@@ -220,6 +226,19 @@ describe('fingers', () => {
     expect(chosen()).toBe('Item 2, selected');
     await tap(50, 50);
     expect(chosen()).toBe('Living room, selected');
+  });
+
+  it('and still does when the page moved under the finger between the two taps', async () => {
+    const wide = { w: 342, h: 342 };
+    await open([PAGE, inPage(2, wide), inPage(3, wide)]);
+    await tap(50, 50);
+    expect(chosen()).toBe('Item 3, selected');
+    fireEvent(screen.getByTestId('canvas-area'), 'layout', {
+      nativeEvent: { layout: { width: 390, height: 300, x: 0, y: 0 } },
+    });
+    await settled();
+    await tap(50, 50);
+    expect(chosen()).toBe('Item 2, selected');
   });
 
   it('a screen reader stops once at each item, and its double-tap chooses that item', async () => {

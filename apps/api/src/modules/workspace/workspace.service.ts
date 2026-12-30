@@ -766,7 +766,7 @@ export class WorkspaceService {
     projectId: string,
     rawBody: unknown,
     /** RR-5 (chat only, server side): what the member asked to keep unchanged in the chat. */
-    opts: { keepList?: string[]; locked?: boolean; key?: string } = {},
+    opts: { keepList?: string[]; locked?: boolean; key?: string; proposal?: string } = {},
   ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
     await this.assertWorkspaceOn();
     const project = await this.own(actor, projectId);
@@ -900,6 +900,8 @@ export class WorkspaceService {
       : flowBase
         ? { base_version_id: flowBase.versionId }
         : {};
+    // AI-08: a chat proposal is its own request. The same change asked for again, after a failure or
+    // after it was made, is a new proposal and a new run; one proposal never makes two.
     // One press is one run: a press sent again with its own key is answered with the run it started.
     const nonce = body.regenerate
       ? opts.key
@@ -912,6 +914,7 @@ export class WorkspaceService {
                 ...content,
                 ...(keepList.length ? { keep_list: keepList } : {}),
                 ...lockKey,
+                ...(opts.proposal ? { proposal: opts.proposal } : {}),
               }),
             ),
           )

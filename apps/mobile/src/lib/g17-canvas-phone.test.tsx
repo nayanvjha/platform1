@@ -235,6 +235,25 @@ describe('renderer', () => {
     );
   });
 
+  it('words on the page keep their size at large text, so none run out of their piece', () => {
+    render(
+      <SceneView
+        docId="d"
+        sc={scene.sceneFrom([
+          el('note', { type: 'sticky', z: 1, props: { text: 'Oak, matte' } }),
+          el('line', { type: 'text', z: 2, props: { text: 'Colour palette' } }),
+          el('tone', { type: 'swatch', z: 3, props: { hex: '#F2EDE4', name: 'Warm Linen' } }),
+        ])}
+        files={new Map()}
+        selected={[]}
+        visible={new Set()}
+        declared={new Map()}
+      />,
+    );
+    for (const words of ['Oak, matte', 'Colour palette', 'Warm Linen'])
+      expect(screen.getByText(words).props.maxFontSizeMultiplier).toBe(1);
+  });
+
   it('draws siblings in z order, frames clip their children, and Tatva AI pictures keep their mark', () => {
     const sc = scene.sceneFrom([
       el('top', { z: 5 }),
