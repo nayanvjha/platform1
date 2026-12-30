@@ -42,7 +42,7 @@ const SKELETON_ASPECTS = [3 / 4, 1, 4 / 3];
  * MasonryGrid (component 69.13, prompt 60.5, resolution R8): two columns under 768 wide, three
  * from 768, never four; 16 outer gutter, 12 gap; every next item goes to the shortest column and
  * every slot is reserved at its aspect before the image loads. The list underneath is a
- * FlatList of batches of up to 20, each ending where its columns are level (`batchColumns`); MB-2
+ * FlatList of batches of 8 to 24, each ending where its columns are nearly level (`batchColumns`); MB-2
  * can swap it for FlashList without touching a caller. Reading order is server order inside a
  * column. The next page is asked for two screens before the end. Status draws the edges: first
  * load (skeleton blocks after 300 ms, no shimmer), loading more (a row after 1 second), the

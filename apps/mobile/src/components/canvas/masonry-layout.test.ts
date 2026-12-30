@@ -171,7 +171,7 @@ describe('batchColumns', () => {
     const all = rows.flatMap((cols) => cols.flat().sort((a, b) => a.index - b.index));
     expect(all.map((p) => p.index)).toEqual(feed.map((_, i) => i));
     expect(all.every((p) => p.item === feed[p.index])).toBe(true);
-    expect(rows.every((cols) => cols.flat().length <= 20)).toBe(true);
+    expect(rows.every((cols) => cols.flat().length <= 24)).toBe(true);
   });
 
   it('never leaves a blank as tall as a picture between two rows', () => {
