@@ -429,6 +429,8 @@ function FilledSlot({
   onRemove: () => void;
   onWords?: (words: string[]) => Promise<boolean>;
 }) {
+  // The words and buttons under the picture grow with the text size, as the empty tile's do.
+  const width = addTileWidth(useWindowDimensions().fontScale);
   const refused = ref.status === 'refused';
   const failed = ref.status === 'failed';
   const reading = referenceReading(ref);
@@ -436,7 +438,7 @@ function FilledSlot({
   const words = ref.status === 'ready' ? referenceWords(ref.analysis) : [];
   const refusal = refused ? (ref.analysis?.refusal ?? 'not_an_interior') : null;
   return (
-    <View style={s.slotCol} testID={`ws-ref-${ref.id}`}>
+    <View style={[s.slotCol, { width }]} testID={`ws-ref-${ref.id}`}>
       <View style={[s.slot, refused && s.dimmed]}>
         <PrivateImage
           fileId={ref.file_id}
@@ -505,7 +507,7 @@ function FilledSlot({
         </>
       ) : null}
       <WsButton
-        label={t('ws.refs.remove')}
+        label={t('ws.refs.remove_short')}
         variant="tertiary"
         small
         disabled={busy}

@@ -352,6 +352,8 @@ export const WS = {
   'ws.refs.role_lighting': 'Lighting',
   'ws.refs.role_layout': 'Layout',
   'ws.refs.remove': 'Remove reference',
+  /** On the button under its picture; the full words are its name. */
+  'ws.refs.remove_short': 'Remove',
   'ws.refs.uploading': 'Uploading {percent}%',
   'ws.refs.reading': 'Reading this picture',
   'ws.refs.ready': 'Ready',
