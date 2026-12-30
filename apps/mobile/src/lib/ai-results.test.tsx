@@ -460,6 +460,8 @@ describe('AI-08 Another look', () => {
 describe('AI-08 proposal before spend (was: plan before Run)', () => {
   const TURN_PATH = `/workspace/projects/${WS_PROJECT}/turns`;
   const TURN = `POST ${TURN_PATH}`;
+  /** The messages only: `calls` matches the start of a path, the confirm paths included. */
+  const sentTurns = () => calls('POST', TURN_PATH).filter(([path]) => path === TURN_PATH);
   const CONFIRM_PATH = `/workspace/projects/${WS_PROJECT}/turns/${wsId(302)}/confirm`;
   const CANCEL_PATH = `/workspace/projects/${WS_PROJECT}/turns/${wsId(302)}/cancel`;
   const CONFIRM = `POST ${CONFIRM_PATH}`;
@@ -581,7 +583,7 @@ describe('AI-08 proposal before spend (was: plan before Run)', () => {
     const sent = calls('POST', CONFIRM_PATH).map((c) => (c[1]!.body as { nonce: string }).nonce);
     expect(sent).toHaveLength(2);
     expect(sent[1]).toBe(sent[0]);
-    expect(calls('POST', TURN_PATH)).toHaveLength(1);
+    expect(sentTurns()).toHaveLength(1);
     expect(screen.queryByTestId('ws-chat-send-failed')).toBeNull();
   });
 
@@ -607,7 +609,7 @@ describe('AI-08 proposal before spend (was: plan before Run)', () => {
       /We could not make that change\. Your design is unchanged\./,
     );
     await press(screen.getByTestId('ws-make-failed-again'));
-    expect(calls('POST', TURN_PATH)).toHaveLength(2);
+    expect(sentTurns()).toHaveLength(2);
     expect(screen.queryByTestId('ws-make-failed')).toBeNull();
   });
 
