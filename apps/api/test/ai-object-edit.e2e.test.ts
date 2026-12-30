@@ -126,6 +126,8 @@ beforeEach(async () => {
   if (rl.length) await h.valkey.del(...rl);
   await setting('features.ai', { enabled: true });
   await setting('features.flags', { overrides: {} });
+  // The editor needs Discard's route, so its switch is on with it.
+  await setting('features.mvx_ai_save_share', { enabled: true });
   await setting('features.mvx_ai_object_edit', { enabled: true });
   await setting('ai.capabilities', {
     room_analysis: true,
