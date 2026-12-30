@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { formatTime } from '@/lib/dates';
 import { nextStepHref, type NextStepLoad } from '@/lib/home-next-step';
 import { useLocale } from '@/lib/i18n';
+import { stepWords } from '@/lib/journey-words';
 import { catalogued } from '@/lib/t';
 import { size, color, space } from '@/theme';
 import { Button } from '../Button';
@@ -36,16 +37,17 @@ export function ProjectNext({
   if (load.kind === 'loading') return <Skeleton lines={2} />;
   if (load.kind !== 'ready' || !load.step) return null;
   const step = load.step;
+  const words = stepWords(step);
   return (
     <View style={styles.next} testID="project-next">
       <Text variant="eyebrow" tone="link">
         {NEXT.next}
       </Text>
       <Text variant="title2" accessibilityRole="header">
-        {step.title}
+        {words.title}
       </Text>
       <Text variant="body" tone="secondary">
-        {step.line}
+        {words.line}
       </Text>
       {load.offline && load.savedAt ? (
         <Text variant="caption" tone="tertiary">
@@ -54,7 +56,7 @@ export function ProjectNext({
       ) : null}
       <View style={styles.actions}>
         <Button
-          label={step.action.label}
+          label={words.go}
           variant={quiet ? 'secondary' : 'primary'}
           onPress={
             step.id === 'add_brief' && onBrief ? onBrief : () => router.push(nextStepHref(step))

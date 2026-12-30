@@ -4,9 +4,10 @@ import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
 import { Text } from '@/components/Text';
-import { badgeDay, fetchMyBadges, useBadgesOn } from '@/lib/trust-badges';
+import { badgeDay, badgeWords, fetchMyBadges, useBadgesOn } from '@/lib/trust-badges';
 import { space } from '@/theme';
 import { BadgeSheet } from './BadgeSheet';
+import { t } from '@/lib/t';
 
 /**
  * HZ-11 FR-3: the profile's badges; a tap says what one means and the numbers behind it. The verified
@@ -45,19 +46,26 @@ export function MyTrustBadges({ held }: { held?: number }) {
   return (
     <View style={styles.column}>
       <Text variant="label" accessibilityRole="header">
-        How to earn badges
+        {t('home.pro.badges')}
       </Text>
       {data.held.map((b) => (
-        <ListRow key={b.code} title={b.label} supporting={`Held since ${badgeDay(b.granted_at)}`} />
+        <ListRow
+          key={b.code}
+          title={badgeWords(b).label}
+          supporting={t('home.pro.badges_held', { day: badgeDay(b.granted_at) })}
+        />
       ))}
       {data.to_earn.map((b) => (
-        <ListRow key={b.code} title={b.label} supporting={b.how} />
+        <ListRow key={b.code} title={badgeWords(b).label} supporting={badgeWords(b).how} />
       ))}
       {data.removed.map((b) => (
         <ListRow
           key={b.code}
-          title={b.label}
-          supporting={`Removed by Tatva until ${badgeDay(b.held_until)}: ${b.reason}`}
+          title={badgeWords(b).label}
+          supporting={t('home.pro.badges_removed', {
+            day: badgeDay(b.held_until),
+            reason: b.reason,
+          })}
         />
       ))}
     </View>

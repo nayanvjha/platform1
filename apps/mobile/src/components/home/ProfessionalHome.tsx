@@ -25,6 +25,7 @@ import {
   deletionTitle,
   greeting,
   homeChecklist,
+  P10_ERROR_CODE,
   needsNewPrimary,
   P10_COPY,
   P10_SLOTS,
@@ -56,6 +57,7 @@ import { ProQuestionsEntry } from '../community/ProQuestionsEntry';
 import { PipelineToday } from '../pro/PipelineToday';
 import { ProfessionalWaits, VerifiedLine, WorkWithProfessionals } from './ProfessionalMore';
 import { START_COPY, StartChooser } from './StartChooser';
+import { useLocale } from '@/lib/i18n';
 
 function openSupport() {
   const url = supportMailto('Verification') ?? websiteUrl('/help');
@@ -71,6 +73,7 @@ function openSupport() {
  * session is shown, so the banner is never guessed.
  */
 export function ProfessionalHome() {
+  useLocale();
   const bell = useBellAction();
   const avatar = useAccountAvatar();
   const w = usePortfolioWords();
@@ -214,7 +217,7 @@ export function ProfessionalHome() {
       <ErrorState
         title={P10_COPY.errorTitle}
         message={P10_COPY.errorBody}
-        code={P10_COPY.errorCode}
+        code={P10_ERROR_CODE}
         onRetry={reload}
       />
     );

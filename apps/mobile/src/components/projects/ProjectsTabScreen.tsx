@@ -19,15 +19,17 @@ import { shortlistOn } from '@/lib/shortlist';
 import { ProjectShortlists } from './ProjectShortlists';
 import { SavedProfessionals } from './SavedProfessionals';
 import { SpineProjectsScreen } from './SpineScreens';
+import { t } from '@/lib/t';
+import { useLocale } from '@/lib/i18n';
 
 type Segment = 'homes' | 'boards' | 'ideas' | 'products' | 'professionals';
 const label = (s: Segment): string =>
   ({
-    homes: 'Homes',
+    homes: t('journey.projects.homes'),
     boards: BOARDS.segBoards,
     ideas: SAVED_ITEMS.ideas,
     products: SAVED_ITEMS.products,
-    professionals: 'Professionals',
+    professionals: t('journey.projects.professionals'),
   })[s];
 
 /**
@@ -38,6 +40,7 @@ const label = (s: Segment): string =>
  * ones saved without a project; the next project made takes them onto its shortlist.
  */
 export function ProjectsTabScreen() {
+  useLocale();
   const { state } = useAuth();
   const features = useFeatures();
   const flags = useAppFlags();

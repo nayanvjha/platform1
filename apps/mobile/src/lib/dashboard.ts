@@ -9,6 +9,7 @@ import type { Href } from 'expo-router';
 import type { VerificationBannerInput } from '@/components/verification/VerificationBanner';
 import { formatDay } from './dates';
 import { missingLabel, projectPhotosWaiting } from './photo-checks';
+import { catalogued, t } from './t';
 import { MISSING_LABEL, MISSING_ORDER, MISSING_ROUTE } from './professional';
 
 /**
@@ -18,37 +19,38 @@ import { MISSING_LABEL, MISSING_ORDER, MISSING_ROUTE } from './professional';
  */
 
 /** P-10 copy written on the main sheet (titles marked PROPOSED there stay as drawn). */
-export const P10_COPY = {
-  loadingLabel: 'Loading your home',
-  errorTitle: 'We could not load your home',
-  errorBody: 'Check your connection and try again.',
-  errorCode: 'TVA-HOME-503',
-  refreshFailed: "We couldn't refresh your home. Try again.",
-  tryAgain: 'Try again',
-  checklistTitle: 'Finish your profile',
-  noEnquiriesTitle: 'No enquiries yet.',
-  noEnquiriesBody:
-    'Homeowners find you through search. Among professionals who match a search, those with complete profiles and recent projects are listed first.',
-  addProject: 'Add a project',
-  preview: 'Preview your profile',
+export const P10_COPY = catalogued({
+  loadingLabel: 'home.pro.loading',
+  errorTitle: 'home.pro.failed',
+  errorBody: 'home.pro.failed_body',
+  refreshFailed: 'home.pro.refresh_failed',
+  tryAgain: 'home.pro.try_again',
+  checklistTitle: 'home.pro.finish',
+  noEnquiriesTitle: 'home.pro.no_enquiries',
+  noEnquiriesBody: 'home.pro.no_enquiries_body',
+  addProject: 'home.pro.add_project',
+  preview: 'home.pro.preview',
   /** 70.3 block title, kept as drawn while it holds a board only (D-A1-15). */
-  purchasesTitle: 'Your purchases and boards',
-  seeBoards: 'All boards',
-  boardsFailed: "Boards couldn't load. Try again.",
-  deletionBody: 'Until then everything works as usual. You can keep your account from Account.',
-  openAccount: 'Open Account',
+  purchasesTitle: 'home.pro.boards_title',
+  seeBoards: 'home.pro.boards_all',
+  boardsFailed: 'home.pro.boards_failed',
+  deletionBody: 'home.pro.deletion_body',
+  openAccount: 'home.pro.open_account',
   /** The P-12 banner for a deactivated main category (MVP-D-061, D-P7-108). */
-  newPrimaryTitle: 'Your main category is no longer offered on Tatva',
-  newPrimaryBody: 'Choose a new main category so homeowners can find you.',
-  newPrimaryAction: 'Choose a category',
-  roleTitle: 'Switch to your professional account?',
-  roleBody: 'This screen is part of your professional account.',
-  roleConfirm: 'Switch and open',
-  roleStay: 'Stay as homeowner',
-} as const;
+  newPrimaryTitle: 'home.pro.new_primary',
+  newPrimaryBody: 'home.pro.new_primary_body',
+  newPrimaryAction: 'home.pro.new_primary_go',
+  roleTitle: 'home.pro.role_title',
+  roleBody: 'home.pro.role_body',
+  roleConfirm: 'home.pro.role_go',
+  roleStay: 'home.pro.role_stay',
+});
+
+/** The code support asks for when Home cannot load. */
+export const P10_ERROR_CODE = 'TVA-HOME-503';
 
 export const deletionTitle = (executeAfter: string) =>
-  `Your account will be deleted on ${formatDay(executeAfter)}`;
+  t('home.pro.deletion_title', { day: formatDay(executeAfter) });
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 
@@ -58,7 +60,9 @@ const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
  */
 export function greeting(name: string | null | undefined, now = new Date()): string {
   const hour = new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
-  const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const part = t(
+    hour < 12 ? 'home.pro.morning' : hour < 17 ? 'home.pro.afternoon' : 'home.pro.evening',
+  );
   const first = name?.trim().split(/\s+/)[0];
   return first ? `${part}, ${first}` : part;
 }
@@ -119,12 +123,12 @@ export function bannerRoute(input: VerificationBannerInput): Href | null {
 export type HomeItem = MissingItem | 'cover';
 
 /** The main sheet's row names; the other items read as on P-12 (D-P7-111). */
-const HOME_LABEL: Partial<Record<HomeItem, string>> = {
-  bio: 'Add a short bio',
-  cover: 'Add a cover photo',
-  portfolio_images: 'Publish your first project',
-  verification_documents: 'Submit verification documents',
-};
+const HOME_LABEL: Partial<Record<HomeItem, string>> = catalogued({
+  bio: 'home.pro.add.bio',
+  cover: 'home.pro.add.cover',
+  portfolio_images: 'home.pro.add.first_project',
+  verification_documents: 'home.pro.add.documents_short',
+});
 
 /** P-12 fields: business name, bio and the cover photo are edited there. */
 const PROFILE: Href = '/pro/profile';
@@ -158,7 +162,7 @@ export function homeChecklist(
     key,
     label:
       key === 'cover' && checks?.profile_photo
-        ? 'Your profile photo is being checked'
+        ? t('home.pro.add.cover_checking')
         : key === 'portfolio_images' && projectPhotosWaiting(checks)
           ? missingLabel(key, checks)
           : (HOME_LABEL[key] ?? MISSING_LABEL[key as MissingItem]),

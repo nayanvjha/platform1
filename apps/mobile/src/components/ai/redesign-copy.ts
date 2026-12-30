@@ -1,4 +1,5 @@
 import type { RedesignArea, RedesignBudget, RedesignKeep } from '@tatva/contracts';
+import { t } from '@/lib/t';
 
 /** EC-009 copy (spec EC-R-05 setup, EC-R-06 generating, EC-R-07 results). No price, size or brand. */
 export const REDESIGN = {
@@ -105,7 +106,7 @@ export const VERSIONS = {
   showBefore: 'Show before',
   showAfter: 'Show after',
   divider: 'Before and after divider',
-  dividerValue: (pos: number) => `${pos} percent of the design shown`,
+  dividerValue: (pos: number) => t('home.divider_value', { n: pos }),
   title: 'Your versions',
   open: 'See all versions',
   version: (n: number) => `Version ${n}`,

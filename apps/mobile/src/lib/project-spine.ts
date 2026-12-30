@@ -22,6 +22,7 @@ import { NoContent } from './auth';
 import { featureState, type Features } from './features';
 import { noteOwnProjects } from './known-projects';
 import { projectItemHref } from './project-routes';
+import { t } from './t';
 
 /**
  * G-10: the project spine on the phone (HP-01 Projects, HP-02 a project, HP-03 Library). The same
@@ -187,12 +188,18 @@ export const spineApi = {
 };
 
 export const SPINE_COPY = {
-  projects: 'Projects',
+  get projects() {
+    return t('journey.projects.title');
+  },
   library: 'Library',
   projectsRow: 'Your home projects and the people on them',
   libraryRow: 'Everything saved in your projects',
-  emptyProjects: 'No projects yet',
-  emptyProjectsBody: 'Name your home to keep ideas, plans and people together.',
+  get emptyProjects() {
+    return t('journey.projects.empty');
+  },
+  get emptyProjectsBody() {
+    return t('journey.projects.empty_line');
+  },
   emptyProject: 'Nothing here yet',
   emptyProjectBody:
     'Save designs from Collections into this project, and your plans and room versions will join them.',
@@ -207,7 +214,9 @@ export const SPINE_COPY = {
   rooms: (n: number) => `${n} ${n === 1 ? 'room' : 'rooms'}`,
   next: (title: string) => `Next: ${title}`,
   sharedBy: (name: string | null) => (name ? `Shared by ${name}` : 'Shared with you'),
-  moreProjects: 'More projects',
+  get moreProjects() {
+    return t('journey.projects.more');
+  },
   accept: 'Accept',
   decline: 'Decline',
   people: 'People',
@@ -266,10 +275,16 @@ export const SPINE_COPY = {
   numberEnding: (last4: string) => `Number ending ${last4}`,
   invitedNotJoined: 'Invited, not joined yet',
   /** 020: the "New project" sheet. */
-  newProject: 'New project',
-  newProjectEntry: 'New project',
+  get newProject() {
+    return t('journey.projects.new');
+  },
+  get newProjectEntry() {
+    return t('journey.projects.new');
+  },
   /** UX-03: why New project is off without a connection. */
-  newProjectOffline: "You're offline. Connect to start a project.",
+  get newProjectOffline() {
+    return t('journey.projects.new_offline');
+  },
   projectName: 'Project name',
   projectNameEmpty: 'Give the project a name.',
   create: 'Create',
@@ -285,7 +300,7 @@ export const SPINE_COPY = {
    * 018/021 (P2.2): the row menu and its sheets. The words are the web's `PROJECTS_COPY`
    * (`plan-studio/account/ProjectsPage.tsx`), so the two surfaces say the same thing.
    */
-  projectMenu: (name: string) => `Options for ${name}`,
+  projectMenu: (name: string) => t('journey.projects.menu', { name }),
   /** 014: what somebody else's project offers the people it is shared with. */
   memberActivity: 'See what changed',
   memberFiles: 'Files and people',

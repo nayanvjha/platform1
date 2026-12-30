@@ -42,6 +42,7 @@ import { ProjectLead, ProjectRow } from './ProjectEntry';
 import { isPicture, ProjectPictures } from './ProjectPictures';
 import { ProjectCover, useToken } from './ProjectThumb';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
+import { useLocale } from '@/lib/i18n';
 
 type Load<T> =
   { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
@@ -192,6 +193,7 @@ export function SpineProjectsScreen({
   /** A new value reads the list again, keeping what is shown until it answers. */
   refreshKey?: number;
 } = {}) {
+  useLocale();
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
   const [cards, setCards] = useState<ReadonlyMap<string, ProjectCard>>(new Map());
   const [tick, setTick] = useState(0);
