@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { featureOn, useFeatures } from '@/lib/features';
 import { SHORTLIST_COPY as C, shortlistApi, shortlistOn } from '@/lib/shortlist';
+import { t } from '@/lib/t';
 import { spineApi } from '@/lib/project-spine';
 import { space } from '@/theme';
 
@@ -291,8 +292,8 @@ export function HubFindPros({
   return (
     <ListRow
       icon="search"
-      title="Find professionals for this project"
-      supporting={concept ? 'For the design you approved' : undefined}
+      title={t('journey.find_pros')}
+      supporting={concept ? t('journey.find_pros.design') : undefined}
       onPress={() =>
         router.push({
           pathname: '/discover/look',

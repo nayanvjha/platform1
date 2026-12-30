@@ -46,3 +46,10 @@ export const countWords = (line: string): string =>
     }
     return line;
   });
+
+/** The one record line the server words itself; names, amounts and anything typed stay as they are. */
+export const factWords = (text: string): string =>
+  orServer(text, () => {
+    const n = /^Quote version (\d+) accepted$/.exec(text)?.[1];
+    return n ? t('journey.quote_accepted', { n }) : text;
+  });

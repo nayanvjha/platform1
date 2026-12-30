@@ -10,11 +10,12 @@ import {
 import { verificationBannerCopy } from '@/components/verification/VerificationBanner';
 import { P10_COPY, greeting, homeChecklist } from './dashboard';
 import { setLocaleOverride } from './i18n';
-import { countWords, stageName, stateWord } from './journey-words';
+import { countWords, factWords, stageName, stateWord } from './journey-words';
 import { needWords } from './pro-completeness';
 import { stageSummary } from './pro-pipeline';
 import { MISSING_ORDER } from './professional';
 import { SPINE_COPY } from './project-spine';
+import { SHORTLIST_COPY } from './shortlist';
 import { orServer, t } from './t';
 import { badgeWords } from './trust-badges';
 
@@ -118,6 +119,10 @@ const projectLines = () => [
   SPINE_COPY.newProject,
   SPINE_COPY.emptyProjects,
   SPINE_COPY.projectMenu('Asha'),
+  SHORTLIST_COPY.title,
+  SHORTLIST_COPY.empty,
+  t('states.error.again'),
+  factWords('Quote version 1 accepted'),
 ];
 
 it("a project's steps, counts and the Projects tab have Hindi, with the same numbers", async () => {
@@ -127,6 +132,7 @@ it("a project's steps, counts and the Projects tab have Hindi, with the same num
   expect(projectLines().filter((l) => !HINDI.test(l))).toEqual([]);
   for (const line of COUNTS)
     expect((countWords(line).match(/\d+/g) ?? []).sort()).toEqual(line.match(/\d+/g)!.sort());
+  expect(factWords('Teak, honey finish')).toBe('Teak, honey finish');
   expect(countWords('something new')).toBe('something new');
 });
 

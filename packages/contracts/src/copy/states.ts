@@ -103,4 +103,8 @@ export const STATES = defineCopy({
     hi: 'फ़र्म के खाते अभी सेट अप नहीं हुए हैं।',
     review: 'draft',
   },
+  // The shared error state's button.
+  'states.error.again': { en: 'Try again', hi: 'फिर कोशिश करें', review: 'draft' },
+  'states.error.again_busy': { en: 'Trying again', hi: 'फिर कोशिश हो रही है', review: 'draft' },
+  'states.error.code': { en: 'Code: {code}', hi: 'कोड: {code}', review: 'draft' },
 });

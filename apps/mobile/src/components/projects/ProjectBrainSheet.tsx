@@ -20,6 +20,7 @@ import { ListRow, StatusPill } from '../Display';
 import { BottomSheet } from '../Overlays';
 import { Banner, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
+import { factWords } from '@/lib/journey-words';
 
 const enc = encodeURIComponent;
 
@@ -360,7 +361,7 @@ export function ProjectBrainSheet({
                       />
                     ) : null}
                   </View>
-                  <Fact text={a.text} lines={[a.detail, C.evidence[a.evidence]]} />
+                  <Fact text={factWords(a.text)} lines={[a.detail, C.evidence[a.evidence]]} />
                 </View>
               ))}
             </Section>
@@ -412,7 +413,11 @@ export function ProjectBrainSheet({
               onToggle={() => toggle('finishes')}
             >
               {b.finishes.map((f) => (
-                <Fact key={f.key} text={f.text} lines={[f.detail, C.evidence[f.evidence]]} />
+                <Fact
+                  key={f.key}
+                  text={factWords(f.text)}
+                  lines={[f.detail, C.evidence[f.evidence]]}
+                />
               ))}
             </Section>
             <Section
@@ -423,7 +428,11 @@ export function ProjectBrainSheet({
               onToggle={() => toggle('constraints')}
             >
               {b.constraints.map((f) => (
-                <Fact key={f.key} text={f.text} lines={[f.detail, C.evidence[f.evidence]]} />
+                <Fact
+                  key={f.key}
+                  text={factWords(f.text)}
+                  lines={[f.detail, C.evidence[f.evidence]]}
+                />
               ))}
             </Section>
             <Section

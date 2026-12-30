@@ -13,6 +13,7 @@ import { NoContent } from '@/lib/auth';
 import { featureOn, type Features } from '@/lib/features';
 import { BUDGET_BANDS, LANGUAGES } from '@/lib/pro-registration';
 import { inr } from '@/lib/project-record';
+import { t } from './t';
 
 /**
  * HZ-08 on the phone: a project's shortlist of professionals and a facts-only compare, behind
@@ -63,7 +64,9 @@ export const shortlistApi = {
 };
 
 export const SHORTLIST_COPY = {
-  title: 'Shortlist',
+  get title() {
+    return t('journey.shortlist.title');
+  },
   add: 'Add to shortlist',
   added: 'On your shortlist',
   addedTo: (project: string) => `Added to the shortlist for ${project}`,
@@ -84,7 +87,9 @@ export const SHORTLIST_COPY = {
   addSaved: 'Add to this shortlist',
   savedRemoved: 'Removed from saved',
   undoAdd: 'Added. Undo',
-  empty: 'Nothing shortlisted yet. Add professionals from search or a profile.',
+  get empty() {
+    return t('journey.shortlist.empty');
+  },
   unavailable: 'No longer available',
   compare: (n: number) => `Compare ${n}`,
   pickToCompare: `Tick two or three to compare`,

@@ -122,4 +122,34 @@ export const JOURNEY = defineCopy({
     review: 'draft',
   },
   'journey.chosen.retry': { en: 'Try again', hi: 'फिर कोशिश करें', review: 'draft' },
+  'journey.shortlist.title': { en: 'Shortlist', hi: 'शॉर्टलिस्ट', review: 'draft' },
+  'journey.shortlist.empty': {
+    en: 'Nothing shortlisted yet. Add professionals from search or a profile.',
+    hi: 'अभी शॉर्टलिस्ट में कोई नहीं। खोज या किसी प्रोफ़ाइल से प्रोफ़ेशनल जोड़ें।',
+    review: 'draft',
+  },
+  'journey.find_pros': {
+    en: 'Find professionals for this project',
+    hi: 'इस प्रोजेक्ट के लिए प्रोफ़ेशनल खोजें',
+    review: 'draft',
+  },
+  'journey.find_pros.design': {
+    en: 'For the design you approved',
+    hi: 'आपके स्वीकार किए डिज़ाइन के लिए',
+    review: 'draft',
+  },
+  'journey.quote_accepted': {
+    en: 'Quote version {n} accepted',
+    hi: 'कोटेशन का संस्करण {n} स्वीकार हुआ',
+    review: 'draft',
+  },
+  'journey.version': { en: 'version', hi: 'संस्करण', review: 'draft' },
+  'journey.decision.approved': { en: 'Approved', hi: 'मंज़ूर', review: 'draft' },
+  'journey.decision.rejected': { en: 'Rejected', hi: 'नामंज़ूर', review: 'draft' },
+  'journey.decision.withdrawn': { en: 'Withdrawn', hi: 'मंज़ूरी वापस ली', review: 'draft' },
+  'journey.decision.superseded': {
+    en: 'Replaced by a newer approval',
+    hi: 'नई मंज़ूरी ने जगह ली',
+    review: 'draft',
+  },
 });
