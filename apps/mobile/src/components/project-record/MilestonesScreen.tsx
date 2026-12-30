@@ -1,3 +1,4 @@
+import { useLocale } from '@/lib/i18n';
 import { wrongSideTitle, FIXED_LINE } from './copy';
 import { WrongSide } from '@/components/WrongSide';
 import { unstagedLine, type Milestone, type Project } from '@tatva/contracts';
@@ -67,6 +68,7 @@ export const mayConfirm = (p: Project, m: Pick<Milestone, 'status'>) =>
 export function MilestonesScreen({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  useLocale();
   const offline = useIsOffline();
   const studio = featureOn(useFeatures(), 'quotation_studio');
 

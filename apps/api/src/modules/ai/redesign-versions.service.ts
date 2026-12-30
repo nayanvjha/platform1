@@ -185,7 +185,7 @@ export class RedesignVersionsService {
           UPDATE room_redesigns SET saved_file_id = NULL, saved_at = NULL
            WHERE project_id = ${v.project_id} AND saved_file_id = ${v.file_id}`;
         await tx`
-          UPDATE ai_run_outputs o SET kept = false
+          UPDATE ai_run_outputs o SET kept = false, kept_at = NULL
            WHERE o.run_id = ${v.run_id} AND o.file_id = ${v.file_id}
              AND NOT EXISTS (SELECT 1 FROM board_items b WHERE b.ai_run_output_id = o.id)`;
         for (const home of new Set(homes.map((x) => x.project_id))) {

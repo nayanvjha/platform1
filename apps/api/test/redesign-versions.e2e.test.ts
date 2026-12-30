@@ -448,6 +448,9 @@ describe('deleting one version (AI-12 FR-10, FR-11)', () => {
     const [photoV, first, second] = (await versions(ho.token, d.projectId)).items;
     await h.db.sql`UPDATE files SET moderation_status = 'approved', exif_stripped = true
                     WHERE id = ANY(${[...d.outputs, d.photo]}::uuid[])`;
+    // As the worker and the results page leave a kept picture: with the time it was kept.
+    await h.db
+      .sql`UPDATE ai_run_outputs SET kept = true, kept_at = now() WHERE run_id = ${d.runId}`;
     const link = (
       await api('post', `/rooms/versions/${second!.id}/shares`, ho.token)
         .send({ expires_in_days: 7 })

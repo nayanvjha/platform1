@@ -694,7 +694,10 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
       }),
     });
     await openProject();
-    expect(screen.getByText('1 option was not shown because it changed your room.')).toBeTruthy();
+    // Said once, beside the looks, and it stays.
+    expect(screen.getByTestId('ws-part-held')).toHaveTextContent(
+      '1 option was not shown because it changed your room.',
+    );
     expect(screen.queryByTestId('ws-held')).toBeNull();
     expect(screen.queryByText('Concept 2 could not be made')).toBeNull();
   });

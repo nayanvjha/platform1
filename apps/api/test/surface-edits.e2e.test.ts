@@ -309,7 +309,12 @@ describe('POST /workspace/projects/:id/surface-edits', () => {
     const send = (b: Record<string, unknown>) => press(ho.token, p.id, body(made!.id, b));
     const flags = (on: boolean) =>
       setting('features.flags', {
-        overrides: { mvx_ai_designer_entry: true, mvx_ai_surfaces: true, mvx_ai_object_edit: on },
+        overrides: {
+          mvx_ai_designer_entry: true,
+          mvx_ai_surfaces: true,
+          mvx_ai_save_share: true,
+          mvx_ai_object_edit: on,
+        },
       });
     await flags(true);
     const before = await runs();

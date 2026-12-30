@@ -42,6 +42,8 @@ const files = [
   'approvals-copy.ts',
   // Its words, in the copy catalogue (UX-09).
   '../../../../../packages/contracts/src/copy/job.ts',
+  '../../../../../packages/contracts/src/copy/quote.ts',
+  '../quotes/quote-copy.ts',
   'ApprovalsInboxScreen.tsx',
   '../../lib/approvals-inbox.ts',
   '../../app/approvals.tsx',

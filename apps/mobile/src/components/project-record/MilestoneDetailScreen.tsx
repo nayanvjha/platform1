@@ -1,3 +1,4 @@
+import { useLocale } from '@/lib/i18n';
 import { wrongSideTitle } from './copy';
 import { WrongSide } from '@/components/WrongSide';
 import type { IssueRoom, MilestoneDetail, MilestoneEvidence, Project } from '@tatva/contracts';
@@ -67,6 +68,7 @@ export function MilestoneDetailScreen({
   /** From the Milestones card (095): open the confirm sheet or the raise-an-issue sheet once loaded. */
   act?: 'confirm' | 'issue';
 }) {
+  useLocale();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });

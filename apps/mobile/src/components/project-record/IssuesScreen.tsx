@@ -1,3 +1,4 @@
+import { useLocale } from '@/lib/i18n';
 import { wrongSideTitle } from './copy';
 import { WrongSide } from '@/components/WrongSide';
 import type { IssueDetail, IssueFilter, IssueRoom, Project, ProjectIssue } from '@tatva/contracts';
@@ -68,6 +69,7 @@ export function issuesReadOnly(p: Project): { title: string; body: string } | nu
  * and not frozen; offline it is disabled and what is loaded stays readable. Cursor paging.
  */
 export function IssuesScreen({ id }: { id: string }) {
+  useLocale();
   const offline = useIsOffline();
   const toast = useToast();
   const [filter, setFilter] = useState<IssueFilter>('open');

@@ -400,7 +400,9 @@ describe('VerificationRow and FactsSheet (H-32, H-33)', () => {
     expect(screen.getByText("What verification doesn't mean")).toBeTruthy();
     expect(screen.getByText('Verification is not a guarantee of work quality.')).toBeTruthy();
     expect(
-      screen.getByText('Everyone you see on Tatva is verified. No one pays to appear higher.'),
+      screen.getByText(
+        'Our team checks professionals before they appear. Profiles marked Sample are examples. No one pays to appear higher.',
+      ),
     ).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'How results are ordered' }));
     expect(onOrdering).toHaveBeenCalled();

@@ -52,7 +52,7 @@ export const PAYMENT = new RegExp(`\\b(${TERMS})\\b|${HINDI}`, 'i');
 const REASONS = {
   'the ranking promise: nobody can pay for a place in a list': [
     'No one pays to appear higher.',
-    'Everyone you see on Tatva is verified. No one pays to appear higher.',
+    'Our team checks professionals before they appear. Profiles marked Sample are examples. No one pays to appear higher.',
     'Professionals who match your trade and area come first. Then those with recent work. No one pays to appear higher.',
     'Tatva lists only verified professionals with a complete profile. No one pays to appear higher.',
     'Sorted by: style match, then budget match, then recent published work. No one pays to appear higher.',
@@ -73,6 +73,9 @@ const REASONS = {
     'How your client pays you, outside Tatva',
     'Payment terms',
     'Payment terms, written by',
+    'Payment terms, written by {name}',
+    // The name of that heading in the shared words, not something a person reads.
+    'quote.doc.payment_terms',
     'Payment terms and notes',
     'Payment terms you both agreed',
     'Payment terms changed',

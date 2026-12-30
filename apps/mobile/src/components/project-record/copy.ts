@@ -7,7 +7,7 @@ import { ROLE_PROMPT } from '@/components/notifications/copy';
  * Tatva records what two people agreed and never holds, collects or releases money; amounts read
  * "Estimate total", "Agreed amount", "New total" or "Difference"; changes are stated as facts; sentence
  * case; no em dashes. `copy.test.ts` scans this file for the words that must never appear. The words of
- * the job's first page are in the copy catalogue (`job.hub.*`); the rest are English only.
+ * the job's first page and the quote page are in the copy catalogue; the rest are English only.
  */
 
 /**
@@ -67,9 +67,12 @@ export const HEAD = {
   /** W4.03: a closed job. */
   closedOn: (day: string) => t('job.hub.closed_on', { day }),
   version: (v: number, sentDay: string | null) =>
-    sentDay ? `Version ${v}, sent ${sentDay}` : `Version ${v}, not sent`,
-  versionAccepted: (v: number, day: string) => `Version ${v}. Accepted by you on ${day}`,
-  versionAcceptedPro: (v: number, day: string) => `Version ${v}. Accepted on ${day}`,
+    sentDay
+      ? t('quote.screen.version_sent', { v, day: sentDay })
+      : t('quote.screen.version_not_sent', { v }),
+  versionAccepted: (v: number, day: string) => t('quote.screen.version_accepted', { v, day }),
+  versionAcceptedPro: (v: number, day: string) =>
+    t('quote.screen.version_accepted_pro', { v, day }),
   draftChange: (v: number, agreed: number) => `Version ${v}, not sent. Agreed: version ${agreed}`,
 };
 
@@ -99,7 +102,9 @@ export const HOME_SCREEN = {
   needsSendTitle: 'Write the quote',
   needsSendBody: (first: string) => t('job.hub.send_body', { first }),
   needsSendDeclinedTitle: (first: string) => t('job.hub.asked_changes', { first }),
-  needsSendDeclinedBody: 'Edit the quote and send a new version.',
+  get needsSendDeclinedBody() {
+    return t('quote.screen.edit_and_send');
+  },
   editEstimate: 'Edit quote',
   writeEstimate: 'Write quote',
   remind: (first: string) => t('job.hub.remind', { first }),
@@ -190,11 +195,21 @@ export const HOME_SCREEN = {
   },
   frozenBody: 'This project stays readable.',
   notFoundTitle: 'This project is not available',
-  notFoundBody: 'It may have been removed, or it belongs to someone else.',
-  goToMessages: 'Go to Messages',
-  failedTitle: 'The project could not load',
-  failedBody: 'Check your connection and try again.',
-  offlineAccept: "You're offline. Accepting needs a connection.",
+  get notFoundBody() {
+    return t('job.milestone.not_found_body');
+  },
+  get goToMessages() {
+    return t('quote.screen.go_messages');
+  },
+  get failedTitle() {
+    return t('quote.screen.project_failed');
+  },
+  get failedBody() {
+    return t('job.approvals.failed_body');
+  },
+  get offlineAccept() {
+    return t('quote.screen.offline_accept');
+  },
 };
 
 /**
@@ -220,105 +235,187 @@ export const HOME_SCREEN_JOB: typeof HOME_SCREEN = reworded(HOME_SCREEN, {
     return t('job.hub.frozen_body');
   },
   notFoundTitle: 'This job is not available',
-  failedTitle: 'The job could not load',
+  get failedTitle() {
+    return t('quote.screen.job_failed');
+  },
 });
 
 export const ESTIMATE = {
-  title: 'Quote',
-  subtotal: 'Subtotal',
-  gstAdded: (rate: string, by: string) => `GST at ${rate}%, added by ${by}`,
-  gstIncluded: (rate: string, by: string) => `GST at ${rate}%, included by ${by}`,
+  get title() {
+    return t('quote.name');
+  },
+  get subtotal() {
+    return t('quote.screen.subtotal');
+  },
+  gstAdded: (rate: string, by: string) => t('quote.screen.gst_added', { rate, by }),
+  gstIncluded: (rate: string, by: string) => t('quote.screen.gst_included', { rate, by }),
   gstNone: 'GST',
-  byYou: 'you',
-  gstNotAdded: 'Not added',
-  total: 'Quote total',
+  get byYou() {
+    return t('job.milestone.by_you');
+  },
+  get gstNotAdded() {
+    return t('quote.screen.gst_not_added');
+  },
+  get total() {
+    return t('quote.total');
+  },
   agreedTotal: 'Agreed amount',
-  noRate: 'No rate',
-  at: (rate: string) => ` at ${rate}`,
-  lines: (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`,
-  wholeJob: 'Whole job',
-  termsBy: (name: string) => `Payment terms, written by ${name}`,
-  termsNone: 'No payment terms were written.',
-  accept: 'Accept quote',
-  askChanges: 'Ask for changes',
-  askPrefill: 'About the quote: ',
-  acceptTitle: 'Accept this quote?',
+  get noRate() {
+    return t('quote.screen.no_rate');
+  },
+  at: (rate: string) => ` ${t('quote.screen.at', { rate })}`,
+  lines: (n: number) => t(n === 1 ? 'quote.screen.line_one' : 'quote.screen.line_many', { n }),
+  get wholeJob() {
+    return t('quote.screen.whole_job');
+  },
+  termsBy: (name: string) => t('quote.screen.terms_by', { name }),
+  get termsNone() {
+    return t('quote.screen.terms_none');
+  },
+  get accept() {
+    return t('quote.screen.accept');
+  },
+  get askChanges() {
+    return t('quote.screen.ask_changes');
+  },
+  get askPrefill() {
+    return t('quote.screen.ask_prefill');
+  },
+  get acceptTitle() {
+    return t('quote.screen.accept_title');
+  },
   /** W0.04: the approval facts in the accept sheet. */
-  approvalSubject: (title: string) => `Quote for ${title}`,
-  approvalDesignPin: (v: number) => `Linked design, version ${v}`,
+  approvalSubject: (title: string) => t('quote.for', { title }),
+  approvalDesignPin: (v: number) => t('quote.screen.design_pin', { v }),
   acceptBody: (v: number, name: string) => `You are agreeing to version ${v} with ${name}.`,
-  notYet: 'Not yet',
-  accepting: 'Accepting',
-  acceptedTitle: 'Quote accepted',
+  get notYet() {
+    return t('job.milestone.not_yet');
+  },
+  get accepting() {
+    return t('job.issue.accepting');
+  },
+  get acceptedTitle() {
+    return t('quote.accepted');
+  },
   acceptedBody: (first: string) =>
     `This is now the agreed amount. A card was posted in your chat with ${first}.`,
-  acceptedToast: 'Quote accepted',
+  get acceptedToast() {
+    return t('quote.accepted');
+  },
   /** The certificate-style stamp block shown once the estimate is accepted (sheet "stamp"). */
-  stampApproved: 'Approved',
+  get stampApproved() {
+    return t('quote.screen.stamp_approved');
+  },
   /** 075: the scope the approval covers, said on the stamp and in the record. */
-  scopeCommercial: 'Commercial',
-  recordTitle: 'Record',
-  recordSubject: (version: number, scope: string) => `Quote version ${version}, ${scope}`,
-  recordBy: (who: string, day: string) => `Accepted by ${who}, ${day}`,
+  get scopeCommercial() {
+    return t('quote.screen.scope_commercial');
+  },
+  get recordTitle() {
+    return t('quote.screen.record_title');
+  },
+  recordSubject: (version: number, scope: string) => t('quote.version_scope', { version, scope }),
+  recordBy: (who: string, day: string) => t('quote.screen.record_by', { who, day }),
   /** 075 V5: the record names the approver and their role. */
-  recordWho: (name: string) => `${name}, homeowner`,
+  recordWho: (name: string) => t('quote.screen.name_homeowner', { name }),
   /** 075 D2: the role as the approvals record holds it, not an assumption about who approves. */
-  withRole: (name: string, role: 'homeowner' | 'professional') => `${name}, ${role}`,
+  withRole: (name: string, role: 'homeowner' | 'professional') =>
+    `${name}, ${t(role === 'homeowner' ? 'job.approvals.role_homeowner' : 'job.approvals.role_professional')}`,
   scopeOf: (scope: 'commercial' | 'design' | 'execution') =>
-    scope === 'commercial' ? 'Commercial' : scope === 'design' ? 'Design' : 'Execution',
-  recordAccepted: 'Accepted',
-  stampByYou: 'Approved by you',
+    t(
+      scope === 'commercial'
+        ? 'quote.screen.scope_commercial'
+        : scope === 'design'
+          ? 'quote.screen.scope_design'
+          : 'quote.screen.scope_execution',
+    ),
+  get recordAccepted() {
+    return t('job.decision.accepted');
+  },
+  get stampByYou() {
+    return t('quote.screen.stamp_by_you');
+  },
   stampByHomeowner: (name: string) => `Approved by ${name}, homeowner`,
   /** 075 V3: the stamp names the approver and their role, whoever is reading it. */
-  stampBy: (name: string) => `${name}, homeowner`,
+  stampBy: (name: string) => t('quote.screen.name_homeowner', { name }),
   /** 075 V4: how the stamp is read out. */
   stampA11y: (name: string, day: string, scope: string) =>
-    `Approved by ${name}, homeowner, on ${day}, ${scope}`,
+    t('quote.screen.stamp_a11y', { name, day, scope }),
   /** 075 V1: the bar names the version and the scope it covers. */
-  barTitle: (version: number, scope: string) => `Quote version ${version}, ${scope}`,
-  staleTitle: 'A newer quote arrived',
+  barTitle: (version: number, scope: string) => t('quote.version_scope', { version, scope }),
+  get staleTitle() {
+    return t('quote.newer');
+  },
   /** An old version opened from the history, once a later one is agreed: nothing is waiting. */
-  replacedTitle: (v: number) => `Version ${v} replaced this one`,
-  replacedBody: 'This version is kept for your records.',
-  replacedAction: (v: number) => `See version ${v}`,
+  replacedTitle: (v: number) => t('quote.screen.replaced_title', { v }),
+  get replacedBody() {
+    return t('quote.screen.replaced_body');
+  },
+  replacedAction: (v: number) => t('quote.screen.replaced_action', { v }),
   // Scenario 2 W3.07: the plan changed after this estimate was filled from it.
-  planChangedTitle: 'Plan changed since this quote',
-  planChangedBody: (first: string) =>
-    `Some measured quantities or codes changed. ${first} needs to recalculate and send it again before it can be accepted.`,
-  planChangedPro:
-    'Some measured quantities or codes changed. Update the draft from the plan, check it and send it again.',
+  get planChangedTitle() {
+    return t('quote.plan_changed');
+  },
+  planChangedBody: (first: string) => t('quote.screen.plan_changed_body', { first }),
+  get planChangedPro() {
+    return t('quote.screen.plan_changed_pro');
+  },
   planLineChange: (label: string, from: number | null, to: number | null, unit: string) =>
-    `${label}: ${from ?? 'none'} ${unit} before, ${to ?? 'none'} ${unit} now`,
+    t('quote.screen.plan_line', {
+      label,
+      from: from ?? t('quote.screen.none'),
+      to: to ?? t('quote.screen.none'),
+      unit,
+    }),
   planCodeChange: (label: string, from: string | null, to: string | null) =>
-    `${label}: code ${from ?? 'none'} before, ${to ?? 'none'} now`,
-  staleBody: (first: string, v: number) =>
-    `${first} sent version ${v} while you were reading. Nothing was accepted.`,
-  staleBodyUnknown: (first: string) =>
-    `${first} sent a newer version while you were reading. Nothing was accepted.`,
-  seeChanges: 'See the changes',
-  seeNewest: 'See the newest quote',
-  declineMenu: 'Decline this version',
-  declineTitle: (v: number) => `Decline version ${v}?`,
-  declineBody: (first: string) =>
-    `${first} will be told you asked for changes. A new version can follow.`,
-  declineConfirm: 'Decline',
-  declineKeep: 'Keep reading',
-  declining: 'Declining',
-  declinedTitle: 'You asked for changes',
-  declinedBody: (first: string) => `${first} can send a new version. This one stays in the record.`,
-  withdrawnTitle: 'A newer version replaced this one',
-  failed: 'That did not go through. Try again.',
-  notVerified: (first: string) =>
-    `${first} isn't taking new projects right now, so this quote cannot be accepted. You can still decline it or keep talking in the chat.`,
-  offline: "You're offline. Connect to accept or decline.",
-  notFoundTitle: 'This quote is not available',
+    t('quote.screen.plan_code', {
+      label,
+      from: from ?? t('quote.screen.none'),
+      to: to ?? t('quote.screen.none'),
+    }),
+  staleBody: (first: string, v: number) => t('quote.screen.stale_body', { first, v }),
+  staleBodyUnknown: (first: string) => t('quote.screen.stale_body_unknown', { first }),
+  get seeChanges() {
+    return t('job.hub.see_changes');
+  },
+  get seeNewest() {
+    return t('quote.see_newest');
+  },
+  get declineMenu() {
+    return t('quote.screen.decline_menu');
+  },
+  declineTitle: (v: number) => t('quote.screen.decline_title', { v }),
+  declineBody: (first: string) => t('quote.screen.decline_body', { first }),
+  get declineConfirm() {
+    return t('quote.screen.decline_confirm');
+  },
+  get declineKeep() {
+    return t('quote.screen.decline_keep');
+  },
+  get declining() {
+    return t('quote.screen.declining');
+  },
+  get declinedTitle() {
+    return t('quote.screen.declined_title');
+  },
+  declinedBody: (first: string) => t('quote.screen.declined_body', { first }),
+  get withdrawnTitle() {
+    return t('quote.screen.withdrawn_title');
+  },
+  get failed() {
+    return t('job.work.failed');
+  },
+  notVerified: (first: string) => t('quote.screen.not_verified', { first }),
+  get offline() {
+    return t('quote.screen.offline');
+  },
+  get notFoundTitle() {
+    return t('quote.not_found');
+  },
 };
 
-export const ESTIMATE_JOB: typeof ESTIMATE = {
-  ...ESTIMATE,
-  notVerified: (first: string) =>
-    `${first} isn't taking new jobs right now, so this quote cannot be accepted. You can still decline it or keep talking in the chat.`,
-};
+export const ESTIMATE_JOB: typeof ESTIMATE = reworded(ESTIMATE, {
+  notVerified: (first: string) => t('quote.screen.not_verified_job', { first }),
+});
 
 export const CHANGES = {
   title: 'Changes to the quote',
