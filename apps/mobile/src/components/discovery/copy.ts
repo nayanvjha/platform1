@@ -92,7 +92,8 @@ export const FACTS = {
   limitBody:
     "We check who someone is and that their business is real. We don't inspect or guarantee the quality of their work. Look at their projects and ask questions before you hire.",
   limitLine: 'Verification is not a guarantee of work quality.', // counsel placeholder (QA-27)
-  ordering: 'Everyone you see on Tatva is verified. No one pays to appear higher.',
+  ordering:
+    'Our team checks professionals before they appear. Profiles marked Sample are examples. No one pays to appear higher.',
   orderingLink: 'How results are ordered',
   howItWorks: 'How verification works',
   close: 'Close',
