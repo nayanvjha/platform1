@@ -62,4 +62,19 @@ describe('a private picture that failed with no connection', () => {
     act(() => mock.back!());
     expect(screen.getByLabelText('Look A')).toBeTruthy();
   });
+
+  it('tries twice more when the network was not ready yet, then leaves "Again" to the member', () => {
+    mock.linkFailed = true;
+    picture();
+    act(() => jest.advanceTimersByTime(60_000));
+    expect(mock.asked).toEqual([0]);
+    act(() => mock.back!());
+    act(() => jest.advanceTimersByTime(4_000));
+    expect(mock.asked).toEqual([0, 1, 2]);
+    act(() => jest.advanceTimersByTime(12_000));
+    expect(mock.asked).toEqual([0, 1, 2, 3]);
+    act(() => jest.advanceTimersByTime(600_000));
+    expect(mock.asked).toEqual([0, 1, 2, 3]);
+    expect(screen.getByText('Again')).toBeTruthy();
+  });
 });
