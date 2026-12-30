@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
+import { gateConcept, gateErrorCode, gateWorkspaceRun } from '../ai/gate-answer';
 import { aiOutputReview } from '../ai/output-review';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
@@ -1477,7 +1478,7 @@ export class WorkspaceService {
       const stage = AiStage.safeParse(progress.stage);
       const seed = r.seed === null ? null : Number(r.seed);
       const notes = Array.isArray(output.notes) ? (output.notes as unknown[]) : [];
-      const code = AiRunErrorCode.safeParse(r.error_code);
+      const code = AiRunErrorCode.safeParse(gateErrorCode(r.error_code));
       const whole = (v: unknown) => (Number.isInteger(v) && Number(v) >= 1 ? Number(v) : null);
       // ARD 06: the spec's directions give each concept its "why" lines and palette.
       const params = json<Record<string, unknown>>(r.params) ?? {};
@@ -1501,7 +1502,8 @@ export class WorkspaceService {
         use_returned: progress.use_returned === true,
         concepts: mine.map((o) => {
           const d = directions[Number(o.variant_index)];
-          const checks = ConceptChecks.safeParse(withoutQuality(json(o.checks)));
+          const stored = json(o.checks);
+          const checks = ConceptChecks.safeParse(withoutQuality(stored));
           // ARD 13 (D-ARD-20): checking shows the image with "being checked"; held hides it.
           const review = aiOutputReview(o.file_purpose, o.file_moderation);
           return {
@@ -1515,7 +1517,7 @@ export class WorkspaceService {
             style_slug: d?.style_slug ?? (spec.success ? (spec.data.style_slug ?? null) : null),
             palette: (d?.palette ?? []).slice(0, 6),
             preservation: spec.success ? spec.data.preservation : null,
-            checks: checks.success ? checks.data : null,
+            checks: checks.success ? { ...checks.data, ...gateConcept(stored) } : null,
             ...(review ? { review } : {}),
           };
         }),
@@ -1538,6 +1540,7 @@ export class WorkspaceService {
         ...(saysCopied && notes.includes('copied_reference')
           ? { copied_reference: true as const }
           : {}),
+        ...gateWorkspaceRun(progress, output),
         created_at: iso(r.created_at),
       };
     });
