@@ -763,6 +763,11 @@ export const SETTING = {
     key: 'features.mvx_ai_references',
     schema: FeatureSwitchSetting,
   },
+  /** AI-02: hold back a design that changed the room (seed 539); a founder gate, D-AIB-08. */
+  mvxAiGateBlockingFeatures: {
+    key: 'features.mvx_ai_gate_blocking',
+    schema: FeatureSwitchSetting,
+  },
   /** One bedroom, and what can be done with it (seed 530). */
   labRoomPageFeatures: { key: 'features.lab_room_page', schema: FeatureSwitchSetting },
   labRoomSaveFeatures: { key: 'features.lab_room_save', schema: FeatureSwitchSetting },
