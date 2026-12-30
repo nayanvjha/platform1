@@ -42,7 +42,7 @@ export const PAYMENT =
 const SAID = [
   // The ranking promise on the directory.
   'Professionals who match your trade and area come first. Then those with recent work. No one pays to appear higher.',
-  'Everyone you see on Tatva is verified. No one pays to appear higher.',
+  'Our team checks professionals before they appear. Profiles marked Sample are examples. No one pays to appear higher.',
   'In the app, the order of results follows a published rule. No one can pay to appear higher.',
   // The professional's own words on how they are paid, printed on the quote.
   'How your client pays you, outside Tatva',
