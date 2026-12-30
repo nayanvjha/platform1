@@ -11,7 +11,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import { DESIGNER_COPY, photoTooSmall, type WorkspacePhotoFlow } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { PHOTO, type PhotoResult } from '@/components/ai/room-copy';
 import { aiApi } from '@/lib/ai';
 import { useIsOffline } from '@/lib/connection';
@@ -473,6 +473,15 @@ export function IntakeStatus({ intake }: { intake: Intake }) {
         <WsNote
           tone="danger"
           title={st.source === 'camera' ? PHOTO.cameraDenied : PHOTO.photosDenied}
+          testID="ws-intake-denied"
+          action={
+            <WsButton
+              label={PHOTO.openSettings}
+              small
+              variant="secondary"
+              onPress={() => void Linking.openSettings()}
+            />
+          }
         />
       );
     default:
