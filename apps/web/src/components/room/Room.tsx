@@ -52,6 +52,7 @@ export function Room({
   cost,
   change,
   looks = false,
+  designs,
   picture,
 }: {
   project: Project;
@@ -78,6 +79,8 @@ export function Room({
   change?: kept.ItemisedChange | 'failed' | null | undefined;
   /** Looks can be chosen from pictures (`lab_room_looks`). */
   looks?: boolean;
+  /** Three designs of the look of this version (`lab_room_designs`). */
+  designs?: ((version: Project['versions'][number]) => ReactNode) | undefined;
   /** A realistic picture of this version (`lab_room_picture`). */
   picture?: ((version: Project['versions'][number]) => ReactNode) | undefined;
 }) {
@@ -128,13 +131,20 @@ export function Room({
               options={[
                 { value: 'plan', label: 'Plan' },
                 { value: '3d', label: '3D' },
-                ...(looks && !readOnly ? [{ value: 'look' as const, label: 'Look' }] : []),
+                ...((looks || designs) && !readOnly
+                  ? [{ value: 'look' as const, label: 'Look' }]
+                  : []),
                 ...(picture ? [{ value: 'picture' as const, label: 'Picture' }] : []),
               ]}
             />
           </div>
           {view === 'look' ? (
-            <Looks version={v} busy={busy} onChoose={(look) => run({ do: 'look', look })} />
+            <>
+              {designs?.(v)}
+              {looks ? (
+                <Looks version={v} busy={busy} onChoose={(look) => run({ do: 'look', look })} />
+              ) : null}
+            </>
           ) : view === 'picture' && picture ? (
             picture(v)
           ) : (

@@ -321,6 +321,53 @@ export const RoomPictureToMake = z
   .strict();
 export type RoomPictureToMake = z.infer<typeof RoomPictureToMake>;
 
+/** Three designs of the look of a planned bedroom, in the person's own words about it. */
+export const RoomDesignsAsk = RoomDrawingAsk.extend({
+  words: z.string().max(2_000),
+  budget_paise: z.int().positive().nullable(),
+  price_paise: z.int().positive().nullable(),
+  /** The same ask gives the same designs; the next round gives other ones. */
+  round: z.int().min(0).max(20),
+}).strict();
+export type RoomDesignsAsk = z.infer<typeof RoomDesignsAsk>;
+/** The line under every drawing of a design, on the web and the phone. */
+export const ROOM_DESIGN_LINE =
+  'Drawn from your plan. Paint, cloth, rug, lamps and plants are ideas, and not in your price.';
+const DesignLine = z.string().max(400);
+export const RoomDesign = z
+  .object({
+    title: z.string().max(160),
+    idea: DesignLine,
+    /** The large colours and the accent. */
+    colours: z
+      .array(
+        z
+          .object({
+            where: z.string().max(60),
+            name: z.string().max(60),
+            hex: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+          })
+          .strict(),
+      )
+      .max(12),
+    materials: z.array(z.object({ where: z.string().max(60), what: DesignLine }).strict()).max(16),
+    reasons: z
+      .array(z.object({ topic: z.string().max(60), what: DesignLine, why: DesignLine }).strict())
+      .max(20),
+    light: z.array(z.object({ what: DesignLine, lumens: z.int().min(0) }).strict()).max(8),
+    /** Said openly: where it falls short of what was asked. */
+    weak: z.array(DesignLine).max(12),
+    /** The room with this design, as a PNG drawn by code. Null when it cannot be drawn. */
+    drawing: z.base64().nullable(),
+  })
+  .strict();
+export type RoomDesign = z.infer<typeof RoomDesign>;
+/** None when this room cannot be read; `open` is what was not known while designing. */
+export const RoomDesigns = z
+  .object({ designs: z.array(RoomDesign).max(3), open: z.array(DesignLine).max(12) })
+  .strict();
+export type RoomDesigns = z.infer<typeof RoomDesigns>;
+
 /** Designs to be priced and checked again before they are kept. */
 export const RoomCheck = z
   .object({

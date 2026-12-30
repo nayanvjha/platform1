@@ -10,12 +10,13 @@
 // stub: if a service cannot be reached it exits at once, naming the address it tried (AC-05).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { connect, type AddressInfo } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { RoomDesigns } from '@tatva/contracts';
 import type { recordedService as Recorded } from '../../../../packages/core/testing/recorded-service';
 
 interface TempDb {
@@ -138,12 +139,26 @@ const picture = JSON.stringify({
     added: ['curtains', 'a rug'],
   },
 });
+/** Three made-up designs, as the service would give them. */
+const made = JSON.parse(
+  readFileSync(join(root, 'packages/core/testing/room-designs.json'), 'utf8'),
+) as RoomDesigns;
+const designed = JSON.stringify({
+  designs: made.designs.map(({ reasons, colours, ...d }) => ({
+    ...d,
+    colours: colours.map((c) => ({ ...c, where: c.where === 'Walls' ? 'wall' : 'cushion' })),
+    decisions: reasons,
+    open: made.open,
+  })),
+  previews: made.designs.map((d) => d.drawing),
+});
 const roomServer = createServer((req, res) => {
   const parts: Buffer[] = [];
   req.on('data', (d: Buffer) => parts.push(d));
   req.on('end', () => {
     // A picture is drawn on a plain sheet: what the service would really say is not recorded.
     if (req.url === '/v1/picture') return void res.end(picture);
+    if (req.url === '/v1/design') return void res.end(designed);
     void rooms.ask(req.url!, Buffer.concat(parts).toString('utf8')).then((a) => {
       res.writeHead(a.status, { 'content-type': 'application/json' });
       res.end(a.body);
