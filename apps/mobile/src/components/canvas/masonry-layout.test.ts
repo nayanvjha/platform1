@@ -177,7 +177,7 @@ describe('batchColumns', () => {
   it('never leaves a blank as tall as a picture between two rows', () => {
     const gaps = batchColumns(feed, 2, W, CAPTION_RESERVE)
       .slice(0, -1)
-      .map((cols) => Math.abs(height(cols[0]) - height(cols[1])));
+      .map((cols) => Math.abs(height(cols[0]!) - height(cols[1]!)));
     expect(Math.max(...gaps)).toBeLessThan(W / 2);
   });
 
