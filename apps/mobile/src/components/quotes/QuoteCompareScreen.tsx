@@ -18,7 +18,7 @@ import { Checkbox } from '../Choice';
 import { StatusPill } from '../Display';
 import { dateInWords } from '../project-record/milestone-copy';
 import { PushedScreen } from '../PushedScreen';
-import { DeniedPanel, ErrorState, Skeleton } from '../states/StateKit';
+import { ErrorState, OffPanel, Skeleton } from '../states/StateKit';
 import { Text } from '../Text';
 import { AmountRow } from './QuoteDocumentView';
 
@@ -44,7 +44,7 @@ export function QuoteCompareScreen({ projectId, first }: { projectId: string; fi
   if (!on)
     return (
       <PushedScreen title={Q.compareTitle} onBack={back}>
-        <DeniedPanel onBack={back} />
+        <OffPanel onBack={back} />
       </PushedScreen>
     );
   const toggle = (id: string) =>

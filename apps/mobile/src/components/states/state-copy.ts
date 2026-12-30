@@ -24,6 +24,8 @@ export const STATE_TEXT = catalogued({
     back: 'states.denied.back',
   },
   requested: 'states.denied.requested',
+  /** A part of Tatva that is switched off, in the words of `NotAvailableScreen`. */
+  off: { title: 'states.not_available.title', line: 'states.not_available.body' },
 });
 
 /** The honest labels' text and hint per locale; the icon stays `HONESTY_LABELS[kind].icon`. */

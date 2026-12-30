@@ -372,6 +372,33 @@ export function DeniedPanel({
 }
 
 /**
+ * OffPanel: this part of Tatva is switched off. Not DeniedPanel, which tells the reader to ask an
+ * owner for an invitation and would be untrue here. The words are NotAvailableScreen's.
+ */
+export function OffPanel({
+  onBack,
+  testID = 'off-panel',
+}: {
+  onBack: () => void;
+  testID?: string;
+}) {
+  return (
+    <View style={styles.panel} testID={testID}>
+      <PanelIcon icon="status-unavailable" />
+      <Text variant="title2" accessibilityRole="header" style={styles.centre}>
+        {STATE_TEXT.off.title}
+      </Text>
+      <Text variant="body" tone="secondary" style={styles.centre}>
+        {STATE_TEXT.off.line}
+      </Text>
+      <ActionList
+        actions={[{ label: STATE_TEXT.denied.back, onPress: onBack, variant: 'primary' }]}
+      />
+    </View>
+  );
+}
+
+/**
  * HonestyLabel: the one label for Tatva AI concepts, estimates, measured, inferred and verified
  * content. Icon plus text, never colour alone, never removable (North Star P4). The words come
  * from the shared catalogue; the hint is read aloud with it.

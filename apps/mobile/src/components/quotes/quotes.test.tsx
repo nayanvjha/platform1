@@ -342,6 +342,15 @@ describe('comparing (INT-05 FR-7)', () => {
     expect(screen.queryByText(/best|recommend/i)).toBeNull();
   });
 
+  it('Compare quotes switched off says so, and never that the reader lacks access', async () => {
+    mockOn = [];
+    wrap(<QuoteCompareScreen projectId={HOME} first={A} />);
+    await flush();
+    expect(screen.getByText("This part of Tatva isn't available yet.")).toBeTruthy();
+    expect(screen.queryByText('You do not have access to this project')).toBeNull();
+    fireEvent.press(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
+    expect(router.back).toHaveBeenCalled();
+  });
   it.each([
     [404, QUOTE_WORDS.compareNotYours, false],
     [500, QUOTE_WORDS.loadFailed, true],
