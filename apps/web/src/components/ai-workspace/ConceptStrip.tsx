@@ -10,10 +10,11 @@ import { jobCaption } from '@tatva/contracts';
  * characters) and a "Kept" or "Not kept" tag.
  */
 
-import type { WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
+import type { GateVerdict, WorkspaceProject, WorkspaceRun } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import { useRef, type KeyboardEvent } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
+import { RoomChip } from './RoomCheck';
 import { t } from './workspace-copy';
 import {
   askedConcepts,
@@ -35,6 +36,8 @@ export interface StripItem {
   label: string;
   /** ARD 13: `checking` while the image check has not approved it. */
   review?: 'checking' | 'held';
+  /** AI-02 FR-7: whether the design kept the room; absent when nobody looked. */
+  room?: GateVerdict;
 }
 
 /** Every concept slot of the runs worth showing, newest run first. */
@@ -82,6 +85,9 @@ export function stripGroups(
           .filter(Boolean)
           .join(', '),
         ...(c?.review ? { review: c.review } : {}),
+        ...(state === 'ready' && c?.checks?.preservation
+          ? { room: c.checks.preservation.verdict }
+          : {}),
       };
     });
     return { run, items };
@@ -203,6 +209,7 @@ export function ConceptStrip({
                       </span>
                     )
                   ) : null}
+                  {item.room ? <RoomChip verdict={item.room} /> : null}
                   {selected ? (
                     <span className="visually-hidden">{t('ws.concepts.selected')}</span>
                   ) : null}

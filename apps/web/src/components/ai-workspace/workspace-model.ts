@@ -1,9 +1,11 @@
 import {
   AI_ACTIVE_STATUSES,
+  AI_GATE_COPY,
   PROVIDER_DOWN_TEXT,
   PROVIDER_DOWN_TITLE,
   WORKSPACE_DEFAULT_CONCEPTS,
   WORKSPACE_SEED_MAX,
+  heldLine,
   isTurnProposal,
   type AppFeatures,
   type ExplanationLine,
@@ -46,8 +48,15 @@ export const newestRunOf = (p: Pick<WorkspaceProject, 'runs'>) => runsNewestFirs
 export const madeConcepts = (run: WorkspaceRun): WorkspaceConcept[] =>
   run.concepts.filter((c) => c.file_id !== null);
 
-/** How many concepts the run was asked for (from its progress), at least the ones it holds. */
-export const askedConcepts = (run: WorkspaceRun) => Math.max(run.of ?? 0, run.concepts.length, 1);
+/**
+ * How many concepts the run was asked for (from its progress), at least the ones it holds. A design
+ * held back by the room check (AI-02) has its own note, so it is not a slot that failed.
+ */
+export const askedConcepts = (run: WorkspaceRun) =>
+  Math.max((run.of ?? 0) - (run.held_count ?? 0), run.concepts.length, 1);
+
+/** AI-02 FR-5: the second drawing of a design that did not keep the room. */
+export const tryingAgain = (run: WorkspaceRun) => !!run.trying_again && isActiveRun(run);
 
 export type RunView =
   | 'queued'
@@ -84,6 +93,7 @@ export function runView(run: WorkspaceRun): RunView {
 export function stageLine(run: WorkspaceRun): string {
   const made = madeConcepts(run).length;
   const of = askedConcepts(run);
+  if (tryingAgain(run)) return AI_GATE_COPY.tryingAgain;
   switch (runView(run)) {
     case 'queued':
       return t('ws.state.queued');
@@ -198,6 +208,7 @@ const RUN_ERROR_KEYS: Record<string, WsKey> = {
 
 /** The failure line for a run's error code (status words when the run has no code). */
 export function runErrorLine(run: WorkspaceRun): string {
+  if (run.error_code === 'IMAGE_GATE_HELD') return heldLine(run);
   if (run.error_code && RUN_ERROR_KEYS[run.error_code]) return t(RUN_ERROR_KEYS[run.error_code]!);
   if (run.status === 'blocked_policy') return t('ws.run.policy_blocked');
   if (run.status === 'unclear_photo') return t('ws.run.unclear_photo');

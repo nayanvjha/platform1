@@ -1150,6 +1150,62 @@ describe('ARD 06: concepts, why, stages and Improve', () => {
     expect(text()).not.toContain('Nothing was used up.');
   });
 
+  it('AI-02 held: says why in place of a picture, and Change what stays brings the focus there', async () => {
+    const held = run({
+      status: 'failed',
+      stage: 'failed',
+      concepts: [],
+      of: 1,
+      error_code: 'IMAGE_GATE_HELD',
+      use_returned: true,
+      held_count: 1,
+      held_reason: 'window_moved',
+    });
+    await open(project({ runs: [held] }));
+    const panel = host.querySelector('[data-stage="held"]')!;
+    expect(panel.querySelector('[role="alert"]')!.textContent).toContain(
+      'This one moved your window, so we did not show it.',
+    );
+    expect(host.querySelector('[data-stage="failure"]')).toBeNull();
+    const button = (name: string) =>
+      [...panel.querySelectorAll('button')].find((b) => b.textContent === name)!;
+    expect(button('Try again')).toBeTruthy();
+    expect(button('Why was this not shown?')).toBeTruthy();
+    act(() => button('Change what stays').click());
+    expect(document.activeElement?.closest('[data-stays]')).not.toBeNull();
+  });
+
+  it('AI-02 report only: the chip, the note under the design, and the line for a held one', async () => {
+    const first = engineRun().concepts[0]!;
+    const preservation = {
+      verdict: 'drifted' as const,
+      reason: 'layout_changed' as const,
+      checked: ['room_lines' as const],
+      thresholds_version: 'placeholder',
+    };
+    const checks = { size: true, aspect: true, blank: true, unchanged: true, preservation };
+    await open(
+      project({
+        runs: [
+          run({
+            status: 'done',
+            stage: 'done',
+            of: 2,
+            held_count: 1,
+            held_reason: 'layout_changed',
+            concepts: [{ ...first, checks }],
+          }),
+        ],
+      }),
+    );
+    expect(host.querySelector('[data-room="drifted"]')!.textContent).toBe('Some layout change');
+    expect(text()).toContain('1 option was not shown because it changed your room.');
+    expect(host.querySelector('[data-stage="held"]')).toBeNull();
+    const note = host.querySelector('[data-room-verdict]')!;
+    expect(note.textContent).toContain('Some changes to the room layout');
+    expect(note.textContent).toContain('This check is only a note. It did not hide any design.');
+  });
+
   it('partial while working, and partial when it ended; ready concepts can be chosen at once', async () => {
     const first = engineRun().concepts[0]!;
     await open(
