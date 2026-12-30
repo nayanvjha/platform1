@@ -164,7 +164,8 @@ export interface TurnHooks {
   /** RR-5: `keepList` is what the member asked to keep unchanged (the compiler states it). */
   generate: (
     body: GenerateConceptsRequest,
-    opts?: { keepList?: string[] },
+    /** `proposal` names the turn that asked, so asking again later is a new run. */
+    opts: { keepList?: string[]; proposal: string },
   ) => Promise<{ runId: string }>;
   saveSettings: (settings: WorkspaceSettings) => Promise<void>;
   styleId: (slugOrId: string) => Promise<string | null>;
@@ -894,7 +895,10 @@ export class WorkspaceTurnsService {
               };
               return { ok: true, held: true, action: { kind: 'none' } };
             }
-            const { runId } = await hooks.generate(request, t2 ? { keepList } : undefined);
+            const { runId } = await hooks.generate(request, {
+              ...(t2 ? { keepList } : {}),
+              proposal: subNonce('generation'),
+            });
             return { ok: true, action: { kind: 'generation', run_id: runId } };
           } catch (err) {
             const f = apiFailure(err);
@@ -1191,7 +1195,7 @@ export class WorkspaceTurnsService {
                 ),
               }
             : held.request;
-        const { runId } = await hooks.generate(request, keep);
+        const { runId } = await hooks.generate(request, { ...keep, proposal: turnId });
         await end('queued', { kind: 'generation', run_id: runId });
       } else {
         const out = await this.edits.start(

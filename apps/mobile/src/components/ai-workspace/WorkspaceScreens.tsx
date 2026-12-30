@@ -1159,7 +1159,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
       : null;
   const heldRun = newest && lastFailed && newest.error_code === 'IMAGE_GATE_HELD' ? newest : null;
   const failedPanel =
-    newest && lastFailed && ws.selected === null && plainFailure ? (
+    // A change asked for in the conversation says so itself, once, with its own way on.
+    makeFailed && !heldRun ? null : newest && lastFailed && ws.selected === null && plainFailure ? (
       <View accessible style={st.panel} accessibilityRole="alert" testID="ws-failure">
         <WsText variant="body">{plainFailure}</WsText>
       </View>

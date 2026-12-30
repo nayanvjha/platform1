@@ -144,7 +144,7 @@ export function usageLine(r: AiMemberUsage['runs'][number]): string {
 /** FR-9: one sentence with one next thing to do, for each way a run can make nothing. */
 export const AI_FAILURE_COPY: Record<Exclude<AiFailureKind, 'limit_reached'>, string> = {
   paused: `Tatva AI is resting for now. ${AI_PAUSED_TEXT}`,
-  refused: 'This photo or request cannot be used. Try another photo.',
+  refused: 'This photo or request cannot be used. Ask for something else or try another photo.',
   timed_out: 'This took too long. Try again.',
   provider_down: PROVIDER_DOWN_TEXT,
   not_set_up: 'Tatva AI is not available yet.',

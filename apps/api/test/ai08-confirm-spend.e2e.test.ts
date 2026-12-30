@@ -261,6 +261,29 @@ describe('AI-08: hold_spend makes a proposal, confirm queues it once', () => {
     expect(new Set(ids.filter(Boolean)).size).toBe(1);
   });
 
+  it('the same change asked for again after it failed is a new run, not the old failure', async () => {
+    const p = await project(ho);
+    const ask = async () => {
+      const a = CreateTurnResponse.parse(
+        (await turn(ho, p.id, held(p.versionId, 'make it Japandi with more plants')).expect(200))
+          .body,
+      ).assistant_turn;
+      const made = TurnDecisionResponse.parse(
+        (await confirm(p.id, a.id).expect(200)).body,
+      ).assistant_turn;
+      return made.action!.run_id!;
+    };
+    const first = await ask();
+    await h.db.sql`UPDATE ai_runs SET status = 'failed' WHERE id = ${first}`;
+    const second = await ask();
+    expect(second).not.toBe(first);
+    const [run] = await h.db.sql<{ status: string; again: boolean | null }[]>`
+      SELECT status::text AS status, (params->>'regenerate')::boolean AS again
+        FROM ai_runs WHERE id = ${second}`;
+    // Asked for in words: never "a look not shown before", which would change the style.
+    expect(run).toEqual({ status: 'queued', again: null });
+  });
+
   it('Not now declines it: nothing runs, a later confirm is 409 and queues nothing', async () => {
     const p = await project(ho);
     const a = CreateTurnResponse.parse(

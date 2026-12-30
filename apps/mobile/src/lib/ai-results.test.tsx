@@ -608,6 +608,8 @@ describe('AI-08 proposal before spend (was: plan before Run)', () => {
     expect(screen.getByTestId('ws-make-failed')).toHaveTextContent(
       /We could not make that change\. Your design is unchanged\./,
     );
+    // One failure, one message: the run's own panel does not say it a second time.
+    expect(screen.queryByTestId('ws-failure')).toBeNull();
     await press(screen.getByTestId('ws-make-failed-again'));
     expect(sentTurns()).toHaveLength(2);
     expect(screen.queryByTestId('ws-make-failed')).toBeNull();
