@@ -460,4 +460,7 @@ it('shows nothing of the studio while its switch is off', async () => {
   wrap(<RateLibraryScreen />);
   await flush();
   expect(screen.queryByText(B.ratesHelp)).toBeNull();
+  // Switched off is not "ask the owner to invite you": there is no owner to ask.
+  expect(screen.getByText("This part of Tatva isn't available yet.")).toBeTruthy();
+  expect(screen.queryByText('You do not have access to this project')).toBeNull();
 });

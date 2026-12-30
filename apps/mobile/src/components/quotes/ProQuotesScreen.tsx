@@ -10,7 +10,7 @@ import { color, space } from '@/theme';
 import { Button } from '../Button';
 import { dateInWords } from '../project-record/milestone-copy';
 import { PushedScreen } from '../PushedScreen';
-import { DeniedPanel, ErrorState, Skeleton } from '../states/StateKit';
+import { ErrorState, OffPanel, Skeleton } from '../states/StateKit';
 import { Text } from '../Text';
 
 /** INT-05 FR-5 (switch `quotation_studio`): the professional's quotes, with what happened to each. */
@@ -19,7 +19,7 @@ export function ProQuotesScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/account'));
   return (
     <PushedScreen title={B.list} onBack={back}>
-      {on ? <List /> : <DeniedPanel onBack={back} />}
+      {on ? <List /> : <OffPanel onBack={back} />}
     </PushedScreen>
   );
 }
