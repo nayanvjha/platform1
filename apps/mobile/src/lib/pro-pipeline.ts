@@ -10,6 +10,7 @@ import {
 } from '@tatva/contracts';
 import { api } from './api';
 import { featureOn, type Features } from './features';
+import { t } from './t';
 
 /** HZ-10 SCR-66: the professional's leads in seven stages, a private note and their own numbers. */
 export const pipelineOn = (f: Features) => featureOn(f, 'mvx_pro_pipeline');
@@ -48,4 +49,3 @@ export {
   proMetricLines as metricLines,
   proReplyWords as replyWords,
 } from '@tatva/contracts';
-import { t } from './t';
