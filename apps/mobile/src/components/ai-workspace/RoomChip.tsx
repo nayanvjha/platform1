@@ -30,7 +30,10 @@ export function RoomChip({ verdict }: { verdict: GateVerdict }) {
   );
 }
 
-/** The chosen design: what was found, what was compared, and that it hid nothing. */
+/**
+ * The chosen design: what was found and what was compared. Only a drifted design that is shown can say
+ * the check hid nothing: beside one not checked, another design may have been held.
+ */
 export function RoomVerdict({ check }: { check: ConceptPreservation | null | undefined }) {
   if (!check) return null;
   const names = check.checked.map((k) => AI_GATE_COPY.checkNames[k]).join(', ');
@@ -47,11 +50,11 @@ export function RoomVerdict({ check }: { check: ConceptPreservation | null | und
           {AI_GATE_COPY.compared(names)}
         </WsText>
       ) : null}
-      {check.verdict === 'kept' ? null : (
+      {check.verdict === 'drifted' ? (
         <WsText variant="caption" tone="secondary">
           {AI_GATE_COPY.reportOnly}
         </WsText>
-      )}
+      ) : null}
     </View>
   );
 }

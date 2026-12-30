@@ -30,7 +30,7 @@ export function HeldDesign({
   return (
     <div className={styles.stagePanel} data-stage="held">
       <p className={styles.heldLine} role="alert">
-        <Icon name="room-boundary" px={20} />
+        <Icon name="status-attention" px={20} />
         <span>{heldLine(run)}</span>
       </p>
       <div className={styles.heldActions}>

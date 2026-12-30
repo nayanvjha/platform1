@@ -29,7 +29,7 @@ export function HeldDesignCard({
   return (
     <View style={s.card} testID="ws-held">
       <View style={s.line} accessible accessibilityRole="alert" accessibilityLiveRegion="polite">
-        <Icon name="room-boundary" size={size.iconMd} color={c.textPrimary} />
+        <Icon name="status-attention" size={size.iconMd} color={c.textPrimary} />
         <View style={s.words}>
           <WsText variant="body">{heldLine(run)}</WsText>
         </View>

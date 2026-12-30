@@ -83,6 +83,11 @@ describe('the chip under each design (FR-7)', () => {
     wrap(<RoomVerdict check={looked('kept').preservation} />);
     expect(screen.getByText('Walls and openings kept')).toBeTruthy();
     expect(screen.queryByText(AI_GATE_COPY.reportOnly)).toBeNull();
+    screen.unmount();
+    // Another design of the same run may have been held, so "hid nothing" is not said here.
+    wrap(<RoomVerdict check={looked('unreadable').preservation} />);
+    expect(screen.getByText(AI_GATE_COPY.panel.unreadable)).toBeTruthy();
+    expect(screen.queryByText(AI_GATE_COPY.reportOnly)).toBeNull();
   });
 });
 

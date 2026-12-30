@@ -13,6 +13,7 @@ import {
  * proved against the worker in `apps/api/test/ai/gate-refund.e2e.test.ts`.
  */
 
+const designs = (page: Page) => page.locator('li[role="option"]');
 const generate = (page: Page) => page.locator('button[data-action]');
 
 test('blocking: drawn once more, then held, with the use returned and a way on', async ({
@@ -22,7 +23,8 @@ test('blocking: drawn once more, then held, with the use returned and a way on',
   await useWorkspaceStub(page, 'held');
   const said: string[] = [];
   page.on('request', (r) => {
-    if (r.url().includes('/workspace/')) said.push(r.headers()['x-tatva-client-features'] ?? '');
+    if (r.url().includes('/api/v1/workspace/projects/'))
+      said.push(r.headers()['x-tatva-client-features'] ?? '');
   });
   await newProjectFromSample(page);
   const line = page.getByText(/Uses 1 of \d+ left/).first();
@@ -32,10 +34,11 @@ test('blocking: drawn once more, then held, with the use returned and a way on',
 
   const held = page.locator('[data-stage="held"]');
   await expect(held).toBeVisible({ timeout: 40_000 });
-  await expect(held.getByRole('alert')).toContainText('so we did not show it');
+  await expect(held.getByRole('alert')).toContainText('None of the designs kept your room.');
   await expect(held.getByRole('alert')).toContainText(/used/i);
   await expect(line).toHaveText(before!);
-  await expect(page.getByRole('option')).toHaveCount(0);
+  // No picture is offered: the design strip is not there.
+  await expect(designs(page)).toHaveCount(0);
   expect(said.every((h) => h.split(',').includes('ai_gate'))).toBe(true);
   expect(await noSidewaysScroll(page)).toBe(true);
   await expectNoSeriousAxe(page);
@@ -61,7 +64,7 @@ test('report only: the design is shown with a chip and a note', async ({ page })
   await useWorkspaceStub(page, 'roomcheck');
   await newProjectFromSample(page);
   await generate(page).click();
-  const first = page.getByRole('option').first();
+  const first = designs(page).first();
   await expect(first).toContainText('Some layout change', { timeout: 40_000 });
   await expect(page.locator('[data-stage="held"]')).toHaveCount(0);
   await first.click();

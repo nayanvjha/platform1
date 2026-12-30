@@ -1206,6 +1206,26 @@ describe('ARD 06: concepts, why, stages and Improve', () => {
     expect(note.textContent).toContain('This check is only a note. It did not hide any design.');
   });
 
+  it('AI-02 not checked: the words, without saying the check hid nothing', async () => {
+    const first = engineRun().concepts[0]!;
+    const preservation = {
+      verdict: 'unreadable' as const,
+      reason: null,
+      checked: [],
+      thresholds_version: 'placeholder',
+    };
+    const checks = { size: true, aspect: true, blank: true, unchanged: true, preservation };
+    await open(
+      project({
+        runs: [run({ status: 'done', stage: 'done', of: 1, concepts: [{ ...first, checks }] })],
+      }),
+    );
+    expect(host.querySelector('[data-room="unreadable"]')!.textContent).toBe('Not checked');
+    const note = host.querySelector('[data-room-verdict]')!;
+    expect(note.textContent).toContain('We could not compare this design with your photo');
+    expect(note.textContent).not.toContain('It did not hide any design');
+  });
+
   it('partial while working, and partial when it ended; ready concepts can be chosen at once', async () => {
     const first = engineRun().concepts[0]!;
     await open(

@@ -786,7 +786,12 @@
   text-align: left;
 }
 
+.stagePanel[data-stage='held'] {
+  width: max-content;
+}
+
 .heldLine > svg,
+.badge[data-room] > svg,
 .roomCheck svg {
   flex: none;
 }
