@@ -907,6 +907,12 @@ export function ProjectWorkspace({
     if (why.kind === 'consent') ai.reloadStatus();
   }
 
+  // The held card has its own "Try again"; the bar under it keeps its usual name.
+  const heldBar =
+    gen.action === 'retry' && newest?.error_code === 'IMAGE_GATE_HELD'
+      ? { ...gen, label: t('ws.gen.button') }
+      : gen;
+
   const press = () => {
     if (gen.action === 'consent') {
       setRefusal(null);
@@ -991,7 +997,10 @@ export function ProjectWorkspace({
   ) : failedPanel ? (
     failedPanel
   ) : finishedHere && newest ? (
-    <StageIndicator run={newest} />
+    <StageIndicator
+      run={newest}
+      note={newest.held_count ? partHeldLine(newest.held_count) : null}
+    />
   ) : null;
 
   const refreshBanner =
@@ -1980,7 +1989,7 @@ export function ProjectWorkspace({
             surfaces.footer
           ) : editing ? null : (
             <GenerateBar
-              state={gen}
+              state={heldBar}
               onPress={press}
               wordsOnly={referencesAsWords(p)}
               credits={creditLine}

@@ -41,6 +41,7 @@ import {
   cancelTurn as postCancel,
   deleteVersion,
   restoreVersion,
+  newKey,
   startGeneration,
   startReading as postReading,
   startEdit as postEdit,
@@ -57,6 +58,7 @@ import {
   sameDraft,
   withSeenNumbers,
   withoutPreferences,
+  answeredWithOld,
 } from './workspace-model';
 
 /**
@@ -425,9 +427,19 @@ export function useWorkspaceProject(
     [projectId, f, write],
   );
 
+  /** The key of a new design asked for with choices that were just made. */
+  const again = useRef<{ press: string; key: string } | null>(null);
   const generate = useCallback(
     async (body: GenerateConceptsRequest, key: string) => {
-      const r = await write((signal) => startGeneration(projectId, body, key, { signal, f }));
+      const r = await write(async (signal) => {
+        const before = projectRef.current?.runs ?? [];
+        const first = await startGeneration(projectId, body, key, { signal, f });
+        if (!first.ok || !answeredWithOld(before, body, first.data)) return first;
+        // Its own key, the same for a press sent again: a lost answer never pays twice.
+        if (again.current?.press !== key) again.current = { press: key, key: newKey() };
+        const send = { ...body, regenerate: true };
+        return startGeneration(projectId, send, again.current.key, { signal, f });
+      });
       if (!r.ok || !alive.current) return r;
       // The server saved the draft with the run: nothing is waiting any more.
       if (saveTimer.current) clearTimeout(saveTimer.current);

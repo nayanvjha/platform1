@@ -78,6 +78,7 @@ import {
   pollSignature,
   sameDraft,
   withoutPreferences,
+  answeredWithOld,
 } from '@/components/ai-workspace/workspace-model';
 import { api, ApiError, NetworkError } from './api';
 import type { RequestOptions } from './api/client';
@@ -1395,7 +1396,14 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   );
   const generate = useCallback(
     (body: GenerateConceptsRequest, pressId: string) =>
-      startRun(body, (signal) => workspaceApi.generate(projectId, body, pressId, { signal })),
+      startRun(body, async (signal) => {
+        const before = projectRef.current?.runs ?? [];
+        const r = await workspaceApi.generate(projectId, body, pressId, { signal });
+        if (!r.ok || !answeredWithOld(before, body, r.data)) return r;
+        const again = { ...body, regenerate: true };
+        // Its own key, kept until it succeeds: pressing again after a lost answer pays only once.
+        return workspaceApi.generate(projectId, again, `${pressId}:new`, { signal });
+      }),
     [projectId, startRun],
   );
   // T2 lock elements: the locked route saves the draft with the run too, so the same path follows.

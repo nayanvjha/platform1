@@ -39,9 +39,10 @@ import type {
   WorkspaceSettings,
   WorkspaceVastu,
 } from '@tatva/contracts';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import { SheetReveal } from '@/lib/sheet-reveal';
 import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
@@ -216,6 +217,7 @@ export function SettingsPanel({
   understanding,
   startOpen = false,
   staysAsked = 0,
+  onStaysShown,
   budget,
   vastuFacing,
   roomState = false,
@@ -282,6 +284,8 @@ export function SettingsPanel({
   startOpen?: boolean;
   /** AI-02: each new number opens "More options", where "What stays" is. */
   staysAsked?: number;
+  /** The panel has scrolled to "What stays": the ask is over, so opening it later stays put. */
+  onStaysShown?: () => void;
 }) {
   const [fineOpen, setFineOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(startOpen || staysAsked > 0);
@@ -291,9 +295,18 @@ export function SettingsPanel({
   const [staysShown, setStaysShown] = useState(staysAsked);
   if (staysShown !== staysAsked) {
     setStaysShown(staysAsked);
-    setMoreSeen(true);
-    setMoreOpen(true);
+    if (staysAsked > 0) {
+      setMoreSeen(true);
+      setMoreOpen(true);
+    }
   }
+  const reveal = useContext(SheetReveal);
+  const staysAt = useRef<View>(null);
+  useEffect(() => {
+    if (staysAsked === 0) return;
+    if (staysAt.current) reveal?.(staysAt.current);
+    onStaysShown?.();
+  }, [staysAsked, reveal, onStaysShown]);
   const [assumeOpen, setAssumeOpen] = useState(startOpen);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
   const [improving, setImproving] = useState(false);
@@ -604,16 +617,18 @@ export function SettingsPanel({
         {moreSeen ? (
           <View testID="ws-more" style={moreOpen ? k.moreBody : k.hidden}>
             {more ?? null}
-            <WsSection title={t('ws.stays.title')}>
-              <WsSegmented
-                label={t('ws.stays.title')}
-                options={stays()}
-                value={preservation}
-                onChange={(v) => onChange(withPreservation(draft, v))}
-                disabled={disabled}
-              />
-              <Help>{t(`ws.stays.${preservation}_help` as WsKey)}</Help>
-            </WsSection>
+            <View ref={staysAt} collapsable={false}>
+              <WsSection title={t('ws.stays.title')}>
+                <WsSegmented
+                  label={t('ws.stays.title')}
+                  options={stays()}
+                  value={preservation}
+                  onChange={(v) => onChange(withPreservation(draft, v))}
+                  disabled={disabled}
+                />
+                <Help>{t(`ws.stays.${preservation}_help` as WsKey)}</Help>
+              </WsSection>
+            </View>
             {budget ? (
               <WsSection title={looks ? LOOKS_COPY.budgetTitle : t('ws.budget.title')}>
                 <WsSegmented

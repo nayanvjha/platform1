@@ -355,6 +355,8 @@ describe('ARD 06: concepts, why, stages and the new failure words', () => {
     expect(runErrorLine(held)).toContain('This one moved your door, so we did not show it.');
     const part = run({ status: 'done', stage: 'done', of: 2, held_count: 1, concepts: [c()] });
     expect(runView(part)).toBe('success');
+    expect(runView({ ...part, stage: 'partial' })).toBe('success');
+    expect(runView({ ...part, stage: 'partial', held_count: undefined })).toBe('partial_final');
     expect(stageLine(run({ stage: 'generating', of: 1, trying_again: true }))).toBe(
       'Trying once more',
     );

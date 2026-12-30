@@ -743,6 +743,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
   const [tabChoice, setSheetTab] = useState<'settings' | 'chat' | 'spec' | 'checks' | null>(null);
   // AI-02: "Change what stays" on a held design; each press opens the options again.
   const [staysAsked, setStaysAsked] = useState(0);
+  const staysSeen = useCallback(() => setStaysAsked(0), []);
   const [historyOpen, setHistoryOpen] = useState(false);
   // AIA-5: the concept whose "Design details" sheet is open (its output id), else null.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
@@ -1037,6 +1038,12 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     if (why.kind === 'consent') ai.reload();
   }
 
+  // The held card has its own "Try again"; the bar under it keeps its usual name.
+  const heldBar =
+    gen.action === 'retry' && newest?.error_code === 'IMAGE_GATE_HELD'
+      ? { ...gen, label: t('ws.gen.button') }
+      : gen;
+
   const press = () => {
     if (gen.action === 'consent') {
       setRefusal(null);
@@ -1185,7 +1192,10 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
     ) : finishedHere && newest ? (
       // The good news steps aside: the pictures themselves are what the person came to see.
       <Passing key={newest.run_id}>
-        <StageIndicator run={newest} />
+        <StageIndicator
+          run={newest}
+          note={newest.held_count ? partHeldLine(newest.held_count) : null}
+        />
       </Passing>
     ) : notSetUp && !sel.image?.ai ? (
       <NotSetUp need="ai_key" />
@@ -1974,6 +1984,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
                   {readingRefused ? readingPanel : null}
                   <SettingsPanel
                     staysAsked={staysAsked}
+                    onStaysShown={staysSeen}
                     draft={ws.draft}
                     roomState={photoTools}
                     flow={
@@ -2077,7 +2088,7 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             />
           ) : (
             <GenerateBar
-              state={gen}
+              state={heldBar}
               onPress={() => {
                 rest();
                 press();

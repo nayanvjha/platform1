@@ -41,7 +41,7 @@ describe('aiStateForError', () => {
 describe('runErrorText for finished runs', () => {
   it('AI-02: a held design says so without naming what it cannot know', () => {
     expect(runErrorText('IMAGE_GATE_HELD')).toBe(
-      'This one changed the layout of your room, so we did not show it. Try again, or choose Keep the room exactly.',
+      'This one changed the layout of your room, so we did not show it. Try again, or change what stays.',
     );
   });
 

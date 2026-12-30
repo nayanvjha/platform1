@@ -60,9 +60,11 @@ describe('the chip under each design (FR-7)', () => {
       expect(screen.getByText(AI_GATE_COPY.chip[v])).toBeTruthy();
       expect(screen.getByTestId(`ws-room-${v}`).children.length).toBe(2);
     }
-    expect(screen.getByRole('button', { name: 'Concept 1, Not kept, Room kept' })).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Concept 2, Not kept, Some layout change' }),
+      screen.getByRole('button', { name: 'Concept 1, Not kept, Room check: room kept' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Concept 2, Not kept, Room check: some layout change' }),
     ).toBeTruthy();
   });
 
@@ -159,6 +161,10 @@ describe('the run while it is checked', () => {
     });
     expect(askedConcepts(run)).toBe(1);
     expect(runView(run)).toBe('success');
+    // The phone reads the ended run while its last stage was still "partial" (30 Dec 2026).
+    expect(runView({ ...run, stage: 'partial' })).toBe('success');
+    expect(stageLine({ ...run, stage: 'partial' })).toBe('Your design is ready');
+    expect(runView({ ...run, stage: 'partial', held_count: undefined })).toBe('partial_final');
     expect(askedConcepts(wsRun({ of: 3 }))).toBe(3);
   });
 });
