@@ -39,13 +39,20 @@ function server() {
   jest.spyOn(nextStepApi, 'read').mockImplementation(
     () =>
       new Promise((ok, no) => {
-        asked.push({ ok: (t) => ok({ step: step(t) } as never), no });
+        asked.push({ ok: (t) => ok({ step: step(t) }), no });
       }),
   );
   return asked;
 }
 const shown = (r: { current: ReturnType<typeof useHomeNextStep> }) =>
   r.current.load.kind === 'ready' ? (r.current.load.step?.title ?? 'none') : r.current.load.kind;
+
+/** Runs `f`, then lets the promises it settled be handled. */
+const settle = (f: () => void = () => undefined) =>
+  act(async () => {
+    f();
+    await Promise.resolve();
+  });
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -56,7 +63,7 @@ describe("Home's card shows the saved step at once (UX-04: within 1 s of Home)",
     const { result } = renderHook(() => useHomeNextStep(A, true, '', true));
     await waitFor(() => expect(shown(result)).toBe('Saved'));
     expect(asked).toHaveLength(1);
-    await act(async () => asked[0]!.ok('Fresh'));
+    await settle(() => asked[0]!.ok('Fresh'));
     expect(shown(result)).toBe('Fresh');
   });
 
@@ -64,9 +71,9 @@ describe("Home's card shows the saved step at once (UX-04: within 1 s of Home)",
     const asked = server();
     cached('Saved');
     const { result } = renderHook(() => useHomeNextStep(A, true));
-    await act(async () => undefined);
+    await settle();
     expect(shown(result)).toBe('loading');
-    await act(async () => asked[0]!.ok('Fresh'));
+    await settle(() => asked[0]!.ok('Fresh'));
     expect(shown(result)).toBe('Fresh');
   });
 
@@ -74,7 +81,7 @@ describe("Home's card shows the saved step at once (UX-04: within 1 s of Home)",
     server();
     cached(null);
     const { result } = renderHook(() => useHomeNextStep(A, true, '', true));
-    await act(async () => undefined);
+    await settle();
     expect(shown(result)).toBe('loading');
   });
 
@@ -83,7 +90,7 @@ describe("Home's card shows the saved step at once (UX-04: within 1 s of Home)",
     cached('Saved');
     const off = renderHook(() => useHomeNextStep(A, true, '', true));
     await waitFor(() => expect(shown(off.result)).toBe('Saved'));
-    await act(async () => asked[0]!.no(new (NetworkError as unknown as new () => Error)()));
+    await settle(() => asked[0]!.no(new (NetworkError as unknown as new () => Error)()));
     expect(off.result.current.load).toMatchObject({
       kind: 'ready',
       offline: true,
@@ -91,19 +98,19 @@ describe("Home's card shows the saved step at once (UX-04: within 1 s of Home)",
     });
     const bad = renderHook(() => useHomeNextStep(A, true, '', true));
     await waitFor(() => expect(shown(bad.result)).toBe('Saved'));
-    await act(async () => asked[1]!.no(new (ApiError as unknown as new () => Error)()));
+    await settle(() => asked[1]!.no(new (ApiError as unknown as new () => Error)()));
     expect(shown(bad.result)).toBe('failed');
   });
 
   it('"Not now" on the saved step is not undone by the answer asked for before it', async () => {
     const asked = server();
     cached('Saved');
-    jest.spyOn(nextStepApi, 'dismiss').mockResolvedValue({ step: step('Next one') } as never);
+    jest.spyOn(nextStepApi, 'dismiss').mockResolvedValue({ step: step('Next one') });
     const { result } = renderHook(() => useHomeNextStep(A, true, '', true));
     await waitFor(() => expect(shown(result)).toBe('Saved'));
-    await act(async () => result.current.dismiss(step('Saved')));
+    await act(() => result.current.dismiss(step('Saved')));
     expect(shown(result)).toBe('Next one');
-    await act(async () => asked[0]!.ok('Saved'));
+    await settle(() => asked[0]!.ok('Saved'));
     expect(shown(result)).toBe('Next one');
     expect(jest.mocked(writeCache)).toHaveBeenCalledTimes(1);
   });
@@ -115,11 +122,11 @@ describe("Home's card shows the saved step at once (UX-04: within 1 s of Home)",
       ({ id }: { id: string }) => useHomeNextStep(id, true, '', true),
       { initialProps: { id: A } },
     );
-    await act(async () => asked[0]!.ok('For A'));
+    await settle(() => asked[0]!.ok('For A'));
     expect(shown(result)).toBe('For A');
     rerender({ id: B });
     expect(shown(result)).toBe('loading');
-    await act(async () => asked[1]!.ok('For B'));
+    await settle(() => asked[1]!.ok('For B'));
     expect(shown(result)).toBe('For B');
   });
 });
