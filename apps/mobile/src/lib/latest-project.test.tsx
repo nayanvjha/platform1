@@ -33,6 +33,13 @@ jest.mock('./offline-cache', () => ({
   writeCache: jest.fn(),
 }));
 
+/** Runs `f`, then lets the promises it settled be handled. */
+const settle = (f: () => void = () => undefined) =>
+  act(async () => {
+    f();
+    await Promise.resolve();
+  });
+
 beforeEach(() => {
   mock.saved = null;
   mock.on = false;
@@ -80,17 +87,17 @@ describe('useLatestProjectLoad (UX-04)', () => {
     await waitFor(() => expect(result.current.latest?.id).toBe('p1'));
     expect(result.current).toMatchObject({ loaded: true, failed: false });
     const fresh = [{ id: 'p3', name: 'Villa', invite_id: null, last_activity_at: '2026-12-31' }];
-    await act(async () => answer({ data: fresh }));
+    await settle(() => answer({ data: fresh }));
     expect(result.current.latest?.id).toBe('p3');
     const other = renderHook(() => useLatestProjectLoad(true));
-    await act(async () => undefined);
+    await settle();
     expect(other.result.current.loaded).toBe(false);
   });
 
   it('with nothing saved, the card waits: "no project" comes from the server only', async () => {
     mock.read.mockImplementation(() => new Promise(() => undefined));
     const { result } = renderHook(() => useLatestProjectLoad(true, true));
-    await act(async () => undefined);
+    await settle();
     expect(result.current.loaded).toBe(false);
   });
 });
