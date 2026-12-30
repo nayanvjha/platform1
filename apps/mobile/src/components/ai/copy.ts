@@ -8,6 +8,7 @@ import {
   STALE_RUN_TEXT,
   aiFailureOfError,
   aiFailureOfRun,
+  heldLine,
   type AiCapability,
   type AiFailureKind,
 } from '@tatva/contracts';
@@ -22,6 +23,8 @@ export function runErrorText(code: string | null | undefined): string | null {
   if (code === 'PROVIDER_BAD_REQUEST') return PROVIDER_BAD_REQUEST_TEXT;
   if (code === 'INPUT_REJECTED') return INPUT_REJECTED_TEXT;
   if (code === 'CHECK_FAILED') return CHECK_FAILED_TEXT;
+  // AI-02: this list knows the code only, so the line names no window or door and claims no use.
+  if (code === 'IMAGE_GATE_HELD') return heldLine({ use_returned: false });
   // MVP-T46: the shared table decides provider down and timed out; never the general words.
   const kind = aiFailureOfRun(code);
   if (kind === 'provider_down') return aiStateLine('provider_down');

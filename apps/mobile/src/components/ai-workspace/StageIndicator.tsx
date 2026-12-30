@@ -12,7 +12,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
-import { runView, stageLine } from './workspace-model';
+import { runView, stageLine, tryingAgain } from './workspace-model';
 import { WsButton, WsText } from './ws-kit';
 
 /** Waiting, making, saving: one mark each. */
@@ -50,7 +50,7 @@ export interface StageProgress {
 /** FR-8: one plain line for each stage; a run of several keeps "Making concept 2 of 3". */
 export function progressLine(run: WorkspaceRun): string {
   const v = runView(run);
-  if (v === 'generating' && run.of && run.of > 1) return stageLine(run);
+  if (tryingAgain(run) || (v === 'generating' && run.of && run.of > 1)) return stageLine(run);
   return v in AI_USAGE_COPY.stages
     ? AI_USAGE_COPY.stages[v as keyof typeof AI_USAGE_COPY.stages]
     : stageLine(run);

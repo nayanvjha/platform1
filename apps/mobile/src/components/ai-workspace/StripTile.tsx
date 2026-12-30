@@ -5,11 +5,13 @@
  * reader; the caller's name carries the other states, so nothing is told by colour alone.
  */
 
+import type { GateVerdict } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
+import { RoomChip } from './RoomChip';
 import { WsText } from './ws-kit';
 
 export function StripTile({
@@ -21,6 +23,7 @@ export function StripTile({
   disabled = false,
   dimmed = false,
   checked = false,
+  room,
   onPress,
   testID,
   selectedTestID,
@@ -39,6 +42,8 @@ export function StripTile({
   dimmed?: boolean;
   /** A small tick for a kept design. */
   checked?: boolean;
+  /** AI-02: whether the design kept the room (the caller also says it in `name`). */
+  room?: GateVerdict | undefined;
   onPress?: () => void;
   testID?: string;
   selectedTestID?: string;
@@ -82,6 +87,7 @@ export function StripTile({
           {sub}
         </WsText>
       ) : null}
+      {room ? <RoomChip verdict={room} /> : null}
     </Pressable>
   );
 }

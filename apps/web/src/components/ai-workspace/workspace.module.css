@@ -778,6 +778,43 @@
   margin: 0;
 }
 
+/* AI-02: a design held back by the room check, and what the check says about a shown one. */
+.heldLine {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+  text-align: left;
+}
+
+.stagePanel[data-stage='held'] {
+  width: max-content;
+}
+
+.heldLine > svg,
+.badge[data-room] > svg,
+.roomCheck svg {
+  flex: none;
+}
+
+.heldActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.roomCheck {
+  display: grid;
+  gap: var(--tv-space-2);
+}
+
+.roomCheck > p {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-4);
+  margin: 0;
+}
+
 .dots {
   display: flex;
   justify-content: center;

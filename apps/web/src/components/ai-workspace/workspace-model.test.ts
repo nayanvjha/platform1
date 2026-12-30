@@ -341,6 +341,26 @@ describe('ARD 06: concepts, why, stages and the new failure words', () => {
     ).toBe('The result did not pass our checks.');
   });
 
+  it('AI-02: a held run says why, a design held back is not a failed slot, and trying again', () => {
+    const held = run({
+      status: 'failed',
+      stage: 'failed',
+      concepts: [],
+      of: 1,
+      error_code: 'IMAGE_GATE_HELD',
+      use_returned: true,
+      held_count: 1,
+      held_reason: 'door_moved',
+    });
+    expect(runErrorLine(held)).toContain('This one moved your door, so we did not show it.');
+    const part = run({ status: 'done', stage: 'done', of: 2, held_count: 1, concepts: [c()] });
+    expect(runView(part)).toBe('success');
+    expect(stageLine(run({ stage: 'generating', of: 1, trying_again: true }))).toBe(
+      'Trying once more',
+    );
+    expect(stageLine({ ...part, trying_again: true })).toBe(WS['ws.state.success_one']);
+  });
+
   it('why: none for older runs, "from your choices" and conceptual from the run', () => {
     expect(conceptWhy(run(), c({ why: [] }))).toBeNull();
     expect(conceptWhy(run({ brief_source: 'brief' }), c())).toEqual({

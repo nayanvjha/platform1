@@ -5,6 +5,7 @@ import {
   type AiFailureKind,
 } from './ai-failure';
 import type { AiAllowanceEntry, AiMemberUsage } from './ai';
+import type { GateReason } from './preservation-checks';
 
 /**
  * AI-10 (`mvx_ai_allowance`): what a person reads about their allowance, a run on its way and a run
@@ -56,6 +57,59 @@ export const AI_USAGE_COPY = {
   lastUpdated: (when: string) => `Last updated ${when}.`,
 } as const;
 
+/**
+ * AI-02: what a person reads about the check that a new design kept their room. Words only, never a
+ * value; the count of designs held back is the one number.
+ */
+export const AI_GATE_COPY = {
+  chip: { kept: 'Room kept', drifted: 'Some layout change', unreadable: 'Not checked' },
+  panel: {
+    kept: 'Walls and openings kept',
+    drifted: 'Some changes to the room layout',
+    unreadable: 'We could not compare this design with your photo',
+  },
+  checkNames: { room_lines: 'the lines of the room', windows_doors: 'windows and doors' },
+  compared: (names: string) => `Compared with your photo: ${names}.`,
+  reportOnly: 'This check is only a note. It did not hide any design.',
+  changed: {
+    window_moved: 'moved your window',
+    door_moved: 'moved your door',
+    ceiling_changed: 'changed your ceiling',
+    layout_changed: 'changed the layout of your room',
+  },
+  next: 'Try again, or choose Keep the room exactly.',
+  noneKept: 'None of the designs kept your room. Try again or keep the room exactly.',
+  tryAgain: 'Try again',
+  changeStays: 'Change what stays',
+  why: 'Why was this not shown?',
+  whyHow: 'We compare each design with your photo before you see it.',
+  whyWhat: {
+    window_moved: 'In this one, the window was not where it is in your photo.',
+    door_moved: 'In this one, the door was not where it is in your photo.',
+    ceiling_changed: 'In this one, the ceiling was not the one in your photo.',
+    layout_changed: 'In this one, the walls and openings did not match your photo.',
+  },
+  tryingAgain: 'Trying once more',
+} as const;
+
+/** FR-6: a run whose designs were all held back. The use is named only when it came back. */
+export function heldLine(run: {
+  held_count?: number;
+  held_reason?: GateReason;
+  use_returned: boolean;
+}): string {
+  const used = run.use_returned ? ` ${AI_USAGE_COPY.returned}.` : '';
+  if ((run.held_count ?? 1) > 1) return `${AI_GATE_COPY.noneKept}${used}`;
+  const what = AI_GATE_COPY.changed[run.held_reason ?? 'layout_changed'];
+  return `This one ${what}, so we did not show it.${used} ${AI_GATE_COPY.next}`;
+}
+
+/** FR-8: the designs held back from a run that also made some. */
+export const partHeldLine = (n: number) =>
+  n === 1
+    ? '1 option was not shown because it changed your room.'
+    : `${n} options were not shown because they changed your room.`;
+
 /** "7 of 10 designs left. More free up on 14 Jan." */
 type Left = Pick<AiAllowanceEntry, 'capability' | 'limit' | 'remaining'>;
 export function allowanceLine(e: Left, day: string): string {
@@ -98,7 +152,10 @@ export function runFailureLine(run: {
   error_code?: string | null;
   status: string;
   use_returned: boolean;
+  held_count?: number;
+  held_reason?: GateReason;
 }): string | null {
+  if (run.error_code === 'IMAGE_GATE_HELD') return heldLine(run);
   if (run.status === 'cancelled' || run.error_code === 'CANCELLED')
     return run.use_returned ? AI_USAGE_COPY.cancelled : null;
   const kind = aiFailureOfRun(run.error_code);

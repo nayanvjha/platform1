@@ -213,6 +213,11 @@ export const AiRunErrorCode = z.enum([
    * or the same as the photo). That concept is discarded; 08, 09 and 12 reuse the code.
    */
   'CHECK_FAILED',
+  /**
+   * AI-02 FR-4: every picture that came back had changed the room, so none was shown. Sent only to a
+   * client that says `ai_gate`; the others read `CHECK_FAILED`.
+   */
+  'IMAGE_GATE_HELD',
 ]);
 export type AiRunErrorCode = z.infer<typeof AiRunErrorCode>;
 
@@ -248,6 +253,8 @@ export const AiProgress = z
      * with nothing stored, and its use was given back (or was never counted).
      */
     use_returned: z.boolean().optional(),
+    /** AI-02 FR-5: this picture is being drawn once more (only for a client that says `ai_gate`). */
+    again: z.literal(true).optional(),
   })
   .strict();
 export type AiProgress = z.infer<typeof AiProgress>;

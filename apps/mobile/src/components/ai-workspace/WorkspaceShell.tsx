@@ -88,7 +88,8 @@ export function WorkspaceShell({
   sheetRaiseKey = null,
 }: {
   topBar: ReactNode;
-  canvas: ReactNode;
+  /** AI-02: may take the sheet controls ("Change what stays" on a held design opens the sheet). */
+  canvas: ReactNode | ((controls: ShellControls) => ReactNode);
   /** RR-4: may take the sheet controls (the result row's Refine with AI opens the sheet). */
   strip?: ReactNode | ((controls: ShellControls) => ReactNode);
   notes?: ReactNode;
@@ -155,6 +156,7 @@ export function WorkspaceShell({
   const tablet = width >= breakpoint.md;
   const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
   const restingEdge = Math.max(0, peek - radius.sheet);
+  const canvasNode = typeof canvas === 'function' ? canvas(controls) : canvas;
   const stripNode = typeof strip === 'function' ? strip(controls) : strip;
   const generateNode = typeof generate === 'function' ? generate(controls) : generate;
 
@@ -176,7 +178,7 @@ export function WorkspaceShell({
             </View>
           </View>
           <View style={s.main}>
-            <View style={s.flex}>{canvas}</View>
+            <View style={s.flex}>{canvasNode}</View>
             {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
             {notes ? <View style={s.notes}>{notes}</View> : null}
           </View>
@@ -213,7 +215,7 @@ export function WorkspaceShell({
             }}
             keyboardShouldPersistTaps="handled"
           >
-            <View style={{ minHeight: canvasHeight }}>{canvas}</View>
+            <View style={{ minHeight: canvasHeight }}>{canvasNode}</View>
             {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
             {notes ? <View style={s.notes}>{notes}</View> : null}
           </ScrollView>

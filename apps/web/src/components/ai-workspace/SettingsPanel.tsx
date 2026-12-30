@@ -499,15 +499,18 @@ export function SettingsPanel({
       </Section>
 
       <Section title={t('ws.stays.title')} id={`${ids}-stays`}>
-        <RadioGroup
-          label={t('ws.stays.title')}
-          kind="segment"
-          choices={STAYS}
-          value={preservation}
-          onChange={(v) => onChange(withPreservation(draft, v))}
-          disabled={disabled}
-          describedBy={`${ids}-stays-help`}
-        />
+        {/* AI-02: "Change what stays" on a held design brings the focus here. */}
+        <div data-stays="">
+          <RadioGroup
+            label={t('ws.stays.title')}
+            kind="segment"
+            choices={STAYS}
+            value={preservation}
+            onChange={(v) => onChange(withPreservation(draft, v))}
+            disabled={disabled}
+            describedBy={`${ids}-stays-help`}
+          />
+        </div>
         <p id={`${ids}-stays-help`} className={styles.help}>
           {t(`ws.stays.${preservation}_help` as WsKey)}
         </p>

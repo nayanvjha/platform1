@@ -162,6 +162,11 @@ export const CLIENT_FEATURE = {
   onboardingAnswers: 'onboarding_answers',
   /** PT-10: an open rights case may carry `held`. Installed builds parse a case strictly. */
   rightsHeld: 'rights_held',
+  /**
+   * AI-02: a design may say whether it kept the room, and a run how many it held back, that it is
+   * drawing again, and `IMAGE_GATE_HELD`. Installed builds parse all of them strictly.
+   */
+  aiGate: 'ai_gate',
 } as const;
 
 export const API_PREFIX = '/api/v1';

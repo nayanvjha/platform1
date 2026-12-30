@@ -31,6 +31,7 @@ import {
   REFERENCE_COPY,
   SAVE_SHARE_COPY,
   limitLine,
+  partHeldLine,
   removeRefusal,
   runFailureLine,
   chatMadeVersions,
@@ -114,6 +115,8 @@ import {
 import { ExportDialog } from './ExportDialog';
 import { useCreditLine } from '../credits/credits-client';
 import { GenerateBar } from './GenerateBar';
+import { HeldDesign } from './HeldDesign';
+import { RoomVerdict } from './RoomCheck';
 import { IntakeStatus, PhotoInput, PhotoIntake, SampleRooms, useIntake } from './PhotoIntake';
 import { ReadingPanel } from './ReadingPanel';
 import { ResultActions } from './ResultActions';
@@ -696,6 +699,15 @@ export function ProjectWorkspace({
   // step or a result action asks for a tab (on narrow screens the panel is a drawer).
   const [ctxTab, setCtxTab] = useState<ContextTab | undefined>(undefined);
   const [ctxRequest, setCtxRequest] = useState(0);
+  // AI-02: "Change what stays" on a held design. The shell opens the settings drawer on a narrow
+  // screen first (its effect runs before this one), then the focus goes to the choice itself.
+  const [staysAsked, setStaysAsked] = useState(0);
+  useEffect(() => {
+    if (staysAsked > 0)
+      document
+        .querySelector<HTMLElement>('[data-stays] [role="radio"][aria-checked="true"]')
+        ?.focus();
+  }, [staysAsked]);
   // ARD 09: change one part. The marks, words and type are kept while the mode is closed, so a
   // failed edit can be tried again on the same base without drawing again.
   const narrowScreen = useMedia(NARROW_QUERY);
@@ -932,22 +944,32 @@ export function ProjectWorkspace({
     : allowanceOn && newest
       ? runFailureLine(newest)
       : null;
-  const failedPanel =
-    newest && !isActiveRun(newest) && runView(newest) === 'failure' && ws.selected === null ? (
-      <div className={styles.stagePanel} role="status" data-stage="failure">
-        {plainFailure ? (
-          <p>{plainFailure}</p>
-        ) : (
-          <>
-            <p>{t('ws.state.failure_concepts')}</p>
-            {newest.use_returned ? (
-              <p className={styles.meta}>{t('ws.state.failure_returned')}</p>
-            ) : null}
-            <p className={styles.meta}>{runErrorLine(newest)}</p>
-          </>
-        )}
-      </div>
-    ) : null;
+  const heldRun =
+    newest && lastFailed && newest.error_code === 'IMAGE_GATE_HELD' && ws.selected === null
+      ? newest
+      : null;
+  const failedPanel = heldRun ? (
+    <HeldDesign
+      run={heldRun}
+      disabled={gen.disabled}
+      onTryAgain={() => ai.withConsent(() => void doGenerate(true))}
+      onChangeStays={() => setStaysAsked((n) => n + 1)}
+    />
+  ) : newest && !isActiveRun(newest) && runView(newest) === 'failure' && ws.selected === null ? (
+    <div className={styles.stagePanel} role="status" data-stage="failure">
+      {plainFailure ? (
+        <p>{plainFailure}</p>
+      ) : (
+        <>
+          <p>{t('ws.state.failure_concepts')}</p>
+          {newest.use_returned ? (
+            <p className={styles.meta}>{t('ws.state.failure_returned')}</p>
+          ) : null}
+          <p className={styles.meta}>{runErrorLine(newest)}</p>
+        </>
+      )}
+    </div>
+  ) : null;
   const finishedHere =
     newest &&
     !isActiveRun(newest) &&
@@ -1308,6 +1330,10 @@ export function ProjectWorkspace({
         };
   // AI-08: looks named A, B, C, Another look, feedback and the words each version came from.
   const resultsOn = switchOn(features, 'mvx_ai_results');
+  const roomCheck = conceptSelected
+    ? p.runs.flatMap((r) => r.concepts).find((x) => x.output_id === conceptSelected.outputId)
+        ?.checks?.preservation
+    : null;
   const conceptRun = conceptSelected
     ? p.runs.find((r) => r.concepts.some((x) => x.output_id === conceptSelected.outputId))
     : undefined;
@@ -1821,6 +1847,7 @@ export function ProjectWorkspace({
         below={
           <>
             {resultBar}
+            {conceptSelected ? <RoomVerdict check={roomCheck} /> : null}
             {shownVersion && sel.image ? (
               <StudioTools
                 key={shownVersion.id}
@@ -1905,7 +1932,13 @@ export function ProjectWorkspace({
         }
         saved={savedLine}
         modeKey={surfaces.open ? 'surfaces' : editing ? 'edit' : 'design'}
-        settingsFor={surfaces.open ? surfaces.settingsFor : null}
+        settingsFor={
+          surfaces.open
+            ? surfaces.settingsFor
+            : heldRun && staysAsked > 0
+              ? `stays-${staysAsked}`
+              : null
+        }
         settingsLabel={studioUx ? UX_COPY.project : undefined}
         contextRequest={ctxRequest}
         settings={
@@ -2001,6 +2034,9 @@ export function ProjectWorkspace({
               ),
               refusal?.kind === 'message' && (
                 <Banner key="refusal" tone="danger" title={refusal.text} />
+              ),
+              !!newest?.held_count && madeConcepts(newest).length > 0 && (
+                <Banner key="part-held" tone="neutral" title={partHeldLine(newest.held_count)} />
               ),
               note && <Banner key="note" tone="neutral" title={note} />,
               editOutcome,
