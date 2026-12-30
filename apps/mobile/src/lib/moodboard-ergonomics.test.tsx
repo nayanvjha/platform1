@@ -212,6 +212,12 @@ describe('a product on the page (MB-06 FR-2)', () => {
 });
 
 describe('fingers', () => {
+  it('one finger is not kept waiting for the two-finger tap', async () => {
+    await open([PAGE, inPage(2)]);
+    const fit = getByGestureTestId('canvas-fit') as unknown as { config: { maxDelayMs?: number } };
+    expect(fit.config.maxDelayMs).toBe(0);
+  });
+
   it('a second tap on the same spot chooses what lies beneath', async () => {
     await open([PAGE, inPage(2), inPage(3)]);
     await tap(50, 50);

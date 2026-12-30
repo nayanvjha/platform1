@@ -6,13 +6,21 @@ import {
   GENERATED_PICTURE_LABEL as GENERATED_LABEL,
   OUTPUT_LEVEL_LABELS,
 } from '@tatva/contracts';
-import { memo } from 'react';
+import { type ComponentProps, memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
 import { radius, space } from '@/theme';
-import { Text } from '../Text';
+import { Text as AppText } from '../Text';
 import { CanvasImage } from './CanvasImage';
+
+/**
+ * Words on the page are part of the picture: each piece has a fixed size in canvas units and the
+ * page is enlarged by pinching. Grown by the phone's text size they ran out of their pieces.
+ */
+const Text = (props: ComponentProps<typeof AppText>) => (
+  <AppText {...props} maxFontSizeMultiplier={1} />
+);
 
 /**
  * G-17: the shared canvas scene drawn with plain views (09_CANVAS sections 3 and 13). Children sit
@@ -260,7 +268,6 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
             <View style={styles.place}>
               <Text
                 variant="label"
-                maxFontSizeMultiplier={1}
                 numberOfLines={2}
                 // In canvas units, like everything on the page: it grows and shrinks with the place.
                 style={{

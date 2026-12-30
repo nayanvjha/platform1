@@ -608,9 +608,13 @@ export function CanvasScreen({
       if (hit) hub.openProduct(hit);
     });
   // MB-04 FR-9: two fingers tapped together fit everything on the page to the screen.
+  // With no wait: one finger's tap is held until this one fails, and by default that takes 200 ms
+  // more after the finger is up, so choosing an item answered late.
   const fit = Gesture.Tap()
     .runOnJS(true)
+    .withTestId('canvas-fit')
     .minPointers(2)
+    .maxDelay(0)
     .maxDistance(TAP_SLOP * 4)
     .onEnd(() => {
       if (!ergonomics || present !== null) return;
