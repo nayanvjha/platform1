@@ -493,3 +493,42 @@ describe('certification_claim output hook (AI3-02)', () => {
     ]);
   });
 });
+
+describe('design brief copy step', () => {
+  const copy = OUTPUT_COPIES.design_spec!;
+  const concept = (over: Record<string, unknown> = {}) => ({
+    index: 7,
+    lighting: ['soft lamp light'],
+    furniture_language: ['low plain bed'],
+    why: [{ text: 'Whites keep it quiet.', cites: ['direction.palette[0]'] }],
+    ...over,
+  });
+  const one = (over: Record<string, unknown>) =>
+    (copy({ concepts: [concept(over)] }, { concepts: 1 }) as { concepts: unknown[] }).concepts[0];
+
+  it('drops a malformed citation and keeps the brief (seen twice in four on 31 Dec 2026)', () => {
+    expect(
+      one({
+        why: [
+          { text: 'Even light.', cites: ['direction.lighting', 'room.window.left'] },
+          { text: 'No source at all.', cites: ['the photo'] },
+        ],
+      }),
+    ).toEqual(concept({ index: 1, why: [{ text: 'Even light.', cites: ['direction.lighting'] }] }));
+  });
+
+  it('drops an over-long line when another is left', () => {
+    expect(one({ lighting: ['x'.repeat(61), 'soft lamp light'] })).toEqual(concept({ index: 1 }));
+  });
+
+  it('leaves a list with nothing usable as it came, so the schema still refuses it', () => {
+    const why = [{ text: 'Nothing.', cites: ['the photo'] }];
+    expect(one({ why, lighting: ['x'.repeat(61)] })).toEqual(
+      concept({ index: 1, why, lighting: ['x'.repeat(61)] }),
+    );
+  });
+
+  it('keeps the plain why lines of an older prompt', () => {
+    expect(one({ why: ['Plain words.'] })).toEqual(concept({ index: 1, why: ['Plain words.'] }));
+  });
+});

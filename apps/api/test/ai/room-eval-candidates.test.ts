@@ -62,11 +62,12 @@ describe('candidate matrix', () => {
     expect(matrix.candidates.map((c) => c.id)).toEqual([
       'standard-1k',
       'standard-2k',
+      'lite-1k',
       'flash-image-2k',
       'pro-image-2k',
       'gpt-image-2-medium',
     ]);
-    for (const id of ['standard-1k', 'standard-2k', 'gpt-image-2-medium'])
+    for (const id of ['standard-1k', 'standard-2k', 'lite-1k', 'gpt-image-2-medium'])
       expect(candidateProblems(byId(id)), id).toEqual([]);
     for (const id of ['flash-image-2k', 'pro-image-2k']) {
       expect(byId(id).model_id).toBeNull();
