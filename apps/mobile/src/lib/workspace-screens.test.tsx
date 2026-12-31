@@ -17,6 +17,7 @@ import WorkspaceIndexRoute from '@/app/ai/workspace/index';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
 import { openHref } from '@/components/ai/RunRow';
 import { AiHub } from '@/components/ai/AiHub';
+import { startedRuns } from '@/components/ai-workspace/workspace-model';
 import { WorkspaceSheet } from '@/components/ai-workspace/WorkspaceSheet';
 import { NOT_SET_UP } from '@/components/NotSetUp';
 import { RoomRedesign } from '@/components/ai/RoomRedesign';
@@ -493,6 +494,16 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByText('A design you started is still being made.')).toBeTruthy();
     expect(screen.getAllByText('Concept 1 is on its way').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Generating' })).toBeTruthy();
+  });
+
+  it('generating: a run just started here is not greeted as one reopened', async () => {
+    const run = wsRun({ concept: 1, of: 3 });
+    startedRuns.add(run.run_id);
+    serve({ project: wsProject({ runs: [run] }) });
+    await openProject();
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Making concept 1 of 3');
+    expect(screen.queryByText('A design you started is still being made.')).toBeNull();
+    startedRuns.delete(run.run_id);
   });
 
   it('saving: the stage says Saving your design', async () => {

@@ -270,7 +270,7 @@ describe('AI-01 signed in', () => {
     expect(mockIntake).not.toHaveBeenCalled();
     mockPicked = { uri: 'file://room.jpg', width: 4000, height: 3000 };
     await press('ws-upload');
-    expect(mockIntake.mock.calls[0]![1].maxEdge).toBe(1536);
+    expect(mockIntake.mock.calls[0]![1]).toMatchObject({ maxEdge: 1536, aimBytes: 200_000 });
   });
 
   it('starts from an idea: names it, says the picture is not sent, and picks its look', async () => {

@@ -1,7 +1,7 @@
 import * as Chip from '@/components/projects/ProjectChip';
 import type * as ReactModule from 'react';
 import { setOfflineStripHeight } from '@/lib/offline-strip';
-import { allowanceLine } from '@/components/ai-workspace/workspace-model';
+import { allowanceLine, startedRuns } from '@/components/ai-workspace/workspace-model';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   AUTO_STYLE_CARD,
@@ -208,6 +208,31 @@ describe('AI-01 DesignerFlow', () => {
     });
     expect(mockReplace).toHaveBeenCalled();
     expect(mockCache.has(DESIGNER_DRAFT_KEY)).toBe(false);
+  });
+
+  it('AI-10: Go shows the first progress line at once, before the server has answered', async () => {
+    mockCache.set(DESIGNER_DRAFT_KEY, { project_id: WS_PROJECT, step: 'go', job: 'redesign' });
+    let answer: (run: unknown) => void = () => undefined;
+    serve(
+      {},
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      },
+    );
+    show(<DesignerRoute />);
+    await flush();
+    expect(screen.queryByTestId('designer-progress')).toBeNull();
+    await press(screen.getByTestId('designer-go'));
+    expect(screen.getByTestId('designer-progress').props.children).toBe('Reading your choices');
+    expect(mockReplace).not.toHaveBeenCalled();
+    answer(wsRun({ run_id: wsId(22), status: 'queued', stage: 'queued' }));
+    await flush();
+    expect(mockReplace).toHaveBeenCalled();
+    // The page it opens does not greet this run as one the person came back to.
+    expect(startedRuns.has(wsId(22))).toBe(true);
   });
 
   it('resumed at step 4, the sentence typed before the app closed is back in the box', async () => {

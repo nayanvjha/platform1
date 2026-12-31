@@ -83,12 +83,14 @@ export function usePhotoIntake(
     maxEdge?: number;
     /** AI-01 FR-4: a photo whose shorter side is under this is refused on the phone. */
     minShortEdge?: number;
+    /** AI-01 AC-3: the size the phone aims for, so a slow connection is quick enough. */
+    aimBytes?: number;
   } = {},
 ) {
   const idleAfterReady = opts.idleAfterReady ?? false;
   const photoTools = opts.photoTools ?? false;
   const maxEdge = opts.maxEdge ?? (photoTools ? PHOTO_TOOLS_MAX_EDGE : undefined);
-  const { minShortEdge } = opts;
+  const { minShortEdge, aimBytes } = opts;
   const lastSample = useRef<WorkspaceSample | null>(null);
   const offline = useIsOffline();
   const [state, setState] = useState<IntakeState>({ k: 'idle' });
@@ -131,7 +133,7 @@ export function usePhotoIntake(
       created.current = null;
       lastSample.current = sample ?? null;
       setState({ k: 'uploading', percent: 0 });
-      const edge = maxEdge ? { maxEdge } : {};
+      const edge = { ...(maxEdge ? { maxEdge } : {}), ...(aimBytes ? { aimBytes } : {}) };
       let out = await intakePhoto(picked, {
         ...edge,
         signal: cc.signal,
@@ -198,7 +200,7 @@ export function usePhotoIntake(
           return handOn(out.room.setId);
       }
     },
-    [handOn, photoTools, maxEdge],
+    [handOn, photoTools, maxEdge, aimBytes],
   );
   useEffect(() => {
     uploadAgain.current = (picked, sample) => void upload(picked, sample);

@@ -145,6 +145,7 @@ import {
   runErrorLine,
   runView,
   shortDate,
+  startedRuns,
   successShown,
   versionTitle,
 } from './workspace-model';
@@ -1191,7 +1192,11 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
               },
             }
           : {})}
-        note={openedRunning === active.run_id ? t('ws.state.reopened_running') : null}
+        note={
+          openedRunning === active.run_id && !startedRuns.has(active.run_id)
+            ? t('ws.state.reopened_running')
+            : null
+        }
       />
     ) : heldRun && ws.selected === null ? (
       <HeldDesignCard

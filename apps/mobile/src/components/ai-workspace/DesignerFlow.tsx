@@ -8,6 +8,7 @@
  */
 
 import {
+  AI_USAGE_COPY,
   DESIGNER_PHOTO,
   designMoodboard,
   fromRoomType,
@@ -76,6 +77,7 @@ import {
   effectiveConcepts,
   generateRequest,
   refusalOf,
+  startedRuns,
 } from './workspace-model';
 import { sampleLabel } from './samples';
 import { WsButton, WsChips, WsNote, WsText } from './ws-kit';
@@ -557,6 +559,7 @@ function ProjectSteps({
     setSending(false);
     if (r.ok) {
       if (body.photo_pass) setFirstPassRun(r.data.run_id);
+      startedRuns.add(r.data.run_id);
       dropCache(DESIGNER_DRAFT_KEY);
       router.replace(workspaceHref(projectId));
       return;
@@ -575,7 +578,12 @@ function ProjectSteps({
   const footer =
     step === 'go' ? (
       <>
-        {allowed ? (
+        {sending ? (
+          // AI-10 AC-1: the first progress line comes with the press, not with the server's answer.
+          <WsText variant="small" live testID="designer-progress">
+            {AI_USAGE_COPY.stages.preparing_brief}
+          </WsText>
+        ) : allowed ? (
           <WsText variant="small" tone="secondary" testID="designer-allowance">
             {allowanceLine(allowed, twoSteps ? COPY.twoStepCost : undefined)}
           </WsText>

@@ -949,3 +949,6 @@ export function assumptionLine(
     : t('ws.assume.style_auto');
   return t('ws.assume.line', { room, style });
 }
+
+/** Runs started by a press in this sitting: arriving on their page is not coming back to them. */
+export const startedRuns = new Set<string>();
