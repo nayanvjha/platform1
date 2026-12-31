@@ -220,9 +220,9 @@ test('a client’s message becomes a room in their job', async ({ page }, info) 
   await expect(page.getByTestId('site-version')).toContainText('version 2 of the room');
   const steps = page.getByTestId('site-stages');
   await page.getByRole('button', { name: 'Give a day: Boards cut' }).click();
-  await page.getByLabel('Day', { exact: true }).fill('2027-01-12');
+  await page.getByLabel('Day', { exact: true }).fill('2036-01-12');
   await page.getByRole('button', { name: 'Save the day' }).click();
-  await expect(steps).toContainText('Due 12 Jan 2027');
+  await expect(steps).toContainText('Due 12 Jan 2036');
   await page.getByRole('button', { name: 'Mark done: Site measured' }).click();
   await expect(page.getByRole('heading', { name: 'Next: boards cut' })).toBeVisible();
   await page.getByLabel('Add photos: Site measured').setInputFiles(PHOTO);
@@ -233,9 +233,9 @@ test('a client’s message becomes a room in their job', async ({ page }, info) 
     .toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Write down a question' }).click();
   await page.getByLabel('What has to be settled').fill('Is the wall behind the wardrobe damp?');
-  await page.getByLabel('Needed by').fill('2027-01-08');
+  await page.getByLabel('Needed by').fill('2036-01-08');
   await page.getByRole('button', { name: 'Save the question' }).click();
-  await expect(page.getByTestId('site-open')).toContainText('Needed by 8 Jan 2027');
+  await expect(page.getByTestId('site-open')).toContainText('Needed by 8 Jan 2036');
   await shot(page, '15-site');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
