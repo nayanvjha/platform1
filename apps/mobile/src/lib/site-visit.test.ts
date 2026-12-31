@@ -188,3 +188,26 @@ describe('PS-03 FR-2: readings an older app took centre to centre', () => {
     expect(wallWords(plan, 'gone')).toBe('A wall');
   });
 });
+
+it('keeps what is being typed and the size of a waiting photo in the saved draft', () => {
+  const draft = {
+    w1: {
+      element_id: 'w1',
+      measured_mm: null,
+      note: '',
+      photo_file_ids: [],
+      pending: ['file://a'],
+      typing: { text: "10' 6", feet: true },
+      sizes: { 'file://a': { width: 4000, height: 3000 } },
+    },
+  };
+  expect(parseDraft(JSON.stringify(draft))).toEqual(draft);
+});
+
+it('counts a photo on the phone only while the send waits for a connection', () => {
+  const draft = {
+    w1: { element_id: 'w1', measured_mm: 3000, note: '', photo_file_ids: [], pending: ['a'] },
+  };
+  expect(sendBlocker(draft, 1)).toMatch(/waiting to upload/);
+  expect(sendBlocker(draft, 1, true)).toBeNull();
+});

@@ -33,6 +33,10 @@ export interface DraftWall {
   pending: string[];
   /** PS-03: the room chip picked (inside face); absent on an open wall and in older drafts. */
   room_id?: string | null;
+  /** What stands in the length field and is not kept yet, put back when the visit opens again. */
+  typing?: { text: string; feet: boolean };
+  /** The size of each photo still waiting, so a later upload can make it smaller. */
+  sizes?: Record<string, { width: number; height: number }>;
 }
 
 export type VisitDraft = Record<string, DraftWall>;
@@ -127,12 +131,17 @@ export function toMeasurements(draft: VisitDraft, basisSupported = false): SiteM
     }));
 }
 
-/** Why "Send" is not ready yet, or null (submit is disabled until every photo is sent). */
-export function sendBlocker(draft: VisitDraft, minPhotos: number): string | null {
+/**
+ * Why "Send" is not ready yet, or null. Nothing is submitted until every photo is sent; offline
+ * (`waiting`), a photo on the phone counts, because it goes up first when the connection returns.
+ */
+export function sendBlocker(draft: VisitDraft, minPhotos: number, waiting = false): string | null {
   const measured = Object.values(draft).filter((w) => w.measured_mm !== null);
   if (!measured.length) return 'Measure at least one wall first.';
-  if (measured.some((w) => w.pending.length)) return 'Some photos are still waiting to upload.';
-  if (measured.some((w) => w.photo_file_ids.length < minPhotos))
+  if (!waiting && measured.some((w) => w.pending.length))
+    return 'Some photos are still waiting to upload.';
+  const photos = (w: DraftWall) => w.photo_file_ids.length + (waiting ? w.pending.length : 0);
+  if (measured.some((w) => photos(w) < minPhotos))
     return `Each measured wall needs at least ${minPhotos} photo${minPhotos === 1 ? '' : 's'}.`;
   return null;
 }
@@ -146,6 +155,8 @@ const DraftSchema = z.record(
     photo_file_ids: z.array(z.string()),
     pending: z.array(z.string()),
     room_id: z.string().nullable().optional(),
+    typing: z.object({ text: z.string(), feet: z.boolean() }).optional(),
+    sizes: z.record(z.string(), z.object({ width: z.number(), height: z.number() })).optional(),
   }),
 );
 
@@ -160,8 +171,13 @@ export function parseDraft(text: string): VisitDraft {
 }
 
 // Removed on sign-out (`dropKeptWork`). The server refuses a visit to anyone but its professional.
-const draftFile = (visitId: string) =>
-  new File(Paths.document, `site-visit-${visitId.replace(/[^a-z0-9-]/gi, '_').slice(0, 60)}.json`);
+const draftFile = (visitId: string, end = '') =>
+  new File(
+    Paths.document,
+    `site-visit-${visitId.replace(/[^a-z0-9-]/gi, '_').slice(0, 60)}${end}.json`,
+  );
+/** There while Send was pressed without a connection and has not gone yet. */
+const queueFile = (visitId: string) => draftFile(visitId, '-send');
 
 export const visitDrafts = {
   async read(visitId: string): Promise<VisitDraft> {
@@ -182,10 +198,26 @@ export const visitDrafts = {
       // A lost draft is an inconvenience; the sent measurements are on the server.
     }
   },
+  /** PS-03 walk 4: Send was pressed offline, and is still waiting for a connection. */
+  queued(visitId: string): boolean {
+    try {
+      return queueFile(visitId).exists;
+    } catch {
+      return false;
+    }
+  },
+  queue(visitId: string, on: boolean): void {
+    try {
+      const f = queueFile(visitId);
+      if (on && !f.exists) f.create();
+      if (!on && f.exists) f.delete();
+    } catch {
+      // The measurements are kept either way; the person can press Send again.
+    }
+  },
   clear(visitId: string): void {
     try {
-      const f = draftFile(visitId);
-      if (f.exists) f.delete();
+      for (const f of [draftFile(visitId), queueFile(visitId)]) if (f.exists) f.delete();
     } catch {
       // Nothing to clear.
     }

@@ -40,7 +40,13 @@ export const SITE_VISIT_COPY = {
   keptReading: (mm: number) =>
     `Kept: ${mm.toLocaleString('en-IN')} mm. Type a new length to change it.`,
   offline:
-    'You are offline. Your measurements stay on this phone. Send them when you are connected.',
+    'You are offline. Your measurements stay on this phone. Press Send now and they go when you are connected.',
+  queuedTitle: 'Waiting to send',
+  queuedBody:
+    'Your measurements are on this phone. They go by themselves when you are connected and this visit is open.',
+  notYet: 'Do not send yet',
+  photoAgain: 'Try the photo again',
+  photoRemove: 'Remove the photo',
   sentTitle: 'Measurements sent',
   sentBody: (owner: string) => `${owner} can see them on the plan. They can no longer be changed.`,
   back: 'Back to the plan list',
@@ -72,7 +78,17 @@ export function notSentWords(e: unknown, owner: string): string {
   }
 }
 
-type PhotoState = 'waiting' | 'uploading' | 'sent' | 'failed';
+type PhotoState = 'uploading' | 'sent' | 'failed';
+
+/** Does its work once, when it is first on the page: the page shows it when the work is due. */
+function Once({ run }: { run: () => void }) {
+  useEffect(() => {
+    run();
+    // Only when it appears; a page drawn again is not a new reason.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
 
 type WallReading = VisitDraft[string];
 const blank = (id: string): WallReading => ({
@@ -82,6 +98,12 @@ const blank = (id: string): WallReading => ({
   photo_file_ids: [],
   pending: [],
 });
+
+/** The wall without a photo that is no longer waiting. */
+function without(w: WallReading, uri: string): WallReading {
+  const { [uri]: _gone, ...sizes } = w.sizes ?? {};
+  return { ...w, pending: w.pending.filter((p) => p !== uri), sizes };
+}
 
 export function SiteVisitScreen({ visitId }: { visitId: string }) {
   const [detail, setDetail] = useState<SiteVisitDetail | null>(null);
@@ -99,6 +121,10 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   /** The room chip picked for a wall an older app read: used once the wall is measured again. */
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [top, setTop] = useState(0);
+  /** Send was pressed with no connection: it goes by itself when there is one. */
+  const [queued, setQueued] = useState(false);
+  /** A queued send that found no signal waits for the next connection, so it never repeats itself. */
+  const [held, setHeld] = useState(false);
   const offline = useOffline();
 
   const [attempt, setAttempt] = useState(0);
@@ -122,6 +148,15 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
         setError(null);
         kept.current = merged;
         setDraft(merged);
+        // A length typed and not kept yet is put back, on its own wall.
+        const at = d.walls.findIndex((w) => merged[w.wall_id]?.typing);
+        const typing = at < 0 ? undefined : merged[d.walls[at]!.wall_id]!.typing;
+        if (typing) {
+          setIndex(at);
+          setText(typing.text);
+          setFeet(typing.feet);
+        }
+        setQueued(visitDrafts.queued(visitId));
         setDetail(d);
       } catch (e) {
         if (!live) return;
@@ -141,11 +176,20 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
 
   // One wall at a time, on what is kept now: a photo that finishes late must not undo a reading
   // entered while it was on its way.
-  const update = (id: string, change: (w: WallReading) => WallReading) => {
+  const queue = (on: boolean) => {
+    setQueued(on);
+    visitDrafts.queue(visitId, on);
+  };
+  const store = (id: string, change: (w: WallReading) => WallReading) => {
     const next = { ...kept.current, [id]: change(kept.current[id] ?? blank(id)) };
     kept.current = next;
     setDraft(next);
     visitDrafts.write(visitId, next);
+  };
+  // A change by the person takes back a send that is waiting: they press Send again when done.
+  const update: typeof store = (id, change) => {
+    if (queued) queue(false);
+    store(id, change);
   };
 
   if (error)
@@ -205,35 +249,69 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   const diff =
     measured !== null ? differenceOf(drawnMm, measured, detail.limits.tolerance_mm) : null;
   // What is typed counts at once: it is sent with the rest without pressing Next wall first.
-  const read = (w: WallReading): WallReading =>
+  const read = ({ typing: _typing, ...w }: WallReading): WallReading =>
     typed === null ? w : { ...w, measured_mm: typed, room_id: room?.room_id ?? null };
+  const type = (value: string, inFeet: boolean) => {
+    setText(value);
+    setFeet(inFeet);
+    if (value || entry.typing)
+      update(wall.wall_id, ({ typing: _typing, ...w }) =>
+        value ? { ...w, typing: { text: value, feet: inFeet } } : w,
+      );
+  };
   const live = typed === null ? draft : { ...draft, [wall.wall_id]: read(entry) };
   const last = index >= walls.length - 1;
-  const blocker = offline
-    ? SITE_VISIT_COPY.offline
-    : sendBlocker(live, detail.limits.photos_min_per_wall);
+  const blocker = sendBlocker(live, detail.limits.photos_min_per_wall, offline);
+  /** Photos taken without a connection, or left when the app was closed. */
+  const waiting = Object.values(draft).flatMap((w) =>
+    w.pending.filter((uri) => !photoState[uri]).map((uri) => ({ id: w.element_id, uri })),
+  );
 
   const addPhoto = async () => {
     const picked = await pickRoomPhoto('camera');
     if (!picked || picked === 'denied') return;
-    const key = picked.uri;
-    update(wall.wall_id, (w) => ({ ...w, pending: [...w.pending, key] }));
-    setPhotoState((s) => ({ ...s, [key]: 'uploading' }));
+    const { uri, width, height } = picked;
+    // Without a connection it waits; the page sends it when the connection returns.
+    if (!offline) setPhotoState((s) => ({ ...s, [uri]: 'uploading' }));
+    update(wall.wall_id, (w) => ({
+      ...w,
+      pending: [...w.pending, uri],
+      sizes: { ...w.sizes, [uri]: { width, height } },
+    }));
+    if (!offline) await upload(wall.wall_id, uri);
+  };
+
+  const upload = async (id: string, uri: string) => {
+    setPhotoState((s) => ({ ...s, [uri]: 'uploading' }));
     try {
-      const up = await uploadFile(picked, 'site_photo');
-      setPhotoState((s) => ({ ...s, [key]: 'sent' }));
-      update(wall.wall_id, (w) => ({
-        ...w,
-        pending: w.pending.filter((p) => p !== key),
+      const size = kept.current[id]?.sizes?.[uri] ?? { width: 0, height: 0 };
+      const up = await uploadFile({ uri, ...size }, 'site_photo');
+      setPhotoState((s) => ({ ...s, [uri]: 'sent' }));
+      store(id, (w) => ({
+        ...without(w, uri),
         photo_file_ids: [...w.photo_file_ids, up.fileId],
       }));
     } catch {
-      setPhotoState((s) => ({ ...s, [key]: 'failed' }));
+      setPhotoState((s) => ({ ...s, [uri]: 'failed' }));
     }
   };
 
+  const uploadWaiting = async () => {
+    setPhotoState((s) => ({
+      ...s,
+      ...Object.fromEntries(waiting.map(({ uri }) => [uri, 'uploading' as const])),
+    }));
+    for (const { id, uri } of waiting) await upload(id, uri);
+  };
+
+  /** Offline again: what did not go waits for the next connection. */
+  const waitAgain = () => {
+    setHeld(false);
+    setPhotoState((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v !== 'failed')));
+  };
+
   const next = () => {
-    if (typed !== null) update(wall.wall_id, read);
+    if (typed !== null || entry.typing) update(wall.wall_id, read);
     setText('');
     if (last) return;
     setIndex(index + 1);
@@ -242,12 +320,13 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
   };
 
   const send = async () => {
-    setBusy(true);
     setSaid(null);
     if (typed !== null) {
-      update(wall.wall_id, read);
+      store(wall.wall_id, read);
       setText('');
     }
+    if (offline) return queue(true);
+    setBusy(true);
     try {
       await siteVisitApi.save(visitId, kept.current, supported);
       const done = await siteVisitApi.submit(visitId);
@@ -256,6 +335,9 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
         `${done.verified_count} wall${done.verified_count === 1 ? '' : 's'} matched, ${done.outside_count} outside the tolerance.`,
       );
     } catch (e) {
+      // Refused, it would be refused again; without signal it still waits.
+      if (e instanceof ApiError) queue(false);
+      else setHeld(true);
       setSaid(notSentWords(e, detail.owner_first_name));
     } finally {
       setBusy(false);
@@ -273,10 +355,38 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
               <Banner tone="warning" title={said} />
             </View>
           ) : null}
+          {queued ? (
+            <View accessibilityLiveRegion="polite" testID="site-visit-queued">
+              <Banner
+                tone="info"
+                title={SITE_VISIT_COPY.queuedTitle}
+                message={SITE_VISIT_COPY.queuedBody}
+                action={
+                  <Button
+                    label={SITE_VISIT_COPY.notYet}
+                    variant="tertiary"
+                    disabled={busy}
+                    onPress={() => queue(false)}
+                  />
+                }
+              />
+            </View>
+          ) : offline ? (
+            <Text variant="small" tone="secondary">
+              {SITE_VISIT_COPY.offline}
+            </Text>
+          ) : null}
+          {offline && (held || Object.values(photoState).includes('failed')) ? (
+            <Once run={waitAgain} />
+          ) : null}
+          {!offline && waiting.length ? <Once run={() => void uploadWaiting()} /> : null}
+          {queued && !offline && !held && !busy && !blocker ? (
+            <Once run={() => void send()} />
+          ) : null}
           <Button
             label={busy ? 'Sending' : 'Send the measurements'}
             onPress={() => void send()}
-            disabled={Boolean(blocker) || busy}
+            disabled={Boolean(blocker) || busy || (queued && offline)}
             {...(blocker ? { reason: blocker } : {})}
           />
         </View>
@@ -331,13 +441,17 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
       </Text>
       <View style={styles.row}>
         <Text>Use feet and inches</Text>
-        <Switch value={feet} onValueChange={setFeet} accessibilityLabel="Use feet and inches" />
+        <Switch
+          value={feet}
+          onValueChange={(on) => type(text, on)}
+          accessibilityLabel="Use feet and inches"
+        />
       </View>
       <TextField
         label={feet ? 'Measured length (feet and inches)' : 'Measured length (mm)'}
         keyboardType={feet ? 'default' : 'number-pad'}
         value={text}
-        onChangeText={setText}
+        onChangeText={(value) => type(value, feet)}
         {...(entry.measured_mm !== null && typed === null
           ? { helper: SITE_VISIT_COPY.keptReading(entry.measured_mm) }
           : {})}
@@ -369,18 +483,22 @@ export function SiteVisitScreen({ visitId }: { visitId: string }) {
                   : 'Waiting'}
             </Text>
             {photoState[uri] === 'failed' ? (
-              <Pressable
-                accessibilityRole="button"
-                style={styles.target}
-                onPress={() =>
-                  update(wall.wall_id, (w) => ({
-                    ...w,
-                    pending: w.pending.filter((p) => p !== uri),
-                  }))
-                }
-              >
-                <Text>Try the photo again</Text>
-              </Pressable>
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.target}
+                  onPress={() => void upload(wall.wall_id, uri)}
+                >
+                  <Text>{SITE_VISIT_COPY.photoAgain}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.target}
+                  onPress={() => update(wall.wall_id, (w) => without(w, uri))}
+                >
+                  <Text>{SITE_VISIT_COPY.photoRemove}</Text>
+                </Pressable>
+              </>
             ) : null}
           </View>
         ))}
