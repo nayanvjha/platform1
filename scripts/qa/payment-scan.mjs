@@ -77,7 +77,6 @@ const REASONS = {
     // The name of that heading in the shared words, not something a person reads.
     'quote.doc.payment_terms',
     'Payment terms and notes',
-    'Payment terms you both agreed',
     'Payment terms changed',
     'No payment terms were written.',
     'Fix the payment terms to send',

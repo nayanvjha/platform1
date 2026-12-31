@@ -41,6 +41,12 @@ describe('Home next step rule table (UX-04 FR-2)', () => {
       'see_progress',
     );
   });
+  it('a quote waiting on another job comes before the work under way; "Not now" gives that back', () => {
+    const both = { hasConcept: true, jobs: 2, startedJobId: J, quoteJobId: P };
+    expect(pick(both)?.id).toBe('compare_quotes');
+    expect(pick(both)?.action.route).toBe(`/projects/${P}`);
+    expect(pick(both, ['compare_quotes'])?.id).toBe('see_progress');
+  });
   it('a concept and a professional contacted but no quote: check your messages', () => {
     expect(pick({ hasBrief: true, hasConcept: true, jobs: 1 })?.id).toBe('check_messages');
   });

@@ -194,8 +194,8 @@ export const QUOTE = defineCopy({
     review: 'draft',
   },
   'quote.doc.payment_terms': {
-    en: 'Payment terms you both agreed',
-    hi: 'पैसे देने की शर्तें, जो आप दोनों ने तय कीं',
+    en: 'Payment terms',
+    hi: 'पैसे देने की शर्तें',
     review: 'draft',
   },
   'quote.doc.terms': { en: 'Terms', hi: 'शर्तें', review: 'draft' },

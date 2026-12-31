@@ -10,6 +10,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { useToast } from '@/components/Overlays';
 import { Banner, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
@@ -82,6 +83,7 @@ export function SiteCorrectionsBanner({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const toast = useToast();
 
   useEffect(() => {
     if (paused) return;
@@ -120,6 +122,8 @@ export function SiteCorrectionsBanner({
       try {
         await siteCorrectionsApi.apply(planId, preview.visit_id, [p.id]);
         setSaid(SITE_CORRECTION_COPY.applied);
+        // The list closes up under the finger, which can carry the line above out of sight.
+        toast(SITE_CORRECTION_COPY.applied);
         setConfirming(null);
         onApplied();
         setAttempt((a) => a + 1);
@@ -129,7 +133,7 @@ export function SiteCorrectionsBanner({
         setBusy(false);
       }
     },
-    [planId, preview, onApplied],
+    [planId, preview, onApplied, toast],
   );
 
   if (paused) {

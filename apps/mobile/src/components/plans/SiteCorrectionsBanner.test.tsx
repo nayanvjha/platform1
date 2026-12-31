@@ -33,6 +33,8 @@ jest.mock('@/lib/site-visit', () => ({
   },
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+const mockToast = jest.fn();
+jest.mock('@/components/Overlays', () => ({ useToast: () => mockToast }));
 
 const proposal = (id: string, outcome: string) => ({
   id,
@@ -62,6 +64,7 @@ const show = async (over: object = {}) => {
 };
 beforeEach(() => {
   mockApply.mockClear();
+  mockToast.mockClear();
   mockVisits = [submitted([difference()])];
 });
 
@@ -75,6 +78,7 @@ it('shows the warning first for each correction, and applies only after it', asy
     fireEvent.press(screen.getByTestId('site-correction-confirm'));
     await settle();
     expect(mockApply).toHaveBeenLastCalledWith('plan', 'visit', [id]);
+    expect(mockToast).toHaveBeenLastCalledWith(C.applied);
   }
 });
 

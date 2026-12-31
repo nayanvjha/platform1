@@ -107,7 +107,14 @@ export function chooseNextStep(
   facts: NextStepFacts,
   hidden: ReadonlySet<string>,
 ): HomeNextStep | null {
-  for (const row of NEXT_STEP_RULES) {
+  // A quote waiting on another job needs the homeowner's answer; the work under way does not.
+  const waiting = facts.quoteJobId !== null && facts.quoteJobId !== facts.startedJobId;
+  const rules = waiting
+    ? [...NEXT_STEP_RULES].sort(
+        (a, b) => Number(b.id === 'compare_quotes') - Number(a.id === 'compare_quotes'),
+      )
+    : NEXT_STEP_RULES;
+  for (const row of rules) {
     if (hidden.has(row.id) || !row.when(facts)) continue;
     return { id: row.id, ...row.build(facts), reason: HOME_NEXT_STEP_REASON };
   }

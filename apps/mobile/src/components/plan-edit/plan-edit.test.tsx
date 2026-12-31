@@ -18,6 +18,7 @@ import {
   normalisePlanProvenance,
   orbitProject,
   PLAN_ORBIT_DEFAULT,
+  planOrbitFaces,
   planOrbitFit,
   planOrbitModel,
   outerExtentsOf,
@@ -30,7 +31,7 @@ import type * as ReactModule from 'react';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Keyboard, Linking, StyleSheet } from 'react-native';
-import { Polygon, Text as SvgText } from 'react-native-svg';
+import { Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { PlanEstimate } from '@/components/plans/PlanEstimate';
@@ -1017,6 +1018,19 @@ describe('065 3D: orbit, zoom and edit in 3D on the phone (P4.2)', () => {
     expect(screen.getByTestId('plan-3d-simpler-on')).toBeTruthy();
     // The fixture has windows and doors, so the simpler view (solid walls only) draws fewer faces.
     expect(facesDrawn()).toBeLessThan(fullCount);
+    // Every wall face is still there, drawn together as line drawings and not as a shape each.
+    const walls = planOrbitFaces(
+      planOrbitModel(scene, level, { reduced: true }),
+      PLAN_ORBIT_DEFAULT,
+    ).filter((f) => !f.floor).length;
+    // Icons are paths too: only the drawing's own are counted.
+    const drawings = screen
+      .UNSAFE_queryAllByType(Path)
+      .map((n) => n.props as { d: string; testID?: string })
+      .filter((x) => x.testID === 'plan-3d-outlines')
+      .map((x) => x.d);
+    expect(drawings.join('').split('M').length - 1).toBe(walls);
+    expect(drawings.length).toBeLessThan(walls / 4);
     await press(screen.getByTestId('plan-3d-detail'));
     expect(screen.queryByTestId('plan-3d-simpler-on')).toBeNull();
   });
