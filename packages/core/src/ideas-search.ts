@@ -156,6 +156,21 @@ interface Candidate {
   textName: string | null;
 }
 
+/**
+ * Everyday words for the styles in the library, by slug (PT-06 AC-3). The pairs follow the collections
+ * taxonomy where it has one (Modern is Warm modern, Classic is Contemporary Classic, Luxe is
+ * Contemporary Luxury). "Luxury" is left to the budget words. A style that is not active adds nothing.
+ */
+export const STYLE_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
+  'warm-modern': ['modern'],
+  'contemporary-classic': ['classic'],
+  'contemporary-luxury': ['luxe'],
+  minimal: ['minimalist', 'minimalistic'],
+  'mid-century-modern': ['mid century', 'midcentury', 'midcentury modern'],
+  scandinavian: ['scandi', 'nordic'],
+  'traditional-indian': ['traditional', 'indian traditional', 'ethnic'],
+};
+
 /** Builds the phrase lookup once per dictionary set; callers may cache it. */
 export function buildSearchDictionary(
   entries: readonly DictionaryEntry[],
@@ -185,7 +200,8 @@ export function buildSearchDictionary(
     const textName = isTag(e.kind) ? phraseForm(e.name) : null;
     add(e.name, { chip: { kind: e.kind, slug: e.slug, label: e.name, source: 'exact' }, textName });
     add(e.slug, { chip: { kind: e.kind, slug: e.slug, label: e.name, source: 'exact' }, textName });
-    for (const s of e.synonyms ?? []) {
+    const words = e.kind === 'style' ? (STYLE_SYNONYMS[e.slug] ?? []) : [];
+    for (const s of [...words, ...(e.synonyms ?? [])]) {
       add(s, { chip: { kind: e.kind, slug: e.slug, label: e.name, source: 'synonym' }, textName });
     }
   }
