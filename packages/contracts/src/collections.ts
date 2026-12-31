@@ -125,6 +125,8 @@ export const CollectionItemsQuery = z
     home_type: slug.optional(),
     real_projects_only: boolFlag.optional(),
     hide_ai: boolFlag.optional(),
+    /** Design Library: words looked for in a design's own text; every word must be there. */
+    q: z.string().trim().min(1).max(100).optional(),
     sort: CollectionSort.optional(),
     cursor: z.string().min(1).max(1024).optional(),
     limit: z.coerce.number().int().min(1).max(COLLECTION_PAGE.max).optional(),
@@ -155,6 +157,19 @@ export const CollectionItemCard = z
     chips: z.array(z.string()).max(2),
     /** G-08: the Ideas photo behind a professional's design (what a board saves), else null. */
     portfolio_image_id: z.uuid().nullable(),
+    /**
+     * Design Library: the stored picture's pixel size, so a grid can keep its real shape, and
+     * whether the light `w400` and `w800` sizes exist. Sent only to a client that asks for it
+     * (`card_picture`).
+     */
+    picture: z
+      .object({
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        light: z.boolean(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type CollectionItemCard = z.infer<typeof CollectionItemCard>;

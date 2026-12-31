@@ -32,6 +32,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.jobPhoto,
   CLIENT_FEATURE.personTrade,
   CLIENT_FEATURE.ideaSource,
+  CLIENT_FEATURE.cardPicture,
   CLIENT_FEATURE.consentFacts,
   CLIENT_FEATURE.aiJobs,
   CLIENT_FEATURE.sourceRemoved,

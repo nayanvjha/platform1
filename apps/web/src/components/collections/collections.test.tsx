@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/web-events', () => ({ webEvent: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
-const { CollectionCard } = await import('./CollectionCard');
+const { CardGrid, CollectionCard, shapeOf } = await import('./CollectionCard');
+const { pageNumbers } = await import('./Pager');
+const { COVERS_SHOWN, CoverTiles } = await import('./CoverTiles');
 const { listingMetadata } = await import('./Listing');
 const { ShowMoreGrid, showMoreHref, appendCards } = await import('./ShowMore');
 const web = await import('@/lib/web-collections');
@@ -52,6 +54,50 @@ describe('CollectionCard (07 section 5)', () => {
   });
 });
 
+describe('Design Library: picture shapes and covers', () => {
+  const picture = { width: 1600, height: 900, light: true };
+  it('keeps a known shape and offers the light sizes; an older answer keeps the fixed ratio', () => {
+    expect(shapeOf({ ...picture, width: 800, height: 1200 })).toBe('portrait');
+    expect(shapeOf({ ...picture, width: 1000, height: 1000 })).toBe('square');
+    const html = renderToStaticMarkup(<CollectionCard item={card({ picture })} saveOn={false} />);
+    expect(html).toContain('data-ratio="landscape"');
+    expect(html).toContain('/w400 400w');
+    const old = renderToStaticMarkup(<CollectionCard item={card()} saveOn={false} />);
+    expect(old).toContain('data-ratio="portrait"');
+    expect(old).not.toContain('w400');
+  });
+
+  it('stands cards in columns only when every shape is known, one block for each 24', () => {
+    const many = Array.from({ length: 30 }, (_, i) => card({ id: `id-${i}`, picture }));
+    const html = renderToStaticMarkup(<CardGrid items={many} saveOn={false} label="All" />);
+    expect(html).toContain('data-layout="columns"');
+    expect(html.match(/role="presentation"/g)).toHaveLength(2);
+    expect(html.match(/role="listitem"/g)).toHaveLength(30);
+    const mixed = renderToStaticMarkup(
+      <CardGrid items={[card({ picture }), card({ id: 'x' })]} saveOn={false} label="All" />,
+    );
+    expect(mixed).toContain('<ul');
+  });
+
+  it('shortens a long page list and keeps a short one whole', () => {
+    expect(pageNumbers(1, 52)).toEqual([1, 2, 3, 0, 52]);
+    expect(pageNumbers(20, 52)).toEqual([1, 0, 18, 19, 20, 21, 22, 0, 52]);
+    expect(pageNumbers(3, 6)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('folds a long section after its first covers and never hides one or two', () => {
+    const tiles = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ path: `c/s-${i}`, title: `Set ${i}`, count: 12 }));
+    const draw = (n: number) =>
+      renderToStaticMarkup(
+        <CoverTiles tiles={tiles(n)} covers={new Map([['c/s-0', 'f1']])} what="collections" />,
+      );
+    expect(draw(38)).toContain('Show all 38 collections');
+    expect(draw(38)).toContain('/images/f1/');
+    expect(draw(COVERS_SHOWN + 2)).not.toContain('Show all');
+  });
+});
+
 describe('filters in the query string', () => {
   it('reads known filters, drops unknown values, and writes them back in a stable order', () => {
     const f = web.filtersFromSearch({
@@ -69,6 +115,13 @@ describe('filters in the query string', () => {
     ).toMatchObject({ colour: ['greens'], hide_ai: true });
     expect(web.pageFrom({ page: '3' })).toBe(3);
     expect(web.pageFrom({ page: '-1' })).toBe(1);
+  });
+
+  it('reads typed words from the address, trimmed and capped', () => {
+    expect(web.filtersFromSearch({ q: '  velvet sofa ' })).toEqual({ q: 'velvet sofa' });
+    expect(web.filtersFromSearch({ q: '   ' })).toEqual({});
+    expect(web.filtersFromSearch({ q: 'a'.repeat(300) }).q).toHaveLength(100);
+    expect(web.filterQuery({ q: 'velvet sofa' })).toBe('q=velvet+sofa');
   });
 
   it('a filtered or cursor view is noindex, follow and canonical to the unfiltered page; page 2 is self-canonical', () => {

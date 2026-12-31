@@ -19,6 +19,7 @@ import {
 import { CardGrid } from './CollectionCard';
 import { Filters } from './Filters';
 import { Pager } from './Pager';
+import { SearchForm } from './SearchForm';
 import { ShowMoreGrid } from './ShowMore';
 import { ListingBeacon } from './ViewBeacon';
 import styles from './collections.module.css';
@@ -123,6 +124,7 @@ export async function CollectionListing({
       <header className={styles.head}>
         <h1 className="t-title-1">{title}</h1>
         {description ? <p className={styles.muted}>{description}</p> : null}
+        <SearchForm action={path} q={f.q} label={`Search in ${title}`} />
       </header>
       <Filters
         action={path}
@@ -132,9 +134,9 @@ export async function CollectionListing({
       />
       {items.length === 0 ? (
         <div data-testid="no-results">
-          <p>No designs match these filters.</p>
+          <p>{f.q ? `No designs match “${f.q}”.` : 'No designs match these filters.'}</p>
           <Link href={path} prefetch={false} className={styles.link}>
-            Clear filters
+            {f.q ? 'Show every design' : 'Clear filters'}
           </Link>
         </div>
       ) : byCursor ? (

@@ -12,6 +12,10 @@
   max-width: var(--tv-layout-reading-max);
 }
 
+.head form {
+  margin-block-start: var(--tv-space-8);
+}
+
 .muted {
   margin: 0;
   color: var(--tv-text-secondary);
@@ -141,31 +145,95 @@
   margin-top: calc(var(--tv-space-8) * -1);
 }
 
-/* Browse entries are hairline rows, not boxes. */
-.tiles {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* One home section: its heading close to what it names. */
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--tv-space-16);
+}
+
+.section > :not(a) {
+  width: 100%;
+}
+
+.families {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0 var(--tv-space-24);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.tile {
+.families a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  color: var(--tv-text-primary);
+}
+
+/* Pinboard: columns of whole pictures. One block for each page of cards, so a new page never moves
+   the cards above it. */
+.columns {
+  column-count: 2;
+  column-gap: var(--tv-space-8);
+}
+
+.brick {
+  break-inside: avoid;
+  padding-bottom: var(--tv-space-24);
+}
+
+/* A cover with its name below: rooms, styles and curated sets. */
+.covers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--tv-space-24) var(--tv-space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cover {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: var(--tv-space-4);
-  height: 100%;
-  min-height: var(--tv-space-56);
-  padding: var(--tv-space-12) 0;
-  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  min-height: var(--tv-target-min);
   color: var(--tv-text-primary);
   text-decoration: none;
 }
 
-.tile:hover > span:first-child {
+.cover:hover .coverTitle {
   text-decoration: underline;
+}
+
+.cover:focus-visible {
+  outline: var(--tv-border-width-focus) solid var(--tv-border-selected);
+  outline-offset: var(--tv-border-focus-offset);
+}
+
+.coverTitle {
+  font-weight: var(--tv-font-weight-medium);
+}
+
+.coverCount {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+}
+
+.rest > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tv-target-min);
+  margin-top: var(--tv-space-16);
+  cursor: pointer;
+  font-weight: var(--tv-font-weight-medium);
+  text-decoration: underline;
+}
+
+.rest[open] > summary {
+  margin-bottom: var(--tv-space-16);
 }
 
 .filters {
@@ -195,7 +263,13 @@
   font: inherit;
 }
 
+/* A group of options runs along the line under its name, so a dozen styles stay two rows, not a
+   tall column. */
 fieldset.field {
+  flex: 1 0 100%;
+  flex-flow: row wrap;
+  gap: 0 var(--tv-space-24);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -251,6 +325,11 @@ fieldset.field {
   list-style: none;
 }
 
+.gap {
+  align-self: center;
+  color: var(--tv-text-secondary);
+}
+
 .pager a {
   display: inline-flex;
   align-items: center;
@@ -288,15 +367,24 @@ fieldset.field {
 
 @media (min-width: 768px) {
   .grid,
-  .tiles {
+  .covers {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .columns {
+    column-count: 3;
+    column-gap: var(--tv-space-16);
   }
 }
 
 @media (min-width: 1024px) {
   .grid,
-  .tiles {
+  .covers {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .columns {
+    column-count: 4;
   }
 
   .sheet > summary {

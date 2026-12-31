@@ -11,7 +11,7 @@ import { namedCollection } from '@/lib/collections';
 
 /** G-08 COL-04: an editorial or seasonal collection; deep link `tatva://collections/c/{slug}`. */
 export default function NamedCollectionRoute() {
-  const { slug = '' } = useLocalSearchParams<{ slug: string }>();
+  const { slug = '', find } = useLocalSearchParams<{ slug: string; find?: string }>();
   const [c, setC] = useState<CollectionSummary | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'gone' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -45,6 +45,7 @@ export default function NamedCollectionRoute() {
           collection={c}
           title={c.title}
           initial={{}}
+          find={find === '1'}
           returnTo={`/collections/c/${slug}`}
         />
       ) : null}

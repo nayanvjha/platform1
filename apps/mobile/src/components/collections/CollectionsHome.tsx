@@ -1,31 +1,36 @@
-import type { CollectionsHome as Home, TaxonomyKind } from '@tatva/contracts';
+import type { CollectionsHome as Home, TaxonomyKind, TaxonomyNode } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import {
+  ALL_DESIGNS_PATH,
   designHref,
   FAMILY_TITLES,
-  imageUri,
   loadCovers,
   loadHome,
   loadTree,
 } from '@/lib/collections';
-import { color, radius, size, space } from '@/theme';
+import { size, space } from '@/theme';
+import { Button } from '../Button';
+import { FilterChip } from '../Display';
 import { MasonryGrid } from '../canvas/MasonryGrid';
+import { SearchField } from '../SearchField';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { collectionItem } from './CollectionTile';
 import { COLLECTIONS } from './copy';
+import { CoverGrid } from './CoverGrid';
 
 /**
- * G-08 tasks 1 and 2: the collections home, as the Ideas tab segment and as `/collections`. Family
- * rows (only families with a live node), then the sections the server returns, each already at its
- * minimum (07 section 4): nothing is padded, and an empty home says so plainly.
+ * G-08 tasks 1 and 2: the collections home, as the Ideas tab segment and as `/collections`. The whole
+ * library first, then rooms as covers, the other families as chips (only families with a live node),
+ * then the sections the server returns, each already at its minimum (07 section 4): nothing is
+ * padded, and an empty home says so plainly.
  */
 export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
   const [home, setHome] = useState<Home | null>(null);
-  const [families, setFamilies] = useState<TaxonomyKind[]>([]);
+  const [nodes, setNodes] = useState<TaxonomyNode[]>([]);
   const [covers, setCovers] = useState<ReadonlyMap<string, string>>(new Map());
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const load = useCallback(
@@ -33,7 +38,7 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
       Promise.all([loadHome(), loadTree()]).then(
         ([h, t]) => {
           setHome(h);
-          setFamilies([...new Set(t.data.map((n) => n.kind))]);
+          setNodes(t.data);
           setState('ready');
           track('collection_viewed', { kind: 'home' }, 'COL-01');
         },
@@ -49,11 +54,20 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
     () =>
       (home?.sections ?? []).map((s) => ({
         ...s,
+        // The whole library has its own button at the top.
+        tiles: s.tiles.filter((t) => t.path !== ALL_DESIGNS_PATH),
         grid: s.items.map((c) =>
           collectionItem(c, { onPress: () => router.push(designHref(c.id)), saved: false }),
         ),
       })),
     [home],
+  );
+  const live = new Set(nodes.map((n) => n.kind));
+  // In the titles' own order: rooms first, never the alphabet's.
+  const families = (Object.keys(FAMILY_TITLES) as TaxonomyKind[]).filter((k) => live.has(k));
+  const rooms = nodes.filter((n) => n.kind === 'rooms');
+  const whole = (home?.sections ?? []).some((s) =>
+    s.tiles.some((t) => t.path === ALL_DESIGNS_PATH),
   );
   if (state === 'loading') return <Skeleton preset="card" />;
   if (state === 'error')
@@ -70,17 +84,49 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
   return (
     <View style={styles.body}>
       {header}
-      {families.map((k) => (
-        <Pressable
-          key={k}
-          accessibilityRole="link"
-          onPress={() => router.push(`/collections/${k}`)}
-          style={styles.family}
-          testID={`family-${k}`}
-        >
-          <Text variant="title3">{FAMILY_TITLES[k]}</Text>
-        </Pressable>
-      ))}
+      {whole ? (
+        <>
+          <SearchField
+            value=""
+            onChangeText={() => undefined}
+            label={COLLECTIONS.search}
+            placeholder={COLLECTIONS.searchHint}
+            onPressLink={() => router.push(`/collections/${ALL_DESIGNS_PATH}?find=1`)}
+          />
+          <Button
+            label={COLLECTIONS.allDesigns}
+            onPress={() => router.push(`/collections/${ALL_DESIGNS_PATH}`)}
+          />
+        </>
+      ) : null}
+      {rooms.length ? (
+        <View style={styles.section} testID="section-rooms">
+          <Text variant="title2" accessibilityRole="header">
+            {COLLECTIONS.rooms}
+          </Text>
+          <CoverGrid
+            entries={rooms.map((n) => ({ path: n.path, title: n.title }))}
+            covers={covers}
+          />
+        </View>
+      ) : null}
+      {families.length ? (
+        <View style={styles.section}>
+          <Text variant="title2" accessibilityRole="header">
+            {COLLECTIONS.browse}
+          </Text>
+          <View style={styles.families}>
+            {families.map((k) => (
+              <FilterChip
+                key={k}
+                label={FAMILY_TITLES[k]}
+                selected={false}
+                onPress={() => router.push(`/collections/${k}`)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
       {sections.map((s) => (
         <View key={s.key} style={styles.section} testID={`section-${s.key}`}>
           <Text variant="title2" accessibilityRole="header">
@@ -91,33 +137,12 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
               <MasonryGrid items={s.grid} status="end" listLabel={s.title} nested />
             </View>
           ) : null}
-          {s.tiles.map((t) => {
-            const cover = covers.get(t.path);
-            const uri = cover ? imageUri(cover, 'display') : null;
-            return (
-              <Pressable
-                key={t.path}
-                accessibilityRole="link"
-                accessibilityLabel={`${t.title}, ${COLLECTIONS.designs(t.item_count)}`}
-                style={uri ? styles.cover : styles.family}
-                onPress={() => router.push(`/collections/${t.path}`)}
-              >
-                {uri ? (
-                  <Image
-                    source={{ uri }}
-                    style={styles.coverImage}
-                    resizeMode="cover"
-                    accessible={false}
-                    testID={`cover-${t.path}`}
-                  />
-                ) : null}
-                <Text variant="title3">{t.title}</Text>
-                <Text variant="small" tone="secondary">
-                  {COLLECTIONS.designs(t.item_count)}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {s.tiles.length ? (
+            <CoverGrid
+              entries={s.tiles.map((t) => ({ path: t.path, title: t.title, count: t.item_count }))}
+              covers={covers}
+            />
+          ) : null}
         </View>
       ))}
       {families.length === 0 && sections.length === 0 ? (
@@ -134,21 +159,5 @@ const styles = StyleSheet.create({
   grid: { marginHorizontal: -size.gutter },
   body: { gap: space[12] },
   section: { gap: space[8], marginTop: space[12] },
-  cover: { gap: space[4], marginBottom: space[12] },
-  coverImage: {
-    width: '100%',
-    aspectRatio: 3 / 2,
-    borderRadius: radius.card,
-    backgroundColor: color.bgSunken,
-    marginBottom: space[4],
-  },
-  family: {
-    minHeight: 56,
-    justifyContent: 'center',
-    paddingHorizontal: space[16],
-    paddingVertical: space[12],
-    borderWidth: 1,
-    borderColor: color.borderDefault,
-    borderRadius: radius.card,
-  },
+  families: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
 });

@@ -64,6 +64,8 @@ export async function publicRead<T>(
           CLIENT_FEATURE.declaredAi,
           CLIENT_FEATURE.openFlags,
           CLIENT_FEATURE.ideaSource,
+          // Design Library: collections cards may carry their picture's shape.
+          CLIENT_FEATURE.cardPicture,
         ].join(','),
         ...accepts,
         ...(await forwardHeaders()),

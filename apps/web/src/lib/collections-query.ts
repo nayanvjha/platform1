@@ -48,6 +48,8 @@ export function filtersFromSearch(
   if (ht && SLUG.test(ht)) f.home_type = ht;
   if (one(sp.real_projects_only) === 'true') f.real_projects_only = true;
   if (one(sp.hide_ai) === 'true') f.hide_ai = true;
+  const q = one(sp.q)?.trim().slice(0, 100);
+  if (q) f.q = q;
   const sort = one(sp.sort);
   if (sort === 'newest' || sort === 'most_saved') f.sort = sort;
   return f;
