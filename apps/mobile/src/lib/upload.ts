@@ -18,8 +18,14 @@ const MAX_EDGE = 3000;
 const COMPRESS = 0.85;
 /** The steps tried, in order, when a caller names a size to aim for; the last one is kept. */
 const AIM_STEPS = [0.7, 0.55, 0.45];
-/** 08 §2.7: the client polls status every 2 seconds while a tile shows "Checking". */
+/**
+ * 08 §2.7: the client polls status every 2 seconds while a tile shows "Checking". The check is
+ * usually over in under two seconds, so the first four seconds ask every half second.
+ */
 const POLL_MS = 2_000;
+const FIRST_POLL_MS = 500;
+const QUICK_MS = 4_000;
+const pollGap = (started: number) => (Date.now() - started < QUICK_MS ? FIRST_POLL_MS : POLL_MS);
 const POLL_LIMIT_MS = 90_000;
 
 export interface PickedImage {
@@ -274,7 +280,7 @@ export const settle = (s: FileStatus): UploadPhase | null =>
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Polls `GET /files/{id}/status` every 2 seconds until the worker has decided (08 §2.7), for at
+ * Polls `GET /files/{id}/status` (`pollGap` apart) until the worker has decided (08 §2.7), for at
  * most 90 seconds; null when it is still checking then, or when `signal` aborts.
  */
 export async function pollUntilSettled(
@@ -285,7 +291,7 @@ export async function pollUntilSettled(
   let status = first;
   const started = Date.now();
   while (settle(status) === null && Date.now() - started < POLL_LIMIT_MS) {
-    await wait(POLL_MS);
+    await wait(pollGap(started));
     if (signal?.aborted) return null;
     status = await api.request(`/files/${fileId}/status`, { schema: FileStatus });
   }
@@ -325,7 +331,7 @@ export function useImageUpload(purpose: Exclude<FilePurpose, 'data_export'>) {
         let status = uploaded.status;
         const started = Date.now();
         while (settle(status) === null && Date.now() - started < POLL_LIMIT_MS) {
-          await wait(POLL_MS);
+          await wait(pollGap(started));
           if (controller.signal.aborted) return current;
           status = await api.request(`/files/${uploaded.fileId}/status`, { schema: FileStatus });
         }

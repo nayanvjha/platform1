@@ -7,6 +7,7 @@ import type * as ApiModule from '@/lib/api';
 import {
   cropPixels,
   pickImages,
+  pollUntilSettled,
   prepareImage,
   refuseOnPhone,
   uploadFile,
@@ -553,5 +554,37 @@ describe('a room photo with a size to aim for (AI-01 AC-3)', () => {
     await prepareImage(photo, false, 1536);
     expect(qualities()).toEqual([0.85]);
     mockSave.mockImplementation(() => 'file:///out.jpg');
+  });
+});
+
+describe('waiting for the check', () => {
+  it('asks every half second for four seconds, then every two seconds', async () => {
+    jest.useFakeTimers();
+    try {
+      const pending = status({
+        ready: false,
+        scan_status: 'pending',
+        moderation_status: 'pending',
+      });
+      const asked: number[] = [];
+      const t0 = Date.now();
+      let ready = false;
+      mockRequest.mockImplementation((path: string) => {
+        if (!path.endsWith('/status')) return Promise.reject(new Error(path));
+        asked.push(Date.now() - t0);
+        return Promise.resolve(ready ? status() : pending);
+      });
+      const done = pollUntilSettled(FILE_ID, pending as never);
+      await jest.advanceTimersByTimeAsync(4_000);
+      expect(asked).toEqual([500, 1000, 1500, 2000, 2500, 3000, 3500, 4000]);
+      ready = true;
+      await jest.advanceTimersByTimeAsync(1_900);
+      expect(asked).toHaveLength(8);
+      await jest.advanceTimersByTimeAsync(100);
+      expect(asked).toHaveLength(9);
+      await expect(done).resolves.toBe('ready');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
