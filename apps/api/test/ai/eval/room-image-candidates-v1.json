@@ -22,6 +22,15 @@
       "note": "The standard route at the 2K line."
     },
     {
+      "id": "lite-1k",
+      "label": "Flash Lite image, 1K",
+      "provider": "gemini",
+      "model_id": "gemini-3.1-flash-lite-image",
+      "long_edge": 1024,
+      "orchestration_model": "claude-haiku-5-5",
+      "note": "The fast route. Timed on staging on 31 Dec 2026: 6.0 to 8.1 s a picture over three, against 19.3 to 20.9 s for standard-1k and 31.7 to 35.7 s for standard-2k with the same room and words."
+    },
+    {
       "id": "flash-image-2k",
       "label": "Flash image, 2K",
       "provider": "gemini",
