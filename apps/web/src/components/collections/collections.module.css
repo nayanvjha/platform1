@@ -139,6 +139,11 @@
   font-size: var(--tv-type-caption-size);
 }
 
+/* The mark keeps its size when the words beside it wrap. */
+.ai svg {
+  flex: none;
+}
+
 /* Lifted so the bookmark sits level with the first line beside it. */
 .save {
   flex: none;

@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     rowGap: space[16],
   },
-  entry: { width: '48%', minHeight: size.target, justifyContent: 'center', gap: space[2] },
+  entry: { width: '48%', minHeight: size.target, gap: space[2] },
   wide: { width: '100%' },
   cover: {
     width: '100%',
