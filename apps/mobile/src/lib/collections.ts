@@ -53,6 +53,7 @@ export function toQuery(f: Filters, cursor?: string | null, limit = 24): string 
     'home_type',
     'real_projects_only',
     'hide_ai',
+    'q',
     'sort',
   ] as const) {
     const v = f[k];
@@ -80,6 +81,8 @@ export function fromQuery(q: string): Filters {
   if (rs === 'small' || rs === 'medium' || rs === 'large') f.room_size = rs;
   if (p.get('real_projects_only') === 'true') f.real_projects_only = true;
   if (p.get('hide_ai') === 'true') f.hide_ai = true;
+  const words = p.get('q')?.trim().slice(0, 100);
+  if (words) f.q = words;
   const sort = p.get('sort');
   if (sort === 'newest' || sort === 'most_saved') f.sort = sort;
   return f;
@@ -98,6 +101,7 @@ export const filterCount = (f: Filters) =>
 /** The removable chips under the title: one per active filter value. */
 export function activeChips(f: Filters): { key: keyof Filters; value: string; label: string }[] {
   const out: { key: keyof Filters; value: string; label: string }[] = [];
+  if (f.q) out.push({ key: 'q', value: f.q, label: f.q });
   if (f.node) out.push({ key: 'node', value: f.node, label: f.node.replace(/-/g, ' ') });
   for (const k of ['style', 'colour', 'material'] as const)
     for (const v of f[k] ?? []) out.push({ key: k, value: v, label: v.replace(/-/g, ' ') });

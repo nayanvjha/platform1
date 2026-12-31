@@ -117,6 +117,13 @@ describe('filters in the query string', () => {
     expect(web.pageFrom({ page: '-1' })).toBe(1);
   });
 
+  it('reads typed words from the address, trimmed and capped', () => {
+    expect(web.filtersFromSearch({ q: '  velvet sofa ' })).toEqual({ q: 'velvet sofa' });
+    expect(web.filtersFromSearch({ q: '   ' })).toEqual({});
+    expect(web.filtersFromSearch({ q: 'a'.repeat(300) }).q).toHaveLength(100);
+    expect(web.filterQuery({ q: 'velvet sofa' })).toBe('q=velvet+sofa');
+  });
+
   it('a filtered or cursor view is noindex, follow and canonical to the unfiltered page; page 2 is self-canonical', () => {
     const filtered = listingMetadata('/collections/rooms/kitchen', 'Kitchen', 'd', {
       style: 'japandi',

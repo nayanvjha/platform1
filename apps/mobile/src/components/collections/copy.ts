@@ -42,6 +42,9 @@ export const COLLECTIONS = localised({
     rooms: 'Rooms',
     browse: 'Browse by',
     allDesigns: 'All designs',
+    search: 'Search all designs',
+    searchIn: (t: string) => `Search in ${t}`,
+    searchHint: 'For example, velvet sofa',
     showAll: (n: number) => `Show all ${n}`,
   } as const,
 });

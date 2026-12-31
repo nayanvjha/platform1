@@ -163,6 +163,14 @@ describe('filters to the query and back', () => {
     expect(lib.removeChip(f, 'style', 'boho')).toMatchObject({ style: ['japandi'] });
     expect(lib.removeChip({ hide_ai: true }, 'hide_ai', 'true')).toEqual({});
   });
+
+  it('carries typed words as a removable chip, not counted as a filter', () => {
+    const f = { q: 'velvet sofa', style: ['boho'] };
+    expect(lib.toQuery(f)).toBe('style=boho&q=velvet+sofa&limit=24');
+    expect(lib.fromQuery('q=%20velvet%20sofa%20')).toEqual({ q: 'velvet sofa' });
+    expect(lib.filterCount(f)).toBe(1);
+    expect(lib.removeChip(f, 'q', 'velvet sofa')).toEqual({ style: ['boho'] });
+  });
 });
 
 describe('offline first page (24 hours)', () => {

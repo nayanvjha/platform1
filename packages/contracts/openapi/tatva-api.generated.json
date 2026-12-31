@@ -181335,6 +181335,16 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "recommended",
                 "newest",
@@ -181581,6 +181591,16 @@
             },
             "required": false,
             "name": "hide_ai",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
             "in": "query"
           },
           {

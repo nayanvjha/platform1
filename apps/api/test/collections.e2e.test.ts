@@ -260,6 +260,23 @@ describe('items: filters, sorts, cursor', () => {
     await get('/collections/kitchens/items?sort=price').expect(400);
   });
 
+  it('finds designs by the words in their own text, with the other filters still applied', async () => {
+    const say = (item: string, text: string) => h.db.sql`
+      UPDATE studio_designs SET search_text = ${text}
+       WHERE id = (SELECT studio_design_id FROM collection_items WHERE id = ${item})`;
+    const before = await h.db.sql<{ id: string; search_text: string }[]>`
+      SELECT id, search_text FROM studio_designs`;
+    await say(items[0]!, 'tufted velvet sofa in navy');
+    await say(items[1]!, 'grey velvet bed');
+    expect(await ids('q=velvet%20sofas')).toEqual([items[0]]);
+    expect((await ids('q=velvet')).sort()).toEqual([items[0]!, items[1]!].sort());
+    expect(await ids('q=velvet&node=island')).toEqual([items[1]]);
+    expect(await ids('q=%25')).toEqual([]);
+    await get('/collections/kitchens/items?q=').expect(400);
+    for (const d of before)
+      await h.db.sql`UPDATE studio_designs SET search_text = ${d.search_text} WHERE id = ${d.id}`;
+  });
+
   it('sorts by newest and by real saves in 30 days', async () => {
     const newest = await ids('sort=newest');
     expect(newest.slice(0, 3)).toEqual(items.slice(0, 3));

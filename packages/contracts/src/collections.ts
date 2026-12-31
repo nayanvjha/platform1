@@ -125,6 +125,8 @@ export const CollectionItemsQuery = z
     home_type: slug.optional(),
     real_projects_only: boolFlag.optional(),
     hide_ai: boolFlag.optional(),
+    /** Design Library: words looked for in a design's own text; every word must be there. */
+    q: z.string().trim().min(1).max(100).optional(),
     sort: CollectionSort.optional(),
     cursor: z.string().min(1).max(1024).optional(),
     limit: z.coerce.number().int().min(1).max(COLLECTION_PAGE.max).optional(),

@@ -15,6 +15,7 @@ import { size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip } from '../Display';
 import { MasonryGrid } from '../canvas/MasonryGrid';
+import { SearchField } from '../SearchField';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { collectionItem } from './CollectionTile';
@@ -84,10 +85,19 @@ export function CollectionsHomeView({ header }: { header?: React.ReactNode }) {
     <View style={styles.body}>
       {header}
       {whole ? (
-        <Button
-          label={COLLECTIONS.allDesigns}
-          onPress={() => router.push(`/collections/${ALL_DESIGNS_PATH}`)}
-        />
+        <>
+          <SearchField
+            value=""
+            onChangeText={() => undefined}
+            label={COLLECTIONS.search}
+            placeholder={COLLECTIONS.searchHint}
+            onPressLink={() => router.push(`/collections/${ALL_DESIGNS_PATH}?find=1`)}
+          />
+          <Button
+            label={COLLECTIONS.allDesigns}
+            onPress={() => router.push(`/collections/${ALL_DESIGNS_PATH}`)}
+          />
+        </>
       ) : null}
       {rooms.length ? (
         <View style={styles.section} testID="section-rooms">

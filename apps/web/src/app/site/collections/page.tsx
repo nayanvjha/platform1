@@ -5,13 +5,11 @@ import { notFound } from 'next/navigation';
 import { buttonClass } from '@tatva/ui-web';
 import { CardGrid } from '@/components/collections/CollectionCard';
 import { CoverTiles } from '@/components/collections/CoverTiles';
+import { SearchForm } from '@/components/collections/SearchForm';
 import { ListingBeacon } from '@/components/collections/ViewBeacon';
 import styles from '@/components/collections/collections.module.css';
 import { siteFeatures } from '@/lib/site-features';
 import { siteMetadata } from '@/lib/site-meta';
-import site from '@/components/site/site.module.css';
-import { SEARCH_COPY } from '@/content/site/search';
-import { QUERY_MAX } from '@/lib/site-search';
 import {
   ALL_DESIGNS,
   FAMILY_TITLES,
@@ -72,24 +70,8 @@ export default async function CollectionsHomePage() {
         <p className={styles.muted}>
           Designs by room, style, colour and material. Every picture has a recorded source.
         </p>
-        {features.editorial ? (
-          <form action="/search" method="get" role="search" className={site.searchForm}>
-            <label htmlFor="collections-q" className="visually-hidden">
-              {SEARCH_COPY.label}
-            </label>
-            <input
-              id="collections-q"
-              name="q"
-              type="search"
-              maxLength={QUERY_MAX}
-              placeholder={SEARCH_COPY.placeholder}
-              className={site.searchInput}
-              autoComplete="off"
-            />
-            <button type="submit" className={buttonClass('primary', 'md')}>
-              {SEARCH_COPY.submit}
-            </button>
-          </form>
+        {feed.length ? (
+          <SearchForm action={`/collections/c/${ALL_DESIGNS}`} label="Search all designs" />
         ) : null}
       </header>
       {families.length ? (

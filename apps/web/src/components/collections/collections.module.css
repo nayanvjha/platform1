@@ -12,6 +12,10 @@
   max-width: var(--tv-layout-reading-max);
 }
 
+.head form {
+  margin-block-start: var(--tv-space-8);
+}
+
 .muted {
   margin: 0;
   color: var(--tv-text-secondary);
