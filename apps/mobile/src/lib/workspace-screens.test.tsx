@@ -506,6 +506,33 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     startedRuns.delete(run.run_id);
   });
 
+  it('AI-10: the first progress line comes with the press, before the server has answered', async () => {
+    let answer: (run: unknown) => void = () => undefined;
+    const failed = wsRun({
+      status: 'failed',
+      stage: 'failed',
+      error_code: 'PROVIDER_UNAVAILABLE',
+      use_returned: true,
+    });
+    serve(
+      { project: wsProject({ runs: [failed] }) },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      },
+    );
+    await openProject();
+    expect(screen.queryByTestId('ws-stage-starting')).toBeNull();
+    await press(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByTestId('ws-stage-starting')).toBeTruthy();
+    expect(screen.getByText('Reading your choices')).toBeTruthy();
+    answer(wsRun({ run_id: wsId(23), status: 'queued', stage: 'queued' }));
+    await flush();
+    expect(screen.queryByTestId('ws-stage-starting')).toBeNull();
+  });
+
   it('saving: the stage says Saving your design', async () => {
     serve({ project: wsProject({ runs: [wsRun({ stage: 'saving', concepts: [wsConcept(1)] })] }) });
     await openProject();

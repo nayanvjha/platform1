@@ -386,6 +386,23 @@ describe('comments', () => {
 });
 
 describe('people', () => {
+  it('More options offers a room redesign from this page to its owner, while the designer is on', async () => {
+    const before = [...mockOn];
+    mockOn = [...before, 'mvx_ai_references', 'ai', 'ai_workspace', 'mvx_ai_designer_entry'];
+    await open();
+    await more('canvas-redesign');
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/ai/designer',
+      params: { moodboard: id(99) },
+    });
+    screen.unmount();
+    mockOn = before;
+    await open();
+    fireEvent.press(screen.getByLabelText('More options'));
+    expect(await screen.findByTestId('canvas-people')).toBeTruthy();
+    expect(screen.queryByTestId('canvas-redesign')).toBeNull();
+  });
+
   it('a removal waits five seconds, can be taken back, and is sent when they are over', async () => {
     spies.removeMember.mockResolvedValue(undefined);
     await open();

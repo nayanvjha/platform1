@@ -84,6 +84,17 @@ function CancelRun({ onCancel }: { onCancel: () => Promise<boolean> }) {
   );
 }
 
+/** Between the press and the server's answer: the first line comes with the press (AI-10 AC-1). */
+export function StageStarting() {
+  return (
+    <View style={s.panel} testID="ws-stage-starting" accessibilityRole="summary">
+      <WsText variant="body" live>
+        {AI_USAGE_COPY.stages.preparing_brief}
+      </WsText>
+    </View>
+  );
+}
+
 export function StageIndicator({
   run,
   note,

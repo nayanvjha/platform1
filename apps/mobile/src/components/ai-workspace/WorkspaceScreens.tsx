@@ -122,7 +122,7 @@ import { KeepPartsSheet } from './KeepPartsSheet';
 import { keptLine, lockRefusalOf, type LockRefusal } from './lock-model';
 import { useLocks } from './useLocks';
 import { HoldPageStill, ShowPicture } from './page-scroll';
-import { Passing, StageIndicator } from './StageIndicator';
+import { Passing, StageIndicator, StageStarting } from './StageIndicator';
 import { VersionHistory, VersionList } from './VersionList';
 import { RESULT_CANVAS_SHARE, WorkspaceShell, WorkspaceTopBar } from './WorkspaceShell';
 import { t } from './workspace-copy';
@@ -1198,6 +1198,8 @@ export function WorkspaceProjectScreen({ projectId }: { projectId: string }) {
             : null
         }
       />
+    ) : sending ? (
+      <StageStarting />
     ) : heldRun && ws.selected === null ? (
       <HeldDesignCard
         run={heldRun}

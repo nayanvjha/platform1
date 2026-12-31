@@ -3,6 +3,7 @@ import {
   pasteName,
   pasteRefusedLine,
   type CanvasOpResult,
+  REFERENCE_COPY,
 } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
@@ -98,6 +99,7 @@ import { LayerList } from './LayerList';
 import { BarButton, MoodboardTopBar, type SaveState } from './MoodboardTopBar';
 import { NoteSheet, NotesSummarySheet } from './NoteSheets';
 import { PeopleSheet } from './PeopleSheet';
+import { designerOn } from '../ai-workspace/designer-model';
 import { PinnedSheets } from './PinnedSheet';
 import { PlanThisSheet } from './PlanThisSheet';
 import { LivePage } from './LivePage';
@@ -198,6 +200,8 @@ export function CanvasScreen({
   const notesOn = featureOn(features, 'mvx_moodboard_notes');
   const commentsOn = notesOn && featureOn(features, 'canvas_comments');
   const peopleOn = notesOn && featureOn(features, 'canvas_sharing');
+  // AI-07: the page's pictures and colours lead a room redesign; the same gate as in People.
+  const roomOn = featureOn(features, 'mvx_ai_references') && designerOn(features);
   const [commentsAt, setCommentsAt] = useState<CommentsAt>(
     thread ? { on: 'thread', id: thread } : { on: 'all' },
   );
@@ -1613,6 +1617,17 @@ export function CanvasScreen({
                 title={PEOPLE_WORDS.title}
                 onPress={() => setSheet('people')}
                 testID="canvas-people"
+              />
+            ) : null}
+            {roomOn && c.meta?.role === 'owner' ? (
+              <ListRow
+                title={REFERENCE_COPY.useMoodboard}
+                disabled={offline}
+                onPress={() => {
+                  setSheet(null);
+                  router.push({ pathname: '/ai/designer', params: { moodboard: id } });
+                }}
+                testID="canvas-redesign"
               />
             ) : null}
             {commentsOn ? (

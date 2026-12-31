@@ -308,6 +308,19 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
       };
     case 'AI_RUN_IN_PROGRESS':
       return { kind: 'run_in_progress', text: t('ws.err.ai_run_in_progress') };
+    case 'RATE_LIMITED': {
+      // The day's cap on new designs answers with hours to wait; every other limit clears within a minute or two.
+      const wait = Number(r.details.retry_after_s ?? 0);
+      return {
+        kind: 'message',
+        text:
+          wait > 120
+            ? t('ws.err.rate_limited_hours', {
+                wait: wait > 3600 ? `${Math.ceil(wait / 3600)} hours` : 'an hour',
+              })
+            : t('ws.err.rate_limited'),
+      };
+    }
     default:
       return { kind: 'message', text: t(API_ERROR_KEYS[r.code] ?? 'ws.err.unknown') };
   }
