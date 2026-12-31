@@ -434,20 +434,28 @@ export class CollectionsService {
 
   // ---- G-07: home, views, save ------------------------------------------------------------------
 
-  /** One row per design (its newest item), then the designs in `order`; never cut before ordering. */
+  /**
+   * One row per design (its newest item), the newest designs first; never cut before ordering. The
+   * card's own details are read last, only for the rows that are kept: read for every design they
+   * took two seconds at 1,300 designs.
+   */
   private cardsSql(where: string, limit: number) {
     return `
-      SELECT * FROM (
-      SELECT DISTINCT ON (v.design_id) v.item_id, v.design_id, v.title, v.file_id, v.made_with_ai, v.source_kind,
+      SELECT v.item_id, v.design_id, v.title, v.file_id, v.made_with_ai, v.source_kind,
              v.pinned, v.attribution_text, v.professional_id,${CARD_COLUMNS},
              v.published_at, 0 AS k1, 0 AS k2, 0 AS k3
-        FROM collection_items_visible v
-        JOIN collections c ON c.id = v.collection_id
-       WHERE ${where}
-       ORDER BY v.design_id, v.published_at DESC
-      ) s
-       ORDER BY s.published_at DESC, s.item_id
-       LIMIT ${Math.max(1, Math.min(48, limit)) * 4}`;
+        FROM (
+          SELECT * FROM (
+            SELECT DISTINCT ON (v.design_id) v.*
+              FROM collection_items_visible v
+              JOIN collections c ON c.id = v.collection_id
+             WHERE ${where}
+             ORDER BY v.design_id, v.published_at DESC
+          ) d
+           ORDER BY d.published_at DESC, d.item_id
+           LIMIT ${Math.max(1, Math.min(48, limit)) * 4}
+        ) v
+       ORDER BY v.published_at DESC, v.item_id`;
   }
 
   private async cards(
