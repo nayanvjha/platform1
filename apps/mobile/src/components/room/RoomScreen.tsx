@@ -13,6 +13,7 @@ import { TextField } from '@/components/TextField';
 import { useAuth } from '@/lib/auth';
 import {
   designsOn,
+  furnishOn,
   keepRoomsOn,
   looksOn,
   pictureOn,
@@ -171,7 +172,15 @@ export function RoomScreen({ id }: { id?: string }) {
         <RoomPlan scene={v.scene} label={ROOM.planLabel(v.n)} />
       ) : view === 'look' && (looks || designs) ? (
         <>
-          {designs ? <RoomDesigns key={v.n} room={room} version={v} off={gate.disabled} /> : null}
+          {designs ? (
+            <RoomDesigns
+              key={v.n}
+              room={room}
+              version={v}
+              off={gate.disabled}
+              furnish={furnishOn(features)}
+            />
+          ) : null}
           {looks ? (
             <Looks version={v} off={off} onChoose={(look) => void b.run({ do: 'look', look })} />
           ) : null}

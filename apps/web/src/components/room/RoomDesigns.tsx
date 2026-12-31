@@ -1,6 +1,6 @@
 'use client';
 
-import { ROOM_DESIGN_LINE, RoomDesigns as Designs } from '@tatva/contracts';
+import { ROOM_DESIGN_LINE, ROOM_FURNISH_LINE, RoomDesigns as Designs } from '@tatva/contracts';
 import { bedroom } from '@tatva/core';
 import { Button } from '@tatva/ui-web/ui/Button';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -15,6 +15,7 @@ const why = (code: string) =>
 interface Seen {
   typed: string;
   round: number;
+  full: boolean;
   got: Designs;
 }
 /** What was last shown for a room, so that another tab and back does not work it out again. */
@@ -27,49 +28,58 @@ const seen = new Map<string, Seen>();
 export function RoomDesigns({
   project,
   version: v,
+  furnish = false,
   fetcher,
 }: {
   project: Pick<Project, 'id' | 'facts'>;
   version: Pick<Version, 'n' | 'scene' | 'options' | 'estimate'>;
+  /** Furniture, walls and ceiling may be asked for too (`lab_room_furnish`). */
+  furnish?: boolean;
   fetcher?: typeof fetch | undefined;
 }) {
   const key = `${project.id}/${v.n}`;
   const [now, setNow] = useState<Seen | null>(seen.get(key) ?? null);
   const [busy, setBusy] = useState(!now);
-  const [problem, setProblem] = useState<{ why: string; typed: string; round: number } | null>(
-    null,
-  );
+  const [problem, setProblem] = useState<{
+    why: string;
+    typed: string;
+    round: number;
+    full: boolean;
+  } | null>(null);
   const [text, setText] = useState(now?.typed ?? '');
+  /** What the next ask is for: the plain look, or furniture and ceiling as well. */
+  const [full, setFull] = useState(now?.full ?? false);
   /** Only the newest ask may answer. */
   const turn = useRef(0);
   const { facts } = project;
   const ask = useCallback(
-    async (typed: string, round: number) => {
+    async (typed: string, round: number, full: boolean) => {
       const mine = ++turn.current;
       const r = await memberFetch(
         '/room/designs',
         Designs,
-        { method: 'POST', body: bedroom.designsAsk(facts, v, typed, round) },
+        { method: 'POST', body: bedroom.designsAsk(facts, v, typed, round, full) },
         fetcher,
       );
       if (mine !== turn.current) return;
       setBusy(false);
-      if (!r.ok) return setProblem({ why: why(r.code), typed, round });
-      const next = { typed, round, got: r.data };
+      if (!r.ok) return setProblem({ why: why(r.code), typed, round, full });
+      const next = { typed, round, full, got: r.data };
       seen.set(key, next);
       setNow(next);
     },
     [facts, v, key, fetcher],
   );
-  const go = (typed: string, round: number) => {
+  const go = (typed: string, round: number, all = full) => {
+    setFull(all);
     setText(typed);
     setProblem(null);
     setBusy(true);
-    void ask(typed, round);
+    void ask(typed, round, all);
   };
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!seen.has(key)) void ask('', 0);
+    if (!seen.has(key)) void ask('', 0, false);
     return () => {
       turn.current += 1;
     };
@@ -80,8 +90,24 @@ export function RoomDesigns({
     <section className={styles.designs} aria-labelledby="room-designs">
       <div className={styles.top}>
         <h2 id="room-designs">{T.title}</h2>
-        <p>{T.lede}</p>
+        <p>{full ? T.furnishLede : T.lede}</p>
       </div>
+      {furnish ? (
+        <div role="group" aria-label={T.choose} className={room.chips}>
+          {[false, true].map((all) => (
+            <button
+              key={String(all)}
+              type="button"
+              className={room.chip}
+              aria-pressed={full === all}
+              disabled={busy}
+              onClick={() => full !== all && go(text, 0, all)}
+            >
+              {all ? T.furnish : T.plain}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <form
         className={styles.form}
         onSubmit={(e) => {
@@ -117,11 +143,15 @@ export function RoomDesigns({
           ))}
         </div>
       </form>
-      <div role="status">{busy ? <p>{T.working}</p> : null}</div>
+      <div role="status">{busy ? <p>{full ? T.furnishWorking : T.working}</p> : null}</div>
       {problem ? (
         <div role="alert" className={room.look}>
           <p>{problem.why}</p>
-          <Button variant="tertiary" size="sm" onClick={() => go(problem.typed, problem.round)}>
+          <Button
+            variant="tertiary"
+            size="sm"
+            onClick={() => go(problem.typed, problem.round, problem.full)}
+          >
             {T.again}
           </Button>
         </div>
@@ -155,6 +185,35 @@ export function RoomDesigns({
                       </li>
                     ))}
                   </ul>
+                  {d.pieces?.length ? (
+                    <details>
+                      <summary>{T.pieces}</summary>
+                      <dl>
+                        {d.pieces.map((p, i) => (
+                          <div key={i}>
+                            <dt>{T.size(p.size_mm)}</dt>
+                            <dd>
+                              <strong>{bedroom.sentence(p.what)}</strong>{' '}
+                              {p.why.length ? bedroom.sentence(p.why.join(', ')) : null}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                  ) : null}
+                  {d.surfaces?.length ? (
+                    <details>
+                      <summary>{T.surfaces}</summary>
+                      <dl>
+                        {d.surfaces.map((s) => (
+                          <div key={s.where}>
+                            <dt>{s.where}</dt>
+                            <dd>{bedroom.sentence(s.what)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                  ) : null}
                   <details>
                     <summary>{T.why}</summary>
                     <dl>
@@ -198,7 +257,7 @@ export function RoomDesigns({
               </li>
             ))}
           </ul>
-          <p className={room.quiet}>{ROOM_DESIGN_LINE}</p>
+          <p className={room.quiet}>{now?.full ? ROOM_FURNISH_LINE : ROOM_DESIGN_LINE}</p>
           {now && now.round < bedroom.LAST_ROUND ? (
             <Button
               variant="secondary"
