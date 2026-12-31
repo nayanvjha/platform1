@@ -152,14 +152,38 @@ const designed = JSON.stringify({
   })),
   previews: made.designs.map((d) => d.drawing),
 });
+/** The same designs when furniture, walls and ceiling were asked for too. Made up as well. */
+const furnished = JSON.stringify({
+  ...(JSON.parse(designed) as object),
+  furnished: {
+    memory: { inside: 'words' },
+    designs: made.designs.map((d) => ({
+      pieces: [
+        {
+          what: `a made-up table for ${d.title}`,
+          size_mm: { width: 1200, depth: 600, height: 740 },
+          use: ['room for the knees'],
+        },
+      ],
+    })),
+    directions: made.designs.map(() => ({
+      points: [
+        { topic: 'Walls', says: ['Behind the bed: a made-up panel'] },
+        { topic: 'Ceiling', says: ['Plain, as it is'] },
+      ],
+    })),
+  },
+});
 const roomServer = createServer((req, res) => {
   const parts: Buffer[] = [];
   req.on('data', (d: Buffer) => parts.push(d));
   req.on('end', () => {
     // A picture is drawn on a plain sheet: what the service would really say is not recorded.
     if (req.url === '/v1/picture') return void res.end(picture);
-    if (req.url === '/v1/design') return void res.end(designed);
-    void rooms.ask(req.url!, Buffer.concat(parts).toString('utf8')).then((a) => {
+    const asked = Buffer.concat(parts).toString('utf8');
+    if (req.url === '/v1/design')
+      return void res.end(asked.includes('"furnish":{') ? furnished : designed);
+    void rooms.ask(req.url!, asked).then((a) => {
       res.writeHead(a.status, { 'content-type': 'application/json' });
       res.end(a.body);
     });

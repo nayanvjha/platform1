@@ -328,12 +328,18 @@ export const RoomDesignsAsk = RoomDrawingAsk.extend({
   price_paise: z.int().positive().nullable(),
   /** The same ask gives the same designs; the next round gives other ones. */
   round: z.int().min(0).max(20),
+  /** Also design furniture, lamps, a wall, the ceiling and the fan for this room (`lab_room_furnish`). */
+  furnish: z.boolean().optional(),
 }).strict();
 export type RoomDesignsAsk = z.infer<typeof RoomDesignsAsk>;
 /** The line under every drawing of a design, on the web and the phone. */
 export const ROOM_DESIGN_LINE =
   'Drawn from your plan. Paint, cloth, rug, lamps and plants are ideas, and not in your price.';
+/** The line in its place when furniture, walls and ceiling were designed too. */
+export const ROOM_FURNISH_LINE =
+  'Drawn from your plan. The furniture, door faces, lamps, walls, ceiling, paint and cloth are ideas, and not in your price. A maker has to confirm every piece, and a contractor the walls and ceiling.';
 const DesignLine = z.string().max(400);
+const DesignMm = z.number().positive().max(20_000);
 export const RoomDesign = z
   .object({
     title: z.string().max(160),
@@ -359,6 +365,25 @@ export const RoomDesign = z
     weak: z.array(DesignLine).max(12),
     /** The room with this design, as a PNG drawn by code. Null when it cannot be drawn. */
     drawing: z.base64().nullable(),
+    /** Only when asked for with `furnish`: furniture and lamps designed for this room. */
+    pieces: z
+      .array(
+        z
+          .object({
+            what: DesignLine,
+            size_mm: z.object({ width: DesignMm, depth: DesignMm, height: DesignMm }).strict(),
+            /** Why it works in daily use, in a few words each. */
+            why: z.array(DesignLine).max(8),
+          })
+          .strict(),
+      )
+      .max(16)
+      .optional(),
+    /** Only when asked for with `furnish`: what is done to the wall, the ceiling and the fan. */
+    surfaces: z
+      .array(z.object({ where: z.string().max(60), what: DesignLine }).strict())
+      .max(6)
+      .optional(),
   })
   .strict();
 export type RoomDesign = z.infer<typeof RoomDesign>;

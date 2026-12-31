@@ -1655,6 +1655,14 @@
       "production": "off"
     },
     {
+      "id": "lab_room_furnish",
+      "title": "Furniture, walls and ceiling designed for a planned bedroom",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "google_sign_in",
       "title": "Continue with Google",
       "area": "Web",

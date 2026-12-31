@@ -3,6 +3,7 @@ import {
   BEDROOM_LOOKS,
   LOOK_PICTURE_LABEL,
   ROOM_DESIGN_LINE,
+  ROOM_FURNISH_LINE,
   ROOM_PICTURE_LABEL,
   type room,
   type RoomDesignsAsk,
@@ -610,6 +611,34 @@ describe('three designs for the look of the room', () => {
     await press('Try again');
     await until(() => !document.querySelector('[role="alert"]'));
     expect(asked.slice(-2).map((a) => [a.words, a.round])).toEqual([['Deep and quiet', 1], ['Deep and quiet', 1]]); // prettier-ignore
+  }, 40_000);
+
+  it('designs furniture and ceiling too when that is on, beside the plain designs', async () => {
+    const chip = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent === name); // prettier-ignore
+    await show(<RoomPage engine={engine} designs furnish fetcher={fetcher} />);
+    await until(price);
+    const tab = [...document.querySelectorAll<HTMLElement>('label, button')].find((x) => x.textContent === 'Look')!; // prettier-ignore
+    await act(() => Promise.resolve(tab.click()));
+    await until(() => cards().length === 3 && !chip('Furniture and ceiling too')!.disabled);
+    expect(chip('Colours and cloth')!.getAttribute('aria-pressed')).toBe('true');
+    answer = () =>
+      Response.json({
+        ...DESIGNS,
+        designs: DESIGNS.designs.map((d) => ({
+          ...d,
+          pieces: [{ what: 'a made-up table', size_mm: { width: 1200, depth: 600, height: 740 }, why: ['room for the knees'] }], // prettier-ignore
+          surfaces: [{ where: 'Ceiling', what: 'made-up beams' }],
+        })),
+      });
+    await act(() => Promise.resolve(chip('Furniture and ceiling too')!.click()));
+    await until(() => document.body.textContent?.includes(ROOM_FURNISH_LINE));
+    expect(asked.map((a) => a.furnish)).toEqual([undefined, true]);
+    for (const said of [
+      '1,200 × 600 × 740 mm',
+      'A made-up table. Room for the knees.',
+      'Made-up beams.',
+    ])
+      expect(document.body.textContent).toContain(said);
   }, 40_000);
 
   it('says so when a room cannot be designed', async () => {

@@ -340,6 +340,16 @@ export const DESIGNS = {
   weak: 'Where it falls short',
   open: 'What Tatva did not know',
   alt: (title: string) => `Drawing of your room as “${title}”`,
+  choose: 'What should Tatva design?',
+  plain: 'Colours and cloth',
+  furnish: 'Furniture and ceiling too',
+  furnishLede:
+    'New furniture, lamps, a wall and a ceiling, drawn in your own plan. Your plan and price stay as they are.',
+  furnishWorking: 'Designing furniture for this room. This can take 20 seconds.',
+  pieces: 'Furniture and lamps',
+  surfaces: 'Walls, ceiling and fan',
+  size: (s: { width: number; depth: number; height: number }) =>
+    `${[s.width, s.depth, s.height].map((n) => Math.round(n).toLocaleString('en-IN')).join(' × ')} mm (wide, deep, high)`,
   lumens: (n: number) => `about ${n.toLocaleString('en-IN')} lumens`,
 } as const;
 export const LIKES = ['Light and calm', 'Warm and natural', 'Deep and quiet', 'Colourful'] as const;
@@ -355,6 +365,7 @@ export function designsAsk<S>(
   v: { scene: S; estimate: { total_paise: number }; options: { finish: string } },
   typed: string,
   round: number,
+  furnish = false,
 ) {
   const budget = facts.findLast((f) => f.field === 'budget')?.value;
   return {
@@ -364,5 +375,6 @@ export function designsAsk<S>(
     budget_paise: typeof budget === 'number' && budget > 0 ? Math.round(budget * 100) : null,
     price_paise: v.estimate.total_paise > 0 ? v.estimate.total_paise : null,
     round,
+    ...(furnish && { furnish }),
   };
 }
