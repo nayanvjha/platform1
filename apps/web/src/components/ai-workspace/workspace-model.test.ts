@@ -150,6 +150,11 @@ describe('uses and refusals', () => {
     );
   });
   it('reads every refusal of the generate route', () => {
+    // The day's cap on new designs says how long, never "wait a minute".
+    const capped = (n: number) =>
+      refusalOf({ code: 'RATE_LIMITED', details: { retry_after_s: n } }).text;
+    expect(capped(30)).toContain('wait a minute');
+    expect(capped(79_000)).toContain('in about 22 hours');
     expect(refusalOf({ code: 'AI_DISABLED', details: { reason: 'not_set_up' } }).kind).toBe(
       'not_set_up',
     );
