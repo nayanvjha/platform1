@@ -15,6 +15,7 @@ import { BOARDS_FIELD, SEARCH_COPY as C } from '@/content/site/search';
 import { scopeFrom, searchHref, type SiteScope } from '@/lib/search-scope';
 import { signedIn } from '@/lib/signed-in';
 import { requireEditorial } from '@/lib/site-editorial';
+import { readAppFeatures } from '@/lib/site-features';
 import { popularSearches, queryFrom, QUERY_MAX, siteSearch } from '@/lib/site-search';
 
 export const dynamic = 'force-dynamic';
@@ -64,6 +65,7 @@ export default async function SearchPage({
   ]);
   // PT-07: signed-in members only; the server still decides who may use it (FR-9).
   const byPhoto = f.photoSearch && scope !== 'professionals' && (await signedIn(f));
+  const lookOn = byPhoto && (await readAppFeatures())?.flags.mvx_look_search?.state === 'on';
   const hits =
     outcome.kind === 'results' ? outcome.groups.reduce((n, g) => n + g.hits.length, 0) : 0;
   return (
@@ -103,7 +105,9 @@ export default async function SearchPage({
         </form>
         {f.searchV2 ? <ScopeLinks scope={scope} scopes={scopes} q={q} field="site-q" /> : null}
       </header>
-      {byPhoto ? <PhotoSearch save={f.saveV2 === true} roomNames={ROOM_LABEL} /> : null}
+      {byPhoto ? (
+        <PhotoSearch save={f.saveV2 === true} findPros={lookOn} roomNames={ROOM_LABEL} />
+      ) : null}
       {f.describeSearch && scope !== 'professionals' ? (
         <DescribeSearch products={f.productSearch} {...(f.searchV2 ? { scoped: true } : {})} />
       ) : null}

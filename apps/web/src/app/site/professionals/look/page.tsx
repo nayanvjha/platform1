@@ -49,7 +49,7 @@ export default async function LookPage({
   if (res?.kind === 'failed') throw new Error(`for-look ${res.status}`);
   const href = (city: string | null, offset?: number) => {
     const q = new URLSearchParams();
-    for (const k of ['board', 'image', 'concept', 'style'] as const) {
+    for (const k of ['board', 'image', 'concept', 'style', 'design'] as const) {
       const v = one(params[k]);
       if (v) q.set(k, v);
     }
@@ -62,6 +62,10 @@ export default async function LookPage({
       <h1 id="look-title" className="t-title-1">
         Professionals for this look
       </h1>
+      {/* PT-07 FR-6: a library picture carries no style, so nothing here claims a style match. */}
+      {one(params.design) ? (
+        <p>This picture has no style recorded, so these are matched by trade and city.</p>
+      ) : null}
       {member ? (
         <MemberLook
           query={query}

@@ -39,6 +39,7 @@ export const STUDIO = {
   moreIn: (category: string) => `More in ${category}`,
   save: 'Save',
   saved: 'Saved',
+  findPros: 'Find professionals for this look',
   seeProject: 'See the project',
   // UX-07: a professional's past work, while the project words are on.
   portfolioWork: 'Portfolio work',
