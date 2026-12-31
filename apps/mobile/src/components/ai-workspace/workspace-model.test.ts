@@ -159,6 +159,12 @@ describe('uses and refusals', () => {
       refusalOf({ code: 'AI_LIMIT_REACHED', details: { reset_at: '2026-11-30T00:00:00.000Z' } }),
     ).toMatchObject({ kind: 'limit', resetAt: '2026-11-30T00:00:00.000Z' });
     expect(refusalOf({ code: 'AI_CONSENT_REQUIRED', details: {} }).kind).toBe('consent');
+    // The day's cap on new designs says how long, never "wait a minute".
+    const capped = (s: number) =>
+      refusalOf({ code: 'RATE_LIMITED', details: { retry_after_s: s } }).text;
+    expect(capped(30)).toBe(WS['ws.err.rate_limited']);
+    expect(capped(1800)).toContain('in about an hour');
+    expect(capped(79_000)).toContain('in about 22 hours');
     expect(refusalOf({ code: 'AI_RUN_IN_PROGRESS', details: {} }).kind).toBe('run_in_progress');
     expect(refusalOf({ code: 'NETWORK', details: {} }).text).toBe(WS['ws.err.network']);
     expect(refusalOf({ code: 'SOMETHING', details: {} }).text).toBe(WS['ws.err.unknown']);

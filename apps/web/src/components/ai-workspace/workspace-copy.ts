@@ -788,6 +788,8 @@ export const WS = {
     'This design changed somewhere else. We have loaded the latest version.',
   'ws.err.not_found': 'We could not find this design.',
   'ws.err.rate_limited': 'Too many tries in a short time. Please wait a minute.',
+  'ws.err.rate_limited_hours':
+    'You have started as many new designs as one day allows. You can start another in about {wait}. The ones you made still work.',
   'ws.err.network': 'We could not reach Tatva. Check your connection and try again.',
   'ws.err.unknown': 'Something went wrong. Please try again.',
   'ws.run.provider_unavailable':
