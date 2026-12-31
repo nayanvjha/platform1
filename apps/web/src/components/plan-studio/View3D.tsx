@@ -105,6 +105,40 @@ export type Mode3D = 'orbit' | 'iso' | 'walk';
  */
 export const SLOW_FIRST_FRAME_MS = 1_500;
 
+const WAKES = [
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'pointercancel',
+  'pointerleave',
+  'wheel',
+  'keydown',
+  'keyup',
+  'drop',
+] as const;
+
+/** The same commands, each one also waking the view. */
+function waking<T extends object>(commands: T, wake: () => void): T {
+  return Object.fromEntries(
+    Object.entries(commands).map(([name, run]) => [
+      name,
+      (...args: unknown[]) => {
+        wake();
+        return (run as (...a: unknown[]) => unknown)(...args);
+      },
+    ]),
+  ) as T;
+}
+
+/** How long the view goes on drawing after a touch, a key, a camera move or a command. */
+export const AWAKE_MS = 700;
+/**
+ * A still view is drawn this seldom instead of on every frame, which kept a phone's graphics busy
+ * for a picture that never changed. Not never: a furniture model that finishes loading shows by the
+ * next of these.
+ */
+export const STILL_DRAW_MS = 500;
+
 const LIGHTING_KEY = 'tatva.view3d.lighting';
 
 function readLighting(): LightingId {
@@ -2025,6 +2059,11 @@ export function View3D({
       setLost(true);
       onContextLostRef.current?.();
     };
+    let awakeUntil = performance.now() + AWAKE_MS;
+    const wake = () => {
+      awakeUntil = performance.now() + AWAKE_MS;
+    };
+    for (const type of WAKES) canvas.addEventListener(type, wake, { passive: true });
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
@@ -2123,10 +2162,13 @@ export function View3D({
         ...(kind === 'walk' ? { eye: { x: eye.x, y: eye.y, z: eye.z } } : { distance: dist }),
       }),
     };
+    // Every command changes what is on screen, or may.
+    ctrl.current = waking(ctrl.current, wake);
 
     let raf = 0;
     let last = performance.now();
     let first = true;
+    let drawnAt = 0;
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -2181,7 +2223,16 @@ export function View3D({
         hoverMs = performance.now() - t0;
         hoverAt = null;
       }
-      renderer.render(scene, camera);
+      if (
+        first ||
+        labelsDirty ||
+        overlayDirty ||
+        performance.now() < awakeUntil ||
+        performance.now() - drawnAt >= STILL_DRAW_MS
+      ) {
+        drawnAt = performance.now();
+        renderer.render(scene, camera);
+      }
       if (labelsDirty) {
         updateLabels();
         placeOverlay();
@@ -2284,6 +2335,7 @@ export function View3D({
       gone = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      for (const type of WAKES) canvas.removeEventListener(type, wake);
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
