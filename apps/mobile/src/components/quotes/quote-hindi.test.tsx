@@ -79,7 +79,7 @@ it('the quote reads in Hindi; the money notes stay as they are', async () => {
     'पूरा घर',
     'GST से पहले',
     'पड़ाव',
-    'पैसे देने की शर्तें, जो आप दोनों ने तय कीं',
+    'पैसे देने की शर्तें',
     'Rs 400 अभी किसी चरण में नहीं है।',
   ])
     expect(screen.getByText(words.replace('Rs 400', formatInr(40_000)))).toBeTruthy();

@@ -77,7 +77,8 @@ export const QUOTE_WORDS = Object.freeze({
     `${work} for the quote and ${fee} for ${option}`,
   milestonesNote: 'Records only. Tatva does not handle this money.',
   terms: 'Terms',
-  paymentTerms: 'Payment terms you both agreed',
+  /** Also read before the quote is accepted, so it never says they are agreed. */
+  paymentTerms: 'Payment terms',
   shoppingEmpty: 'This quote has no items to buy.',
   shoppingHelp: 'Items named in this quote, with their quantity. Tatva does not sell them.',
   compareOpen: 'Compare with another quote',

@@ -13,7 +13,7 @@ import type * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushFrames, installDom } from './canvas/test-harness';
 import { FurnitureFlag } from './furniture-flag';
-import { EC013_COPY, View3D, type Mode3D } from './View3D';
+import { AWAKE_MS, EC013_COPY, STILL_DRAW_MS, View3D, type Mode3D } from './View3D';
 
 /**
  * EC-013: the 3D view builds the real three.js scene (jsdom has no WebGL, so only the renderer is
@@ -29,11 +29,15 @@ vi.mock('three', async (orig) => {
       return 1;
     }
     setSize() {}
-    render() {}
+    render() {
+      drawn.frames += 1;
+    }
     dispose() {}
   }
   return { ...real, WebGLRenderer: FakeRenderer };
 });
+
+const drawn = vi.hoisted(() => ({ frames: 0 }));
 
 let root: Root | null = null;
 let host: HTMLElement;
@@ -195,5 +199,45 @@ describe('AHS-P08.2 the first frame time is never negative', () => {
     const ms = onFirstFrame.mock.calls[0]![0] as number;
     expect(ms).toBeGreaterThanOrEqual(0);
     expect(host.querySelector('[data-testid="view3d-slow"]')).toBeNull();
+  });
+});
+
+describe('a still view is not drawn on every frame', () => {
+  it('draws while something moves, rests after, and wakes for a touch and for a command', () => {
+    let clock = 1_000;
+    let queued: FrameRequestCallback[] = [];
+    window.requestAnimationFrame = (cb) => {
+      queued.push(cb);
+      return queued.length;
+    };
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    /** Runs `ms` of frames, 16 ms apart, and says how many of them were drawn. */
+    const run = (ms: number) => {
+      drawn.frames = 0;
+      for (let t = 0; t < ms; t += 16) {
+        clock += 16;
+        const now = queued;
+        queued = [];
+        act(() => now.forEach((cb) => cb(clock)));
+      }
+      return drawn.frames;
+    };
+    mount(furnished());
+    expect(run(AWAKE_MS)).toBeGreaterThan(30);
+    run(200);
+    // Five still seconds: about one drawing each STILL_DRAW_MS, not 300.
+    const still = run(5_000);
+    expect(still).toBeGreaterThan(0);
+    expect(still).toBeLessThanOrEqual(5_000 / STILL_DRAW_MS + 1);
+
+    act(() => {
+      host.querySelector('canvas')!.dispatchEvent(new Event('pointermove', { bubbles: true }));
+    });
+    expect(run(320)).toBe(20);
+    run(1_000);
+
+    // A light mood changes the picture without a touch on it: the next frame shows it.
+    act(() => buttonByText('Warm')!.click());
+    expect(run(16)).toBe(1);
   });
 });
