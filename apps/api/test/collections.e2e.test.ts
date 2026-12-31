@@ -432,12 +432,13 @@ describe('G-07: home, numbered pages, views, save, sitemaps', () => {
       CollectionItemsResponse.parse(
         (await get('/collections/kitchens/items?limit=48').set(headers).expect(200)).body,
       ).data;
-    for (const c of await read({})) expect(c).not.toHaveProperty('picture');
     const cards = await read({ [HEADER.clientFeatures]: CLIENT_FEATURE.cardPicture });
     for (const c of cards) {
       expect(c.picture).toMatchObject({ width: expect.any(Number), height: expect.any(Number) });
       expect(typeof c.picture!.light).toBe('boolean');
     }
+    // An app that does not declare it gets the same cards, field for field, without the new one.
+    expect(await read({})).toEqual(cards.map(({ picture: _new, ...today }) => today));
   });
 
   it('home: only sections that meet their minimum; Recently added from live items; no Featured', async () => {
