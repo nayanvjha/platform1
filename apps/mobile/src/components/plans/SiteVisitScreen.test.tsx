@@ -7,6 +7,9 @@ import { SITE_VISIT_COPY, SiteVisitScreen } from './SiteVisitScreen';
 
 /** PS-03 section 6 and FR-2 on the visit screen. Every length is a TEST FIXTURE. */
 let mockOffline = false;
+/** What the phone kept of the visit, and whether Send is waiting for a connection. */
+let mockSaved: object = {};
+let mockQueued = false;
 const mockDetail = jest.fn<Promise<unknown>, []>();
 const mockSave = jest.fn<Promise<object>, [string, Record<string, object>]>(() =>
   Promise.resolve({}),
@@ -40,7 +43,11 @@ jest.mock('@/components/PushedScreen', () => ({
 jest.mock('@/lib/site-visit', () => ({
   ...jest.requireActual<typeof SiteVisitModule>('@/lib/site-visit'),
   visitDrafts: {
-    read: () => Promise.resolve({}),
+    read: () => Promise.resolve(mockSaved),
+    queued: () => mockQueued,
+    queue: (_id: string, on: boolean) => {
+      mockQueued = on;
+    },
     write: (id: string, d: Record<string, object>) => mockWrite(id, d),
     clear: jest.fn(),
   },
@@ -81,11 +88,16 @@ const show = async (d: object = detail()) => {
   render(<SiteVisitScreen visitId="visit" />);
   await settle();
 };
+const length = (mm: string) => fireEvent.changeText(screen.getByLabelText(/^Measured length/), mm);
 const send = () => screen.getByRole('button', { name: 'Send the measurements' });
 
 beforeEach(() => {
   mockOffline = false;
+  mockSaved = {};
+  mockQueued = false;
   mockSave.mockClear();
+  mockSubmit.mockClear();
+  mockUpload.mockReset();
   mockWrite.mockClear();
 });
 
@@ -104,19 +116,142 @@ it('draws no sketch from a server that does not say where the walls stand', asyn
   expect(screen.queryByTestId('site-wall-sketch')).toBeNull();
 });
 
-it('turns Send off with a line while offline, and back on when connected', async () => {
+const connect = async (on: boolean) => {
+  mockOffline = !on;
+  screen.rerender(<SiteVisitScreen visitId="visit" />);
+  await settle();
+  await settle();
+};
+
+it('Send pressed offline waits, says so, and goes once by itself when connected', async () => {
   mockOffline = true;
   await show();
   expect(screen.getByText(SITE_VISIT_COPY.offline)).toBeTruthy();
   fireEvent.press(send());
   await settle();
+  expect(screen.getByText(SITE_VISIT_COPY.queuedTitle)).toBeTruthy();
+  expect(mockQueued).toBe(true);
   expect(mockSave).not.toHaveBeenCalled();
-  mockOffline = false;
-  screen.rerender(<SiteVisitScreen visitId="visit" />);
-  expect(screen.queryByText(SITE_VISIT_COPY.offline)).toBeNull();
+  await connect(true);
+  expect(mockSave).toHaveBeenCalledTimes(1);
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(SITE_VISIT_COPY.sentTitle)).toBeTruthy();
+});
+
+it('a waiting send is still waiting after the app was closed, and goes when connected', async () => {
+  mockOffline = true;
+  mockQueued = true;
+  await show();
+  expect(screen.getByText(SITE_VISIT_COPY.queuedTitle)).toBeTruthy();
+  await connect(true);
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+});
+
+it('a change, or "Do not send yet", takes a waiting send back', async () => {
+  mockOffline = true;
+  await show();
   fireEvent.press(send());
   await settle();
-  expect(mockSave).toHaveBeenCalledTimes(1);
+  length('3900');
+  expect(screen.queryByText(SITE_VISIT_COPY.queuedTitle)).toBeNull();
+  fireEvent.press(send());
+  await settle();
+  fireEvent.press(screen.getByRole('button', { name: SITE_VISIT_COPY.notYet }));
+  expect(mockQueued).toBe(false);
+  await connect(true);
+  expect(mockSubmit).not.toHaveBeenCalled();
+});
+
+it('a waiting send that finds no signal tries again only at the next connection', async () => {
+  mockOffline = true;
+  await show();
+  fireEvent.press(send());
+  await settle();
+  mockSubmit.mockRejectedValueOnce(new NetworkError('req-1', false));
+  await connect(true);
+  await settle();
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(SITE_VISIT_COPY.queuedTitle)).toBeTruthy();
+  await connect(false);
+  await connect(true);
+  expect(mockSubmit).toHaveBeenCalledTimes(2);
+  expect(screen.getByText(SITE_VISIT_COPY.sentTitle)).toBeTruthy();
+});
+
+it('a waiting send that is refused stops waiting and says why', async () => {
+  mockOffline = true;
+  await show();
+  fireEvent.press(send());
+  await settle();
+  mockSubmit.mockRejectedValueOnce(new ApiError('PLAN_SITE_VERSION_STALE', 409, 'req-1'));
+  await connect(true);
+  expect(mockQueued).toBe(false);
+  expect(screen.getByText(/the plan has changed/)).toBeTruthy();
+  await connect(false);
+  await connect(true);
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+});
+
+it('puts back a length typed and not kept when the app was closed, on its own wall', async () => {
+  await show();
+  fireEvent.press(screen.getByRole('button', { name: 'Next wall' }));
+  length('2,95');
+  const saved = mockWrite.mock.calls.at(-1)![1];
+  expect(saved.w2).toMatchObject({ typing: { text: '2,95', feet: false }, measured_mm: null });
+  screen.unmount();
+  mockSaved = saved;
+  await show();
+  expect(screen.getByTestId('site-wall-now-w2')).toBeTruthy();
+  expect(screen.getByDisplayValue('2,95')).toBeTruthy();
+  // Kept, it is a reading and no longer something being typed.
+  length('2950');
+  fireEvent.press(screen.getByRole('button', { name: 'Keep this wall' }));
+  const kept = mockWrite.mock.calls.at(-1)![1].w2!;
+  expect(kept).toMatchObject({ measured_mm: 2950 });
+  expect(kept).not.toHaveProperty('typing');
+});
+
+it('a photo left on the phone goes up when connected, before the waiting send', async () => {
+  mockOffline = true;
+  mockQueued = true;
+  mockSaved = {
+    w1: {
+      element_id: 'w1',
+      measured_mm: 3770,
+      note: '',
+      photo_file_ids: [],
+      pending: ['file://a'],
+    },
+  };
+  mockUpload.mockResolvedValue({ fileId: 'up' });
+  await show();
+  expect(mockUpload).not.toHaveBeenCalled();
+  await connect(true);
+  await settle();
+  expect(mockUpload).toHaveBeenCalledTimes(1);
+  expect(mockSave.mock.calls.at(-1)![1].w1).toMatchObject({ photo_file_ids: ['up'], pending: [] });
+  expect(mockSubmit).toHaveBeenCalledTimes(1);
+});
+
+it('a photo that failed can be tried again or removed', async () => {
+  mockSaved = {
+    w1: {
+      element_id: 'w1',
+      measured_mm: 3770,
+      note: '',
+      photo_file_ids: [],
+      pending: ['file://a'],
+    },
+  };
+  mockUpload.mockRejectedValue(new Error('stopped'));
+  await show();
+  await settle();
+  expect(mockUpload).toHaveBeenCalledTimes(1);
+  fireEvent.press(screen.getByText(SITE_VISIT_COPY.photoAgain));
+  await settle();
+  expect(mockUpload).toHaveBeenCalledTimes(2);
+  fireEvent.press(screen.getByText(SITE_VISIT_COPY.photoRemove));
+  expect(mockWrite.mock.calls.at(-1)![1].w1).toMatchObject({ pending: [] });
 });
 
 it('shows a loading picture of the page while the visit opens', async () => {
@@ -147,8 +282,6 @@ it('leaves a reading that names its room as it is', async () => {
   expect(screen.getByText('Drawn: 3,770 mm, inside to inside from Bedroom')).toBeTruthy();
   expect(screen.queryByText(/older app/)).toBeNull();
 });
-
-const length = (mm: string) => fireEvent.changeText(screen.getByLabelText(/^Measured length/), mm);
 
 it('counts what is typed at once, and sends it from the last wall without another press', async () => {
   const d = detail();
