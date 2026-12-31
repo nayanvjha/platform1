@@ -212,6 +212,25 @@ describe('J-30 lifecycle (21/04 section 6.1)', () => {
     expect((await row(runId)).provider).toBe('fake');
   });
 
+  it('an account out of credit is not tried again: no waits, on to the fallback or an honest end', async () => {
+    const down = new DownAdapter();
+    down.generateText = () => Promise.reject(new AiProviderError('unavailable', 'provider_402'));
+    const broke = { registry: new AiRegistry([new FakeAdapter(), down]) };
+    const route = { primary: 'down', model_id: 'fake-text-1', region: 'local' };
+    await setting('ai.routes', { design_brief: { ...route, fallback: 'fake' } });
+    const a = await newRun('design_brief', { user_text: 'credit one' });
+    expect((await runAiJob(deps(broke), a)).status).toBe('done');
+    expect(await row(a)).toMatchObject({ provider: 'fake', attempt: 2 });
+    await setting('ai.routes', { design_brief: route });
+    const b = await newRun('design_brief', { user_text: 'credit two' });
+    expect(await runAiJob(deps(broke), b)).toMatchObject({
+      status: 'failed',
+      error_code: 'PROVIDER_UNAVAILABLE',
+    });
+    expect((await row(b)).attempt).toBe(1);
+    expect(sleeps).toEqual([]);
+  });
+
   it('an output with a price fails after one stricter regeneration (VALIDATION_REMOVED_CONTENT)', async () => {
     const runId = await newRun('design_brief', {
       user_text: '[[fake:output]]{"text":"This costs ₹5000"}',

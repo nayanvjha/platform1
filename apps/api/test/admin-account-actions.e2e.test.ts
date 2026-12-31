@@ -309,7 +309,7 @@ describe('POST /admin/users/{id}/reinstate (08 §4.5.6)', () => {
 
     const [notice] = await h.db.sql<{ title: string }[]>`
       SELECT title FROM notifications WHERE user_id = ${pro.userId} AND event_code = 'NTF-36'`;
-    expect(notice!.title).toMatch(/^Your account was reinstated on \d{1,2} \w+ 2026\.$/);
+    expect(notice!.title).toMatch(/^Your account was reinstated on \d{1,2} \w+ \d{4}\.$/);
     const [event] = await h.db.sql<{ staff_id: string; props: unknown }[]>`
       SELECT staff_id, props FROM analytics_events WHERE name = 'user_reinstated'`;
     expect(event).toEqual({

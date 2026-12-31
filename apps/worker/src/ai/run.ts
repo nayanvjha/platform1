@@ -853,6 +853,8 @@ async function workAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
               err instanceof AiProviderError &&
               (err.kind === 'rate_limited' || err.kind === 'unavailable');
             if (!retryable) throw err;
+            // An account out of credit stays out of credit: no waits, on to the stand-in if any.
+            if (refused === 'provider_402') break;
             if (i < BACKOFF_MS.length) {
               if (Date.now() + BACKOFF_MS[i]! > deadline) throw new RunFailure('TIMED_OUT');
               await sleep(BACKOFF_MS[i]!);
