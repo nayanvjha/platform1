@@ -123,6 +123,7 @@ describe('the credit under a photo', () => {
       'Redrawn by Tatva from Test Plans, CC BY 4.0.',
     ],
     ['Photobyte Studio', 'Photo: Photobyte Studio'],
+    ['Tatva concept board. Not a photo.', 'Tatva concept board. Not a photo.'],
   ])('says "Photo" once, and never for a drawing: %s', (text, shown) =>
     expect(photoCredit(text)).toBe(shown),
   );
