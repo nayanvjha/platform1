@@ -131,6 +131,16 @@ describe('cards and labels (same as the web)', () => {
   });
 });
 
+describe('Design Library: light pictures', () => {
+  it('takes the light sizes only when they exist, the smaller one when it is sharp enough', () => {
+    const picture = { width: 1200, height: 1600, light: true };
+    expect(lib.tileVariant({ picture }, 360)).toBe('w400');
+    expect(lib.tileVariant({ picture }, 540)).toBe('w800');
+    expect(lib.tileVariant({ picture: { ...picture, light: false } }, 360)).toBe('thumb');
+    expect(lib.tileVariant({}, 360)).toBe('thumb');
+  });
+});
+
 describe('filters to the query and back', () => {
   it('round-trips, drops unknown values, and removes chips one by one', () => {
     const f = {
@@ -303,6 +313,46 @@ describe('collections home: covers', () => {
     expect(screen.queryByTestId('cover-c/plain', { includeHiddenElements: true })).toBeNull();
     fireEvent.press(screen.getByLabelText('Luxury homes, 14 designs'));
     expect(router.push).toHaveBeenCalledWith('/collections/c/luxury');
+  });
+
+  it('leads with the whole library and folds a long list of covers', async () => {
+    const tiles = [
+      { path: 'c/all-designs', title: 'All designs', item_count: 1180 },
+      ...Array.from({ length: 12 }, (_, i) => ({
+        path: `c/set-${i}`,
+        title: `Set ${i}`,
+        item_count: 12,
+      })),
+    ];
+    mockRequest.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/collections/home'
+          ? { sections: [{ ...home.sections[0], tiles }] }
+          : path === '/taxonomy/nodes'
+            ? { data: [{ id: 'n1', kind: 'rooms', path: 'rooms/kitchen', title: 'Kitchen' }] }
+            : path.includes('kind=taxonomy')
+              ? {
+                  data: [
+                    {
+                      slug: 'rooms-kitchen',
+                      node_path: 'rooms/kitchen',
+                      cover_file_id: '00000000-0000-4000-8000-0000000000f2',
+                    },
+                  ],
+                  next_cursor: null,
+                }
+              : { data: [], next_cursor: null },
+      ),
+    );
+    wrap(<CollectionsHomeView />);
+    fireEvent.press(await screen.findByText('All designs'));
+    expect(router.push).toHaveBeenCalledWith('/collections/c/all-designs');
+    expect(
+      await screen.findByTestId('cover-rooms/kitchen', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Set 9, 12 designs')).toBeNull();
+    fireEvent.press(screen.getByText('Show all 12'));
+    expect(screen.getByLabelText('Set 9, 12 designs')).toBeTruthy();
   });
 
   it('still lists the collections when the covers cannot be read', async () => {

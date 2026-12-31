@@ -134,7 +134,10 @@ export const CARD_COLUMNS = `
                WHERE cin.item_id = v.item_id AND n.kind = 'styles' AND n.status = 'live'
                ORDER BY n.position LIMIT 1) AS style_title,
              (SELECT coalesce(pr.business_name, pr.display_name) FROM professionals pr
-               WHERE pr.id = v.professional_id) AS professional_name`;
+               WHERE pr.id = v.professional_id) AS professional_name,
+             (SELECT jsonb_build_object('width', f.width, 'height', f.height,
+                       'light', coalesce(f.variants, '{}'::jsonb) ?& ARRAY['w400', 'w800'])
+                FROM files f WHERE f.id = v.file_id AND f.width > 0 AND f.height > 0) AS picture`;
 
 export function itemsQuery(
   collectionId: string,

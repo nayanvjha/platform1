@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { designSlug } from '@tatva/contracts';
+import { CLIENT_FEATURE, designSlug } from '@tatva/contracts';
 import type {
   CollectionDetailResponse,
   CollectionFacets,
@@ -23,6 +23,7 @@ import type { DbHandle } from '@tatva/db';
 import type { Redis } from 'ioredis';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB, VALKEY } from '../../infra/infra.module';
 import { declaredAiField } from '../files/declared-ai';
@@ -71,6 +72,7 @@ interface ItemRow {
   portfolio_image_id?: string | null;
   room_size?: string | null;
   style_title?: string | null;
+  picture?: CollectionItemCard['picture'] | null;
   k1: number;
   k2: number;
   k3: number;
@@ -285,6 +287,8 @@ export class CollectionsService {
       chips: [r.room_size ? `${r.room_size} · Estimated` : null, r.style_title ?? null].filter(
         (c): c is string => Boolean(c),
       ),
+      // Installed apps parse a card strictly, so only a client that asks is sent this key.
+      ...(r.picture && clientHasFeature(CLIENT_FEATURE.cardPicture) ? { picture: r.picture } : {}),
     };
   }
 
@@ -430,15 +434,19 @@ export class CollectionsService {
 
   // ---- G-07: home, views, save ------------------------------------------------------------------
 
-  private cardsSql(where: string, order: string, limit: number) {
+  /** One row per design (its newest item), then the designs in `order`; never cut before ordering. */
+  private cardsSql(where: string, limit: number) {
     return `
+      SELECT * FROM (
       SELECT DISTINCT ON (v.design_id) v.item_id, v.design_id, v.title, v.file_id, v.made_with_ai, v.source_kind,
              v.pinned, v.attribution_text, v.professional_id,${CARD_COLUMNS},
              v.published_at, 0 AS k1, 0 AS k2, 0 AS k3
         FROM collection_items_visible v
         JOIN collections c ON c.id = v.collection_id
        WHERE ${where}
-       ORDER BY v.design_id, ${order}
+       ORDER BY v.design_id, v.published_at DESC
+      ) s
+       ORDER BY s.published_at DESC, s.item_id
        LIMIT ${Math.max(1, Math.min(48, limit)) * 4}`;
   }
 
@@ -449,7 +457,7 @@ export class CollectionsService {
     sortKey: (r: ItemRow & { published_at: string }) => number,
   ) {
     const rows = await this.db.sql.unsafe<(ItemRow & { published_at: string })[]>(
-      this.cardsSql(where, 'v.published_at DESC', limit),
+      this.cardsSql(where, limit),
       params as never[],
     );
     return rows

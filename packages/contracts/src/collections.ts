@@ -155,6 +155,19 @@ export const CollectionItemCard = z
     chips: z.array(z.string()).max(2),
     /** G-08: the Ideas photo behind a professional's design (what a board saves), else null. */
     portfolio_image_id: z.uuid().nullable(),
+    /**
+     * Design Library: the stored picture's pixel size, so a grid can keep its real shape, and
+     * whether the light `w400` and `w800` sizes exist. Sent only to a client that asks for it
+     * (`card_picture`).
+     */
+    picture: z
+      .object({
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        light: z.boolean(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type CollectionItemCard = z.infer<typeof CollectionItemCard>;

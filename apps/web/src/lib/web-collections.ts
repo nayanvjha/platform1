@@ -6,7 +6,7 @@ import {
   CollectionsHome,
   TaxonomyNodeTree,
 } from '@tatva/contracts';
-import { publicRead } from './public-api';
+import { publicRead, type PublicRead } from './public-api';
 
 export {
   designPath,
@@ -26,6 +26,25 @@ export const readHome = () => publicRead('/collections/home', CollectionsHome);
 /** The named collections with their cover pictures, for the tiles on the collections home. */
 export const readEditorial = () =>
   publicRead('/collections?kind=editorial&limit=48', CollectionListResponse);
+/** The cover of every room, style, colour and material listing, by its path (`rooms/kitchen`). */
+export async function readNodeCovers(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  let cursor: string | null = null;
+  for (let page = 0; page < 3; page += 1) {
+    const res: PublicRead<CollectionListResponse> = await publicRead(
+      `/collections?kind=taxonomy&limit=48${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      CollectionListResponse,
+    );
+    if (res.kind !== 'ok') break;
+    for (const c of res.data.data)
+      if (c.node_path && c.cover_file_id) out.set(c.node_path, c.cover_file_id);
+    cursor = res.data.next_cursor;
+    if (!cursor) break;
+  }
+  return out;
+}
+/** The whole library as one listing; the home page ends with its first page. */
+export const ALL_DESIGNS = 'all-designs';
 export const readTree = () => publicRead('/taxonomy/nodes', TaxonomyNodeTree);
 export const readCollection = (slug: string, q: string) =>
   publicRead(

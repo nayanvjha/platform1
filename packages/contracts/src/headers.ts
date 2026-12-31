@@ -57,6 +57,11 @@ export const CLIENT_FEATURE = {
   /** PT-03: ideas may carry `source` and `place`, related ideas `relaxed`. Same reason. */
   ideaSource: 'idea_source',
   /**
+   * Design Library: a collections card may carry `picture` (its shape and light sizes). Older
+   * builds parse a card strictly, so one unknown key would fail the whole listing.
+   */
+  cardPicture: 'card_picture',
+  /**
    * HZ-04: a portfolio consent request may carry `area_sqft`, `budget_band` and `scope`. Older
    * builds parse the request strictly, so they read the same facts as a line of the description.
    */

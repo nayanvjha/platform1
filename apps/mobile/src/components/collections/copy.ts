@@ -39,5 +39,9 @@ export const COLLECTIONS = localised({
     noLonger: 'No longer available',
     listFor: (t: string) => `Designs in ${t}`,
     designs: (n: number) => `${n} designs`,
+    rooms: 'Rooms',
+    browse: 'Browse by',
+    allDesigns: 'All designs',
+    showAll: (n: number) => `Show all ${n}`,
   } as const,
 });

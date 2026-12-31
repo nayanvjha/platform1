@@ -5,6 +5,8 @@ import {
   CollectionItemsResponse,
   CollectionListResponse,
   TaxonomyNodeTree,
+  HEADER,
+  CLIENT_FEATURE,
 } from '@tatva/contracts';
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import request from 'supertest';
@@ -423,6 +425,19 @@ describe('G-07: home, numbered pages, views, save, sitemaps', () => {
     const first = page.data.find((x) => x.id === specItem)!;
     expect(first.chips).toEqual(['12 x 10 ft · Estimated', 'Japandi']);
     expect(JSON.stringify(page)).not.toMatch(/price|₹|rating/i);
+  });
+
+  it("Design Library: a card's picture shape goes only to a client that reads it", async () => {
+    const read = async (headers: Record<string, string>) =>
+      CollectionItemsResponse.parse(
+        (await get('/collections/kitchens/items?limit=48').set(headers).expect(200)).body,
+      ).data;
+    for (const c of await read({})) expect(c).not.toHaveProperty('picture');
+    const cards = await read({ [HEADER.clientFeatures]: CLIENT_FEATURE.cardPicture });
+    for (const c of cards) {
+      expect(c.picture).toMatchObject({ width: expect.any(Number), height: expect.any(Number) });
+      expect(typeof c.picture!.light).toBe('boolean');
+    }
   });
 
   it('home: only sections that meet their minimum; Recently added from live items; no Featured', async () => {

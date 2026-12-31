@@ -121,9 +121,24 @@ export function removeChip(f: Filters, key: keyof Filters, value: string): Filte
 }
 
 /** A public image of a file through the web's stable image route; the thumb first on phones. */
-export function imageUri(fileId: string, variant: 'thumb' | 'display' = 'thumb'): string | null {
+export function imageUri(
+  fileId: string,
+  variant: 'w400' | 'w800' | 'thumb' | 'display' = 'thumb',
+): string | null {
   return publicUrl(`/images/${fileId}/${variant}`);
 }
+
+/**
+ * The lightest stored size that still looks sharp in a tile this wide: `w400` or `w800` (WebP, at
+ * an address the phone may keep) when the picture has them, else the 640 px thumb.
+ */
+export function tileVariant(c: Pick<CollectionItemCard, 'picture'>, pixels: number) {
+  if (!c.picture?.light) return 'thumb' as const;
+  return pixels <= 440 ? ('w400' as const) : ('w800' as const);
+}
+
+/** The whole library as one listing (`c/all-designs`); the home gives it its own row. */
+export const ALL_DESIGNS_PATH = 'c/all-designs';
 
 /** The phone's deep-link paths, the same as the web's. */
 export const designHref = (id: string) => `/designs/${id}` as const;
@@ -154,21 +169,31 @@ export const loadItem = (id: string) =>
   api.request(`/collections/items/${id}`, { schema: CollectionItemDetail });
 
 /**
- * Cover pictures of the named collections, by path (`c/{slug}`). The home tiles carry no picture
+ * Cover pictures of the named collections (`c/{slug}`) and of each room, style, colour and material
+ * (`rooms/kitchen`), by path. The home tiles carry no picture
  * (installed apps refuse a new field there), so the covers come from the list. Best effort: without
  * them the tiles are plain words, as before.
  */
 export async function loadCovers(): Promise<ReadonlyMap<string, string>> {
-  try {
-    const r = await api.request('/collections?kind=editorial&limit=48', {
-      schema: CollectionListResponse,
-    });
-    return new Map(
-      r.data.flatMap((c) => (c.cover_file_id ? [[`c/${c.slug}`, c.cover_file_id] as const] : [])),
-    );
-  } catch {
-    return new Map();
-  }
+  const out = new Map<string, string>();
+  const read = async (kind: 'editorial' | 'taxonomy') => {
+    let cursor: string | null = null;
+    for (let page = 0; page < 3; page += 1) {
+      const r: CollectionListResponse = await api.request(
+        `/collections?kind=${kind}&limit=48${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+        { schema: CollectionListResponse },
+      );
+      for (const c of r.data) {
+        const path = kind === 'editorial' ? `c/${c.slug}` : c.node_path;
+        if (path && c.cover_file_id) out.set(path, c.cover_file_id);
+      }
+      cursor = r.next_cursor;
+      if (!cursor) return;
+    }
+  };
+  // Each list on its own: one that fails takes only its own covers with it.
+  await Promise.allSettled([read('editorial'), read('taxonomy')]);
+  return out;
 }
 
 export async function collectionFor(path: string) {
