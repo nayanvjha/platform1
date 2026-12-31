@@ -313,8 +313,11 @@ export const DESIGNS_PER_DAY = 20;
 
 // ---- the photo (FR-4) --------------------------------------------------------------------------
 
-/** The long edge a photo is resized to before it is sent, and the shortest side that is accepted. */
-export const DESIGNER_PHOTO = { maxEdge: 1536, minShortEdge: 512 } as const;
+/**
+ * The long edge a photo is resized to before it is sent, the shortest side that is accepted, and
+ * the size the phone aims for, so it goes up in 6 seconds on a slow connection (AI-01 AC-3).
+ */
+export const DESIGNER_PHOTO = { maxEdge: 1536, minShortEdge: 512, aimBytes: 200_000 } as const;
 export const photoTooSmall = (w: number | null | undefined, h: number | null | undefined) =>
   !!w && !!h && Math.min(w, h) < DESIGNER_PHOTO.minShortEdge;
 

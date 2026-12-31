@@ -16,6 +16,8 @@ import { api, ApiError, NetworkError } from './api';
 /** Client resize before upload (spec P5): long edge 3000 px, JPEG 0.85; HEIC becomes JPEG. */
 const MAX_EDGE = 3000;
 const COMPRESS = 0.85;
+/** The steps tried, in order, when a caller names a size to aim for; the last one is kept. */
+const AIM_STEPS = [0.7, 0.55, 0.45];
 /** 08 §2.7: the client polls status every 2 seconds while a tile shows "Checking". */
 const POLL_MS = 2_000;
 const POLL_LIMIT_MS = 90_000;
@@ -96,6 +98,8 @@ export async function prepareImage(
   fullSize = false,
   /** AHS-P08.5: a smaller long edge for one caller (the photo tools); never larger than 3,000. */
   maxEdge = MAX_EDGE,
+  /** AI-01: stop at the first quality whose file is this small; the picture keeps its pixels. */
+  aimBytes?: number,
 ): Promise<PreparedImage> {
   if (picked.asIs) {
     const own = await hashed(picked.uri).catch(() => null);
@@ -114,8 +118,13 @@ export async function prepareImage(
     context.resize(width >= height ? { width: edge } : { height: edge });
   }
   const rendered = await context.renderAsync();
-  const saved = await rendered.saveAsync({ compress: COMPRESS, format: SaveFormat.JPEG });
-  return hashed(saved.uri);
+  let best: PreparedImage | null = null;
+  for (const compress of aimBytes ? AIM_STEPS : [COMPRESS]) {
+    const saved = await rendered.saveAsync({ compress, format: SaveFormat.JPEG });
+    best = await hashed(saved.uri);
+    if (!aimBytes || best.size <= aimBytes) break;
+  }
+  return best!;
 }
 
 /** A JPEG on the phone with its size and checksum. */
@@ -177,6 +186,8 @@ export interface UploadFileOptions {
   fullSize?: boolean;
   /** AHS-P08.5: the long edge to resize to (the photo tools send 2,048 px); default 3,000. */
   maxEdge?: number;
+  /** AI-01: the size to aim for by lowering the JPEG quality, never the pixels. */
+  aimBytes?: number;
   onPhase?: (phase: 'preparing' | 'uploading' | 'checking') => void;
   /** 0 to 1 during the transfer to storage. */
   onProgress?: (progress: number) => void;
@@ -208,7 +219,7 @@ export async function uploadFile(
   let prepared = options.prepared;
   if (!prepared) {
     options.onPhase?.('preparing');
-    prepared = await prepareImage(picked, options.fullSize, options.maxEdge);
+    prepared = await prepareImage(picked, options.fullSize, options.maxEdge, options.aimBytes);
   }
   if (prepared.size > MAX_UPLOAD_BYTES) {
     throw new UploadFailed('This photo is over 15 MB. Choose a smaller one.', 'too_large');
