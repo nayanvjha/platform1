@@ -498,14 +498,22 @@ export class CollectionsService {
     const rows = await this.db.sql.unsafe<
       { path: string; title: string; item_count: number; views: number }[]
     >(
-      `SELECT n.kind || '/' || n.slug AS path, n.title, count(DISTINCT v.design_id)::int AS item_count,
-              (SELECT count(*)::int FROM design_views dv WHERE dv.day > current_date - 30 AND dv.design_id IN (
-                 SELECT v2.design_id FROM collection_items_visible v2 JOIN collection_item_nodes c2 ON c2.item_id = v2.item_id
-                  WHERE c2.node_id = n.id OR c2.node_id IN (SELECT id FROM taxonomy_nodes WHERE parent_id = n.id))) AS views
-         FROM taxonomy_nodes n
-         JOIN collection_item_nodes cin ON cin.node_id = n.id OR cin.node_id IN (SELECT id FROM taxonomy_nodes WHERE parent_id = n.id)
-         JOIN collection_items_visible v ON v.item_id = cin.item_id
-        WHERE n.kind = $1 AND n.parent_id IS NULL AND n.status = 'live'
+      // The visible designs are read once and shared: reading them again for every node took about 0.6 s a family.
+      `WITH shown AS MATERIALIZED (SELECT item_id, design_id FROM collection_items_visible),
+       tagged AS MATERIALIZED (
+         SELECT DISTINCT n.id, s.design_id
+           FROM taxonomy_nodes n
+           JOIN taxonomy_nodes m ON m.id = n.id OR m.parent_id = n.id
+           JOIN collection_item_nodes cin ON cin.node_id = m.id
+           JOIN shown s ON s.item_id = cin.item_id
+          WHERE n.kind = $1 AND n.parent_id IS NULL AND n.status = 'live'),
+       seen AS (SELECT design_id, count(*) AS n FROM design_views
+                 WHERE day > current_date - 30 GROUP BY design_id)
+       SELECT n.kind || '/' || n.slug AS path, n.title, count(*)::int AS item_count,
+              coalesce(sum(seen.n), 0)::int AS views
+         FROM tagged t
+         JOIN taxonomy_nodes n ON n.id = t.id
+         LEFT JOIN seen ON seen.design_id = t.design_id
         GROUP BY n.id
         ORDER BY n.position`,
       [kind],
