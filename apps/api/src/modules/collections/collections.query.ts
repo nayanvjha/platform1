@@ -241,5 +241,7 @@ export function facetQuery(
 
 /** 07 section 5: "Photo: {credit}", said once whether the licence's text starts "Photo:" or "Photo by". */
 export function photoCredit(attribution: string): string {
+  // A plan drawing or a concept board is not a photo: its credit already says what it is.
+  if (/^(Redrawn by|Tatva concept board)\b/i.test(attribution.trim())) return attribution.trim();
   return `Photo: ${attribution.trim().replace(/^Photo(?::|\s+by\b)\s*/i, '')}`;
 }

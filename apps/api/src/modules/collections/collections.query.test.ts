@@ -118,6 +118,13 @@ describe('the credit under a photo', () => {
     ['Tatva Environment', 'Photo: Tatva Environment'],
     ['Photo: Tatva Environment', 'Photo: Tatva Environment'],
     ['Photo by Test Person, CC0. Resized.', 'Photo: Test Person, CC0. Resized.'],
+    [
+      'Redrawn by Tatva from Test Plans, CC BY 4.0.',
+      'Redrawn by Tatva from Test Plans, CC BY 4.0.',
+    ],
     ['Photobyte Studio', 'Photo: Photobyte Studio'],
-  ])('says "Photo" once for %s', (text, shown) => expect(photoCredit(text)).toBe(shown));
+    ['Tatva concept board. Not a photo.', 'Tatva concept board. Not a photo.'],
+  ])('says "Photo" once, and never for a drawing: %s', (text, shown) =>
+    expect(photoCredit(text)).toBe(shown),
+  );
 });
