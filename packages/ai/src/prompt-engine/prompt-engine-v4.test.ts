@@ -235,6 +235,26 @@ describe('reference analysis hook and copy', () => {
     ) as { items: { file_id: string }[] };
     expect(out.items.map((i) => i.file_id)).toEqual(['a']);
   });
+  it('a refusal answered with empty lists still parses, and nothing else about it is kept', () => {
+    const item = {
+      file_id: 'x',
+      analysis: {
+        ...analysis({ refusal: 'person', contains_people: true, notes: ['A man at work.'] }),
+        palette: [],
+      },
+    };
+    const sent = [{ file_id: '00000000-0000-4000-8000-00000000000a', role: 'colour' }];
+    expect(ReferenceAnalysisRun.safeParse({ items: [item] }).success).toBe(false);
+    const out = ReferenceAnalysisRun.parse(
+      copyReferenceAnalysis({ items: [item] }, { member_references: sent }),
+    );
+    expect(out.items[0]!.analysis).toMatchObject({
+      refusal: 'person',
+      contains_people: true,
+      materials: [],
+      notes: [],
+    });
+  });
 });
 
 describe('fake reference reading', () => {
@@ -262,14 +282,16 @@ describe('fake reference reading', () => {
     }) as Parameters<typeof fakeReferenceAnalysis>[0];
 
   it('ok reads warm with teak and cane; person, document and not-a-room are refused; all parse', () => {
-    const out = ReferenceAnalysisRun.parse(
-      fakeReferenceAnalysis(req([img('ok'), img('person'), img('document')])),
-    );
+    const read = (images: ReturnType<typeof img>[]) =>
+      ReferenceAnalysisRun.parse(
+        copyReferenceAnalysis(fakeReferenceAnalysis(req(images)), { member_references: images }),
+      );
+    const out = read([img('ok'), img('person'), img('document')]);
     expect(out.items[0]!.analysis.materials).toEqual(['teak', 'cane']);
     expect(out.items[1]!.analysis.refusal).toBe('person');
     expect(out.items[2]!.analysis.refusal).toBe('document');
     expect(referenceAnalysisIssues(out)).toEqual([]);
-    const nr = ReferenceAnalysisRun.parse(fakeReferenceAnalysis(req([img('not-a-room')])));
+    const nr = read([img('not-a-room')]);
     expect(nr.items[0]!.analysis.refusal).toBe('not_an_interior');
   });
 });
