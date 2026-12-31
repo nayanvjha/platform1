@@ -331,3 +331,43 @@ describe('INT-01 AC-4 and AC-7: the project chip on the professionals found for 
     without.mockRestore();
   });
 });
+
+describe('a Studio library design (PT-07 FR-6)', () => {
+  const design = id(20);
+  const open = async (picture: () => Promise<unknown>) => {
+    mockParams = { design };
+    mockOnMessage.mockClear();
+    mockRequest.mockReset();
+    mockRequest.mockImplementation((path: string) =>
+      path === `/studio/library-designs/${design}`
+        ? picture()
+        : Promise.resolve(look([], [result])),
+    );
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <LookScreen />
+      </SafeAreaProvider>,
+    );
+    await settle();
+  };
+  afterEach(() => {
+    mockParams = { board: mockBoard };
+  });
+
+  it('shows the picture, says it carries no style, and sends the server no made-up look', async () => {
+    await open(() =>
+      Promise.resolve({ image: { alt: 'Teak corner', thumb: '/t.jpg', display: '/d.jpg' } }),
+    );
+    expect(screen.getByText('TEST Pro')).toBeTruthy();
+    expect(screen.getByLabelText('Teak corner')).toBeTruthy();
+    expect(screen.getByText(/^This picture has no style recorded/)).toBeTruthy();
+    const asked = mockRequest.mock.calls.find((c) => c[0] === '/professionals/for-look')!;
+    expect((asked[1] as { body: unknown }).body).toEqual({});
+  });
+
+  it('still lists the professionals when the picture is gone', async () => {
+    await open(() => Promise.reject(new Error('gone')));
+    expect(screen.getByText('TEST Pro')).toBeTruthy();
+    expect(screen.queryByLabelText('Teak corner')).toBeNull();
+  });
+});

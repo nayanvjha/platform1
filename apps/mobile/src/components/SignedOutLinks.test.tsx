@@ -41,7 +41,7 @@ describe('a link opened while signed out', () => {
     for (const p of ['notifications', 'approvals', 'home-projects', `home-projects/${JOB}`])
       expect(isReturnPath(`/${p}`)).toBe(true);
     // INT-03 FR-8: a guest who pressed "Tell us what you need" comes back to the same look.
-    for (const p of ['image', 'style'])
+    for (const p of ['image', 'style', 'design'])
       expect(isReturnPath(`/discover/look?${p}=${JOB}`)).toBe(true);
     expect(isReturnPath(`/discover/look?image=${JOB}&next=/x`)).toBe(false);
     for (const p of ['', '/milestones', `/issues/${JOB}`, '/estimate/2'])

@@ -156,9 +156,12 @@ function values(hits: readonly VisualSearchHit[], of: (h: VisualSearchHit) => Vi
 
 export function PhotoSearch({
   save,
+  findPros = false,
   roomNames,
 }: {
   save: boolean;
+  /** FR-6: each result leads to professionals (`mvx_look_search`). */
+  findPros?: boolean;
   /** Room labels, from the server page: this file stays clear of `@tatva/core`. */
   roomNames: Readonly<Record<string, string>>;
 }) {
@@ -341,6 +344,11 @@ export function PhotoSearch({
                   {d.label === 'ai_concept' ? ' · Made with Tatva AI' : ''}
                 </span>
                 <span className={styles.meta}>{d.attribution.text}</span>
+                {findPros ? (
+                  <Link href={`/professionals/look?design=${d.id}`} prefetch={false}>
+                    Find professionals for this look
+                  </Link>
+                ) : null}
                 {save ? (
                   <SaveIdea
                     ideaId={d.id}

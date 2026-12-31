@@ -28,9 +28,11 @@ import { consultationOn } from '@/lib/consultation';
 import { enquiryConceptsOn } from '@/lib/enquiry-share';
 import { useFeatures } from '@/lib/features';
 import { forLook } from '@/lib/for-look';
+import { tileUri } from '@/lib/ideas';
 import { useListedTrades, useProjectFit } from '@/lib/project-city';
 import { useCardBadges } from '@/lib/trust-badges';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
+import { studioApi } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 
 const SCREEN = 'SCR-50';
@@ -57,6 +59,8 @@ const COPY = {
   concept: 'Your Tatva AI concept',
   conceptNoStyle:
     'This concept has no style recorded, so these are matched by trade, city and budget.',
+  designNoStyle:
+    'This picture has no style recorded, so these are matched by trade, city and budget.',
 };
 
 /**
@@ -74,6 +78,8 @@ export default function LookScreen() {
     /** Its item on `project`: the link that opens a picture another member of the project made. */
     asset?: string;
     style?: string;
+    /** A Studio library design. It carries no style, so it is shown and never sent. */
+    design?: string;
     project?: string;
   }>();
   const board = uuid(params.board);
@@ -88,6 +94,20 @@ export default function LookScreen() {
       : undefined;
   // A concept that is not kept yet names the style it was made with.
   const style = board || image || concept ? undefined : uuid(params.style);
+  const design = board || image || concept || style ? undefined : uuid(params.design);
+  const [designPicture, setDesignPicture] = useState<{ uri: string; alt: string } | null>(null);
+  useEffect(() => {
+    if (!design) return;
+    let live = true;
+    // Only the small picture above the list: without it the professionals still show.
+    studioApi.libraryDetail(design).then(
+      (d) => live && setDesignPicture({ uri: tileUri(d.image), alt: d.image.alt }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [design]);
   const offline = useOffline();
   /** Null until a chip is removed: the server then reads the look's own styles. */
   const [styleIds, setStyleIds] = useState<string[] | null>(style ? [style] : null);
@@ -164,13 +184,14 @@ export default function LookScreen() {
       .catch(() => setPaged({ key, results: before, next, busy: false }));
   };
   /** What the member may send with an enquiry: ids only, and only when they press Send. */
-  const look = data
-    ? new URLSearchParams({
-        source: board ? 'board' : image ? 'idea' : 'concept',
-        ...(data.look_image ? { image: data.look_image.image_id } : {}),
-        styles: data.applied.styles.map((s) => s.id).join(','),
-      }).toString()
-    : '';
+  const look =
+    data && !design
+      ? new URLSearchParams({
+          source: board ? 'board' : image ? 'idea' : 'concept',
+          ...(data.look_image ? { image: data.look_image.image_id } : {}),
+          styles: data.applied.styles.map((s) => s.id).join(','),
+        }).toString()
+      : '';
   const badges = useCardBadges(results.map((r) => r.card.id));
 
   return (
@@ -206,10 +227,21 @@ export default function LookScreen() {
                 style={styles.lookImage}
                 label={COPY.concept}
               />
+            ) : designPicture ? (
+              <Image
+                source={{ uri: designPicture.uri }}
+                style={styles.lookImage}
+                accessibilityLabel={designPicture.alt}
+              />
             ) : null}
             {concept && !styleIds && data.applied.styles.length === 0 ? (
               <Text variant="small" tone="secondary">
                 {COPY.conceptNoStyle}
+              </Text>
+            ) : null}
+            {design ? (
+              <Text variant="small" tone="secondary">
+                {COPY.designNoStyle}
               </Text>
             ) : null}
             {trades.length > 1 ? (
@@ -291,7 +323,9 @@ export default function LookScreen() {
                           ? `/discover/look?image=${image}`
                           : style
                             ? `/discover/look?style=${style}`
-                            : undefined
+                            : design
+                              ? `/discover/look?design=${design}`
+                              : undefined
                       }
                     />
                     <Button

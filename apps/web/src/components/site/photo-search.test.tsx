@@ -63,9 +63,14 @@ const pick = async (file: File) => {
   act(() => void input.dispatchEvent(new Event('change', { bubbles: true })));
   await flush();
 };
-const mount = async (status: unknown = { ok: true, data: { available: true } }) => {
+const mount = async (
+  status: unknown = { ok: true, data: { available: true } },
+  findPros?: boolean,
+) => {
   memberFetch.mockResolvedValueOnce(status);
-  act(() => root.render(<PhotoSearch save roomNames={{ living: 'Living room' }} />));
+  act(() =>
+    root.render(<PhotoSearch save findPros={findPros} roomNames={{ living: 'Living room' }} />),
+  );
   await flush();
 };
 const jpeg = () => new File(['x'], 'room.jpg', { type: 'image/jpeg' });
@@ -118,6 +123,22 @@ describe('the website photo search', () => {
     answer(results([hit('a', 'Teak corner', 'Teak')]));
     await flush();
     expect(text()).not.toContain('Teak corner');
+  });
+
+  it('leads from each result to professionals, only while that is on (FR-6)', async () => {
+    const links = () =>
+      [...box.querySelectorAll('a')].filter((a) => a.textContent?.startsWith('Find professionals'));
+    for (const on of [true, false]) {
+      await mount(undefined, on);
+      await pick(jpeg());
+      memberFetch.mockResolvedValueOnce(results([hit('a', 'Teak corner', 'Teak')]));
+      await click('Search');
+      expect(text()).toContain('Teak corner');
+      expect(links().map((a) => a.getAttribute('href'))).toEqual(
+        on ? ['/professionals/look?design=a'] : [],
+      );
+      act(() => root.render(null));
+    }
   });
 
   it('refuses a file that is not a photo', async () => {

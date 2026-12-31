@@ -6,6 +6,7 @@ import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAppFlags } from '@/lib/boards';
+import { featureOn, useFeatures } from '@/lib/features';
 import { tileUri } from '@/lib/ideas';
 import { studioApi, studioItemHref, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
@@ -49,6 +50,7 @@ type Load =
  */
 export function LibraryDesignScreen({ id }: { id: string }) {
   const flags = useAppFlags();
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const { width } = useWindowDimensions();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const seq = useRef(0);
@@ -259,6 +261,14 @@ export function LibraryDesignScreen({ id }: { id: string }) {
               }))}
             />
           </View>
+        ) : null}
+        {/* PT-07 FR-6: the same door an idea has. The picture goes along only to be shown. */}
+        {lookOn ? (
+          <Button
+            label={STUDIO.findPros}
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/discover/look', params: { design: d.id } })}
+          />
         ) : null}
         <AttributionFooter
           credit={
