@@ -155,14 +155,10 @@ const BARE_FLOORS: readonly string[] = ['concrete', 'cement', 'screed', 'bare-co
 const FITTING =
   /^(.*-)?(ceiling-fan|exhaust-fan|air-conditioner|ac-unit|split-ac|ceiling-light|wall-light|tube-light|pendant-light|light-fixture|light-bulb|bulb|chandelier|downlight|spotlight|switchboard|switch-board|switch|socket|wiring|curtain-rod|curtain-rail)s?$/;
 const movable = (furniture: readonly unknown[]) =>
-  furniture.filter(
-    (f) =>
-      !FITTING.test(
-        String((f as { category?: unknown } | null)?.category ?? '')
-          .toLowerCase()
-          .replace(/[\s_]+/g, '-'),
-      ),
-  );
+  furniture.filter((f) => {
+    const name = (f as { category?: unknown } | null)?.category;
+    return typeof name !== 'string' || !FITTING.test(name.toLowerCase().replace(/[\s_]+/g, '-'));
+  });
 
 /**
  * What a finished reading suggests the room is now, with the person's corrections applied. Words
