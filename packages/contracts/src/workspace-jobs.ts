@@ -149,6 +149,22 @@ export const twoStepJob = (job: DesignerJob, photoTools: boolean) =>
 const BARE_FLOORS: readonly string[] = ['concrete', 'cement', 'screed', 'bare-concrete'];
 
 /**
+ * Fittings a reading may list beside the furniture: a room with only a ceiling fan and a light is
+ * still an empty room. A fitted kitchen or bathroom is not on the list.
+ */
+const FITTING =
+  /^(.*-)?(ceiling-fan|exhaust-fan|air-conditioner|ac-unit|split-ac|ceiling-light|wall-light|tube-light|pendant-light|light-fixture|light-bulb|bulb|chandelier|downlight|spotlight|switchboard|switch-board|switch|socket|wiring|curtain-rod|curtain-rail)s?$/;
+const movable = (furniture: readonly unknown[]) =>
+  furniture.filter(
+    (f) =>
+      !FITTING.test(
+        String((f as { category?: unknown } | null)?.category ?? '')
+          .toLowerCase()
+          .replace(/[\s_]+/g, '-'),
+      ),
+  );
+
+/**
  * What a finished reading suggests the room is now, with the person's corrections applied. Words
  * only: no score or count leaves this function. Null when the reading cannot say.
  */
@@ -159,7 +175,7 @@ export function roomStateSuggestion(
   if (!v3) return null;
   const seen = applyReadingEdits(v3, edits);
   const state: WorkspaceRoomState =
-    seen.furniture.length > 0
+    movable(seen.furniture).length > 0
       ? 'furnished'
       : BARE_FLOORS.includes(seen.floor.material ?? '')
         ? 'bare_shell'
@@ -184,7 +200,7 @@ export function jobSuggestion(
   if (!reading || reading.status !== 'done' || !reading.v3) return null;
   const state = reading.room_state_suggestion;
   if (state) return EMPTY_STATES.includes(state) ? 'furnish' : 'redesign';
-  return reading.v3.furniture.length === 0 ? 'furnish' : 'redesign';
+  return movable(reading.v3.furniture).length === 0 ? 'furnish' : 'redesign';
 }
 
 /** The caption a result states, or null when its run had no job. */

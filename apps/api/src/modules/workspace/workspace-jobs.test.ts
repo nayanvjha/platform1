@@ -57,6 +57,23 @@ describe('AI-04 room jobs in the API', () => {
     ).toBe('furnish');
   });
 
+  it('a ceiling fan, a light or a switch does not make an empty room a furnished one', () => {
+    const one = FAKE_ROOM_V3.furniture[0]!;
+    const room = (...names: string[]) => ({
+      ...FAKE_ROOM_V3,
+      furniture: names.map((category) => ({ ...one, category })),
+    });
+    const bare = room('ceiling-fan', 'ceiling_fan', 'Tube Light', 'switchboards', 'curtain-rod');
+    expect(roomStateSuggestion(bare)?.room_state_suggestion).toBe('finished_empty');
+    expect(jobSuggestion({ status: 'done', v3: bare })).toBe('furnish');
+    for (const real of ['sofa', 'pedestal-fan', 'table-lamp', 'base-cabinets', 'curtains']) {
+      expect(roomStateSuggestion(room('ceiling-fan', real))?.room_state_suggestion).toBe(
+        'furnished',
+      );
+      expect(jobSuggestion({ status: 'done', v3: room('ceiling-fan', real) })).toBe('redesign');
+    }
+  });
+
   it('keeps the furniture the reading saw, and nothing from an unusable reading', () => {
     expect(keptFurniture(reading()).length).toBe(FAKE_ROOM_V3.furniture.length);
     expect(keptFurniture(reading({ refusal: 'not_a_room' }))).toEqual([]);
