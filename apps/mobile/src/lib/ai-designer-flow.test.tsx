@@ -334,6 +334,20 @@ describe('AI-01 DesignerFlow', () => {
     15_000,
   );
 
+  it('on the professional side it says whose tool this is, before a photo can be chosen', async () => {
+    serve({ flags: { ai: 'on', ai_workspace: 'on', mvx_ai_designer_entry: 'on' } });
+    const me = mockAuth.state.me;
+    mockAuth.state.me = { ...me, active_role: 'professional' } as unknown as Me;
+    try {
+      show(<DesignerRoute />);
+      await flush();
+      expect(screen.getByTestId('ws-homeowner-only')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Upload room photo' })).toBeNull();
+    } finally {
+      mockAuth.state.me = me;
+    }
+  });
+
   it('leaves room for the offline strip, so it covers neither the steps nor the title', async () => {
     serve({ flags: { ai: 'on', ai_workspace: 'on', mvx_ai_designer_entry: 'on' } });
     show(<DesignerRoute />);
