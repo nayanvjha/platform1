@@ -26,6 +26,8 @@ import { bearer, memberFactory } from './member';
 let h: Harness;
 let ho: { token: string; userId: string };
 let other: { token: string; userId: string };
+/** The Design Library tests' own member: new designs are limited per member. */
+let fan: { token: string; userId: string };
 let routes: Record<string, Record<string, unknown>>;
 let providers: Record<string, Record<string, unknown>>;
 let aiNotice: string;
@@ -146,12 +148,13 @@ beforeAll(async () => {
   const member = memberFactory(h, '98771');
   ho = await member('Kavya Rao', 'homeowner');
   other = await member('Rohan Das', 'homeowner');
+  fan = await member('Meera Iyer', 'homeowner');
   const [n] = await h.db.sql<
     { id: string }[]
   >`SELECT id FROM legal_notices WHERE kind = 'ai_processing'`;
   aiNotice = n!.id;
   await setting('features.ai', { enabled: true });
-  for (const m of [ho, other]) await aiConsent(m.token);
+  for (const m of [ho, other, fan]) await aiConsent(m.token);
   const [r] = await h.db.sql<{ value: Record<string, Record<string, unknown>> }[]>`
     SELECT value FROM settings WHERE key = 'ai.routes'`;
   routes = {
@@ -218,7 +221,16 @@ describe('a reference from the Design Library', () => {
   async function libraryItem(
     aiUse: boolean,
   ): Promise<{ item: string; asset: string; file: string }> {
-    const f = await file(LIBRARY_HOLDER_USER_ID);
+    const f = randomUUID();
+    const key = `files/${f}/display.jpg`;
+    await h.db.sql`
+      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height, sha256,
+                         scan_status, moderation_status, exif_stripped, upload_completed_at, source_kind,
+                         rights, variants)
+      VALUES (${f}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${key}, 'image/jpeg', 2048, 1200, 900,
+              ${createHash('sha256').update(f).digest('hex')}, 'clean', 'approved', true, now(),
+              'tatva_owned', '{"licence_id":"tatva-assignment"}'::jsonb,
+              ${JSON.stringify({ original: key, display: key, thumb: key })}::jsonb)`;
     const tag = f.slice(0, 8);
     const [staff] = await h.db.sql<{ id: string }[]>`
       INSERT INTO staff (email, name, role) VALUES (${`${tag}@example.test`}, 'Curator', 'ops') RETURNING id`;
@@ -264,17 +276,17 @@ describe('a reference from the Design Library', () => {
   });
 
   it('takes an allowed picture as a private copy, and only a build that knows is told of it', async () => {
-    const p = await newProject(ho);
+    const p = await newProject(fan);
     const { item, file: original } = await libraryItem(true);
     expect((await detail(item)).ai_reference).toBe(true);
     expect(await detail(item, false)).not.toHaveProperty('ai_reference');
     const source = { kind: 'collection_item' as const, id: item };
-    const res = await from(ho.token, p.id, source).expect(201);
+    const res = await from(fan.token, p.id, source).expect(201);
     const [ref] = WorkspaceProject.parse(res.body).references;
     expect(ref).toMatchObject({ role: 'style', source });
     expect(ref!.file_id).not.toBe(original);
     // A build that reads ideas and moodboards, but not this kind, gets the reference without it.
-    const old = await api('get', `/workspace/projects/${p.id}`, ho.token)
+    const old = await api('get', `/workspace/projects/${p.id}`, fan.token)
       .set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences)
       .expect(200);
     expect(old.body.references).toHaveLength(1);
@@ -283,14 +295,14 @@ describe('a reference from the Design Library', () => {
     const [row] = await h.db.sql`
       SELECT source, collection_item_id FROM workspace_references WHERE id = ${ref!.id}`;
     expect(row).toEqual({ source: null, collection_item_id: item });
-    const again = await from(ho.token, p.id, source).expect(400);
+    const again = await from(fan.token, p.id, source).expect(400);
     expect(code(again.body)).toMatchObject({ details: { issues: [{ rule: 'duplicate' }] } });
   });
 
   it('asks for the rights again when a run starts, and says so once they are withdrawn', async () => {
-    const p = await newProject(ho);
+    const p = await newProject(fan);
     const { item, asset } = await libraryItem(true);
-    const res = await from(ho.token, p.id, { kind: 'collection_item', id: item }).expect(201);
+    const res = await from(fan.token, p.id, { kind: 'collection_item', id: item }).expect(201);
     const id = WorkspaceProject.parse(res.body).references[0]!.id;
     await h.db.sql`
       UPDATE workspace_references SET analysis_status = 'ready', analysis = ${JSON.stringify(reading)}::jsonb
@@ -303,37 +315,39 @@ describe('a reference from the Design Library', () => {
       details: { reason: 'library_rights' },
     });
     await h.db.sql`UPDATE workspace_references SET analysis_status = 'failed' WHERE id = ${id}`;
-    const retry = await api('patch', `/workspace/projects/${p.id}/references/${id}`, ho.token)
+    const retry = await api('patch', `/workspace/projects/${p.id}/references/${id}`, fan.token)
       .send({ retry: true })
       .expect(403);
     expect(code(retry.body).details).toMatchObject({ reason: 'library_rights' });
-    await api('delete', `/workspace/projects/${p.id}/references/${id}`, ho.token);
+    await api('delete', `/workspace/projects/${p.id}/references/${id}`, fan.token);
     expect((await references.forGeneration(p.id, 'balanced')).references).toHaveLength(0);
   });
 
   it('refuses a picture whose licence does not allow it, and one no longer shown', async () => {
-    const p = await newProject(ho);
+    const p = await newProject(fan);
     const closed = await libraryItem(false);
     expect(await detail(closed.item)).not.toHaveProperty('ai_reference');
-    const refused = await from(ho.token, p.id, { kind: 'collection_item', id: closed.item }).expect(
-      403,
-    );
+    const refused = await from(fan.token, p.id, {
+      kind: 'collection_item',
+      id: closed.item,
+    }).expect(403);
     expect(code(refused.body).details).toMatchObject({ reason: 'reference_rights' });
     const gone = await libraryItem(true);
     await h.db
       .sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${gone.asset}`;
-    await from(ho.token, p.id, { kind: 'collection_item', id: gone.item }).expect(404);
+    await from(fan.token, p.id, { kind: 'collection_item', id: gone.item }).expect(404);
   });
 
   it('says and takes nothing while references or the designer are off', async () => {
-    const p = await newProject(ho);
+    const p = await newProject(fan);
     const { item } = await libraryItem(true);
     for (const id of ['mvx_ai_references', 'mvx_ai_designer_entry', 'ai_workspace']) {
-      await setting(`features.${id}`, { enabled: false });
+      await setting('features.flags', { overrides: { [id]: false } });
       expect(await detail(item)).not.toHaveProperty('ai_reference');
-      await from(ho.token, p.id, { kind: 'collection_item', id: item }).expect(404);
-      await setting(`features.${id}`, { enabled: true });
+      await from(fan.token, p.id, { kind: 'collection_item', id: item }).expect(404);
     }
+    await setting('features.flags', { overrides: {} });
+    expect((await detail(item)).ai_reference).toBe(true);
   });
 });
 
