@@ -45,6 +45,8 @@ export const AI_ATTRIBUTION =
 const AGREEMENT = 'Tatva-generated images: Gemini API, Tatva text briefs only, 28 Nov 2026';
 const NOTES =
   'Images Tatva generated with AI from its own text briefs. Shown only with the Made with Tatva AI label (D-AIC-01).';
+/** The disabled system staff record that owns the collections where no super admin exists (staging). */
+const SYSTEM_OWNER_EMAIL = 'catalogue-system@tatva.invalid';
 const GENERATOR = 'gemini-nano-banana-2.1';
 const CHECKLIST: LibraryChecklist = {
   people_shown: false,
@@ -345,6 +347,11 @@ export async function runAiCatalogue(
     items: AiCatalogueItem[];
   };
   const source = manifest.source ?? DEFAULT_SOURCE;
+  // The owner is looked up before anything is written, so a run never publishes images and then stops.
+  const [staff] = await sql<{ id: string }[]>`
+    SELECT id FROM staff WHERE role = 'super_admin' OR email = ${SYSTEM_OWNER_EMAIL}
+     ORDER BY (role = 'super_admin') DESC, created_at LIMIT 1`;
+  if (!staff) throw new AiCatalogueRefused('no staff row to own the collections');
   const result: AiCatalogueResult = { published: 0, skipped: 0, collections: 0, items: [] };
 
   for (const item of manifest.items) {
@@ -472,9 +479,6 @@ export async function runAiCatalogue(
   }
 
   // One live collection per room, items in manifest order, each flagged made_with_ai.
-  const [staff] = await sql<{ id: string }[]>`
-    SELECT id FROM staff WHERE role = 'super_admin' ORDER BY created_at LIMIT 1`;
-  if (!staff) throw new AiCatalogueRefused('no super_admin staff row to own the collections');
   const bySlug = new Map<string, { meta: AiCatalogueItem['collection']; assetIds: string[] }>();
   for (const item of manifest.items) {
     const r = result.items.find((x) => x.key === item.key)!;
@@ -494,7 +498,10 @@ export async function runAiCatalogue(
         VALUES (${slug}, ${g.meta.title}, ${g.meta.dek}, 'editorial', ${node?.id ?? null}, 'live', now(), ${staff.id})
         ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, dek = EXCLUDED.dek
         RETURNING id`;
-      let pos = 0;
+      // A later batch goes after the images the collection already has.
+      const [last] = await tx<{ next: number }[]>`
+        SELECT coalesce(max(position) + 1, 0)::int AS next FROM collection_items WHERE collection_id = ${col!.id}`;
+      let pos = last!.next;
       for (const assetId of g.assetIds) {
         await tx`
           INSERT INTO collection_items (collection_id, library_asset_id, position, made_with_ai, added_by_staff_id)

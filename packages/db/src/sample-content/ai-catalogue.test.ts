@@ -93,6 +93,37 @@ describe('AI catalogue import', () => {
     expect(row).toEqual({ name: AI_SOURCE_NAME, generator: 'gemini-nano-banana-2.1' });
   });
 
+  it('puts a later batch after the images its collection already has', async () => {
+    const collection = { slug: 'open', title: 'Open', dek: 'Grows.', node_slug: null };
+    for (const key of ['d', 'c']) {
+      manifest({
+        source: { name: `Batch ${key}`, agreement: `Made for ${key}`, notes: 'Made up.' },
+        items: [{ ...item(key), collection }],
+      });
+      await runAiCatalogue(temp.sql, storage, dir, TEST);
+    }
+    const rows = await temp.sql`
+      SELECT a.provider_asset_id AS key, i.position FROM collection_items i
+        JOIN collections c ON c.id = i.collection_id JOIN library_assets a ON a.id = i.library_asset_id
+       WHERE c.slug = 'open' ORDER BY i.position`;
+    expect(rows).toEqual([
+      { key: 'd', position: 0 },
+      { key: 'c', position: 1 },
+    ]);
+  });
+
+  it('publishes nothing without an owner, and accepts the system record as one', async () => {
+    await temp.sql`UPDATE staff SET role = 'ops'`;
+    const before = stored.size;
+    manifest({ items: [item('e')] });
+    await expect(runAiCatalogue(temp.sql, storage, dir, TEST)).rejects.toBeInstanceOf(
+      AiCatalogueRefused,
+    );
+    expect(stored.size).toBe(before);
+    await temp.sql`INSERT INTO staff (email, name, role) VALUES ('catalogue-system@tatva.invalid', 'System', 'ops')`;
+    expect(await runAiCatalogue(temp.sql, storage, dir, TEST)).toMatchObject({ published: 1 });
+  });
+
   it('refuses every environment but staging', async () => {
     await expect(
       runAiCatalogue(temp.sql, storage, dir, {
