@@ -1,4 +1,4 @@
-import { AI_PICTURE_LEVEL, type CollectionItemDetail } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL, REFERENCE_COPY, type CollectionItemDetail } from '@tatva/contracts';
 import { DeclaredAiChip } from '../ai/DeclaredAiChip';
 import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { Icon } from '@tatva/icons/native';
@@ -16,6 +16,7 @@ import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { useSaveToProject } from '../projects/SaveToProject';
 import { publicUrl, shareLink } from '@/lib/share';
 import { color, size, space } from '@/theme';
+import { designerOn } from '../ai-workspace/designer-model';
 import { Button } from '../Button';
 import { ImageViewer } from '../ImageViewer';
 import { MasonryGrid } from '../canvas/MasonryGrid';
@@ -42,7 +43,11 @@ export function DesignScreen({ id }: { id: string }) {
   const offline = useScreenOffline();
   const saver = useSaveToBoard(designHref(id), { toastAction: 'see_board' });
   // G-10: save into a project, behind `features.project_spine`, for a signed-in member.
-  const signedIn = useAuth().state.kind === 'signed_in';
+  const auth = useAuth().state;
+  const signedIn = auth.kind === 'signed_in';
+  // The designer is for homeowners; the server says which pictures Tatva AI may use, and checks again.
+  const inTatvaAi =
+    auth.kind === 'signed_in' && auth.me.active_role !== 'professional' && designerOn(features);
   const projectSaver = useSaveToProject(id);
   const [d, setD] = useState<CollectionItemDetail | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'gone' | 'error'>('loading');
@@ -159,6 +164,17 @@ export function DesignScreen({ id }: { id: string }) {
               disabled={offline}
               reason={offline ? COLLECTIONS.offlineSave : undefined}
               onPress={projectSaver.open}
+            />
+          ) : null}
+          {inTatvaAi && d.ai_reference ? (
+            <Button
+              label={REFERENCE_COPY.useLibrary}
+              variant="secondary"
+              size="md"
+              disabled={offline}
+              reason={offline ? COLLECTIONS.offlineSave : undefined}
+              onPress={() => router.push(`/ai/designer?library=${encodeURIComponent(d.item.id)}`)}
+              testID="use-in-tatva-ai"
             />
           ) : null}
           {url ? (

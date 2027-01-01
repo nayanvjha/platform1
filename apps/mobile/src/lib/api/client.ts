@@ -49,6 +49,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.confirmedStages,
   CLIENT_FEATURE.compareAccepted,
   CLIENT_FEATURE.aiReferences,
+  CLIENT_FEATURE.libraryReferences,
   CLIENT_FEATURE.selectionFacts,
   CLIENT_FEATURE.selectionSource,
   CLIENT_FEATURE.conceptStyle,

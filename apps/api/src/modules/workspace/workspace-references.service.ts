@@ -35,6 +35,7 @@ import { DB, STORAGE } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { iso, pgArray } from '../ai/sql-values';
+import { usableAsReference } from '../files/ai-use';
 import { IdeasService } from '../ideas/ideas.service';
 import { projectRoleCan, viewableProjects } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -82,7 +83,12 @@ export const referenceLockKey = (userId: string) => `ws_ref:${userId}`;
 /** ARD 08: a stored row as the payload shows it (an unreadable reading reads as null). */
 export function toWorkspaceReference(r: ReferenceRow, withSource = false): WorkspaceReference {
   const a = ReferenceAnalysis.safeParse(json(r.analysis));
-  const source = withSource ? json<WorkspaceReference['source']>(r.source) : null;
+  const from = withSource ? json<WorkspaceReference['source']>(r.source) : null;
+  // A build that does not know library pictures is not told of one: it reads the kinds closed.
+  const source =
+    from?.kind === 'collection_item' && !clientHasFeature(CLIENT_FEATURE.libraryReferences)
+      ? null
+      : from;
   return {
     id: r.id,
     file_id: r.file_id,
@@ -169,7 +175,9 @@ export class WorkspaceReferencesService {
       const picture =
         body.source.kind === 'idea'
           ? await this.ideaPicture(actor, body.source.id)
-          : await this.moodboardItem(actor, body.source.id);
+          : body.source.kind === 'collection_item'
+            ? await this.libraryPicture(actor, body.source.id)
+            : await this.moodboardItem(actor, body.source.id);
       await this.addPictures(actor, projectId, [{ ...picture, role: body.role }]);
       return;
     }
@@ -321,22 +329,8 @@ export class WorkspaceReferencesService {
        WHERE id = ${row.id} AND analysis_status = 'ready' AND deleted_at IS NULL`;
   }
 
-  /**
-   * AI-07 (FR-7), the one rule for a picture the member did not upload as a reference: their own
-   * file, or one whose rights record allows Tatva AI use now (`asset_rights_v`, the view every other
-   * AI path reads). A professional's portfolio picture has no such record, so it is refused.
-   */
-  private async usable(userId: string, fileIds: string[]): Promise<Set<string>> {
-    if (fileIds.length === 0) return new Set();
-    const rows = await this.db.sql<{ id: string }[]>`
-      SELECT f.id FROM files f
-       WHERE f.id = ANY (${pgArray(fileIds)}::uuid[]) AND f.deleted_at IS NULL
-         AND f.scan_status = 'clean' AND f.moderation_status NOT IN ('flagged', 'removed')
-         AND f.mime LIKE 'image/%' AND (f.exif_stripped OR f.variants ? 'display')
-         AND (f.owner_user_id = ${userId}
-              OR EXISTS (SELECT 1 FROM asset_rights_v r
-                          WHERE r.file_id = f.id AND r.ai_use AND r.current))`;
-    return new Set(rows.map((r) => r.id));
+  private usable(userId: string, fileIds: string[]): Promise<Set<string>> {
+    return usableAsReference(this.db, userId, fileIds);
   }
 
   /** `GET /ideas/:id/reference-rights`. */
@@ -354,6 +348,18 @@ export class WorkspaceReferencesService {
       throw new ApiError('FORBIDDEN', { reason: 'reference_rights' });
     }
     return { file_id: fileId, source: { kind: 'idea', id: ideaId } };
+  }
+
+  /** A picture the Design Library shows now, whose rights record allows Tatva AI use. */
+  private async libraryPicture(actor: UserActor, itemId: string): Promise<SourcePicture> {
+    await this.features.assertOn('design_collections');
+    const [item] = await this.db.sql<{ file_id: string }[]>`
+      SELECT file_id FROM collection_items_visible WHERE item_id = ${itemId}`;
+    if (!item) throw new ApiError('NOT_FOUND');
+    if (!(await this.usable(actor.userId, [item.file_id])).has(item.file_id)) {
+      throw new ApiError('FORBIDDEN', { reason: 'reference_rights' });
+    }
+    return { file_id: item.file_id, source: { kind: 'collection_item', id: itemId } };
   }
 
   private async moodboardItem(actor: UserActor, elementId: string): Promise<SourcePicture> {

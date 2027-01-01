@@ -1,9 +1,10 @@
-import { AI_PICTURE_LEVEL } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL, REFERENCE_COPY } from '@tatva/contracts';
 import { OutputLevelBadge } from '@tatva/ui-web';
 import { Icon } from '@tatva/icons/web';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { designerLibraryPath } from '@/components/ai-workspace/paths';
 import { CardGrid } from '@/components/collections/CollectionCard';
 import { SaveButton } from '@/components/collections/SaveButton';
 import { SaveToProject } from '@/components/collections/SaveToProject';
@@ -11,6 +12,7 @@ import { ShareButton } from '@/components/collections/ShareButton';
 import { ViewBeacon } from '@/components/collections/ViewBeacon';
 import styles from '@/components/collections/collections.module.css';
 import { ReportHere } from '@/components/community/ReportHere';
+import { buttonClass } from '@/components/ui/button-class';
 import { SiteImage } from '@/components/images/SiteImage';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { cspNonce } from '@/lib/public-pages';
@@ -65,7 +67,10 @@ export default async function DesignPage({ params }: P) {
       : d.item.source === 'professional' && d.item.portfolio_image_id
         ? ({ type: 'portfolio_image', id: d.item.portfolio_image_id } as const)
         : null;
-  const report = (await signedIn(f)) ? reportable : null;
+  const member = await signedIn(f);
+  const report = member ? reportable : null;
+  // Only for a picture whose rights record allows it: the server says so, and checks again on use.
+  const inTatvaAi = f.designer && d.ai_reference ? designerLibraryPath(d.item.id) : null;
   const path = designPath(id, d.item.slug);
   const node =
     d.nodes.find((n) => !n.path.startsWith('styles/') && !n.path.startsWith('colours/')) ??
@@ -144,6 +149,16 @@ export default async function DesignPage({ params }: P) {
         ) : null}
         {f.signIn && f.projectSpine ? (
           <SaveToProject itemId={d.item.id} title={d.item.title} />
+        ) : null}
+        {inTatvaAi ? (
+          <Link
+            className={buttonClass('secondary', 'md')}
+            href={member ? inTatvaAi : `/sign-in?next=${encodeURIComponent(inTatvaAi)}`}
+            prefetch={false}
+            data-testid="use-in-tatva-ai"
+          >
+            {REFERENCE_COPY.useLibrary}
+          </Link>
         ) : null}
         <ShareButton url={`${publicOrigin()}${path}`} title={d.item.title} target="design" />
         {report ? <ReportHere target={report} leaveTo="/ideas" /> : null}

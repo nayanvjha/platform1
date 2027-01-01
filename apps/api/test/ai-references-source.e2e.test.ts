@@ -8,6 +8,7 @@ import {
   WorkspaceProject,
   WorkspaceRun,
 } from '@tatva/contracts';
+import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import { type Storage } from '@tatva/storage';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -70,11 +71,14 @@ async function newProject(m: { token: string; userId: string }): Promise<Workspa
 const from = (
   token: string,
   projectId: string,
-  source: { kind: 'idea' | 'moodboard_item'; id: string },
+  source: { kind: 'idea' | 'moodboard_item' | 'collection_item'; id: string },
   role = 'style',
 ) =>
   api('post', `/workspace/projects/${projectId}/references`, token)
-    .set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences)
+    .set(
+      HEADER.clientFeatures,
+      `${CLIENT_FEATURE.aiReferences},${CLIENT_FEATURE.libraryReferences}`,
+    )
     .send({ source, role });
 const board = (token: string, projectId: string, documentId: string) =>
   api('post', `/workspace/projects/${projectId}/references/from-moodboard`, token)
@@ -206,6 +210,96 @@ beforeEach(async () => {
   await h.db.sql`DELETE FROM settings WHERE key IN ('ai.limits', 'ai.envelope_paise_month')`;
   await h.db
     .sql`UPDATE ai_runs SET status = 'cancelled' WHERE status IN ('queued', 'running', 'partial')`;
+});
+
+describe('a reference from the Design Library', () => {
+  /** A published library picture in a live collection, licensed with or without Tatva AI use. */
+  async function libraryItem(
+    aiUse: boolean,
+  ): Promise<{ item: string; asset: string; file: string }> {
+    const f = await file(LIBRARY_HOLDER_USER_ID);
+    const tag = f.slice(0, 8);
+    const [staff] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role) VALUES (${`${tag}@example.test`}, 'Curator', 'ops') RETURNING id`;
+    const [lic] = await h.db.sql<{ id: string; source_id: string }[]>`
+      WITH src AS (
+        INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', ${`Library ${tag}`})
+        RETURNING id)
+      INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_display,
+                                    allowed_commercial, allowed_edit, allowed_ai_features,
+                                    attribution_required, attribution_text, starts_at, review_due_at)
+      SELECT id, 'tatva-assignment', 'Tatva Environment', true, true, true, ${aiUse}, true,
+             'Test picture', now() - interval '1 day', now() + interval '180 days' FROM src
+      RETURNING id, source_id`;
+    const [d] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
+      VALUES ('licensed', ${f}, (SELECT id FROM studio_categories WHERE slug = 'modular-kitchens'),
+              'Test kitchen', '{"label":"tatva_editorial"}'::jsonb, 'published', now()) RETURNING id`;
+    const [a] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO library_assets (status, source_id, licence_id, file_id, title, category_id, checklist,
+                                  studio_design_id, published_at)
+      VALUES ('published', ${lic!.source_id}, ${lic!.id}, ${f}, 'Test kitchen',
+              (SELECT id FROM studio_categories WHERE slug = 'modular-kitchens'), '{}'::jsonb,
+              ${d!.id}, now()) RETURNING id`;
+    const [node] = await h.db.sql<{ id: string }[]>`
+      SELECT id FROM taxonomy_nodes WHERE kind = 'rooms' AND slug = 'kitchen' AND parent_id IS NULL`;
+    const [c] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO collections (slug, title, kind, primary_node_id, status, published_at, created_by_staff_id)
+      VALUES (${`test-${tag}`}, 'Test kitchens', 'taxonomy', ${node!.id}, 'live', now(), ${staff!.id})
+      RETURNING id`;
+    const [it] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO collection_items (collection_id, studio_design_id, position, added_by_staff_id)
+      VALUES (${c!.id}, ${d!.id}, 1, ${staff!.id}) RETURNING id`;
+    return { item: it!.id, asset: a!.id, file: f };
+  }
+  const detail = async (id: string, knows = true) => {
+    const req = request(server()).get(`/api/v1/collections/items/${id}`);
+    if (knows) void req.set(HEADER.clientFeatures, CLIENT_FEATURE.libraryReferences);
+    return (await req.expect(200)).body as Record<string, unknown>;
+  };
+  beforeEach(async () => {
+    await setting('features.design_collections', { enabled: true });
+  });
+
+  it('takes an allowed picture as a private copy, and only a build that knows is told of it', async () => {
+    const p = await newProject(ho);
+    const { item, file: original } = await libraryItem(true);
+    expect((await detail(item)).ai_reference).toBe(true);
+    expect(await detail(item, false)).not.toHaveProperty('ai_reference');
+    const source = { kind: 'collection_item' as const, id: item };
+    const res = await from(ho.token, p.id, source).expect(201);
+    const [ref] = WorkspaceProject.parse(res.body).references;
+    expect(ref).toMatchObject({ role: 'style', source });
+    expect(ref!.file_id).not.toBe(original);
+    // A build that reads ideas and moodboards, but not this kind, gets the reference without it.
+    const old = await api('get', `/workspace/projects/${p.id}`, ho.token)
+      .set(HEADER.clientFeatures, CLIENT_FEATURE.aiReferences)
+      .expect(200);
+    expect(old.body.references).toHaveLength(1);
+    expect(old.body.references[0]).not.toHaveProperty('source');
+  });
+
+  it('refuses a picture whose licence does not allow it, and one no longer shown', async () => {
+    const p = await newProject(ho);
+    const closed = await libraryItem(false);
+    expect(await detail(closed.item)).not.toHaveProperty('ai_reference');
+    const refused = await from(ho.token, p.id, { kind: 'collection_item', id: closed.item }).expect(
+      403,
+    );
+    expect(code(refused.body).details).toMatchObject({ reason: 'reference_rights' });
+    const gone = await libraryItem(true);
+    await h.db
+      .sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${gone.asset}`;
+    await from(ho.token, p.id, { kind: 'collection_item', id: gone.item }).expect(404);
+  });
+
+  it('says and takes nothing while references are off', async () => {
+    const p = await newProject(ho);
+    const { item } = await libraryItem(true);
+    await setting('features.mvx_ai_references', { enabled: false });
+    expect(await detail(item)).not.toHaveProperty('ai_reference');
+    await from(ho.token, p.id, { kind: 'collection_item', id: item }).expect(404);
+  });
 });
 
 describe('AI-07 a reference from an idea', () => {

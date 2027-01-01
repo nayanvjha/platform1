@@ -26,6 +26,7 @@ import { ApiError } from '../../common/errors/api-error';
 import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB, VALKEY } from '../../infra/infra.module';
+import { usableAsReference } from '../files/ai-use';
 import { declaredAiField } from '../files/declared-ai';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
@@ -429,7 +430,17 @@ export class CollectionsService {
       label: card.made_with_ai ? 'Made with Tatva AI' : (card.credit ?? ''),
       similar: similar.map((r) => CollectionsService.card(r)),
       ...(await declaredAiField(this.db, this.settings, row.file_id)),
+      ...(await this.aiReference(row.file_id)),
     };
+  }
+
+  /** Said only while references are on and the picture's rights record allows Tatva AI use. */
+  private async aiReference(fileId: string): Promise<{ ai_reference?: true }> {
+    if (!clientHasFeature(CLIENT_FEATURE.libraryReferences)) return {};
+    if (!(await this.features.isOn('mvx_ai_references'))) return {};
+    return (await usableAsReference(this.db, null, [fileId])).has(fileId)
+      ? { ai_reference: true }
+      : {};
   }
 
   // ---- G-07: home, views, save ------------------------------------------------------------------

@@ -380,6 +380,8 @@ describe('migrations', () => {
       '0480',
       // PT-07: which pictures photo search may index, and the removal of their vectors.
       '0481',
+      // A Design Library picture as a Tatva AI reference.
+      '0482',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
