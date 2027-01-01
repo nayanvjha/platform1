@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
 import { designHref, loadItem } from '@/lib/collections';
+import { t as words } from '@/lib/t';
 import { workspaceApi, type WsResult } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -122,8 +123,8 @@ export function LibraryFirst({ itemId }: { itemId: string | null }) {
   if (!picture?.ai_reference) return null;
   return (
     <WsNote
-      title={COPY.fromLibrary(picture.item.title)}
-      body={COPY.libraryFirst}
+      title={words('ai.library.from', { title: picture.item.title })}
+      body={words('ai.library.photo_first')}
       testID="designer-library"
     />
   );
@@ -228,15 +229,18 @@ export function LookReferences({
       ) : null}
       {library && !usedLibrary ? (
         <WsNote
-          title={COPY.fromLibrary(library.item.title)}
-          body={[library.item.credit, library.ai_reference ? COPY.libraryHelp : COPY.libraryRefused]
+          title={words('ai.library.from', { title: library.item.title })}
+          body={[
+            library.item.credit,
+            library.ai_reference ? words('ai.library.help') : words('ai.library.refused'),
+          ]
             .filter(Boolean)
             .join('. ')}
           testID="look-from-library"
           action={
             library.ai_reference ? (
               <WsButton
-                label={COPY.addLibrary}
+                label={words('ai.library.add')}
                 small
                 busy={busy}
                 disabled={off}

@@ -14,6 +14,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE } from '../src/infra/infra.module';
 import { IdeasService } from '../src/modules/ideas/ideas.service';
+import { WorkspaceReferencesService } from '../src/modules/workspace/workspace-references.service';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -259,6 +260,7 @@ describe('a reference from the Design Library', () => {
   };
   beforeEach(async () => {
     await setting('features.design_collections', { enabled: true });
+    await setting('features.mvx_ai_designer_entry', { enabled: true });
   });
 
   it('takes an allowed picture as a private copy, and only a build that knows is told of it', async () => {
@@ -277,6 +279,36 @@ describe('a reference from the Design Library', () => {
       .expect(200);
     expect(old.body.references).toHaveLength(1);
     expect(old.body.references[0]).not.toHaveProperty('source');
+    // A server from before this answers `source` as it is stored: it must not find the new kind there.
+    const [row] = await h.db.sql`
+      SELECT source, collection_item_id FROM workspace_references WHERE id = ${ref!.id}`;
+    expect(row).toEqual({ source: null, collection_item_id: item });
+    const again = await from(ho.token, p.id, source).expect(400);
+    expect(code(again.body)).toMatchObject({ details: { issues: [{ rule: 'duplicate' }] } });
+  });
+
+  it('asks for the rights again when a run starts, and says so once they are withdrawn', async () => {
+    const p = await newProject(ho);
+    const { item, asset } = await libraryItem(true);
+    const res = await from(ho.token, p.id, { kind: 'collection_item', id: item }).expect(201);
+    const id = WorkspaceProject.parse(res.body).references[0]!.id;
+    await h.db.sql`
+      UPDATE workspace_references SET analysis_status = 'ready', analysis = ${JSON.stringify(reading)}::jsonb
+       WHERE id = ${id}`;
+    const references = h.app.get(WorkspaceReferencesService);
+    expect((await references.forGeneration(p.id, 'balanced')).references).toHaveLength(1);
+    await h.db
+      .sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${asset}`;
+    await expect(references.forGeneration(p.id, 'balanced')).rejects.toMatchObject({
+      details: { reason: 'library_rights' },
+    });
+    await h.db.sql`UPDATE workspace_references SET analysis_status = 'failed' WHERE id = ${id}`;
+    const retry = await api('patch', `/workspace/projects/${p.id}/references/${id}`, ho.token)
+      .send({ retry: true })
+      .expect(403);
+    expect(code(retry.body).details).toMatchObject({ reason: 'library_rights' });
+    await api('delete', `/workspace/projects/${p.id}/references/${id}`, ho.token);
+    expect((await references.forGeneration(p.id, 'balanced')).references).toHaveLength(0);
   });
 
   it('refuses a picture whose licence does not allow it, and one no longer shown', async () => {
@@ -293,12 +325,15 @@ describe('a reference from the Design Library', () => {
     await from(ho.token, p.id, { kind: 'collection_item', id: gone.item }).expect(404);
   });
 
-  it('says and takes nothing while references are off', async () => {
+  it('says and takes nothing while references or the designer are off', async () => {
     const p = await newProject(ho);
     const { item } = await libraryItem(true);
-    await setting('features.mvx_ai_references', { enabled: false });
-    expect(await detail(item)).not.toHaveProperty('ai_reference');
-    await from(ho.token, p.id, { kind: 'collection_item', id: item }).expect(404);
+    for (const id of ['mvx_ai_references', 'mvx_ai_designer_entry', 'ai_workspace']) {
+      await setting(`features.${id}`, { enabled: false });
+      expect(await detail(item)).not.toHaveProperty('ai_reference');
+      await from(ho.token, p.id, { kind: 'collection_item', id: item }).expect(404);
+      await setting(`features.${id}`, { enabled: true });
+    }
   });
 });
 

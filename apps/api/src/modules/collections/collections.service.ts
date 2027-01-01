@@ -437,7 +437,8 @@ export class CollectionsService {
   /** Said only while references are on and the picture's rights record allows Tatva AI use. */
   private async aiReference(fileId: string): Promise<{ ai_reference?: true }> {
     if (!clientHasFeature(CLIENT_FEATURE.libraryReferences)) return {};
-    if (!(await this.features.isOn('mvx_ai_references'))) return {};
+    for (const id of ['ai_workspace', 'mvx_ai_designer_entry', 'mvx_ai_references'] as const)
+      if (!(await this.features.isOn(id))) return {};
     return (await usableAsReference(this.db, null, [fileId])).has(fileId)
       ? { ai_reference: true }
       : {};

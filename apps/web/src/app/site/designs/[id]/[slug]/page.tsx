@@ -1,4 +1,5 @@
-import { AI_PICTURE_LEVEL, REFERENCE_COPY } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL } from '@tatva/contracts';
+import { AI } from '@tatva/contracts/copy/ai';
 import { OutputLevelBadge } from '@tatva/ui-web';
 import { Icon } from '@tatva/icons/web';
 import type { Metadata } from 'next';
@@ -157,7 +158,7 @@ export default async function DesignPage({ params }: P) {
             prefetch={false}
             data-testid="use-in-tatva-ai"
           >
-            {REFERENCE_COPY.useLibrary}
+            {AI['ai.library.open'].en}
           </Link>
         ) : null}
         <ShareButton url={`${publicOrigin()}${path}`} title={d.item.title} target="design" />

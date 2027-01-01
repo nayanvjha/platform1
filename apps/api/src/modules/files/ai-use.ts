@@ -1,4 +1,5 @@
 import type { DbHandle } from '@tatva/db';
+import { ApiError } from '../../common/errors/api-error';
 import { pgArray } from '../ai/sql-values';
 
 /**
@@ -22,4 +23,30 @@ export async function usableAsReference(
             OR EXISTS (SELECT 1 FROM asset_rights_v r
                         WHERE r.file_id = f.id AND r.ai_use AND r.current))`;
   return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * Rights can be withdrawn after a library picture was added to a design, so a run asks again before
+ * it uses one: 403 `library_rights` until the member removes it. Nothing is spent, and nothing is
+ * left out silently. `itemIds` are collection items; an item that is gone counts as withdrawn.
+ */
+export async function assertLibraryRights(
+  db: DbHandle,
+  itemIds: (string | null | undefined)[],
+): Promise<void> {
+  const ids = [...new Set(itemIds.filter((i): i is string => !!i))];
+  if (ids.length === 0) return;
+  const files = await db.sql<{ id: string; file_id: string }[]>`
+    SELECT ci.id, d.file_id FROM collection_items ci
+      LEFT JOIN library_assets la ON la.id = ci.library_asset_id
+      JOIN studio_designs d ON d.id = coalesce(ci.studio_design_id, la.studio_design_id)
+     WHERE ci.id = ANY (${pgArray(ids)}::uuid[]) AND d.file_id IS NOT NULL`;
+  const ok = await usableAsReference(
+    db,
+    null,
+    files.map((f) => f.file_id),
+  );
+  if (ids.some((id) => !files.some((f) => f.id === id && ok.has(f.file_id)))) {
+    throw new ApiError('FORBIDDEN', { reason: 'library_rights' });
+  }
 }

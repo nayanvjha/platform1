@@ -16,6 +16,8 @@ import {
   type WorkspaceProject,
   type WorkspaceReference,
 } from '@tatva/contracts';
+import { createT, ENGLISH_DEVICE } from '@tatva/contracts/copy';
+import { AI } from '@tatva/contracts/copy/ai';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
@@ -26,6 +28,7 @@ import { ideaReferenceRights, libraryPicture } from './workspace-client';
 import { t, type WsKey } from './workspace-copy';
 import styles from './workspace.module.css';
 
+const words = createT(AI, ENGLISH_DEVICE);
 const roleName = (r: WorkspaceReference['role']) => t(`ws.refs.role_${r}` as WsKey);
 
 export function ReferenceWords({
@@ -121,8 +124,8 @@ export function LibraryFirst({ itemId }: { itemId: string | null }) {
   if (!picture?.ai_reference) return null;
   return (
     <div role="status" data-library-first="">
-      <p>{COPY.fromLibrary(picture.item.title)}</p>
-      <p className={styles.help}>{COPY.libraryFirst}</p>
+      <p>{words('ai.library.from', { title: picture.item.title })}</p>
+      <p className={styles.help}>{words('ai.library.photo_first')}</p>
     </div>
   );
 }
@@ -221,10 +224,10 @@ export function LookReferences({
       ) : null}
       {library && !usedLibrary ? (
         <div data-from-library="">
-          <p>{COPY.fromLibrary(library.item.title)}</p>
+          <p>{words('ai.library.from', { title: library.item.title })}</p>
           {library.item.credit ? <p className={styles.help}>{library.item.credit}</p> : null}
           <p className={styles.help}>
-            {library.ai_reference ? COPY.libraryHelp : COPY.libraryRefused}
+            {library.ai_reference ? words('ai.library.help') : words('ai.library.refused')}
           </p>
           {library.ai_reference ? (
             <button
@@ -241,7 +244,7 @@ export function LookReferences({
                 )
               }
             >
-              {COPY.addLibrary}
+              {words('ai.library.add')}
             </button>
           ) : null}
         </div>

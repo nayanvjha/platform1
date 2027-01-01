@@ -20,13 +20,6 @@ export const REFERENCE_COPY = {
   basedOn: 'Based on',
   openSource: (role: string) => `${role}. Open where this came from`,
   useLook: 'Use this look',
-  useLibrary: 'Use in Tatva AI',
-  fromLibrary: (title: string) => `From the Design Library: ${title}`,
-  libraryFirst: 'Add a photo of your room first. You can use this picture in the Look step.',
-  libraryHelp:
-    'Tatva AI takes the look of this picture, not the exact room. Your design will be your own.',
-  addLibrary: 'Use this picture',
-  libraryRefused: 'This library picture cannot be used in Tatva AI.',
   useMoodboard: 'Redesign my room with this moodboard',
   fromMoodboard: 'Pictures from your moodboard',
   moodboardHelp:

@@ -48,6 +48,7 @@ import { DB } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { assertAiOutputNotHeld } from '../ai/output-review';
 import { iso } from '../ai/sql-values';
+import { assertLibraryRights } from '../files/ai-use';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -214,12 +215,15 @@ export class WorkspaceEditsService {
 
     let reference: { file_id: string; role: string } | null = null;
     if (body.reference_ids?.length) {
-      const [ref] = await this.db.sql<{ file_id: string; role: string }[]>`
-        SELECT file_id, role FROM workspace_references
+      const [ref] = await this.db.sql<
+        { file_id: string; role: string; collection_item_id: string | null }[]
+      >`
+        SELECT file_id, role, collection_item_id FROM workspace_references
          WHERE id = ${body.reference_ids[0]!} AND project_id = ${projectId} AND user_id = ${actor.userId}
            AND deleted_at IS NULL AND analysis_status = 'ready'`;
       if (!ref) throw new ApiError('NOT_FOUND');
-      reference = ref;
+      await assertLibraryRights(this.db, [ref.collection_item_id]);
+      reference = { file_id: ref.file_id, role: ref.role };
     }
 
     // AHS-P06.5: a collage placement (switch on, e8 active) is the edit's box mask.

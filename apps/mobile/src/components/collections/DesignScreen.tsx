@@ -1,4 +1,4 @@
-import { AI_PICTURE_LEVEL, REFERENCE_COPY, type CollectionItemDetail } from '@tatva/contracts';
+import { AI_PICTURE_LEVEL, type CollectionItemDetail } from '@tatva/contracts';
 import { DeclaredAiChip } from '../ai/DeclaredAiChip';
 import { OutputLevelBadge } from '../ai/OutputLevelBadge';
 import { Icon } from '@tatva/icons/native';
@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { useSaveToProject } from '../projects/SaveToProject';
 import { publicUrl, shareLink } from '@/lib/share';
+import { t } from '@/lib/t';
 import { color, size, space } from '@/theme';
 import { designerOn } from '../ai-workspace/designer-model';
 import { Button } from '../Button';
@@ -168,7 +169,7 @@ export function DesignScreen({ id }: { id: string }) {
           ) : null}
           {inTatvaAi && d.ai_reference ? (
             <Button
-              label={REFERENCE_COPY.useLibrary}
+              label={t('ai.library.open')}
               variant="secondary"
               size="md"
               disabled={offline}
