@@ -20,6 +20,7 @@ import { PlanEstimate } from '@/components/plans/PlanEstimate';
 import { ASK_APP, PRODUCTS_APP } from '@/components/products/copy';
 import { EnquiryThreadScreen } from '@/components/products/EnquiryScreens';
 import { ProductBrowseScreen } from '@/components/products/ProductBrowseScreen';
+import { itemBody } from '@/components/canvas/SaveToBoard';
 import { ProductScreen } from '@/components/products/ProductScreen';
 import { ProductsHome } from '@/components/products/ProductsHome';
 import type * as ApiModule from '@/lib/api';
@@ -162,7 +163,8 @@ function serve(routes: Routes) {
       return Promise.resolve({ canvas: false, boards: true, canvas_prefs: false, ai: false });
     const key = `${opts?.method ?? 'GET'} ${path}`;
     const r = routes[key] ?? routes[path];
-    return r ? r(opts) : new Promise(() => undefined);
+    // A read the case does not serve fails, so the parts of a page below it are drawn.
+    return r ? r(opts) : Promise.reject(new Error('TEST not served'));
   });
 }
 const flush = async (n = 12) => {
@@ -427,6 +429,14 @@ describe('EC-P-04 product page', () => {
     );
     expect(post?.[1]?.body).toEqual({ kind: 'product', product_id: P1 });
   });
+
+  it('a product found with Shop the look is saved with where it came from (AI-09)', () => {
+    expect(itemBody({ productId: P1, source: 'shop_the_look', roomType: null })).toEqual({
+      kind: 'product',
+      product_id: P1,
+      source: 'shop_the_look',
+    });
+  });
 });
 
 describe('EC-P-06 an enquiry thread', () => {
@@ -479,6 +489,7 @@ describe('EC-C-01 the plan estimate tab', () => {
   it('with rate data not approved: quantities and the rupee line, no rupee figure', async () => {
     serve({});
     show(<PlanEstimate version={3} plan={homePlan()} rates={{ state: 'off' }} />);
+    expect(screen.getByTestId('plan-estimate-label')).toHaveTextContent('Estimate, not a quote');
     await flush();
     expect(screen.getByText('What it takes to build your home')).toBeTruthy();
     expect(screen.getByText('Rupee estimates arrive once rate data is approved')).toBeTruthy();

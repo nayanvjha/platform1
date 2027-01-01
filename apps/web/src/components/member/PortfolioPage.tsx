@@ -1,6 +1,10 @@
 'use client';
 
-import { PortfolioProjectList, type PortfolioProjectOwn } from '@tatva/contracts';
+import {
+  PortfolioConsentWaitingList,
+  PortfolioProjectList,
+  type PortfolioProjectOwn,
+} from '@tatva/contracts';
 import { ROOM_LABEL } from '@tatva/core';
 import type { IconName } from '@tatva/icons/web';
 import { buttonClass, ImageFrame } from '@tatva/ui-web';
@@ -10,11 +14,13 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
+import { FinishRegistration } from './FinishRegistration';
 import styles from './projects.module.css';
 
 /** The phone's words for each state (P-13 cards), so one project never reads two ways. */
 const PILL: Record<string, { tone: Tone; icon: IconName; label: string }> = {
   draft: { tone: 'neutral', icon: 'edit', label: 'Draft' },
+  waiting: { tone: 'info', icon: 'status-pending', label: 'Waiting for client' },
   published: { tone: 'success', icon: 'status-success', label: 'Published' },
   not_public: { tone: 'success', icon: 'status-success', label: 'Published (not public yet)' },
   hidden: { tone: 'neutral', icon: 'hide', label: 'Hidden' },
@@ -24,10 +30,17 @@ const PILL: Record<string, { tone: Tone; icon: IconName; label: string }> = {
 const LINE: Record<string, string> = {
   held_for_review: "Our team is checking a photo in this project. We'll notify you.",
   removed: 'Removed by Tatva.',
+  waiting: 'You can publish it once your client agrees.',
 };
 
-const stateOf = (p: PortfolioProjectOwn) =>
-  p.moderation_hidden ? 'removed' : p.status === 'published' && !p.public ? 'not_public' : p.status;
+const stateOf = (p: PortfolioProjectOwn, waiting: boolean) =>
+  p.moderation_hidden
+    ? 'removed'
+    : p.status === 'published' && !p.public
+      ? 'not_public'
+      : p.status === 'draft' && waiting
+        ? 'waiting'
+        : p.status;
 
 const photos = (p: PortfolioProjectOwn) =>
   [
@@ -47,23 +60,34 @@ type State =
 /**
  * UX-08 FR-1: a professional's Portfolio on the web. Every project they have, in the state it is
  * in; one homeowners can see opens its public page. Reading only: adding and editing are in the
- * app, and the page says so.
+ * app, and the page says so. With `consent` (`portfolio_consent`), a draft whose client has been
+ * asked says it waits for them (HZ-04 section 6).
  */
-export function PortfolioPage() {
+export function PortfolioPage({ consent = false }: { consent?: boolean }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
     void memberFetch('/professionals/me/portfolio-projects', PortfolioProjectList).then((list) => {
       if (!live) return;
-      if (list.ok) return setState({ kind: 'ready', projects: list.data.data });
+      if (list.ok) {
+        setState({ kind: 'ready', projects: list.data.data });
+        if (!consent || !list.data.data.some((p) => p.status === 'draft')) return;
+        // When this cannot be read the draft simply says "Draft".
+        void memberFetch('/professionals/me/portfolio-consents', PortfolioConsentWaitingList).then(
+          (r) =>
+            live && r.ok && setWaiting(new Set(r.data.data.map((w) => w.portfolio_project_id))),
+        );
+        return;
+      }
       if (list.status === 401) return window.location.assign(signInFor('/portfolio'));
       setState({ kind: list.status === 403 || list.status === 404 ? 'none' : 'failed' });
     });
     return () => {
       live = false;
     };
-  }, [tick]);
+  }, [tick, consent]);
 
   if (state.kind === 'failed')
     return (
@@ -90,7 +114,9 @@ export function PortfolioPage() {
           Loading your portfolio.
         </p>
       ) : state.kind === 'none' ? (
-        <p className={styles.muted}>A portfolio is not available for this account.</p>
+        <FinishRegistration headingLevel={2}>
+          <p className={styles.muted}>A portfolio is not available for this account.</p>
+        </FinishRegistration>
       ) : state.projects.length === 0 ? (
         <EmptyState icon="gallery" title="Show your best work">
           Add your first project in the Tatva app. It will show here too.
@@ -100,7 +126,7 @@ export function PortfolioPage() {
           <p className={styles.muted}>Add and edit projects in the Tatva app.</p>
           <ul className={styles.grid} data-testid="portfolio-projects">
             {state.projects.map((p) => (
-              <Project key={p.id} project={p} />
+              <Project key={p.id} project={p} waiting={waiting.has(p.id)} />
             ))}
           </ul>
         </>
@@ -109,8 +135,8 @@ export function PortfolioPage() {
   );
 }
 
-function Project({ project: p }: { project: PortfolioProjectOwn }) {
-  const kind = stateOf(p);
+function Project({ project: p, waiting }: { project: PortfolioProjectOwn; waiting: boolean }) {
+  const kind = stateOf(p, waiting);
   const meta = [p.room_type && ROOM_LABEL[p.room_type], p.locality?.name, p.year].filter(Boolean);
   const blank = (
     <span className={styles.letter}>{[...p.title.trim()][0]?.toLocaleUpperCase()}</span>

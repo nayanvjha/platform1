@@ -21,6 +21,7 @@ import {
   SaveToProjectResult,
   SpineProjectList,
 } from '../project-spine';
+import { ProjectCardList } from '../next-step';
 import { HomeProjectJobList } from '../project-record';
 import { Approval, ApprovalCreate, ApprovalList } from '../approvals';
 import { ApprovalInbox } from '../approval-inbox';
@@ -74,6 +75,19 @@ export function registerProjects(registry: OpenAPIRegistry, { error, requestIdHe
     security,
     responses: {
       200: ok('Projects', registry.register('SpineProjectList', SpineProjectList)),
+      404: missing,
+      429: limited,
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/me/project-cards',
+    operationId: 'listMyProjectCards',
+    summary: 'The rooms and the one next step of each project the member can view (UX-07)',
+    tags,
+    security,
+    responses: {
+      200: ok('Cards', registry.register('ProjectCardList', ProjectCardList)),
       404: missing,
       429: limited,
     },

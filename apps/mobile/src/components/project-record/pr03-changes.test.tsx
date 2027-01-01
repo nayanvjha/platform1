@@ -27,6 +27,11 @@ jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
   useFeatures: () => (mockStudio ? { quotation_studio: { state: 'on', missing: [] } } : {}),
 }));
+let mockOffline = false;
+jest.mock('@/lib/connection', () => ({
+  ...jest.requireActual<object>('@/lib/connection'),
+  useIsOffline: () => mockOffline,
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
 }));
@@ -58,6 +63,7 @@ let accept: () => Promise<unknown>;
 beforeEach(() => {
   jest.clearAllMocks();
   mockStudio = false;
+  mockOffline = false;
   from = v1;
   to = estimate({
     version: 2,
@@ -189,7 +195,7 @@ describe('PR-03 changes to accept', () => {
   it('Changes: the reason, totals with a computed difference, added, changed, removed, unchanged', async () => {
     await show();
     expect(screen.getByText('Change to review')).toBeTruthy();
-    expect(screen.getByText('Reason from Ankit')).toBeTruthy();
+    expect(screen.getByText('Reason from Ankit Mehra')).toBeTruthy();
     expect(
       screen.getByText('Client asked for a tall unit. False ceiling moved to a later job.'),
     ).toBeTruthy();
@@ -263,6 +269,13 @@ describe('PR-03 changes to accept', () => {
     await flush();
     expect(screen.getByText('A newer quote arrived')).toBeTruthy();
     expect(screen.queryByTestId('changes-bar')).toBeNull();
+  });
+
+  it('offline, says why Accept changes is off', async () => {
+    mockOffline = true;
+    await show();
+    expect(screen.getByRole('button', { name: 'Accept changes' })).toBeDisabled();
+    expect(screen.getByText("You're offline. Connect to accept or decline.")).toBeTruthy();
   });
 
   it('Terms only: no line changed, the total unchanged, the terms old and new, Accept only', async () => {

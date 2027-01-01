@@ -10,6 +10,8 @@ import type {
   PlanScene,
 } from '@tatva/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useOnline } from '@/components/ui/useOnline';
+import { countWord } from './count-word';
 import { useServerFileLine } from './export-hash-line';
 import styles from './studio.module.css';
 
@@ -34,6 +36,8 @@ export const SHEETS_SIGNED_OUT_REASON =
   'Sheets are made on Tatva from a plan saved to your account; a plan kept only on this device cannot be sent. Sign in and save the plan to your account, or use Quick print for now.';
 export const SHEETS_OFF = 'Drawing sheets are not switched on yet.';
 export const SHEETS_PLAN_GONE = 'This plan version no longer exists.';
+/** PS-04: a file made on Tatva needs the network; what is made in the browser does not. */
+export const SHEETS_OFFLINE = 'Needs a connection. Quick print still works while you are offline.';
 export const SHEETS_RENDER_FAILED = 'The sheets could not be drawn. Try again, or use Quick print.';
 export const SHEETS_REMOVED = 'This file was removed after delivery. Make it again.';
 export const SHEETS_DELIVERED = 'Download started. The file is removed from Tatva after delivery.';
@@ -161,6 +165,7 @@ export function DrawingSheetsCard({
   useExportPoll(account, runningId, setView);
   const line = useServerFileLine(plan, view.kind === 'ready' ? view.exp : null);
 
+  const online = useOnline();
   if (!account) {
     return (
       <div className={styles.card} data-testid="sheets-card">
@@ -249,6 +254,11 @@ export function DrawingSheetsCard({
           </fieldset>
         </>
       )}
+      {online ? null : (
+        <p className={styles.muted} role="note">
+          {SHEETS_OFFLINE}
+        </p>
+      )}
       <p className={styles.muted} role="status">
         {view.kind === 'running'
           ? sheetsStageText(view.exp)
@@ -274,7 +284,7 @@ export function DrawingSheetsCard({
           download={view.exp.file_name}
           onClick={() => delivered(view.exp.id)}
         >
-          {`Download (${view.exp.page_count ?? 0} sheets)`}
+          {`Download (${countWord(view.exp.page_count ?? 0, 'sheet')})`}
         </a>
       ) : null}
       {view.kind === 'running' ? (
@@ -286,7 +296,7 @@ export function DrawingSheetsCard({
       view.kind === 'failed' ||
       view.kind === 'gone' ||
       view.kind === 'delivered' ? (
-        <button type="button" className={styles.btn} onClick={() => void make()}>
+        <button type="button" className={styles.btn} disabled={!online} onClick={() => void make()}>
           {view.kind === 'idle' ? 'Make drawing sheets' : 'Make them again'}
         </button>
       ) : null}

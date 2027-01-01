@@ -306,6 +306,32 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'AR',
     audit: ['project.list'],
   },
+  // A look into one firm for support, read only, with a reason and for at most an hour. Not
+  // for Ops: only who answers a firm's call needs it. Row 118 sits outside the 08 §5 numbering.
+  {
+    row: 118,
+    method: 'POST',
+    path: '/admin/firms/{firmId}/support-access',
+    grants: { ops: 'D', support: 'A', super_admin: 'A' },
+    reason: 'C2',
+    audit: ['firm.support_open'],
+  },
+  {
+    row: 118,
+    method: 'GET',
+    path: '/admin/firms/{firmId}/support-access/{accessId}',
+    grants: { ops: 'D', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: ['firm.support_read'],
+  },
+  {
+    row: 118,
+    method: 'POST',
+    path: '/admin/firms/{firmId}/support-access/{accessId}/end',
+    grants: { ops: 'D', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: ['firm.support_end'],
+  },
   // SI-008 (D-SI-16): the Spatial Intelligence calibration record. Super admin only, because it
   // decides (with the founder's sign-off) when the index may be called a professional assessment.
   // A read is not audited; a change is C1 and audited `settings.update`. Row 104 sits outside the
@@ -508,6 +534,24 @@ export const ADMIN_OPS_ROUTES: readonly AdminRoute[] = [
     reason: 'none',
     audit: [],
   },
+  // INT-03 FR-8: what a homeowner needs when nobody fits their look. Every staff role answers members,
+  // so all may read and move one; the phone number stays on the person record. Outside 08 §5 numbering.
+  {
+    row: 129,
+    method: 'GET',
+    path: '/admin/look-requests',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'none',
+    audit: [],
+  },
+  {
+    row: 130,
+    method: 'PATCH',
+    path: '/admin/look-requests/{id}',
+    grants: { ops: 'A', support: 'A', super_admin: 'A' },
+    reason: 'R',
+    audit: ['look_request.update'],
+  },
 ];
 
 export interface AdminCliCommand {
@@ -585,7 +629,11 @@ export type ReportTargetType =
   | 'photo_question'
   | 'photo_answer'
   /** PT-05: a comment on a shared board. */
-  | 'board_comment';
+  | 'board_comment'
+  /** MB-07: a comment on a moodboard. */
+  | 'canvas_comment'
+  /** PT-10: a page a member published (a board or a Tatva AI concept). */
+  | 'publication';
 export type DecisionAction = 'dismiss' | 'hide' | 'warn' | 'suspend';
 
 /** The reason level each decision needs (08 §4.6.4). */
@@ -607,6 +655,8 @@ const HIDEABLE: ReadonlySet<ReportTargetType> = new Set([
   'photo_question',
   'photo_answer',
   'board_comment',
+  'canvas_comment',
+  'publication',
 ]);
 
 /**

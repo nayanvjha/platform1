@@ -108,13 +108,11 @@ export async function loadBadges(slug: string): Promise<TrustBadge[]> {
   return read.kind === 'ok' ? read.data.badges : [];
 }
 
-/** HZ-11 FR-6: at most three badge names for each card on a page, by professional id. */
-export async function loadCardBadges(ids: string[]): Promise<Map<string, string>> {
+/** HZ-11 FR-6: at most three badges for each card on a page, by professional id. */
+export async function loadCardBadges(ids: string[]): Promise<Map<string, TrustBadge[]>> {
   if (ids.length === 0 || !(await on('mvx_trust_badges'))) return new Map();
   const read = await publicRead(`/professionals/badges/cards?ids=${ids.join(',')}`, CardBadges);
   return new Map(
-    read.kind === 'ok'
-      ? read.data.items.map((i) => [i.professional_id, i.badges.map((b) => b.label).join(' · ')])
-      : [],
+    read.kind === 'ok' ? read.data.items.map((i) => [i.professional_id, i.badges]) : [],
   );
 }

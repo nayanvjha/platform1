@@ -150,6 +150,11 @@ describe('uses and refusals', () => {
     );
   });
   it('reads every refusal of the generate route', () => {
+    // The day's cap on new designs says how long, never "wait a minute".
+    const capped = (n: number) =>
+      refusalOf({ code: 'RATE_LIMITED', details: { retry_after_s: n } }).text;
+    expect(capped(30)).toContain('wait a minute');
+    expect(capped(79_000)).toContain('in about 22 hours');
     expect(refusalOf({ code: 'AI_DISABLED', details: { reason: 'not_set_up' } }).kind).toBe(
       'not_set_up',
     );
@@ -339,6 +344,28 @@ describe('ARD 06: concepts, why, stages and the new failure words', () => {
     expect(
       runErrorLine(run({ status: 'failed', stage: 'failed', error_code: 'CHECK_FAILED' })),
     ).toBe('The result did not pass our checks.');
+  });
+
+  it('AI-02: a held run says why, a design held back is not a failed slot, and trying again', () => {
+    const held = run({
+      status: 'failed',
+      stage: 'failed',
+      concepts: [],
+      of: 1,
+      error_code: 'IMAGE_GATE_HELD',
+      use_returned: true,
+      held_count: 1,
+      held_reason: 'door_moved',
+    });
+    expect(runErrorLine(held)).toContain('This one moved your door, so we did not show it.');
+    const part = run({ status: 'done', stage: 'done', of: 2, held_count: 1, concepts: [c()] });
+    expect(runView(part)).toBe('success');
+    expect(runView({ ...part, stage: 'partial' })).toBe('success');
+    expect(runView({ ...part, stage: 'partial', held_count: undefined })).toBe('partial_final');
+    expect(stageLine(run({ stage: 'generating', of: 1, trying_again: true }))).toBe(
+      'Trying once more',
+    );
+    expect(stageLine({ ...part, trying_again: true })).toBe(WS['ws.state.success_one']);
   });
 
   it('why: none for older runs, "from your choices" and conceptual from the run', () => {

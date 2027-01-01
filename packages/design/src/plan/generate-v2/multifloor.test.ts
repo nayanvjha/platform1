@@ -236,8 +236,8 @@ describe('multi-floor refusals (sub-task 13)', () => {
     const r = generatePlansMultiFloor({
       brief: {
         ...base,
-        plot_width_mm: 7_000,
-        plot_depth_mm: 9_000,
+        plot_width_mm: 7_230,
+        plot_depth_mm: 9_230,
         floors: [fl(1, 1, 'closed'), fl(3, 3, 'none')],
       },
       site: null,

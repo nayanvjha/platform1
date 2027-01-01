@@ -6,12 +6,13 @@ import {
   type TasteRoom,
   type TasteView,
 } from '@tatva/contracts';
+import { cityMatches, cityNamed } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { useToast } from '@/components/Overlays';
-import { ProgressSteps } from '@/components/ProgressSteps';
+import { PROGRESS, ProgressSteps } from '@/components/ProgressSteps';
 import { PushedScreen } from '@/components/PushedScreen';
 import { SearchField } from '@/components/SearchField';
 import { ErrorState, useOffline } from '@/components/States';
@@ -23,6 +24,15 @@ import { TASTE, TASTE_BUDGET, TASTE_ROOM, styleLabel } from './taste-copy';
 
 /** How many cities show before the member types. */
 const CITY_LIST = 8;
+
+/**
+ * Text sizes above which a tile takes the whole row. In half a row "Contemporary" broke in the
+ * middle of the word at 1.3 (RMX3782, 27 Dec 2026); the room names are shorter and hold longer.
+ */
+const WIDE_STYLE_FROM = 1.1;
+const WIDE_ROOM_FROM = 1.5;
+/** Tiles are drawn 46 high and chips 44: with this each answers a touch at least 48 high. */
+const TOUCH_SLOP = 2;
 
 /**
  * PT-01 SCR-04: the taste step. Page 1 picks 3 to 8 rooms and styles (a professional also picks
@@ -98,8 +108,10 @@ export function TasteStep({
 
   const cities = useMemo(() => {
     const all = view?.options.cities ?? [];
-    const q = cityQuery.trim().toLowerCase();
-    return q ? all.filter((c) => c.name.toLowerCase().includes(q)) : all.slice(0, CITY_LIST);
+    // FR-2: Hindi names and older names find a city too; the list shows its own name.
+    return cityQuery.trim()
+      ? all.filter((c) => cityMatches(c, cityQuery))
+      : all.slice(0, CITY_LIST);
   }, [view, cityQuery]);
 
   const send = (body: PutTaste, done: string) => {
@@ -126,8 +138,7 @@ export function TasteStep({
   const hosted = mode === 'onboarding';
   const finish = async () => {
     const asked = hosted ? await answers?.() : null;
-    const typed = asked?.city.trim().toLowerCase();
-    const match = view?.options.cities.find((c) => c.name.toLowerCase() === typed);
+    const match = cityNamed(view?.options.cities ?? [], asked?.city ?? '');
     send(
       {
         rooms,
@@ -323,7 +334,7 @@ export function TasteStep({
         {hosted ? (
           <ProgressSteps step={5} total={5} />
         ) : (
-          <View style={sheet.dots} accessibilityLabel={`Step ${page} of 2`}>
+          <View style={sheet.dots} accessibilityLabel={PROGRESS.step(page, 2)}>
             <View style={[sheet.dot, sheet.dotOn]} />
             <View style={[sheet.dot, page === 2 ? sheet.dotOn : null]} />
           </View>
@@ -351,7 +362,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A two-column toggle tile, 48 dp or taller, with a tick when chosen. */
+/** A toggle tile, two to a row (one at large text), 48 dp or taller, with a tick when chosen. */
 function Tile({
   label,
   selected,
@@ -367,6 +378,7 @@ function Tile({
 }) {
   const reduced = useReducedMotion();
   const hasSwatch = !!swatch && swatch.length > 0;
+  const wide = useWindowDimensions().fontScale > (hasSwatch ? WIDE_STYLE_FROM : WIDE_ROOM_FROM);
   const tick = <Icon name="check" size={size.iconMd} color={color.selectedText} />;
   return (
     <Pressable
@@ -375,9 +387,11 @@ function Tile({
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={TOUCH_SLOP}
       testID={`taste-tile-${label}`}
       style={({ pressed }) => [
         sheet.tile,
+        wide ? sheet.tileWide : null,
         selected ? sheet.tileOn : null,
         disabled ? sheet.tileOff : null,
         pressed && !reduced ? sheet.tilePressed : null,
@@ -422,6 +436,7 @@ function Chip({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
+      hitSlop={TOUCH_SLOP}
       style={[sheet.chip, selected ? sheet.chipOn : null]}
     >
       <Text variant="label" style={selected ? sheet.chipTextOn : null}>
@@ -446,6 +461,7 @@ const sheet = StyleSheet.create({
     backgroundColor: color.surfaceCard,
     overflow: 'hidden',
   },
+  tileWide: { flexBasis: '100%' },
   tileOn: { borderColor: color.borderSelected, backgroundColor: color.selectedBg },
   tileOff: { opacity: 0.5 },
   tilePressed: { opacity: 0.8 },

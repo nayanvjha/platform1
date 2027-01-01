@@ -539,6 +539,62 @@ const READS: Record<string, unknown> = {
     ],
     next_cursor: null,
   },
+  // AI-11: members' thumbs over 7 days, and one round of the model comparison with two raters.
+  '/api/v1/admin/ai/feedback': {
+    computed_at: '2026-12-27T06:00:00.000Z',
+    days: 7,
+    up: 6,
+    down: 4,
+    up_rate: 0.6,
+    target_rate: 0.6,
+    reasons: [{ reason: 'wrong_style', count: 4 }],
+  },
+  '/api/v1/admin/ai/eval-runs/comparison': {
+    min_raters: 3,
+    report_only: true,
+    rounds: [
+      {
+        state: 'revealed',
+        eval_run_id: id(121),
+        created_at: '2026-12-27T06:00:00.000Z',
+        set_version: 'room-image/v1',
+        real: true,
+        pictures: 1,
+        pictures_left: 0,
+        recommended: null,
+        candidates: [
+          {
+            provider: 'gemini',
+            model_id: 'test-model',
+            result: 'not_enough_ratings',
+            verdicts: {
+              'AI-Q1': 'NO DATA',
+              'AI-Q2': 'NO DATA',
+              'AI-Q3': 'NO DATA',
+              'AI-Q6': 'PASS',
+              'AI-Q7': 'PASS',
+              'AI-Q8': 'PASS',
+            },
+            stats: {
+              candidate: 'standard-1k',
+              median_rating: 4,
+              rated_one_by_two: 0,
+              openings_moved: 0,
+              structure_pass_rate: null,
+              style_identified_rate: 1,
+              reliability_rate: 1,
+              silent_failures: 0,
+              p50_ms: 20000,
+              p95_ms: 30000,
+              mean_cost_paise: 330,
+              outputs: 1,
+              min_raters: 2,
+            },
+          },
+        ],
+      },
+    ],
+  },
   // ARD 12: the eval runs list, one fake run with two pairs (the same row as e2e/eval-fixtures.ts,
   // which the review spec uses for the browser calls; kept inline so this file has no imports).
   '/api/v1/admin/ai/eval-runs': {
@@ -1422,6 +1478,15 @@ export const EC_FEATURES = {
     smc_nl_search: { state: 'on', missing: [] },
     // HZ-05: the review link page (reviews.spec.ts).
     mvx_reviews: { state: 'on', missing: [] },
+    // One bedroom (room-page.spec.ts, room-looks.spec.ts).
+    lab_room_page: { state: 'on', missing: [] },
+    lab_room_save: { state: 'on', missing: [] },
+    lab_room_looks: { state: 'on', missing: [] },
+    lab_room_walk: { state: 'on', missing: [] },
+    lab_room_talk: { state: 'on', missing: [] },
+    lab_room_picture: { state: 'on', missing: [] },
+    lab_room_designs: { state: 'on', missing: [] },
+    lab_room_furnish: { state: 'on', missing: [] },
   },
 };
 
@@ -1536,6 +1601,13 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
       body: {
         sections: [
           {
+            key: 'collections',
+            title: 'Collections',
+            items: [],
+            tiles: [{ path: 'c/kitchens', title: 'Kitchens we like', item_count: 30 }],
+            href: null,
+          },
+          {
             key: 'recent',
             title: 'Recently added',
             items: C_ITEMS.slice(0, 8).map(card),
@@ -1549,7 +1621,19 @@ function collectionsStub(url: URL): { status: number; body: unknown } | null {
     return {
       status: 200,
       body: {
-        data: url.searchParams.get('node') === 'rooms/kitchen' ? [C_KITCHEN] : [],
+        data:
+          url.searchParams.get('node') === 'rooms/kitchen'
+            ? [C_KITCHEN]
+            : url.searchParams.get('kind') === 'editorial'
+              ? [
+                  {
+                    ...C_KITCHEN,
+                    kind: 'editorial',
+                    node_path: null,
+                    cover_file_id: C_ITEMS[0]!.file_id,
+                  },
+                ]
+              : [],
         next_cursor: null,
       },
     };
@@ -2142,7 +2226,11 @@ export type WsScenario =
   // furnished room (`jobs`) or an empty one (`jobsempty`).
   | 'jobs'
   | 'jobsempty'
-  | 'surfaces';
+  | 'surfaces'
+  // AI-02: every design changes the room. `held` hides them (blocking on), `roomcheck` shows them
+  // with the note (report only).
+  | 'held'
+  | 'roomcheck';
 
 const NOW = () => new Date().toISOString();
 const RESET_AT = '2026-11-30T00:00:00.000Z';
@@ -2157,7 +2245,13 @@ interface Concept {
   style_slug: string | null;
   palette: string[];
   preservation: 'strict' | 'flexible' | 'conceptual' | null;
-  checks: { size: boolean; aspect: boolean; blank: boolean; unchanged: boolean } | null;
+  checks: {
+    size: boolean;
+    aspect: boolean;
+    blank: boolean;
+    unchanged: boolean;
+    preservation?: Record<string, unknown>;
+  } | null;
 }
 interface Run {
   run_id: string;
@@ -2175,6 +2269,10 @@ interface Run {
   description_dropped: boolean;
   references_as_words: number;
   created_at: string;
+  /** AI-02. */
+  held_count?: number;
+  held_reason?: string;
+  trying_again?: true;
 }
 interface Version {
   id: string;
@@ -3056,6 +3154,22 @@ function advance(s: State, p: Project) {
       s.remaining += 1;
     } else if (r.stage === 'generating') {
       r.stage = 'checking';
+    } else if (r.stage === 'checking' && s.scenario === 'held') {
+      // Drawn again once, then held; the use comes back.
+      if (!r.trying_again) Object.assign(r, { stage: 'generating', trying_again: true });
+      else {
+        delete r.trying_again;
+        Object.assign(r, {
+          status: 'failed',
+          stage: 'failed',
+          error_code: 'IMAGE_GATE_HELD',
+          use_returned: true,
+          concept: null,
+          held_count: of,
+          held_reason: 'window_moved',
+        });
+        s.remaining += 1;
+      }
     } else if (r.stage === 'checking') {
       const n = r.concepts.length;
       const f = CONCEPT_FIXTURES[n % CONCEPT_FIXTURES.length]!;
@@ -3087,7 +3201,22 @@ function advance(s: State, p: Project) {
         palette: f.palette,
         preservation:
           (p.settings.preservation as 'strict' | 'flexible' | 'conceptual' | undefined) ?? 'strict',
-        checks: { size: true, aspect: true, blank: true, unchanged: true },
+        checks: {
+          size: true,
+          aspect: true,
+          blank: true,
+          unchanged: true,
+          ...(s.scenario === 'roomcheck'
+            ? {
+                preservation: {
+                  verdict: n === 0 ? 'drifted' : 'kept',
+                  reason: n === 0 ? 'layout_changed' : null,
+                  checked: ['room_lines'],
+                  thresholds_version: 'placeholder',
+                },
+              }
+            : {}),
+        },
       });
       if ((r.concept ?? 1) < of)
         Object.assign(r, { stage: 'generating', concept: (r.concept ?? 1) + 1 });

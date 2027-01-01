@@ -1,13 +1,11 @@
-import { ProfessionalPreview } from '@tatva/contracts';
+import { ProfessionalPreview, ProfessionalPreviewFacts } from '@tatva/contracts';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
-import { PROFILE, repliesIn } from '@/components/discovery/copy';
 import { ProfessionalCard } from '@/components/discovery/ProfessionalCard';
-import { ProjectCard } from '@/components/discovery/ProjectCard';
-import { VerificationRow } from '@/components/discovery/VerificationRow';
+import { ProfileBody } from '@/components/discovery/ProfileBody';
 import { useToast } from '@/components/Overlays';
 import { Bone, Bones } from '@/components/pro/parts';
 import { Banner, ErrorState, useOffline } from '@/components/States';
@@ -17,29 +15,38 @@ import { usePublicRead } from '@/lib/discovery';
 import { formatDay } from '@/lib/dates';
 import { useFeatures } from '@/lib/features';
 import { usePortfolioWords } from '@/lib/portfolio-words';
-import { cardOf, completenessOn, fetchPreview } from '@/lib/pro-completeness';
+import { profileV2On } from '@/lib/profile-page';
+import { cardOf, completenessOn, fetchPreview, fetchPreviewFacts } from '@/lib/pro-completeness';
 import { color, space } from '@/theme';
 
 /**
  * HZ-02 SCR-51 "Preview as client": the owner's profile exactly as the public route builds it
  * (`GET /professionals/me/preview`), listed or not, under a sticky banner "Only you can see this
- * preview". It shows the directory card, the profile and the first project. Nothing here can be
+ * preview". It shows the directory card, then the very page clients see (`ProfileBody`), projects included. Nothing here can be
  * shared, messaged or counted as a view. Offline it shows the last copy, labelled "Saved copy".
  */
-// TODO(HZ-07): when the profile page v2 renderer lands, render the profile body with it here.
 function PreviewAsClient() {
-  const on = completenessOn(useFeatures());
+  const features = useFeatures();
+  const on = completenessOn(features);
   const offline = useOffline();
   const toast = useToast();
   const w = usePortfolioWords();
   const read = usePublicRead(on ? 'pro-preview:me' : null, fetchPreview, ProfessionalPreview);
-  const [bioOpen, setBioOpen] = useState(false);
+  // The page's facts, claims and prices, which an unlisted owner cannot read from the public routes.
+  const facts = usePublicRead(
+    on ? 'pro-preview-facts:me' : null,
+    fetchPreviewFacts,
+    ProfessionalPreviewFacts,
+  );
+  // Once the page is drawn, reading its facts again never takes it away.
+  const [settled, setSettled] = useState(false);
+  if (!settled && facts.status !== 'loading') setSettled(true);
+  // As on the page itself: with its switch off, or no facts for it, the older order.
+  const v2 = profileV2On(features) && (facts.status !== 'ready' || !!facts.data?.page);
   const close = () => (router.canGoBack() ? router.back() : router.replace('/pro/completeness'));
   const p = read.data?.profile ?? null;
   const card = p ? cardOf(p) : null;
   const banner = read.data?.banner ?? 'Only you can see this preview';
-  const replies = p ? repliesIn(p.first_reply_median_s) : null;
-  const project = p?.projects[0] ?? null;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
@@ -86,7 +93,7 @@ function PreviewAsClient() {
             onRetry={read.retry}
           />
         </View>
-      ) : !p || !card ? (
+      ) : !p || !card || !settled ? (
         <View style={styles.column}>
           <Bones label="Loading your preview">
             <Bone height={space[48] * 4} />
@@ -104,79 +111,36 @@ function PreviewAsClient() {
           <Text variant="caption" tone="secondary" accessibilityRole="header">
             Your profile
           </Text>
-          <View style={styles.section}>
-            <Text variant="title1">{p.display_name}</Text>
-            {p.business_name ? (
-              <Text variant="body" tone="secondary">
-                {p.business_name}
-              </Text>
-            ) : null}
-            {p.headline ? <Text variant="body">{p.headline}</Text> : null}
-            {p.verification.verified_at ? (
-              <VerificationRow
-                checks={p.verification.checks}
-                verifiedAt={p.verification.verified_at}
-                onPress={() => undefined}
-              />
-            ) : (
-              <Text variant="small" tone="secondary">
-                Not verified yet. Clients see your profile once Tatva verifies it.
-              </Text>
-            )}
-            <Text variant="body">{p.categories.map((c) => c.name).join(', ')}</Text>
-            {p.localities.length > 0 ? (
-              <Text variant="body">
-                {PROFILE.worksIn(p.localities.map((l) => l.name).join(', '))}
-              </Text>
-            ) : null}
-            {replies ? (
-              <Text variant="small" tone="tertiary">
-                {replies}
-              </Text>
-            ) : null}
-            {p.bio ? (
-              <View style={styles.about}>
-                <Text variant="title3">{PROFILE.about}</Text>
-                <Text variant="body" numberOfLines={bioOpen ? undefined : 4}>
-                  {p.bio}
-                </Text>
-                {p.bio.length > 200 ? (
-                  <Text
-                    variant="body"
-                    tone="link"
-                    accessibilityRole="button"
-                    onPress={() => setBioOpen((o) => !o)}
-                  >
-                    {bioOpen ? 'Show less' : 'Read more'}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-
-          <Text variant="caption" tone="secondary" accessibilityRole="header">
-            Your first project
-          </Text>
-          {project ? (
-            <ProjectCard
-              project={project}
-              trade={p.primary_category.name}
-              compact={false}
-              onPress={() =>
+          <View style={styles.page} testID="preview-profile">
+            <ProfileBody
+              p={p}
+              own
+              v2={v2}
+              page={{
+                data: facts.data?.page ?? null,
+                failed: facts.status === 'failed',
+                retry: facts.retry,
+              }}
+              claims={v2 ? (facts.data?.claims ?? null) : null}
+              extras={facts.data?.extras ?? null}
+              reviews={card.verified}
+              unverified="Not verified yet. Clients see your profile once Tatva verifies it."
+              onProject={(projectId) =>
                 card.verified
                   ? router.push({
                       pathname: '/professionals/[slug]/work/[projectId]',
-                      params: { slug: p.slug, projectId: project.id, from: 'H-32' },
+                      params: { slug: p.slug, projectId, from: 'H-32' },
                     })
                   : toast(w('Clients can open your projects once your profile is listed.'))
               }
             />
-          ) : (
+          </View>
+          {p.projects.length === 0 ? (
             <Text variant="body" tone="secondary">
               No published project yet. Clients choose by real work: publish one with at least 3
               photos.
             </Text>
-          )}
+          ) : null}
           <Text variant="small" tone="tertiary" style={styles.footnote}>
             Your phone number and documents are never shown to clients.
           </Text>
@@ -191,8 +155,8 @@ const styles = StyleSheet.create({
   bar: { paddingHorizontal: space[16], paddingTop: space[8], paddingBottom: space[8] },
   center: { flex: 1, justifyContent: 'center', padding: space[16] },
   column: { padding: space[16], gap: space[12], paddingBottom: space[48] },
-  section: { gap: space[8] },
-  about: { gap: space[4], marginTop: space[8] },
+  // The page runs edge to edge, as clients see it.
+  page: { marginHorizontal: -space[16] },
   footnote: { marginTop: space[16] },
 });
 

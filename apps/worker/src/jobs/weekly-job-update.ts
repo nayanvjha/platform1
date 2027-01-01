@@ -40,7 +40,7 @@ export async function runWeeklyJobUpdates(
                'open_issues', (SELECT count(*) FROM project_issues i
                                 WHERE i.project_id = p.id AND i.status <> 'accepted'))
         FROM projects p
-       WHERE p.status = 'active'
+       WHERE p.status = 'active' AND p.kind = 'marketplace'
       ON CONFLICT (project_id, (payload->>'week')) WHERE payload->>'change' = 'weekly_update'
       DO NOTHING
       RETURNING id`;

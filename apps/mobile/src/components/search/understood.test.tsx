@@ -79,11 +79,14 @@ const read = (chips: ParsedChip[], over: Partial<SearchParseResult> = {}): Searc
 });
 
 let on: boolean;
+/** PT-06, `mvx_search_v2`. */
+let v2: boolean;
 let parse: () => unknown;
 let routes: Record<string, () => unknown>;
 let backPress: Parameters<typeof BackHandler.addEventListener>[1][];
 beforeEach(() => {
   on = true;
+  v2 = false;
   parse = () => read([ROOM, STYLE, TEAK]);
   routes = {};
   backPress = [];
@@ -102,7 +105,12 @@ beforeEach(() => {
     const key = `${opts?.method ?? 'GET'} ${path.split('?')[0]}`;
     return new Promise((resolve) => {
       if (path === '/app/features')
-        resolve({ flags: { smc_nl_search: { state: on ? 'on' : 'off', missing: [] } } });
+        resolve({
+          flags: {
+            smc_nl_search: { state: on ? 'on' : 'off', missing: [] },
+            ...(v2 ? { mvx_search_v2: { state: 'on', missing: [] } } : {}),
+          },
+        });
       else if (path === '/app/flags') resolve({ canvas: true, boards: false });
       else if (path === '/studio/status') resolve({ enabled: true });
       else if (key === 'POST /search/parse') resolve(parse());
@@ -335,6 +343,36 @@ describe('Ideas search', () => {
     expect(screen.getByText(C.title)).toBeTruthy();
   });
 
+  it('PT-06: a budget filter names the words it came from', async () => {
+    v2 = true;
+    parse = () =>
+      read([ROOM, chip('budget', 'premium', 'Premium', 'synonym')], {
+        scope_chips: [
+          { key: 'budget', value: 'premium', label: 'Premium', words: 'high end' },
+        ] as SearchParseResult['scope_chips'],
+      });
+    await show(<SearchScreen />);
+    await say(FIELD, 'high end bedroom');
+    expect(bodies('/search/parse')).toEqual([
+      { q: 'high end bedroom', surface: 'ideas', scope: 'ideas' },
+    ]);
+    expect(screen.getByLabelText('Budget, Premium, remove').props.accessibilityHint).toBe(
+      C.fromSaid('high end'),
+    );
+  });
+
+  it('PT-06: results matched by words are marked so, and ones Tatva AI read are not', async () => {
+    parse = () => read([ROOM, TEAK], { mode: 'words_only', reason: 'guest' });
+    await show(<SearchScreen />);
+    await say(FIELD, SAID);
+    await press(C.show);
+    expect(ideasSearchSession.get()).toMatchObject({ byWords: true });
+    parse = () => read([ROOM, TEAK]);
+    await say(FIELD, SAID);
+    await press(C.show);
+    expect(ideasSearchSession.get()!.byWords).toBeUndefined();
+  });
+
   it('switched off, a submit searches at once', async () => {
     on = false;
     await show(<SearchScreen />);
@@ -364,6 +402,31 @@ describe('the kept search on Ideas', () => {
     expect(bodies('/ideas/search')).toEqual([{ filters: state.filters, limit: 20 }]);
     for (const l of ['Colour: Beige', 'Material: Teak', 'Budget: Premium'])
       expect(screen.getByLabelText(`Remove ${l}`)).toBeTruthy();
+  });
+
+  it('PT-06: says the results were matched by words', async () => {
+    routes['POST /ideas/search'] = () => results();
+    ideasSearchSession.set({ ...state, byWords: true });
+    await show(<IdeasFeed />);
+    expect(screen.getByTestId('ideas-by-words').props.children).toBe('Matched by words');
+  });
+
+  it('PT-06: with nothing found, offers the search without one filter, with its count', async () => {
+    v2 = true;
+    routes['POST /ideas/search'] = () => results();
+    routes['POST /ideas/search/counts'] = () => ({ counts: [0, 24, 2] });
+    ideasSearchSession.set(state);
+    await show(<IdeasFeed />);
+    const asked = bodies('/ideas/search/counts') as { searches: { filters: object }[] }[];
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.searches).toHaveLength(3);
+    const offers = screen.getAllByText(/^Remove .* more$/).map((t) => String(t.props.children));
+    expect(offers).toHaveLength(2);
+    expect(offers[0]).toMatch(/to see 24 more$/);
+    // Taking the offer runs the very search that was counted.
+    fireEvent.press(screen.getByText(offers[0]!));
+    await flush();
+    expect(bodies('/ideas/search').at(-1)).toMatchObject(asked[0]!.searches[1]!);
   });
 
   it('the filter sheet counts them with POST and keeps their names', async () => {
@@ -401,7 +464,7 @@ describe('the kept search on Ideas', () => {
 });
 
 describe('Studio search', () => {
-  const FIELD = /^Search/;
+  const FIELD = /^Search designs/;
   beforeEach(() => {
     routes['POST /studio/find'] = () => ({ ...results({ related: [] }), scope: 'designs' });
   });
@@ -451,6 +514,46 @@ describe('Studio search', () => {
     await say(FIELD, SAID);
     expect(bodies('/search/parse')).toHaveLength(0);
     expect(bodies('/studio/find')).toHaveLength(1);
+  });
+
+  it('PT-06: with nothing found, offers the search without one filter, for the words searched only', async () => {
+    v2 = true;
+    routes['POST /studio/find'] = () => ({
+      ...results({ related: [], interpreted: [ROOM, TEAK] }),
+      scope: 'designs',
+    });
+    routes['POST /studio/find/counts'] = () => ({ counts: [0, 24] });
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    await press(C.show);
+    await flush();
+    const offer = 'Remove Teak to see 24 more';
+    expect(screen.getByText(offer)).toBeTruthy();
+    expect(screen.queryByText(/^Remove Bedroom to see/)).toBeNull();
+    // Words being typed were not searched for, so nothing is counted for them.
+    fireEvent.changeText(screen.getByLabelText(FIELD), 'zz 4');
+    await flush();
+    expect(screen.queryByText(offer)).toBeNull();
+    fireEvent.changeText(screen.getByLabelText(FIELD), 'zz 45');
+    await flush();
+    expect(bodies('/studio/find/counts')).toHaveLength(1);
+  });
+
+  it('PT-06: taking the offer runs the very search that was counted', async () => {
+    v2 = true;
+    routes['POST /studio/find'] = () => ({
+      ...results({ related: [], interpreted: [ROOM, TEAK] }),
+      scope: 'designs',
+    });
+    routes['POST /studio/find/counts'] = () => ({ counts: [0, 24] });
+    await show(<StudioSearchScreen />);
+    await say(FIELD, SAID);
+    await press(C.show);
+    await flush();
+    const [asked] = bodies('/studio/find/counts') as { searches: object[] }[];
+    fireEvent.press(screen.getByText('Remove Teak to see 24 more'));
+    await flush();
+    expect(bodies('/studio/find').at(-1)).toMatchObject(asked!.searches[1]!);
   });
 
   it('people are found by name, so their search reads no sentence', async () => {

@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { siteFeaturesFrom, type SiteFeatures } from './site-features';
 import {
   createIntents,
+  createItems,
   footerItems,
   homeChoices,
   homeLead,
   navItems,
   shellItems,
+  accountItem,
   signInItem,
 } from './site-nav';
 
@@ -74,6 +76,19 @@ describe('site features from the flags route and this server (G-03)', () => {
     expect(f).toEqual({ ...ALL_ON, productSearch: false });
   });
 
+  it('AI-01 FR-1: with the guided flow on, every redesign door opens it', () => {
+    const env = { APP_ENV: 'production', WEB_MEMBER_SIGNIN: 'on' };
+    const f = siteFeaturesFrom(flags(['ai_workspace', 'mvx_ai_designer_entry']), env);
+    expect(f.designer).toBe(true);
+    const hrefs = [homeChoices(f), createItems(f), createIntents(f)].map(
+      (list) => list.find((i) => i.key === 'redesign')?.href,
+    );
+    expect(hrefs).toEqual(Array(3).fill('/studio/ai/designer'));
+    expect(homeLead(f).lead?.href).toBe('/studio/ai/designer');
+    // Never while the workspace itself, or web sign-in, is off.
+    expect(siteFeaturesFrom(flags(['mvx_ai_designer_entry']), env).designer).toBeUndefined();
+  });
+
   it('QA-09 AC-3: Plan Studio switched off in the console leaves the website menu too', () => {
     const f = siteFeaturesFrom(flags(['inspiration_feed']), {
       APP_ENV: 'production',
@@ -115,6 +130,8 @@ describe('header, home choices and member rail (G-03)', () => {
   it('shows Sign in only with web sign-in', () => {
     expect(signInItem(ALL_OFF)).toBeNull();
     expect(signInItem(ALL_ON)?.href).toBe('/sign-in');
+    expect(accountItem(ALL_OFF)).toBeNull();
+    expect(accountItem(ALL_ON)?.href).toBe('/account');
   });
 
   it('home choices reflow to the live ones and never include the phone-only room designer', () => {
@@ -229,6 +246,11 @@ describe('member shell navigation (UX-08)', () => {
     ]);
   });
 
+  it('professional: Leads opens the leads page once it is on (HZ-10)', () => {
+    const items = shellItems({ ...V3, proPipeline: true }, 'professional');
+    expect(items.find((i) => i.key === 'leads')?.href).toBe('/pro');
+  });
+
   it('leaves out a place that is switched off, never greyed', () => {
     expect(shellItems({ ...ALL_ON, ideas: false }, 'homeowner').map((i) => i.label)).toEqual([
       'Home',
@@ -237,14 +259,40 @@ describe('member shell navigation (UX-08)', () => {
     ]);
   });
 
-  it('Create: every intent with a web page, in the phone order, never a dead one', () => {
-    expect(createIntents(V3).map((i) => [i.label, i.href])).toEqual([
-      ['Redesign a room I have', '/studio/ai/workspace'],
-      ['Plan a new house', '/studio/plan'],
-      ['Find ideas', '/ideas'],
-      ['Find products', '/products'],
-      ['Find a professional', '/community?segment=professionals'],
+  it('Create: the six intents of the phone, in its order and words, never a dead one', () => {
+    const all: SiteFeatures = { ...V3, moodboards: true, projectSpine: true };
+    expect(createIntents(all).map((i) => [i.label, i.href])).toEqual([
+      ['Redesign my room with Tatva AI', '/studio/ai/workspace'],
+      ['Find inspiration', '/ideas'],
+      ['Create a moodboard', '/canvas?start=1'],
+      ['Find an architect or interior designer', '/community?segment=professionals'],
+      ['Plan my home or upload a plan', '/studio/plan'],
+      ['Continue my project', '/projects'],
     ]);
+    // With its own row, "Upload a plan" is not said twice.
+    expect(
+      createIntents({ ...all, uploadPlan: true })
+        .slice(4)
+        .map((i) => i.label),
+    ).toEqual(['Plan my home', 'Upload a plan', 'Continue my project']);
     expect(createIntents(ALL_OFF).map((i) => i.href)).toEqual(['/professionals']);
+  });
+
+  it('Create for a professional: their own list, without the homeowner rows', () => {
+    const all: SiteFeatures = { ...V3, moodboards: true, projectSpine: true, uploadPlan: true };
+    expect(createIntents(all, 'professional').map((i) => i.label)).toEqual([
+      'Create a moodboard',
+      'Plan a home',
+      'Upload a plan',
+    ]);
+    expect(createIntents(ALL_OFF, 'professional')).toEqual([]);
+  });
+
+  it('moodboards are offered only while their page and their start sheet are both on', () => {
+    const env = { APP_ENV: 'test', WEB_MEMBER_SIGNIN: 'on' };
+    const read = (on: string[]) => siteFeaturesFrom(flags(['web_member_shell', ...on]), env);
+    expect(read(['mvx_moodboard_entry', 'canvas_web']).moodboards).toBe(true);
+    expect(read(['mvx_moodboard_entry'])).not.toHaveProperty('moodboards');
+    expect(read(['canvas_web'])).not.toHaveProperty('moodboards');
   });
 });

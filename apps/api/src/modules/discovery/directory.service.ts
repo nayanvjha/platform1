@@ -13,6 +13,7 @@ import {
   type ProfessionalCount,
   type WorkLanguage,
 } from '@tatva/contracts';
+import { cityInSearch, nobodyInCity, cityName } from '@tatva/core';
 import {
   cardMedianReplySql,
   type DbHandle,
@@ -80,6 +81,16 @@ const categoryName = async (sql: Sql, id: string): Promise<string | null> => {
  * `mvx_directory_v2` (404 while off), so the strict list and search shapes stay as installed apps
  * read them. The search text is never logged, echoed or stored.
  */
+/** Whether a public business name holds these words as they were typed. */
+async function namedSo(sql: Sql, typed: string): Promise<boolean> {
+  const [row] = await sql<{ named: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM professionals pr JOIN users u ON u.id = pr.user_id
+       WHERE strpos(lower(pr.business_name), lower(${typed.trim()})) > 0
+         AND ${sql.unsafe(professionalPublicSql('pr', 'u'))}) AS named`;
+  return row?.named ?? false;
+}
+
 @Injectable()
 export class DirectoryService {
   private readonly cursorKey: Buffer | null;
@@ -124,18 +135,21 @@ export class DirectoryService {
       includeNew: body.include_new ?? false,
       matchUserId: body.match_saved ? viewerId : null,
     };
+    const city = body.city ?? null;
     const hash = inputHash({
       route: 'directory_v2',
       q,
       category: body.category ?? null,
       locality: body.locality ?? [],
       years_min: body.years_min ?? null,
+      // Only when asked, so a page already open keeps its cursor.
+      ...(city ? { city } : {}),
       ...v2,
     });
     const after = body.cursor && !body.count_only ? decodeCursor(key, body.cursor, hash) : null;
 
     return this.read(timeouts.statement_ms, async (sql) => {
-      const filter: DiscoveryFilter = {
+      let filter: DiscoveryFilter = {
         categoryId: body.category ? await categoryId(sql, body.category) : null,
         localityIds: body.locality ? await localityIds(sql, body.locality) : [],
         yearsMin: body.years_min ?? null,
@@ -148,9 +162,28 @@ export class DirectoryService {
           : null,
         viewerId,
         completeOnly: gate.enabled,
+        citySlugs: city ? [city] : null,
         v2,
       };
       if (filter.text) await setTextThresholds(sql, filter.text);
+      // "plumber Noida": the words alone match plumbers anywhere, so a city in them is read as the
+      // place to work when somebody answers there. A business with those words in its name is not lost.
+      const place = q && !city ? cityInSearch(q) : null;
+      let nobodyIn: string | null = null;
+      if (place && filter.text && !(await namedSo(sql, q!))) {
+        const there: DiscoveryFilter = {
+          ...filter,
+          text: place.rest ? { ...filter.text, q: place.rest } : null,
+          citySlugs: place.slugs,
+        };
+        if ((await countMatches(sql, there)) > 0) filter = there;
+        else {
+          nobodyIn = cityName(place.slugs[0]!);
+          // The city's own name matches nobody then, so what is left is answered from other places:
+          // the other words, or the trade when the phone sent "plumber Noida" as Plumber and "noida".
+          if (place.rest || filter.categoryId) filter = { ...there, citySlugs: null };
+        }
+      }
       if (body.count_only) return { count: await countMatches(sql, filter) };
 
       const { positions, total } = await pagePositions(sql, filter, after, limit);
@@ -175,9 +208,16 @@ export class DirectoryService {
         const result_count = total ?? (await countMatches(sql, filter));
         meta = {
           ordering_explained: ORDERING_EXPLAINED,
-          filter_lines: await this.filterLines(sql, filter),
+          filter_lines: [
+            // The words were answered without their city, so that is said and not left to be found out.
+            ...(nobodyIn && data.length > 0 ? [nobodyInCity(nobodyIn)] : []),
+            ...(await this.filterLines(sql, filter)),
+          ],
           result_count,
-          relax: result_count === 0 ? await this.relax(sql, filter) : [],
+          // A city read from the words is not a filter anyone can take off.
+          relax: (await this.relax(sql, filter, result_count)).filter(
+            (x) => city || x.filter !== 'city',
+          ),
           rating_filter: reviewsOn && (await this.anyRated(sql, filter)),
           match_saved: v2.matchUserId !== null,
           capabilities: ['directory_v2'],
@@ -240,6 +280,7 @@ export class DirectoryService {
             : `Also works as ${category}`,
         );
       if (facts.areas?.length) why.push(`Works in ${joinWords(facts.areas)}`);
+      else if (f.citySlugs?.length) why.push(`Works in ${joinWords(f.citySlugs.map(cityName))}`);
       if (v.budgetBand && facts.budget_bands.includes(v.budgetBand))
         why.push(
           `Takes ${DIRECTORY_BUDGET_LABEL[v.budgetBand as ProBudgetBand].toLowerCase()} projects`,
@@ -275,8 +316,8 @@ export class DirectoryService {
     };
   }
 
-  /** How many would show with one filter removed, for each filter that would bring anyone back. */
-  private async relax(sql: Sql, f: DiscoveryFilter) {
+  /** How many would show with one filter removed, for each active filter that hides anyone (FR-7). */
+  private async relax(sql: Sql, f: DiscoveryFilter, shown: number) {
     const v = f.v2!;
     const without: [DirectoryFilterKey, boolean, DiscoveryFilter][] = [
       ['category', f.categoryId !== null, { ...f, categoryId: null }],
@@ -292,12 +333,13 @@ export class DirectoryService {
         { ...f, v2: { ...v, respondsWithinS: null } },
       ],
       ['pincode', v.pincode !== null, { ...f, v2: { ...v, pincode: null } }],
+      ['city', !!f.citySlugs?.length, { ...f, citySlugs: null }],
     ];
     const out: { filter: DirectoryFilterKey; count: number }[] = [];
     for (const [filter, active, loose] of without) {
       if (!active) continue;
       const count = await countMatches(sql, loose);
-      if (count > 0) out.push({ filter, count });
+      if (count > shown) out.push({ filter, count });
     }
     return out;
   }
@@ -329,6 +371,7 @@ export class DirectoryService {
         SELECT name FROM localities WHERE id = ANY(${f.localityIds as string[]}::uuid[]) ORDER BY sort_order`;
       lines.push(`Area: ${joinWords(rows.map((r) => r.name))}`);
     }
+    if (f.citySlugs?.length) lines.push(`City: ${joinWords(f.citySlugs.map(cityName))}`);
     if (f.yearsMin) lines.push(`At least ${f.yearsMin} years of experience`);
     if (v.pincode) lines.push(`Serves pincode ${v.pincode}`);
     if (v.budgetBand)

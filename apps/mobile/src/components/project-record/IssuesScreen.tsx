@@ -1,3 +1,6 @@
+import { useLocale } from '@/lib/i18n';
+import { wrongSideTitle } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import type { IssueDetail, IssueFilter, IssueRoom, Project, ProjectIssue } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
@@ -66,6 +69,7 @@ export function issuesReadOnly(p: Project): { title: string; body: string } | nu
  * and not frozen; offline it is disabled and what is loaded stays readable. Cursor paging.
  */
 export function IssuesScreen({ id }: { id: string }) {
+  useLocale();
   const offline = useIsOffline();
   const toast = useToast();
   const [filter, setFilter] = useState<IssueFilter>('open');
@@ -150,6 +154,12 @@ export function IssuesScreen({ id }: { id: string }) {
             <View accessibilityLabel={ISSUE.loading}>
               <Skeleton preset="lines" lines={6} />
             </View>
+          ) : load.problem.kind === 'wrong_side' ? (
+            <WrongSide
+              to={load.problem.to}
+              title={wrongSideTitle(load.problem.to)}
+              onSwitched={reload}
+            />
           ) : load.problem.kind === 'not_found' ? (
             <ErrorState
               variant="not-available"

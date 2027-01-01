@@ -37,7 +37,7 @@ import { imagePublicSql, professionalPublicSql } from './visibility';
 import { MIGRATIONS_DIR, migrate, seed, status } from './migrator';
 import { SAMPLE_PHONE_PATTERN } from './sample-content';
 import * as schema from './schema';
-import { createTempDatabase } from './testing/temp-database';
+import { connectAs, createTempDatabase } from './testing/temp-database';
 
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: Temp;
@@ -334,6 +334,52 @@ describe('migrations', () => {
       '0405',
       // PT-05: a comment on a shared board can be reported and held.
       '0406',
+      // PT-08: a Tatva AI concept can be published.
+      '0407',
+      // PT-04: a like may be lighting, storage or the whole look.
+      '0408',
+      // MB-07: a comment on a moodboard can be reported and held.
+      '0409',
+      // PT-08 FR-8: a published board can be edited, each edit with its own proof.
+      '0410',
+      '0411',
+      '0412',
+      // HZ-06: a saved search can belong to a home project.
+      '0413',
+      // AI-11: single-picture eval ratings, and the staff review of suggested products.
+      '0414',
+      '0415',
+      // QA-05: a milestone can name who looks after it.
+      '0416',
+      // PT-10 FR-6: a valid rights notice holds the content through its case.
+      '0417',
+      // One bedroom, kept in a project, and shown to a professional.
+      '0460',
+      '0461',
+      '0462',
+      '0463',
+      '0464',
+      '0465',
+      '0466',
+      '0467',
+      '0468',
+      '0469',
+      '0470',
+      '0471',
+      '0472',
+      '0473',
+      // Sign in with Google: an account has a phone, a Google id, or both.
+      '0475',
+      // INT-03 FR-8: a homeowner asks staff to look for someone.
+      '0476',
+      // Tatva AI on a person's own room, and the credit every AI call is held to.
+      '0477',
+      '0478',
+      // PT-05: an invitation to a board by number waits for that number.
+      '0479',
+      '0480',
+      // PT-07: which pictures photo search may index, and the removal of their vectors.
+      '0481',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
@@ -388,6 +434,50 @@ describe('seeds', () => {
     await temp.sql`UPDATE categories SET status = 'active' WHERE slug = 'furniture'`;
   });
 
+  it('494 opens the four trades of seed 227 once, and never undoes a staff decision (HZ-01)', async () => {
+    const four = ['full-home-interiors', 'landscape', 'vastu-consultants', 'waterproofing'];
+    const status = async () =>
+      (
+        await temp.sql<{ slug: string; status: string }[]>`
+          SELECT slug::text AS slug, status::text AS status FROM categories
+           WHERE slug::text = ANY(${four}) AND published_at IS NOT NULL ORDER BY slug`
+      ).map((c) => `${c.slug} ${c.status}`);
+    await seed(temp.sql);
+    expect(await status()).toEqual(four.map((t) => `${t} active`));
+    await temp.sql`UPDATE categories SET status = 'draft' WHERE slug = 'landscape'`;
+    await seed(temp.sql);
+    expect(await status()).toContain('landscape draft');
+    await temp.sql`UPDATE categories SET status = 'active' WHERE slug = 'landscape'`;
+  });
+
+  it('495 lets a member send 20 reports a day, and keeps a number staff saved (PT-10)', async () => {
+    const limit = async () =>
+      (
+        await temp.sql<{ value: Record<string, number> }[]>`
+          SELECT value FROM settings WHERE key = 'limits.safety'`
+      )[0]!.value;
+    await seed(temp.sql);
+    // Only this number moves; the other safety limits stay as seed 001 wrote them.
+    expect(await limit()).toEqual({
+      reports_per_day: 20,
+      blocks_per_day: 20,
+      auto_hide_distinct_reporters: 3,
+      copyright_strikes_to_suspend_publishing: 2,
+    });
+    const [staff] = await temp.sql<{ id: string }[]>`
+      INSERT INTO staff (email, name, role, status) VALUES ('limits@example.test', 'Limits', 'super_admin', 'invited')
+      RETURNING id`;
+    await temp.sql`
+      UPDATE settings SET value = jsonb_set(value, '{reports_per_day}', '10'), updated_by_staff_id = ${staff!.id}
+       WHERE key = 'limits.safety'`;
+    await seed(temp.sql);
+    expect((await limit()).reports_per_day).toBe(10);
+    await temp.sql`
+      UPDATE settings SET value = jsonb_set(value, '{reports_per_day}', '20'), updated_by_staff_id = NULL
+       WHERE key = 'limits.safety'`;
+    await temp.sql`DELETE FROM staff WHERE id = ${staff!.id}`;
+  });
+
   it('are idempotent', async () => {
     const settingsCount = async () =>
       (await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM settings`)[0]?.n ?? 0;
@@ -409,8 +499,8 @@ describe('seeds', () => {
     expect(noticeCount?.n).toBe(3);
     const [categories] = await temp.sql<{ active: number; total: number }[]>`
       SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*)::int AS total FROM categories`;
-    // Seed 200 opens Furniture (D-PM-11). Seed 227 (HZ-01) adds four draft trades, none active.
-    expect(categories).toEqual({ active: 16, total: 20 });
+    // Seed 200 opens Furniture (D-PM-11). Seeds 227 and 494 (HZ-01) add four more and open them.
+    expect(categories).toEqual({ active: 20, total: 20 });
     const [localities] = await temp.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM localities`;
     expect(localities?.n).toBe(26);
   });
@@ -2344,6 +2434,8 @@ describe('ai platform migration (0020, MB-8)', () => {
       'part_model',
       // SMC-10 (0212): reading a search sentence.
       'search_parse',
+      // A message about a person's own room.
+      'room_talk',
     ]);
     expect(caps.map((r) => r.v)).not.toContain('measurement');
     const kinds = await temp.sql<{ v: string }[]>`
@@ -2972,8 +3064,11 @@ describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-T
   };
 
   /** A published asset with its design; returns the ids so a test can break one gate. */
-  const published = async (fileKind: 'tatva_owned' | 'licensed' = 'tatva_owned') => {
-    const lic = await licence();
+  const published = async (
+    fileKind: 'tatva_owned' | 'licensed' = 'tatva_owned',
+    licenceId?: string,
+  ) => {
+    const lic = licenceId ?? (await licence());
     const file = await libraryFile(fileKind);
     const [d] = await temp.sql<{ id: string }[]>`
       INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
@@ -3380,10 +3475,18 @@ describe('0030 and 0031 content library (TC3.1, D-TC-37 to D-TC-41, D-TC-47, D-T
     await temp.sql`UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE id = ${assetExpired.asset}`;
     expect(await eligible(assetExpired.design)).toBe(false);
 
-    const licenceExpired = await published();
+    // Began yesterday and ended an hour ago: an end 1 ms after the start raced the clock.
+    const [old] = await temp.sql<{ id: string }[]>`
+      INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_commercial,
+                                    allowed_edit, attribution_required, attribution_text,
+                                    hotlink_only, starts_at, review_due_at)
+      VALUES (${source}, 'tatva-assignment', 'Tatva Environment', true, false, true,
+              'Photo for Tatva (test)', false, now() - interval '1 day', now() + interval '180 days')
+      RETURNING id`;
+    const licenceExpired = await published('tatva_owned', old!.id);
+    expect(await eligible(licenceExpired.design)).toBe(true);
     await temp.sql`
-      UPDATE content_licences SET expires_at = starts_at + interval '1 millisecond'
-       WHERE id = ${licenceExpired.licence}`;
+      UPDATE content_licences SET expires_at = now() - interval '1 hour' WHERE id = ${old!.id}`;
     expect(await eligible(licenceExpired.design)).toBe(false);
 
     const notApproved = await published();
@@ -3923,8 +4026,9 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
 
   it('appends library_design to the report, moderation and board item enums', async () => {
     // BF-140 (0053) appends `plan_comment` after it, W4.01 (0118) `project`, HZ-05 (0275) `review`,
-    // PT-09 (0399) `photo_question` and `photo_answer`, PT-05 (0406) `board_comment`.
-    expect((await values('report_target')).slice(-7)).toEqual([
+    // PT-09 (0399) `photo_question` and `photo_answer`, PT-05 (0406) `board_comment`, PT-10 (0407) `publication`,
+    // MB-07 (0409) `canvas_comment`.
+    expect((await values('report_target')).slice(-9)).toEqual([
       'library_design',
       'plan_comment',
       'project',
@@ -3932,8 +4036,10 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       'photo_question',
       'photo_answer',
       'board_comment',
+      'publication',
+      'canvas_comment',
     ]);
-    expect((await values('moderation_target')).slice(-7)).toEqual([
+    expect((await values('moderation_target')).slice(-9)).toEqual([
       'library_design',
       'plan_comment',
       'project',
@@ -3941,6 +4047,8 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
       'photo_question',
       'photo_answer',
       'board_comment',
+      'publication',
+      'canvas_comment',
     ]);
     expect((await values('board_item_kind')).slice(-2)).toEqual(['post', 'library_design']);
   });
@@ -4010,6 +4118,43 @@ describe('0038 trust and organisation (TC-15, D-EV-01 to D-EV-04)', () => {
     await expect(
       temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,
     ).rejects.toThrow(/board_items_liked_aspects_ck/);
+  });
+
+  it('0408: a like may also be lighting, storage or the whole look, and nothing else', async () => {
+    const u = await member();
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${u}, 'Living') RETURNING id`;
+    const [item] = await temp.sql<{ id: string }[]>`
+      INSERT INTO board_items (board_id, kind, note_text, added_by_user_id)
+      VALUES (${b!.id}, 'note', 'Lamp', ${u}) RETURNING id`;
+    const all = 'colour,layout,material,furniture,mood,lighting,storage,whole_look';
+    await temp.sql`UPDATE board_items SET liked_aspects = string_to_array(${all}, ',')
+                    WHERE id = ${item!.id}`;
+    await expect(
+      temp.sql`UPDATE board_items SET liked_aspects = ARRAY['price']::text[] WHERE id = ${item!.id}`,
+    ).rejects.toThrow(/board_items_liked_aspects_ck/);
+  });
+
+  it('0409: staff hold and release a moodboard comment, and never edit its words', async () => {
+    const u = await member();
+    const [d] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_documents (owner_user_id, title) VALUES (${u}, 'TEST home') RETURNING id`;
+    const [t] = await temp.sql<{ id: string }[]>`
+      INSERT INTO canvas_threads (document_id, made_on_version, anchor_kind, x, y, created_by)
+      VALUES (${d!.id}, 1, 'point', 0, 0, ${u}) RETURNING id`;
+    const [c] = await temp.sql<{ id: string; hidden_at: Date | null }[]>`
+      INSERT INTO canvas_comments (thread_id, author_user_id, body)
+      VALUES (${t!.id}, ${u}, 'TEST words') RETURNING id, hidden_at`;
+    expect(c!.hidden_at).toBeNull();
+    const admin = connectAs(temp.url, 'tatva_admin');
+    try {
+      await admin`UPDATE canvas_comments SET hidden_at = now() WHERE id = ${c!.id}`;
+      await expect(
+        admin`UPDATE canvas_comments SET body = 'Changed' WHERE id = ${c!.id}`,
+      ).rejects.toThrow(/permission denied/);
+    } finally {
+      await admin.end();
+    }
   });
 
   it('adds studio_preferences: off by default, one row per member, cascades with the user', async () => {
@@ -5477,6 +5622,15 @@ describe('0065 sharing and projects (EC-018, D-EC-1802 to D-EC-1808)', () => {
       temp.sql`INSERT INTO redesign_shares (project_id, version_id, kind, created_by)
                VALUES (${v.project}, ${v.version}, 'conversation', ${v.user})`,
     ).rejects.toThrow(/redesign_shares_kind_ck/);
+    // 0412: a send to a person names somebody else, and only it may carry a note.
+    const member = (to: string | null) => temp.sql`
+      INSERT INTO redesign_shares (project_id, version_id, kind, recipient_user_id, note, created_by)
+      VALUES (${v.project}, ${v.version}, 'member', ${to}, 'TEST note', ${v.user})`;
+    await expect(member(null)).rejects.toThrow(/redesign_shares_kind_ck/);
+    await expect(member(v.user)).rejects.toThrow(/redesign_shares_self_ck/);
+    await expect(
+      temp.sql`UPDATE redesign_shares SET note = 'TEST note' WHERE token_hash = ${token}`,
+    ).rejects.toThrow(/redesign_shares_note_ck/);
   });
 
   it('records an approval only with the person and the time', async () => {

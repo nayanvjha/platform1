@@ -1,4 +1,5 @@
 import type { Sql } from 'postgres';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { pgArray } from '../ai/sql-values';
 
 /**
@@ -14,6 +15,7 @@ export interface ProjectRow {
   workspace_settings: unknown;
   source_photo_set_id: string | null;
   source_file_id: string | null;
+  home_project_id: string | null;
   current_version_id: string | null;
   thumbnail_file_id: string | null;
   updated_at: Date | string;
@@ -23,9 +25,29 @@ export interface ProjectRow {
   active_run: boolean;
 }
 
+/**
+ * INT-01 FR-5: the home project a design is filed in. Until one of its pictures is chosen, the only
+ * record is the room photo linked when the design was started: written in the same transaction, so
+ * at the same time. A photo already in several projects and matching none by time names none.
+ */
+export async function filedIn(
+  sql: Sql,
+  row: Pick<ProjectRow, 'id' | 'home_project_id'>,
+): Promise<string | null> {
+  if (row.home_project_id) return row.home_project_id;
+  const links = await sql<{ project_id: string; same: boolean }[]>`
+    SELECT a.project_id, a.created_at = p.created_at AS same
+      FROM design_projects p
+      JOIN project_assets a ON a.file_id = p.source_file_id AND a.source_kind = 'studio'
+                           AND a.added_by = p.owner_user_id AND a.deleted_at IS NULL
+     WHERE p.id = ${row.id}`;
+  const own = links.find((l) => l.same) ?? (links.length === 1 ? links[0] : undefined);
+  return own?.project_id ?? null;
+}
+
 const PROJECT_COLUMNS = (sql: Sql) => sql`
   p.id, p.title, p.room_type::text AS room_type, p.workspace_settings, p.source_photo_set_id,
-  p.source_file_id, p.current_redesign_version_id AS current_version_id,
+  p.source_file_id, p.home_project_id, p.current_redesign_version_id AS current_version_id,
   coalesce(
     (SELECT v.file_id FROM redesign_versions v JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
       WHERE v.id = p.current_redesign_version_id),
@@ -117,11 +139,12 @@ export async function runOutputs(sql: Sql, runIds: string[]): Promise<OutputRow[
   return sql<OutputRow[]>`
     SELECT o.id, o.run_id, o.file_id, o.concept_label, o.kept, o.seed_used, o.variant_index, o.checks,
            (SELECT v.id FROM redesign_versions v
-             WHERE v.run_id = o.run_id AND v.file_id = o.file_id LIMIT 1) AS version_id,
+             WHERE v.run_id = o.run_id AND v.file_id = o.file_id AND v.deleted_at IS NULL
+             ORDER BY (v.kind = 'copy'), v.number LIMIT 1) AS version_id,
            f.purpose::text AS file_purpose, f.moderation_status::text AS file_moderation
       FROM ai_run_outputs o
       LEFT JOIN files f ON f.id = o.file_id
-     WHERE o.run_id = ANY (${pgArray(runIds)}::uuid[])
+     WHERE o.run_id = ANY (${pgArray(runIds)}::uuid[]) AND ${sql.unsafe(OUTPUT_NOT_DELETED)}
      ORDER BY o.run_id, o.variant_index`;
 }
 
@@ -137,7 +160,8 @@ export async function projectOutput(
       FROM ai_run_outputs o
       JOIN room_redesigns r ON r.run_id = o.run_id
       JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
-     WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}`;
+     WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}
+       AND ${sql.unsafe(OUTPUT_NOT_DELETED)}`;
   return row;
 }
 

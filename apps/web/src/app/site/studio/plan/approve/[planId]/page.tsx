@@ -11,7 +11,7 @@ import styles from '@/components/plan-studio/studio.module.css';
  * the wording (`features.plan_execution_approval`). Never indexed.
  */
 export const metadata: Metadata = {
-  title: 'Approve for execution | Tatva',
+  title: { absolute: 'Approve for execution | Tatva' },
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

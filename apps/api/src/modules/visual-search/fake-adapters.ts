@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { VISUAL_SEARCH_MIN_INDEXED } from '@tatva/contracts';
 import type { ImageEmbedder, VisualIndex } from './ports';
 
 /**
@@ -17,12 +18,17 @@ export class FakeImageEmbedder implements ImageEmbedder {
 }
 
 export class FakeVisualIndex implements VisualIndex {
-  constructor(private readonly ids: string[] | null) {}
+  constructor(
+    private readonly ids: string[] | null,
+    /** What FR-8 counts; enough for search unless a test says otherwise. */
+    private readonly indexed: number = VISUAL_SEARCH_MIN_INDEXED,
+  ) {}
+  count() {
+    return Promise.resolve(this.ids === null ? null : this.indexed);
+  }
   nearest(_v: readonly number[], _m: string, limit: number) {
     return Promise.resolve(
-      this.ids === null
-        ? null
-        : this.ids.slice(0, limit).map((portfolio_image_id) => ({ portfolio_image_id })),
+      this.ids === null ? null : this.ids.slice(0, limit).map((design_id) => ({ design_id })),
     );
   }
 }

@@ -1,7 +1,15 @@
 import { Logger } from '@nestjs/common';
-import type { PlanFinding, PlanRole, PlanStatusStep, ProjectRole } from '@tatva/contracts';
+import {
+  firmRoleCan,
+  type FirmRole,
+  type PlanFinding,
+  type PlanRole,
+  type PlanStatusStep,
+  type ProjectRole,
+} from '@tatva/contracts';
 import { sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors/api-error';
+import { enterFirm, enterFirmOf } from '../../common/firm-scope';
 import type { Runner } from '../conversations/conversation-views';
 
 /**
@@ -32,7 +40,10 @@ export function roleCan(role: PlanRole, need: PlanNeed): boolean {
 export interface PlanHead {
   id: string;
   title: string;
-  owner_user_id: string;
+  /** Null on a firm's plan. */
+  owner_user_id: string | null;
+  /** The firm whose outside job this plan belongs to. */
+  firm_id: string | null;
   project_id: string | null;
   project_archived: boolean | null;
   current_version: number;
@@ -61,6 +72,13 @@ const FROM_PROJECT: Record<ProjectRole, PlanRole> = {
   commenter: 'commenter',
   viewer: 'viewer',
 };
+/**
+ * A firm's plan. Whoever may draw for the firm saves versions; every other active member
+ * reads. Nobody is its `owner`, so what only an owner may do (delete, share, invite, send, issue)
+ * answers 404 on a firm's plan.
+ */
+const fromFirm = (role: FirmRole): PlanRole =>
+  firmRoleCan(role, 'plan.write') ? 'editor' : 'viewer';
 const PLAN_RANK: Record<PlanRole, number> = { owner: 4, editor: 3, commenter: 2, viewer: 1 };
 const log = new Logger('PlanAccess');
 
@@ -68,6 +86,7 @@ const log = new Logger('PlanAccess');
  * W0.03: the people who may open plan `p` (a SQL alias with `owner_user_id`, `id` and `project_id`)
  * besides its owner: an active member of the plan's live home project (or its owner), or, during the
  * migration, an active `plan_members` row. For the reads that pick plans outside `planAccess`.
+ * A firm's plan is never one of them: it stays out of personal canvases and libraries.
  */
 export const planReachable = (p: string, userId: string) => sql`
   (${sql.raw(p)}.owner_user_id = ${userId}
@@ -98,33 +117,45 @@ export async function planAccess(
   need: PlanNeed,
   lock = false,
 ): Promise<PlanAccess> {
-  const rows = (await runner.execute(sql`
-    SELECT p.id, p.title, p.owner_user_id, p.current_version, p.updated_at, p.project_id,
-           (hp.archived_at IS NOT NULL) AS project_archived,
+  const read = async () =>
+    (await runner.execute(sql`
+    SELECT p.id, p.title, p.owner_user_id, p.firm_id, p.current_version, p.updated_at, p.project_id,
+           (hp.archived_at IS NOT NULL OR fj.status IN ('closed', 'cancelled')) AS project_archived,
            v.scene, v.findings, v.errors, v.warnings, v.status,
-           m.role AS plan_role,
+           m.role AS plan_role, fm.role AS firm_role,
            CASE WHEN hp.id IS NULL THEN NULL
                 WHEN hp.owner_user_id = ${userId} THEN 'owner'
                 ELSE pm.role END AS project_role
       FROM home_plans p
       LEFT JOIN home_projects hp ON hp.id = p.project_id AND hp.deleted_at IS NULL
+      LEFT JOIN projects fj ON fj.id = p.firm_job_id
+      LEFT JOIN firm_members fm
+        ON fm.firm_id = p.firm_id AND fm.user_id = ${userId} AND fm.status = 'active'
       LEFT JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
       LEFT JOIN plan_members m ON m.plan_id = p.id AND m.user_id = ${userId} AND m.status = 'active'
       LEFT JOIN project_members pm
         ON pm.project_id = hp.id AND pm.user_id = ${userId} AND pm.status = 'active'
      WHERE p.id = ${planId} AND p.deleted_at IS NULL
        AND (p.owner_user_id = ${userId} OR m.id IS NOT NULL OR pm.id IS NOT NULL
-            OR hp.owner_user_id = ${userId})
+            OR hp.owner_user_id = ${userId} OR fm.id IS NOT NULL)
      ${lock ? sql`FOR UPDATE OF p` : sql``}`)) as unknown as (PlanHead & {
-    plan_role: PlanRole | null;
-    project_role: ProjectRole | null;
-  })[];
-  const row = rows[0];
+      plan_role: PlanRole | null;
+      project_role: ProjectRole | null;
+      firm_role: FirmRole | null;
+    })[];
+  let row = (await read())[0];
+  // A firm's plan is hidden until the request says it works for that firm.
+  if (!row && (await enterFirmOf(runner, userId, 'plan', planId))) row = (await read())[0];
+  else if (row?.firm_id) await enterFirm(runner, userId, row.firm_id);
   if (!row || row.current_version < 1) throw new ApiError('NOT_FOUND');
-  const { plan_role: planRole, project_role: projectRole, ...plan } = row;
+  const { plan_role: planRole, project_role: projectRole, firm_role: firmRole, ...plan } = row;
   let role: PlanRole;
   if (plan.owner_user_id === userId) role = 'owner';
-  else {
+  // A firm's plan is opened by the firm's own roles only.
+  else if (plan.firm_id) {
+    if (!firmRole) throw new ApiError('NOT_FOUND');
+    role = fromFirm(firmRole);
+  } else {
     const fromProject = projectRole ? FROM_PROJECT[projectRole] : null;
     if (fromProject && (!planRole || PLAN_RANK[fromProject] >= PLAN_RANK[planRole]))
       role = fromProject;
@@ -324,6 +355,7 @@ export const PLAN_ROUTE_NEEDS: Record<
   'GET /plans/:id/exports/glb': 'read',
   // W2.10: per kind. Sheets and snapshot rows stay owner only (404 to anyone else); an a3_set is
   // read by any reader of the plan and removed by a writer.
+  'GET /plans/:id/exports': 'read',
   'GET /plans/:id/exports/:exportId': 'read',
   'DELETE /plans/:id/exports/:exportId': 'read',
   'PUT /plans/:id': 'write',

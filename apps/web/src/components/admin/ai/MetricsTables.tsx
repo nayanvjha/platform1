@@ -1,4 +1,9 @@
-import type { AdminAiEnvelope, AdminAiMetrics } from '@tatva/contracts';
+import type {
+  AdminAiEnvelope,
+  AdminAiFeedback,
+  AdminAiMetrics,
+  AiFeedback,
+} from '@tatva/contracts';
 import { DataTable } from '@/components/ui/DataTable';
 import { envelopeText, msText, paiseText, percentText } from '@/lib/ai-admin-model';
 import { shortDate } from '@/lib/admin-list';
@@ -98,6 +103,47 @@ export function MetricsTables({ m }: { m: AdminAiMetrics }) {
       <p className="t-small">{m.images.definition}</p>
       <Facts label="Monthly cap" rows={[{ label: 'Used', value: envelopeText(m.envelope) }]} />
     </>
+  );
+}
+
+const FEEDBACK_WORDS: Record<AiFeedback, string> = {
+  liked: 'Liked',
+  wrong_room: 'It is not my room',
+  changed_structure: 'Layout changed',
+  wrong_style: 'Style not right',
+  // Older apps sent this value as "Not good enough".
+  low_quality: 'Looks fake or not good enough',
+  other: 'Other',
+};
+
+/**
+ * AI-11 (FR-7, AI-Q11): members' thumbs over the last 7 days, from `GET /admin/ai/feedback`. The rate
+ * always comes with its count, and with no answers there is no rate.
+ */
+export function FeedbackFacts({ f }: { f: AdminAiFeedback }) {
+  const n = f.up + f.down;
+  const target = `${Math.round(f.target_rate * 100)}%`;
+  return (
+    <Facts
+      label={`Thumbs up, last ${f.days} days`}
+      rows={[
+        {
+          label: 'Thumbs-up rate',
+          value:
+            f.up_rate === null || n === 0
+              ? 'No ratings yet'
+              : `${percentText(f.up_rate)} (${f.up} of ${n} ratings)`,
+        },
+        {
+          label: 'Target',
+          value:
+            f.up_rate === null || n === 0
+              ? `At least ${target}`
+              : `At least ${target}: ${f.up_rate >= f.target_rate ? 'met' : 'not met'}`,
+        },
+        ...f.reasons.map((r) => ({ label: FEEDBACK_WORDS[r.reason], value: String(r.count) })),
+      ]}
+    />
   );
 }
 

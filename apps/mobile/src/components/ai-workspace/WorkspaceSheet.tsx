@@ -15,7 +15,7 @@
  * content moves the sheet.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -30,6 +30,7 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { motion, radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -87,6 +88,7 @@ export function WorkspaceSheet({
   footer,
   footerAvoidsKeyboard = false,
   followEnd = false,
+  followKey,
   testID = 'ws-sheet',
 }: {
   snap: SheetSnap;
@@ -107,10 +109,23 @@ export function WorkspaceSheet({
    * newest message when it opens and as replies arrive, unless the member has scrolled up to read.
    */
   followEnd?: boolean;
+  /** The member's own newest message: sending one goes down to it, wherever they were reading. */
+  followKey?: string | undefined;
   testID?: string;
 }) {
   const { height } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
+  const inner = useRef<View>(null);
+  // As in every sheet (see sheet-reveal). A frame later: a panel that has just replaced the
+  // conversation is first put at its top.
+  const reveal = useCallback((node: Revealed) => {
+    requestAnimationFrame(() => {
+      if (!inner.current) return;
+      node.measureLayout(inner.current, (_x, y) =>
+        scrollRef.current?.scrollTo({ y: Math.max(0, y - space[16]), animated: false }),
+      );
+    });
+  }, []);
   // Whether the member is reading the newest message (true until they scroll up).
   const atEnd = useRef(true);
   useEffect(() => {
@@ -119,6 +134,14 @@ export function WorkspaceSheet({
       scrollRef.current?.scrollToEnd({ animated: false });
     }
   }, [followEnd, snap]);
+  const sentKey = useRef(followKey);
+  useEffect(() => {
+    if (sentKey.current === followKey) return;
+    sentKey.current = followKey;
+    if (!followEnd) return;
+    atEnd.current = true;
+    scrollRef.current?.scrollToEnd({ animated: false });
+  }, [followEnd, followKey]);
   // The conversation gave way to a panel: that is read from its title, not from where the chat was.
   const followed = useRef(followEnd);
   useEffect(() => {
@@ -267,7 +290,9 @@ export function WorkspaceSheet({
               automaticallyAdjustKeyboardInsets
               contentContainerStyle={s.body}
             >
-              {children}
+              <View ref={inner} collapsable={false}>
+                <SheetReveal.Provider value={reveal}>{children}</SheetReveal.Provider>
+              </View>
             </ScrollView>
           </GestureDetector>
         </View>

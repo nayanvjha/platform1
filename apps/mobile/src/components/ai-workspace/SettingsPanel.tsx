@@ -39,9 +39,10 @@ import type {
   WorkspaceSettings,
   WorkspaceVastu,
 } from '@tatva/contracts';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import { SheetReveal } from '@/lib/sheet-reveal';
 import type { StyleLoad } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceAccent, workspaceColor as c } from '@/theme/workspace';
@@ -68,8 +69,8 @@ import { WsButton, WsChips, WsSection, WsSegmented, WsText, type ChipOption } fr
 
 const AUTO = 'auto';
 /** RR-8: "Not set" in the budget band row. */
-const NO_BAND = 'none';
-const budgetChoices = (): ChipOption<WorkspaceBudgetBand | typeof NO_BAND>[] => [
+export const NO_BAND = 'none';
+export const budgetChoices = (): ChipOption<WorkspaceBudgetBand | typeof NO_BAND>[] => [
   { value: NO_BAND, label: t('ws.budget.none') },
   { value: 'simple', label: t('ws.budget.simple') },
   { value: 'mid', label: t('ws.budget.mid') },
@@ -215,6 +216,8 @@ export function SettingsPanel({
   more,
   understanding,
   startOpen = false,
+  staysAsked = 0,
+  onStaysShown,
   budget,
   vastuFacing,
   roomState = false,
@@ -279,12 +282,31 @@ export function SettingsPanel({
   understanding?: ReactNode;
   /** RR-3: start with "More options" and the room and style pickers open (tests and tablets). */
   startOpen?: boolean;
+  /** AI-02: each new number opens "More options", where "What stays" is. */
+  staysAsked?: number;
+  /** The panel has scrolled to "What stays": the ask is over, so opening it later stays put. */
+  onStaysShown?: () => void;
 }) {
   const [fineOpen, setFineOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(startOpen);
+  const [moreOpen, setMoreOpen] = useState(startOpen || staysAsked > 0);
   // Once opened, "More options" stays mounted while folded, so an inspiration upload or a typed
   // seed is not lost when the member folds it again.
-  const [moreSeen, setMoreSeen] = useState(startOpen);
+  const [moreSeen, setMoreSeen] = useState(startOpen || staysAsked > 0);
+  const [staysShown, setStaysShown] = useState(staysAsked);
+  if (staysShown !== staysAsked) {
+    setStaysShown(staysAsked);
+    if (staysAsked > 0) {
+      setMoreSeen(true);
+      setMoreOpen(true);
+    }
+  }
+  const reveal = useContext(SheetReveal);
+  const staysAt = useRef<View>(null);
+  useEffect(() => {
+    if (staysAsked === 0) return;
+    if (staysAt.current) reveal?.(staysAt.current);
+    onStaysShown?.();
+  }, [staysAsked, reveal, onStaysShown]);
   const [assumeOpen, setAssumeOpen] = useState(startOpen);
   const [prompt, setPrompt] = useState(draft.prompt ?? '');
   const [improving, setImproving] = useState(false);
@@ -595,16 +617,18 @@ export function SettingsPanel({
         {moreSeen ? (
           <View testID="ws-more" style={moreOpen ? k.moreBody : k.hidden}>
             {more ?? null}
-            <WsSection title={t('ws.stays.title')}>
-              <WsSegmented
-                label={t('ws.stays.title')}
-                options={stays()}
-                value={preservation}
-                onChange={(v) => onChange(withPreservation(draft, v))}
-                disabled={disabled}
-              />
-              <Help>{t(`ws.stays.${preservation}_help` as WsKey)}</Help>
-            </WsSection>
+            <View ref={staysAt} collapsable={false}>
+              <WsSection title={t('ws.stays.title')}>
+                <WsSegmented
+                  label={t('ws.stays.title')}
+                  options={stays()}
+                  value={preservation}
+                  onChange={(v) => onChange(withPreservation(draft, v))}
+                  disabled={disabled}
+                />
+                <Help>{t(`ws.stays.${preservation}_help` as WsKey)}</Help>
+              </WsSection>
+            </View>
             {budget ? (
               <WsSection title={looks ? LOOKS_COPY.budgetTitle : t('ws.budget.title')}>
                 <WsSegmented

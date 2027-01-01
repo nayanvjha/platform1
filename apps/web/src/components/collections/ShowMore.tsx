@@ -1,10 +1,18 @@
 'use client';
 
-import { CollectionItemsResponse, type CollectionItemCard } from '@tatva/contracts';
+import {
+  CLIENT_FEATURE,
+  CollectionItemsResponse,
+  HEADER,
+  type CollectionItemCard,
+} from '@tatva/contracts';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { CardGrid } from './CollectionCard';
 import styles from './collections.module.css';
+
+/** The next pages carry each picture's shape, as the first page did. */
+const READS_PICTURE = { headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.cardPicture } };
 
 /** The next page's address: the listing's own filters plus the cursor (the no-script fallback). */
 export function showMoreHref(path: string, pageQuery: string, cursor: string): string {
@@ -79,6 +87,7 @@ export function ShowMoreGrid({
     const r = await memberFetch(
       `/collections/${encodeURIComponent(slug)}/items?${q.toString()}`,
       CollectionItemsResponse,
+      READS_PICTURE,
     );
     if (!r.ok) {
       setState('failed');

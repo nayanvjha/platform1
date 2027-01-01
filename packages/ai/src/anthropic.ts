@@ -25,6 +25,11 @@ import { nativeSchemaCapabilities, toStrictSchema, UnsupportedSchemaError } from
  * errors leave as `AiProviderError` kinds, never provider text.
  */
 export const ANTHROPIC_ADAPTER = 'anthropic';
+/**
+ * The same Claude, paid by a second organization with a key of its own, so that live Tatva AI for
+ * testers can never draw on the credit the running app depends on.
+ */
+export const ANTHROPIC_TESTERS_ADAPTER = 'anthropic-testers';
 
 /**
  * AI3-01: routes (`ai.routes`) always name the model; there is no hidden default for live traffic.
@@ -66,15 +71,25 @@ export const ANTHROPIC_FEATURES: ProviderFeatures = {
 };
 
 /**
- * Price lines (USD per million tokens) from the Anthropic pricing page, read 20 Nov 2026, converted at
+ * Price lines (USD per million tokens) from the Anthropic pricing page, read 27 Dec 2026, converted at
  * 95.71 rupees per US dollar (the rate in the Year-1 Technology Budget v2.0). Estimates only; the
  * provider's invoice is the record. A model not listed is estimated at the Opus 5.5 line.
  */
-const PRICES: Readonly<Record<string, { input: number; output: number }>> = {
-  'claude-opus-5-5': { input: 4, output: 20 },
-  'claude-sonnet-5-5': { input: 2, output: 10 },
+interface Price {
+  input: number;
+  output: number;
+  /** Reading kept input again. Without a line of its own it counts as new input. */
+  cached?: number;
+}
+const PRICES: Readonly<Record<string, Price>> = {
+  'claude-opus-5-6': { input: 4, output: 20, cached: 0.2 },
+  'claude-opus-5-5': { input: 4, output: 20, cached: 0.2 },
+  'claude-sonnet-5-6': { input: 2, output: 10, cached: 0.1 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cached: 0.1 },
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
 };
+/** Models that have no backup of the provider's own for a declined request. */
+const NO_BACKUP = /^claude-haiku-/;
 /** Room for adaptive thinking on top of the visible answer (thinking counts against `max_tokens`). */
 const THINKING_HEADROOM = 8000;
 /** A five-minute cache write costs 1.25 times an input token. */
@@ -161,6 +176,8 @@ function nativeSystemPrompt(req: StructuredRequest): string {
 export interface AnthropicOptions {
   /** `ANTHROPIC_NATIVE_SCHEMA`: capabilities that use native structured output (default none). */
   nativeSchema?: string | undefined;
+  /** The account this key belongs to (`ANTHROPIC_TESTERS_ADAPTER`), `anthropic` when left out. */
+  name?: string | undefined;
 }
 
 function userContent(req: StructuredRequest): Block[] {
@@ -172,7 +189,7 @@ function userContent(req: StructuredRequest): Block[] {
 }
 
 /** The price line of a model; a dated name (`claude-sonnet-5-5-20261101`) reads the same line. */
-function priceOf(modelId: string): { input: number; output: number } {
+function priceOf(modelId: string): Price {
   return PRICES[modelId.replace(/-\d{8}$/, '')] ?? PRICES[ANTHROPIC_PRICE_FALLBACK_MODEL]!;
 }
 
@@ -201,8 +218,8 @@ export interface AnthropicUsage {
  * What an answered call cost, from the tokens the API reported; undefined when it reported none.
  * `output_tokens` already includes thinking. After a server-side fallback the top-level counts cover
  * only the attempt that answered, so every entry of `iterations` is priced at its own model. A
- * declined attempt is counted even where it may not be billed, and a cache read at the full input
- * price: this figure feeds the monthly cap, so it leans high. A model with no price line of its own is
+ * declined attempt is counted even where it may not be billed: this figure feeds the caps, so it leans
+ * high. A model with no price line of its own is
  * read at the Opus 5.5 line, so a dearer backup model would be recorded too low.
  */
 export function anthropicBilledPaise(
@@ -213,11 +230,11 @@ export function anthropicBilledPaise(
   const usd = (model: string, u: Omit<AnthropicUsage, 'iterations'>) =>
     usdOf(
       model,
-      u.input_tokens +
-        (u.cache_read_input_tokens ?? 0) +
-        (u.cache_creation_input_tokens ?? 0) * CACHE_WRITE_FACTOR,
+      u.input_tokens + (u.cache_creation_input_tokens ?? 0) * CACHE_WRITE_FACTOR,
       u.output_tokens,
-    );
+    ) +
+    ((u.cache_read_input_tokens ?? 0) * (priceOf(model).cached ?? priceOf(model).input)) /
+      1_000_000;
   const answer = usd(answeredModel, usage);
   const attempts = (usage.iterations ?? []).reduce(
     (sum, it) => sum + usd(it.model ?? requestedModel, it),
@@ -228,7 +245,7 @@ export function anthropicBilledPaise(
 }
 
 export class AnthropicAdapter implements AiProvider {
-  readonly name = ANTHROPIC_ADAPTER;
+  readonly name: string;
   readonly safety = ANTHROPIC_SAFETY;
   readonly features = ANTHROPIC_FEATURES;
   private readonly client: Anthropic;
@@ -241,6 +258,7 @@ export class AnthropicAdapter implements AiProvider {
   private readonly nativeRefused = new Set<string>();
 
   constructor(apiKey: string, fetchImpl: FetchLike = fetch, options: AnthropicOptions = {}) {
+    this.name = options.name ?? ANTHROPIC_ADAPTER;
     this.native = nativeSchemaCapabilities(options.nativeSchema);
     this.client = new Anthropic({
       apiKey,
@@ -295,17 +313,21 @@ export class AnthropicAdapter implements AiProvider {
     nativeSchema: Record<string, unknown> | undefined,
   ): Promise<StructuredResult> {
     const started = Date.now();
+    const system = nativeSchema ? nativeSystemPrompt(req) : systemPrompt(req);
     let message: Anthropic.Beta.BetaMessage;
     try {
       message = await this.client.beta.messages.create({
         model: req.model_id,
         max_tokens: req.max_output_tokens + THINKING_HEADROOM,
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
+        ...(NO_BACKUP.test(req.model_id)
+          ? {}
+          : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
         output_config: nativeSchema
           ? { effort: 'medium', format: { type: 'json_schema', schema: nativeSchema } }
           : { effort: 'medium' },
-        system: nativeSchema ? nativeSystemPrompt(req) : systemPrompt(req),
+        system: req.reuse_system
+          ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }]
+          : system,
         messages: [{ role: 'user', content: userContent(req) }],
       } as Anthropic.Beta.MessageCreateParamsNonStreaming);
     } catch (err) {
@@ -321,11 +343,14 @@ export class AnthropicAdapter implements AiProvider {
     return {
       output: parseJsonReply(text),
       usage: {
-        tokens_in: message.usage.input_tokens,
+        tokens_in:
+          message.usage.input_tokens +
+          (message.usage.cache_read_input_tokens ?? 0) +
+          (message.usage.cache_creation_input_tokens ?? 0),
         tokens_out: message.usage.output_tokens,
         images_out: 0,
       },
-      provider: ANTHROPIC_ADAPTER,
+      provider: this.name,
       model_id: message.model,
       region: 'global',
       latency_ms: Date.now() - started,
@@ -341,16 +366,19 @@ export class AnthropicAdapter implements AiProvider {
       return { paise: 0, basis: 'anthropic: image editing and segmentation not offered' };
     const r = req as StructuredRequest;
     const price = priceOf(r.model_id);
-    // About 4 characters a token for text; an image costs about width x height / 750 tokens.
+    // Three bytes a token for text leaves room (English is nearer four letters, and a Hindi letter has
+    // three bytes); an image costs about width x height / 750 tokens. The schema is sent as text too.
     const imageTokens = r.images.reduce(
       (n, img) => n + Math.ceil((img.width * img.height) / 750),
       0,
     );
-    const tokensIn = Math.ceil((r.system.length + r.user_text.length) / 4) + imageTokens;
+    const text = Buffer.byteLength(r.system + r.user_text + JSON.stringify(r.schema));
+    const tokensIn =
+      Math.ceil((text / 3) * (r.reuse_system ? CACHE_WRITE_FACTOR : 1)) + imageTokens;
     const tokensOut = r.max_output_tokens + THINKING_HEADROOM;
     return {
       paise: anthropicPaise(r.model_id, tokensIn, tokensOut),
-      basis: `anthropic ${r.model_id}: USD ${price.input}/${price.output} per M tokens in/out (pricing page, read 20 Nov 2026) at ${fxBasis()}; upper estimate`,
+      basis: `anthropic ${r.model_id}: USD ${price.input}/${price.output} per M tokens in/out (pricing page, read 27 Dec 2026) at ${fxBasis()}; upper estimate`,
     };
   }
 

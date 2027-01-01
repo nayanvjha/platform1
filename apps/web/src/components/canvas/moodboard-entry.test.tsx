@@ -140,6 +140,31 @@ describe('CanvasList as Moodboards', () => {
     expect(push).toHaveBeenCalledWith(`/canvas/${DOC}`);
   });
 
+  // MB-01 FR-1 with MB-08: the row is there only while Tatva AI suggestions are on.
+  it('"With Tatva AI" makes a page that opens on the Tatva AI brief, and is absent while it is off', async () => {
+    await show(true);
+    await press('New moodboard');
+    expect(sheet()!.textContent).not.toContain(START.withAi);
+    await act(async () => {
+      root.render(<CanvasList moodboard assist />);
+      await Promise.resolve();
+    });
+    expect(sheet()!.textContent).toContain(START.withAiLine);
+    client.createDocument.mockResolvedValue({ ok: true, data: { id: DOC } });
+    await press(START.withAi);
+    expect(client.createDocument).toHaveBeenCalledWith('Untitled moodboard', 'p1');
+    expect(push).toHaveBeenCalledWith(`/canvas/${DOC}?do=assist`);
+  });
+
+  it('the Create menu address opens the sheet at once, on Moodboards only', async () => {
+    window.history.replaceState(null, '', '/canvas?start=1');
+    await show(false);
+    expect(sheet()).toBeNull();
+    await show(true);
+    expect(sheet()).not.toBeNull();
+    window.history.replaceState(null, '', '/canvas');
+  });
+
   it('a member with no home names one first, and the moodboard goes there', async () => {
     projects.now = { projects: [], chosen: null, setChosen: () => undefined };
     member.memberFetch.mockResolvedValue({ ok: true, data: { id: 'p9' } });

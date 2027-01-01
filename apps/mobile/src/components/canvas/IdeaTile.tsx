@@ -107,7 +107,8 @@ export function IdeaTile({
   const [pressBusy, pressSave] = usePressBusy(onSave, !saved);
   const origin = !!(aiTag || sample || source || tag);
   // At large text the title and maker go below the save button, over the tile's whole width.
-  const under = beside && origin && fontScale >= 1.2;
+  const large = fontScale >= 1.2;
+  const under = beside && origin && large;
   const [failed, setFailed] = useFailedPhoto<boolean>(false);
   const [attempt, setAttempt] = useState(0);
   const aspect = clampAspect(image.width, image.height);
@@ -160,6 +161,8 @@ export function IdeaTile({
             <Image
               key={attempt}
               source={{ uri: image.uri }}
+              // Android fades a loaded picture in over 300 ms; not under reduced motion.
+              fadeDuration={reduce ? 0 : undefined}
               style={styles.fill}
               resizeMode="cover"
               accessibilityIgnoresInvertColors
@@ -189,7 +192,10 @@ export function IdeaTile({
               ) : null}
             </View>
           ) : null}
-          <Text variant={title ? 'label' : 'caption'} numberOfLines={title ? (under ? 3 : 2) : 1}>
+          <Text
+            variant={title ? 'label' : 'caption'}
+            numberOfLines={title ? (under ? 3 : 2) : large ? 2 : 1}
+          >
             {title || room}
           </Text>
           {onProfessional ? (
@@ -200,12 +206,12 @@ export function IdeaTile({
               hitSlop={MAKER_SLOP}
               testID="idea-tile-maker"
             >
-              <Text variant="caption" tone="secondary" numberOfLines={under ? 2 : 1}>
+              <Text variant="caption" tone="secondary" numberOfLines={large ? 2 : 1}>
                 {place ? `${professional}, ${place}` : professional}
               </Text>
             </Pressable>
           ) : (
-            <Text variant="caption" tone="secondary" numberOfLines={under ? 2 : 1}>
+            <Text variant="caption" tone="secondary" numberOfLines={large ? 2 : 1}>
               {place ? `${professional}, ${place}` : professional}
             </Text>
           )}

@@ -8,6 +8,7 @@ import { useToast } from '@/components/Overlays';
 import { Text } from '@/components/Text';
 import { SHORTLIST_COPY as C, shortlistApi } from '@/lib/shortlist';
 import { space } from '@/theme';
+import { ratingWords, sampleWord, ShortlistPhoto, useShortlistFaces } from './ShortlistFace';
 
 /**
  * HZ-08 FR-1: professionals saved before there was a project. With a project, each can be moved
@@ -35,6 +36,7 @@ export function SavedProfessionals({
       .catch(() => setFailed(true));
   }, []);
   useFocusEffect(load);
+  const faces = useShortlistFaces('', entries);
 
   const unsave = async (e: ShortlistEntry) => {
     try {
@@ -82,7 +84,18 @@ export function SavedProfessionals({
           <View key={e.professional_id}>
             <ListRow
               title={name}
-              supporting={e.available ? (e.trade ?? undefined) : undefined}
+              leading={<ShortlistPhoto name={name} face={faces.get(e.professional_id)} />}
+              supporting={
+                e.available
+                  ? [
+                      sampleWord(faces.get(e.professional_id)),
+                      e.trade,
+                      ratingWords(faces.get(e.professional_id)),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || undefined
+                  : undefined
+              }
               onPress={
                 e.available && e.slug
                   ? () =>

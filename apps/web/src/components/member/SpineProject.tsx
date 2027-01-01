@@ -22,10 +22,11 @@ import { APPROVAL_SHEET_COPY } from '@tatva/ui-web/kit/ApprovalSheet';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import type { ProjectTools } from '@/lib/next-step-web';
+import { takeProjectNotice } from '@/lib/project-notice';
 import {
   APPROVAL_KIND_LABEL,
   APPROVER_ROLE_LABEL,
@@ -80,12 +81,15 @@ export function SpineProject({
   tools = { ideas: false, canvas: false, design: false },
   uploadPlan = false,
   brain,
+  rooms,
 }: {
   id: string;
   /** SMC-26: offer "Convert to plan" on this project's canvases. */
   toPlan?: boolean;
   /** PS-06 (`mvx_plan_upload_in_project`): the plan list with "Upload a plan". */
   uploadPlan?: boolean;
+  /** The rooms designed in this project (`lab_room_save`). Absent while it is off. */
+  rooms?: ReactNode;
   /** INT-07 (`mvx_brain_panel`): the seven steps and the Project Brain. Absent while it is off. */
   brain?: { thread: boolean };
   /** INT-02 (`mvx_ai_project_records`): "From Tatva AI", what was chosen for each room. */
@@ -135,6 +139,9 @@ export function SpineProject({
       if (!r.ok) return setHead({ kind: 'failed' });
       const p = r.data.data.find((x) => x.id === id && !x.invite_id);
       setHead(p ? { kind: 'ready', project: p } : { kind: 'gone' });
+      // UX-06: "Project created with 3 boards", left by the page that made it.
+      const left = p ? takeProjectNotice(id) : null;
+      if (left) setNotice(left);
     });
     void memberFetch(`/home-projects/${id}/members`, ProjectMemberList).then(
       (r) => live && r.ok && setPeople(r.data),
@@ -290,7 +297,7 @@ export function SpineProject({
           <KindChips counts={counts ?? {}} current={kind} onPick={setKind} />
           {canEdit ? (
             <Link href={`/canvas?project=${encodeURIComponent(id)}`} className={styles.lone}>
-              New canvas in this project
+              New moodboard in this project
             </Link>
           ) : null}
           {assetsFailed ? (
@@ -338,7 +345,9 @@ export function SpineProject({
           ) : null}
         </section>
 
-        {aiRecords ? <FromTatvaAi projectId={id} toDesigner={tools.design} /> : null}
+        {aiRecords ? (
+          <FromTatvaAi projectId={id} toDesigner={tools.design} guided={tools.designer === true} />
+        ) : null}
         <BriefSection detail={detail} owner={owner} />
         {/* W1.10: each requirement with Met, Open or Conflict. */}
         <RequirementsSection projectId={id} canConfirm={owner || p.role === 'professional'} />
@@ -502,6 +511,8 @@ export function SpineProject({
     </div>
   );
 
+  const jobCount =
+    jobs && jobs !== 'failed' ? jobs.data.filter((j) => j.status !== 'cancelled').length : 0;
   return (
     <article ref={page} className={look.page} aria-labelledby="project-title">
       {back}
@@ -515,6 +526,11 @@ export function SpineProject({
             {activityLabel(p.last_activity_at)}
             {owner ? '' : ` · ${ROLE_LABEL[p.role]}`}
           </span>
+          {jobCount > 0 ? (
+            <span className={styles.muted} data-testid="job-count">
+              Jobs with professionals: {jobCount}
+            </span>
+          ) : null}
           {brain ? (
             <button
               ref={brainButton}
@@ -541,7 +557,14 @@ export function SpineProject({
       ) : (
         <ProjectStages steps={stages} />
       )}
-      <ProjectNext key={id} projectId={id} tools={tools} />
+      <ProjectNext
+        key={id}
+        projectId={id}
+        // A design is filed here only by someone who may edit the project, and not once it is
+        // archived; anyone else opens Tatva AI on its own, as before.
+        tools={canEdit && !detail?.archived ? tools : { ...tools, designer: false }}
+      />
+      {rooms}
       {uploadPlan ? (
         <ProjectPlans
           projectId={id}

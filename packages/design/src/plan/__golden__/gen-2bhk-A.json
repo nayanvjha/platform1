@@ -129,7 +129,7 @@
     "w13",
     "w14"
    ],
-   "message": "11 wall lengths rest on a Tatva AI estimate or the wall finder. Confirm them before anything is built.",
+   "message": "11 wall lengths were worked out by Tatva, not measured. Confirm them before anything is built.",
    "rule_id": "PL-MEAS-01",
    "severity": "info",
    "source": null

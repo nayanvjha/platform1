@@ -1,9 +1,12 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react-native';
 import type React from 'react';
+import { Image } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CompareScreen, ShortlistScreen } from '@/components/projects/ShortlistScreens';
+import { useShortlistFaces } from '@/components/projects/ShortlistFace';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
+import { resetLocale, setLocaleOverride } from '@/lib/i18n';
 import { canCompare, compareRows } from '@/lib/shortlist';
 
 // HZ-08: the shortlist and the facts-only compare on the phone. The server decides who is
@@ -98,6 +101,17 @@ beforeEach(() => {
   mockPush.mockReset();
   mockConsult = false;
   mockOffline = false;
+});
+
+describe('compare in Hindi (draft)', () => {
+  afterEach(() => resetLocale());
+
+  it('names every row and fixed value in Hindi, and in English otherwise', async () => {
+    const columns = [column(P1, 'Asha') as never, column(P2, 'Ravi') as never];
+    expect(compareRows(columns)[0]!.label).toBe('Trade');
+    await setLocaleOverride('hi');
+    for (const row of compareRows(columns)) expect(row.label).toMatch(/[\u0900-\u097F]/);
+  });
 });
 
 describe('compareRows', () => {
@@ -205,6 +219,85 @@ describe('ShortlistScreen', () => {
       pathname: '/home-projects/compare',
       params: { project: 'p-1', ids: `${P1},${P2}` },
     });
+  });
+
+  it('shows the photo and rating beside each name, and works without them (section 6)', async () => {
+    const photo = {
+      file_id: P1,
+      url: 'https://img.test/asha/thumb',
+      width: 800,
+      height: 600,
+      alt: 'Work by Asha Rao',
+    };
+    const faces = {
+      faces: [
+        { professional_id: P1, photo, rating_avg: 4.25, review_count: 4 },
+        { professional_id: P2, photo: null, rating_avg: null, review_count: 2 },
+      ],
+    };
+    const entries = [entry(P1, 'Asha Rao'), entry(P2, 'Ravi Kumar')];
+    let ok = true;
+    mockRequest.mockImplementation((path: string) =>
+      path.endsWith('/faces')
+        ? ok
+          ? Promise.resolve(faces)
+          : Promise.reject(new Error('an older server'))
+        : Promise.resolve(list(path.startsWith('/me/') ? [] : entries)),
+    );
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(mockRequest.mock.calls.map(([p]) => p)).toContain('/home-projects/p-1/shortlist/faces');
+    expect(screen.getByText('Architects, Asha Rao · 4.3 (4 reviews)')).toBeTruthy();
+    // Two reviews give no number (HZ-05 AC-3).
+    expect(screen.getByText('Architects, Ravi Kumar · New on Tatva')).toBeTruthy();
+    expect(
+      screen.UNSAFE_getAllByType(Image).map((i) => (i.props.source as { uri?: string }).uri),
+    ).toContain(photo.url);
+    expect(screen.getByText('RK', { includeHiddenElements: true })).toBeTruthy();
+    screen.unmount();
+    ok = false;
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.getByText('Architects, Asha Rao')).toBeTruthy();
+    expect(screen.getByText('AR', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('a sample says Sample and is asked for no consultation', async () => {
+    const face = { photo: null, rating_avg: null, review_count: null };
+    mockRequest.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith('/faces')
+          ? {
+              faces: [
+                { ...face, professional_id: P1, is_sample: true },
+                { ...face, professional_id: P2, is_sample: false },
+              ],
+            }
+          : list(path.startsWith('/me/') ? [] : [entry(P1, 'Asha Rao'), entry(P2, 'Ravi Kumar')]),
+      ),
+    );
+    mockConsult = true;
+    await mount(<ShortlistScreen projectId="p-1" />);
+    expect(screen.getByText('Sample · Architects, Asha Rao')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /consultation with Ravi Kumar/ })).toBeTruthy();
+    expect(screen.getByText('Architects, Ravi Kumar')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /consultation with Asha Rao/ })).toBeNull();
+    mockConsult = false;
+  });
+
+  it('someone no longer available loses their photo with their name, before any new answer', async () => {
+    const face = { professional_id: P1, photo: null, rating_avg: 4.25, review_count: 4 };
+    mockRequest.mockResolvedValue({ faces: [face] });
+    const { result, rerender } = renderHook(
+      ({ available }: { available: boolean }) =>
+        useShortlistFaces('p-1', [entry(P1, 'Asha Rao', { available })] as never),
+      { initialProps: { available: true } },
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.get(P1)).toMatchObject({ rating_avg: 4.25 });
+    rerender({ available: false });
+    expect(result.current.size).toBe(0);
   });
 
   it('hides the edit buttons from a viewer', async () => {

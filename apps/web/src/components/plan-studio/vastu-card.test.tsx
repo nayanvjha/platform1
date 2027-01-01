@@ -152,7 +152,7 @@ describe('VastuSection', () => {
         />,
       ),
     );
-    expect(text()).toContain('Not evaluated: you chose not to use Vastu.');
+    expect(text()).toContain('Vastu was not checked for this plan.');
     act(() => root!.render(<VastuSection view={vastuSectionView(vastuTestPlan())} loading />));
     expect(host.querySelector('[role="status"]')!.textContent).toBe('Checking Vastu preferences');
     const broken = vastuSectionView(vastuTestPlan(), {

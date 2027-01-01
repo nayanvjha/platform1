@@ -8,25 +8,40 @@ import {
   SharedWithMe,
   type BoardCard,
 } from '@tatva/contracts';
-import { buttonClass, ImageFrame } from '@tatva/ui-web';
+import { Icon } from '@tatva/icons/web';
+import { buttonClass, ImageFrame, Menu, type MenuItemDef } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import { ROLE_WORDS } from '@/lib/board-collab';
 import cards from './projects.module.css';
 import extra from './board-collab.module.css';
+import { SAVED_COPY, useSavedToProject } from './SavedToProject';
+import saved from './saved-to-project.module.css';
 import styles from './spine.module.css';
 
+const NONE: readonly BoardCard[] = [];
 type Data = { mine: BoardCard[]; inv: BoardInvitations['data']; shared: SharedWithMe['data'] };
 
 /**
  * PT-05 (`mvx_board_collab`): `/boards` on the web. My boards, the invitations waiting with
- * Accept or Decline, and the boards shared with me. Opening a board goes to `/boards/{id}`.
+ * Accept or Decline, and the boards shared with me. Opening a board goes to `/boards/{id}`. UX-06:
+ * with `toProject`, my boards also say which project they are in and can be turned into one.
  * TODO(UX-03).
  */
-export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
+export function BoardsHome({
+  embedded = false,
+  toProject = false,
+  ideasOn = false,
+}: {
+  embedded?: boolean;
+  /** Ideas are on the web and can be saved to a board from there. */
+  ideasOn?: boolean;
+  /** `smc_journey` and the project record are both on. */
+  toProject?: boolean;
+} = {}) {
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -34,6 +49,16 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
 
   const [tick, setTick] = useState(0);
   const load = () => setTick((t) => t + 1);
+  const status = useRef<HTMLParagraphElement>(null);
+  const [moved, setMoved] = useState(0);
+  // The control that was pressed may be gone with its result, so the result takes the focus.
+  useEffect(() => {
+    if (moved > 0) status.current?.focus();
+  }, [moved]);
+  const project = useSavedToProject(data?.mine ?? NONE, toProject, (text, gone) => {
+    setSaid(text);
+    if (gone) setMoved((n) => n + 1);
+  });
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -88,7 +113,12 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
   return (
     <section className={styles.page} aria-label="Boards">
       {embedded ? null : <h1 className="t-title-1">Boards</h1>}
-      <p role="status" className={said ? styles.muted : 'visually-hidden'}>
+      <p
+        ref={status}
+        role="status"
+        tabIndex={-1}
+        className={said ? styles.muted : 'visually-hidden'}
+      >
         {said}
       </p>
       {!data ? (
@@ -136,17 +166,32 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
           {data.shared.length > 0 ? <SharedBoards shared={data.shared} /> : null}
           <div className={styles.section}>
             <h2 className="t-title-2">Your boards</h2>
+            {project.card}
             {data.mine.length === 0 ? (
-              <p className={styles.muted}>Save ideas in the Tatva app to start a board.</p>
+              <p className={styles.muted}>
+                {ideasOn ? (
+                  <>
+                    <Link href="/ideas">Open Ideas</Link> and save one to start a board.
+                  </>
+                ) : (
+                  'Save ideas in the Tatva app to start a board.'
+                )}
+              </p>
             ) : (
               <ul className={cards.grid} data-testid="board-tiles">
                 {data.mine.map((b) => (
-                  <BoardTile key={b.id} board={b} />
+                  <BoardTile
+                    key={b.id}
+                    board={b}
+                    chip={project.chip(b.id)}
+                    menu={project.menu(b)}
+                  />
                 ))}
               </ul>
             )}
           </div>
           {data.shared.length === 0 ? <SharedBoards shared={data.shared} /> : null}
+          {project.sheet}
         </>
       )}
     </section>
@@ -154,13 +199,22 @@ export function BoardsHome({ embedded = false }: { embedded?: boolean } = {}) {
 }
 
 /** A board's cover photo with its name and count underneath; its first letter while it has none. */
-function BoardTile({ board }: { board: BoardCard }) {
+function BoardTile({
+  board,
+  chip,
+  menu,
+}: {
+  board: BoardCard;
+  /** Which project it is in. */
+  chip?: string;
+  menu: MenuItemDef[];
+}) {
   const image = board.cover ?? board.thumbs[0];
   const letter = (
     <span className={cards.letter}>{[...board.name.trim()][0]?.toLocaleUpperCase() ?? ''}</span>
   );
   return (
-    <li>
+    <li className={saved.tile}>
       <Link href={`/boards/${board.id}`} className={`${cards.link} ${cards.small}`}>
         {image ? (
           <ImageFrame
@@ -181,8 +235,17 @@ function BoardTile({ board }: { board: BoardCard }) {
           <span className={cards.muted}>
             {board.item_count} {board.item_count === 1 ? 'item' : 'items'}
           </span>
+          {chip ? <span className={`t-small ${cards.muted}`}>{chip}</span> : null}
         </span>
       </Link>
+      {menu.length > 0 ? (
+        <Menu
+          label={SAVED_COPY.options(board.name)}
+          items={menu}
+          trigger={<Icon name="more" size={20} />}
+          triggerClassName={saved.more}
+        />
+      ) : null}
     </li>
   );
 }

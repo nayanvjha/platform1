@@ -12,15 +12,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { radius, size, space } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
-import { t } from './workspace-copy';
-import { runView, stageLine } from './workspace-model';
+import { runView, stageLine, tryingAgain } from './workspace-model';
 import { WsButton, WsText } from './ws-kit';
 
-const STEPS = [
-  { id: 'queued', label: () => t('ws.state.queued') },
-  { id: 'generating', label: () => t('ws.state.generating_one') },
-  { id: 'saving', label: () => t('ws.state.saving') },
-] as const;
+/** Waiting, making, saving: one mark each. */
+const STEPS = ['queued', 'generating', 'saving'] as const;
 
 function stepIndex(run: WorkspaceRun): number {
   const v = runView(run);
@@ -54,7 +50,7 @@ export interface StageProgress {
 /** FR-8: one plain line for each stage; a run of several keeps "Making concept 2 of 3". */
 export function progressLine(run: WorkspaceRun): string {
   const v = runView(run);
-  if (v === 'generating' && run.of && run.of > 1) return stageLine(run);
+  if (tryingAgain(run) || (v === 'generating' && run.of && run.of > 1)) return stageLine(run);
   return v in AI_USAGE_COPY.stages
     ? AI_USAGE_COPY.stages[v as keyof typeof AI_USAGE_COPY.stages]
     : stageLine(run);
@@ -88,6 +84,17 @@ function CancelRun({ onCancel }: { onCancel: () => Promise<boolean> }) {
   );
 }
 
+/** Between the press and the server's answer: the first line comes with the press (AI-10 AC-1). */
+export function StageStarting() {
+  return (
+    <View style={s.panel} testID="ws-stage-starting" accessibilityRole="summary">
+      <WsText variant="body" live>
+        {AI_USAGE_COPY.stages.preparing_brief}
+      </WsText>
+    </View>
+  );
+}
+
 export function StageIndicator({
   run,
   note,
@@ -99,6 +106,11 @@ export function StageIndicator({
   progress?: StageProgress;
 }) {
   const at = stepIndex(run);
+  // "Making concept 2 of 3" beside marks: they count what the line counts, one mark a concept.
+  const several = runView(run) === 'generating' && run.of && run.of > 1 ? run.of : null;
+  const marks = several
+    ? { of: several, at: Math.min(several, Math.max(1, run.concept ?? 1)) - 1 }
+    : { of: STEPS.length, at };
   return (
     <View style={s.panel} testID="ws-stage" accessibilityRole="summary">
       <WsText variant="body" live testID="ws-stage-line">
@@ -117,18 +129,19 @@ export function StageIndicator({
       {at < 3 ? (
         <View
           style={s.steps}
+          testID="ws-stage-marks"
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
-          {STEPS.map((step, i) =>
-            i < at ? (
-              <Icon name="check" key={step.id} size={size.iconSm} color={c.borderSelected} />
+          {Array.from({ length: marks.of }, (_, i) =>
+            i < marks.at ? (
+              <Icon name="check" key={i} size={size.iconSm} color={c.borderSelected} />
             ) : (
               <Icon
                 name="shape-ellipse"
-                key={step.id}
+                key={i}
                 size={size.iconSm}
-                color={i === at ? c.textPrimary : c.borderDefault}
+                color={i === marks.at ? c.textPrimary : c.borderDefault}
               />
             ),
           )}

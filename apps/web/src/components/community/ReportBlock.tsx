@@ -18,7 +18,9 @@ import { REPORT } from './homes-copy';
 
 /** What is reported: an item by its id, or a person as the reader knows them, never by a user id. */
 export type ReportBlockTarget =
-  | { type: Exclude<ReportTarget, 'user'>; id: string }
+  | { type: Exclude<ReportTarget, 'user' | 'canvas_comment'>; id: string }
+  /** MB-07: `share_token` is the comment link it was read on, for a reader with no other way to it. */
+  | { type: 'canvas_comment'; id: string; share_token?: string }
   | { type: 'user'; professional_id: string }
   | { type: 'user'; conversation_id: string };
 
@@ -143,6 +145,7 @@ export function ReportForm({ target, block, name = REPORT.member, onBlocked, onR
       body: {
         target_type: type,
         ...('id' in which ? { target_id: which.id } : which),
+        ...('share_token' in which && which.share_token ? { share_token: which.share_token } : {}),
         reason,
         ...(words ? { note: words } : {}),
       },

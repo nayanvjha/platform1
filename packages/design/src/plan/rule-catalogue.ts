@@ -197,7 +197,7 @@ const DRAFTS: Draft[] = [
   geometric(
     'PL-MEAS-01',
     'Lengths still estimated',
-    'Wall lengths that came from a Tatva AI estimate or the wall finder rather than from a person.',
+    'Wall lengths that Tatva worked out (its layout rules, Tatva AI or the wall finder) rather than a person.',
     'An estimated length is not a measurement; confirming or typing it moves the plan up the status ladder.',
   ),
   ...VASTU_PREFERENCES.map((p): Draft => ({

@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type * as ApiModule from '@/lib/api';
+import { forgetBoardPeople } from '@/lib/board-people';
 import { ToastProvider } from '../Overlays';
 import { wrap } from '../canvas/test-utils';
 import { BoardPeople, PEOPLE } from './BoardPeople';
@@ -46,7 +47,10 @@ const show = async () => {
   await flush();
 };
 
-beforeEach(() => mockRequest.mockReset());
+beforeEach(() => {
+  mockRequest.mockReset();
+  forgetBoardPeople();
+});
 
 describe('BoardPeople (PT-05)', () => {
   it('the owner sees each person with the role in words and invites family by phone', async () => {
@@ -92,6 +96,35 @@ describe('BoardPeople (PT-05)', () => {
         body: { phone: '98765 43210', role: 'commenter' },
       }),
     );
+  });
+
+  it('people and who can see it arrive together, asked for at once; opened from its board, at once', async () => {
+    let privacy!: (v: unknown) => void;
+    mockRequest.mockImplementation((path) =>
+      path.endsWith('/privacy')
+        ? new Promise((r) => (privacy = r))
+        : Promise.resolve(members('owner', [OWNER, RAVI])),
+    );
+    await show();
+    expect(mockRequest.mock.calls.map(([p]) => p).sort()).toEqual([
+      `/boards/${BOARD}/members`,
+      `/boards/${BOARD}/privacy`,
+    ]);
+    expect(screen.getByTestId('board-people-loading')).toBeTruthy();
+    privacy({ board_id: BOARD, privacy: 'private', link_expires_at: null });
+    await flush();
+    expect(screen.getByTestId('board-people-phone')).toBeTruthy();
+    expect(screen.queryByTestId('board-privacy-loading')).toBeNull();
+    screen.unmount();
+    // Again, as from the board page that has just read both: whole before any answer.
+    mockRequest.mockReturnValue(new Promise(() => undefined));
+    wrap(
+      <ToastProvider>
+        <BoardPeople boardId={BOARD} offline={false} />
+      </ToastProvider>,
+    );
+    expect(screen.getByLabelText('Ravi Iyer, Can edit')).toBeTruthy();
+    expect(screen.getByTestId('board-privacy-private')).toBeTruthy();
   });
 
   it('a collaborator sees the people but cannot invite, change or remove', async () => {
@@ -176,5 +209,48 @@ describe('BoardPeople part 2 (PT-05)', () => {
     await flush();
     expect(mockPublicUrl).toHaveBeenCalledWith('/shared/board/tok-1');
     expect(mockShare).toHaveBeenCalledWith(expect.any(String), sent);
+  });
+});
+
+describe('BoardPeople while it loads and offline (PT-05)', () => {
+  const draw = async (offline: boolean) => {
+    wrap(
+      <ToastProvider>
+        <BoardPeople
+          boardId={BOARD}
+          offline={offline}
+          designers={[{ professionalId: uuid(9), name: 'Studio Kiran' }]}
+        />
+      </ToastProvider>,
+    );
+    await flush();
+  };
+
+  it('holds its place under its own heading', async () => {
+    mockRequest.mockImplementation(() => new Promise(() => undefined));
+    await draw(false);
+    expect(screen.getByText(PEOPLE.title)).toBeTruthy();
+    expect(screen.getByTestId('board-people-loading')).toBeTruthy();
+  });
+
+  it('offline, every choice of role, person and privacy is off, with the reason', async () => {
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(
+        path.endsWith('/privacy')
+          ? { board_id: BOARD, privacy: 'private', link_expires_at: null }
+          : members('owner', [OWNER, RAVI]),
+      ),
+    );
+    await draw(true);
+    for (const id of [
+      'board-people-role-viewer',
+      `board-people-designer-${uuid(9)}`,
+      'board-people-designer-role-editor',
+      'board-privacy-link',
+    ])
+      expect(screen.getByTestId(id)).toBeDisabled();
+    for (const chip of screen.getAllByRole('button', { name: PEOPLE.role.editor }))
+      expect(chip).toBeDisabled();
+    expect(screen.getAllByText(PEOPLE.offline).length).toBeGreaterThan(0);
   });
 });

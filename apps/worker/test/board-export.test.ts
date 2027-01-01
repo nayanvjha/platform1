@@ -195,7 +195,8 @@ describe('J-25 board PDF (A4 11.5)', () => {
     expect(r.texts).toContain('Tatva AI concept, not measured');
     expect(r.texts).toContain('Concept. Not to scale.');
     expect(r.texts).toContain('Living room, Sector 56 · Priya M. · Made on Tatva · 5 Oct 2026');
-    expect(r.texts).toContain('[COUNSEL: PDF export footer and image rights line]');
+    // EC-003: a line counsel still owes is left out, never printed as a placeholder.
+    expect(r.texts.join(' ')).not.toContain('COUNSEL');
   });
 
   it('lists Sources by section only while the switch is on, by a stored value or an override (SMC-01)', async () => {

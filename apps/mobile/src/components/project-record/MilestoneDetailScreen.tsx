@@ -1,3 +1,6 @@
+import { useLocale } from '@/lib/i18n';
+import { wrongSideTitle } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import type { IssueRoom, MilestoneDetail, MilestoneEvidence, Project } from '@tatva/contracts';
 import { milestoneConfirmWording } from '@tatva/core';
 import { router } from 'expo-router';
@@ -33,8 +36,9 @@ import {
   statusText,
 } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
+import { MilestoneOwnerSection } from './MilestoneOwnerSection';
 import { MilestonePill } from './MilestoneParts';
-import { readOnlyOf } from './MilestonesScreen';
+import { mayConfirm, readOnlyOf } from './MilestonesScreen';
 import { MilestoneUpdatePanel, openForUpdates, PhotoAdder } from './MilestoneUpdateScreen';
 import { counterpartOf } from './ProjectHomeScreen';
 import { jobHref } from '@/lib/project-routes';
@@ -64,6 +68,7 @@ export function MilestoneDetailScreen({
   /** From the Milestones card (095): open the confirm sheet or the raise-an-issue sheet once loaded. */
   act?: 'confirm' | 'issue';
 }) {
+  useLocale();
   const offline = useIsOffline();
   const toast = useToast();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
@@ -88,15 +93,11 @@ export function MilestoneDetailScreen({
         // and only while the homeowner may still act on this milestone.
         if (!acted.current && act) {
           acted.current = true;
-          if (
-            project.my_side === 'homeowner' &&
-            !readOnlyOf(project) &&
-            milestone.status === 'submitted'
-          ) {
+          if (mayConfirm(project, milestone)) {
             if (act === 'confirm') {
               setConfirmError(null);
               setConfirming(true);
-            } else {
+            } else if (!readOnlyOf(project)) {
               setRaising((n) => n + 1);
               issueApi.peek(id).then(
                 (l) => setRooms(l.rooms),
@@ -145,6 +146,12 @@ export function MilestoneDetailScreen({
         <View style={load.kind === 'loading' ? styles.pad : styles.center}>
           {load.kind === 'loading' ? (
             <Skeleton preset="lines" lines={8} />
+          ) : load.problem.kind === 'wrong_side' ? (
+            <WrongSide
+              to={load.problem.to}
+              title={wrongSideTitle(load.problem.to)}
+              onSwitched={reload}
+            />
           ) : load.problem.kind === 'not_found' ? (
             <ErrorState
               variant="not-available"
@@ -294,6 +301,22 @@ export function MilestoneDetailScreen({
           ) : null}
         </Section>
 
+        {/* QA-05: absent from an older server, which leaves the section out. */}
+        {m.owner === undefined ? null : (
+          <Section title={MILESTONE.ownerTitle}>
+            <MilestoneOwnerSection
+              projectId={id}
+              milestoneId={m.id}
+              owner={m.owner}
+              mySide={p.my_side}
+              canChange={!readOnly && openForUpdates(m)}
+              offline={offline}
+              onSaved={(next) => outcome(next)}
+              onStale={(message) => outcome(null, message, true)}
+            />
+          </Section>
+        )}
+
         <Section title={MILESTONE.photosTitle}>
           {m.evidence.length === 0 ? (
             <Text variant="small" tone="secondary">
@@ -331,7 +354,7 @@ export function MilestoneDetailScreen({
           )}
         </Section>
 
-        {readOnly ? null : (
+        {readOnly && !mayConfirm(p, m) ? null : (
           <View style={styles.actions}>
             {homeowner ? (
               <>
@@ -346,7 +369,7 @@ export function MilestoneDetailScreen({
                     testID="milestone-confirm"
                   />
                 ) : null}
-                {m.status === 'submitted' ? (
+                {m.status === 'submitted' && !readOnly ? (
                   <Button
                     label={ISSUE.raiseFromMilestone}
                     variant="secondary"
@@ -355,7 +378,7 @@ export function MilestoneDetailScreen({
                     testID="milestone-raise-issue"
                   />
                 ) : null}
-                {openForUpdates(m) ? (
+                {openForUpdates(m) && !readOnly ? (
                   <PhotoAdder
                     projectId={id}
                     milestoneId={m.id}

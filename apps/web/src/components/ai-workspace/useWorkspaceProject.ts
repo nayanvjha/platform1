@@ -39,7 +39,9 @@ import {
   sendTurn as postTurn,
   confirmTurn as postConfirm,
   cancelTurn as postCancel,
+  deleteVersion,
   restoreVersion,
+  newKey,
   startGeneration,
   startReading as postReading,
   startEdit as postEdit,
@@ -56,6 +58,7 @@ import {
   sameDraft,
   withSeenNumbers,
   withoutPreferences,
+  answeredWithOld,
 } from './workspace-model';
 
 /**
@@ -115,6 +118,8 @@ export interface WorkspaceProjectHook {
     versionId: string,
     expected?: string | null,
   ) => Promise<MemberResult<RedesignVersionList>>;
+  /** AI-12 FR-10: deletes one version; its picture leaves the results too. */
+  removeVersion: (versionId: string) => Promise<MemberResult<RedesignVersionList>>;
   /** ARD 10: `sameProject` is Branch (the copy joins this project and becomes current). */
   duplicate: (
     versionId: string,
@@ -422,9 +427,19 @@ export function useWorkspaceProject(
     [projectId, f, write],
   );
 
+  /** The key of a new design asked for with choices that were just made. */
+  const again = useRef<{ press: string; key: string } | null>(null);
   const generate = useCallback(
     async (body: GenerateConceptsRequest, key: string) => {
-      const r = await write((signal) => startGeneration(projectId, body, key, { signal, f }));
+      const r = await write(async (signal) => {
+        const before = projectRef.current?.runs ?? [];
+        const first = await startGeneration(projectId, body, key, { signal, f });
+        if (!first.ok || !answeredWithOld(before, body, first.data)) return first;
+        // Its own key, the same for a press sent again: a lost answer never pays twice.
+        if (again.current?.press !== key) again.current = { press: key, key: newKey() };
+        const send = { ...body, regenerate: true };
+        return startGeneration(projectId, send, again.current.key, { signal, f });
+      });
       if (!r.ok || !alive.current) return r;
       // The server saved the draft with the run: nothing is waiting any more.
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -480,6 +495,27 @@ export function useWorkspaceProject(
       return r;
     },
     [f, write, withVersions, reload],
+  );
+
+  const removeVersion = useCallback(
+    async (versionId: string) => {
+      const r = await write((signal) => deleteVersion(versionId, { signal, f }));
+      const p = projectRef.current;
+      if (!r.ok || !alive.current || !p) return r;
+      // The picture leaves the results with its version; the read that follows brings the rest.
+      projectRef.current = {
+        ...p,
+        runs: p.runs.map((x) => ({
+          ...x,
+          concepts: x.concepts.filter((c) => c.version_id !== versionId),
+        })),
+      };
+      withVersions(r.data);
+      select(null);
+      reload();
+      return r;
+    },
+    [f, write, withVersions, select, reload],
   );
 
   const duplicate = useCallback(
@@ -740,6 +776,7 @@ export function useWorkspaceProject(
     generate,
     keep,
     restore,
+    removeVersion,
     duplicate,
     rename,
     startReading,

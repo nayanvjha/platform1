@@ -1,3 +1,5 @@
+import { wrongSideTitle, CHANGES as WORDS, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import {
   quoteChanges,
   QUOTE_WORDS,
@@ -18,7 +20,6 @@ import { Banner, ErrorState, Skeleton } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useIsOffline } from '@/lib/connection';
 import {
-  firstOf,
   inr,
   projectRecordApi,
   quantityText,
@@ -32,10 +33,9 @@ import { color, size, space } from '@/theme';
 import { dateInWords } from './milestone-copy';
 import { quoteApi } from '@/lib/quotes';
 import { featureOn, useFeatures } from '@/lib/features';
-import { CHANGES as WORDS, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { askForChanges } from './EstimateScreen';
-import { counterpartOf } from './ProjectHomeScreen';
+import { counterpartOf, nameInSentence } from './ProjectHomeScreen';
 import {
   AcceptSheet,
   dayOf,
@@ -150,6 +150,12 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
         <View style={load.kind === 'loading' ? styles.pad : styles.center}>
           {load.kind === 'loading' ? (
             <Skeleton preset="lines" lines={8} />
+          ) : load.problem.kind === 'wrong_side' ? (
+            <WrongSide
+              to={load.problem.to}
+              title={wrongSideTitle(load.problem.to)}
+              onSwitched={reload}
+            />
           ) : load.problem.kind === 'not_found' ? (
             <ErrorState
               variant="not-available"
@@ -170,7 +176,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
 
   const { project: p, diff, to, from, quotes } = load;
   const name = counterpartOf(p);
-  const first = firstOf(name);
+  const first = nameInSentence(p);
   const homeowner = p.my_side === 'homeowner';
   const by = homeowner ? first : ESTIMATE.byYou;
   const waiting =
@@ -415,6 +421,7 @@ export function ChangesScreen({ id, version }: { id: string; version: number }) 
             <Button
               label={CHANGES.accept}
               disabled={offline}
+              reason={offline ? ESTIMATE.offline : undefined}
               onPress={() => {
                 setError(null);
                 setSheet(true);

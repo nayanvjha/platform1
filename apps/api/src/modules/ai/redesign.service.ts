@@ -19,6 +19,7 @@ import { stripPii } from '@tatva/ai';
 import { type DbHandle } from '@tatva/db';
 import type { TransactionSql } from 'postgres';
 import type { UserActor } from '../../common/access/current-user.decorator';
+import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -83,6 +84,7 @@ export class RoomRedesignService {
     private readonly runs: AiRunsService,
     private readonly versions: RedesignVersionsService,
     private readonly products: RedesignProductsService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(
@@ -244,9 +246,10 @@ export class RoomRedesignService {
       await tx`
         UPDATE room_redesigns SET saved_file_id = ${fileId}, saved_at = now()
          WHERE run_id = ${runId} AND user_id = ${actor.userId}`;
-      await tx`UPDATE ai_run_outputs SET kept = true WHERE id = ${output.id}`;
+      const newlyKept = await tx<{ id: string }[]>`
+        UPDATE ai_run_outputs SET kept = true WHERE id = ${output.id} AND NOT kept RETURNING id`;
       const source = await this.versions.byFile(tx, row.project_id, row.source_file_id);
-      await this.versions.add(tx, {
+      const versionId = await this.versions.add(tx, {
         projectId: row.project_id,
         userId: actor.userId,
         kind: 'ai_redesign',
@@ -257,6 +260,16 @@ export class RoomRedesignService {
         sourceVersionId: source?.id ?? null,
         makeCurrent: true,
       });
+      // AI-12: one row for each picture kept; pressing Keep again on a kept one writes none.
+      if (newlyKept.length > 0) {
+        await this.audit.writeSql(tx, {
+          actor: { actorType: 'user', actorId: actor.userId },
+          action: 'redesign_version.keep',
+          entityType: 'design_project',
+          entityId: row.project_id,
+          after: { version_id: versionId, run_id: runId, kind: 'ai_redesign' },
+        });
+      }
       if (after) await after(tx);
     });
   }
@@ -277,6 +290,8 @@ export class RoomRedesignService {
       instruction?: string;
       /** ARD 06: compiler 2 runs store the controls; the worker compiles and makes the spec. */
       workspaceParams?: Record<string, unknown>;
+      /** QA-03 FR-2: stored with the run and never read by it (`recordParams` of the gateway). */
+      recordParams?: Record<string, unknown>;
       promptVersion?: string;
       choices: {
         description: string;
@@ -320,6 +335,7 @@ export class RoomRedesignService {
       prebuilt: {
         instruction: input.instruction,
         workspaceParams: input.workspaceParams,
+        recordParams: input.recordParams,
         promptVersion: input.promptVersion,
         specId: input.specId,
         nonce: input.nonce,
@@ -345,6 +361,7 @@ export class RoomRedesignService {
       prebuilt?: {
         instruction?: string;
         workspaceParams?: Record<string, unknown>;
+        recordParams?: Record<string, unknown>;
         promptVersion?: string;
         specId?: string;
         nonce: string;
@@ -366,6 +383,7 @@ export class RoomRedesignService {
         inputFileIds,
         ...(refs.length ? { referenceFileIds: refs } : {}),
         parentRunId: input.parentRunId ?? undefined,
+        ...(prebuilt?.recordParams ? { recordParams: prebuilt.recordParams } : {}),
         params: {
           concepts: choices.variations,
           // ARD 06: a compiler 2 workspace run carries its controls, not an instruction.

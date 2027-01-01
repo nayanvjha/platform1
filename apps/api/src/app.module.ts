@@ -24,12 +24,15 @@ import { IdeasModule } from './modules/ideas/ideas.module';
 import { VisualSearchModule } from './modules/visual-search/visual-search.module';
 import { StudioModule } from './modules/studio/studio.module';
 import { CommunityModule } from './modules/community/community.module';
+import { RoomEngineModule } from './modules/room-engine/room-engine.module';
 import { LibraryModule } from './modules/library/library.module';
 import { CatalogueModule } from './modules/catalogue/catalogue.module';
 import { SupplierModule } from './modules/supplier/supplier.module';
 import { CanvasModule } from './modules/canvas/canvas.module';
 import { DesignModule } from './modules/design/design.module';
 import { ProToolsModule } from './modules/pro-tools/pro-tools.module';
+import { FirmsModule } from './modules/firms/firms.module';
+import { IntelligenceModule } from './modules/intelligence/intelligence.module';
 import { ProjectRecordModule } from './modules/project-record/project-record.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { PlanEstimatesModule } from './modules/plan-estimates/plan-estimates.module';
@@ -101,8 +104,9 @@ export const FEATURE_MODULES: Type[] = [
   BoardsModule,
   PublicationsModule,
   BoardDiscoveryModule,
-  IdeasModule,
+  // Before IdeasModule: its GET /ideas/visual-search must be matched ahead of GET /ideas/:id.
   VisualSearchModule,
+  IdeasModule,
   StudioModule,
   CanvasModule,
   DesignModule,
@@ -115,7 +119,10 @@ export const FEATURE_MODULES: Type[] = [
   HomeModule,
   CommunityModule,
   LibraryModule,
+  RoomEngineModule,
   ProjectRecordModule,
+  FirmsModule,
+  IntelligenceModule,
   CatalogueModule,
   SupplierModule,
   PlanEstimatesModule,

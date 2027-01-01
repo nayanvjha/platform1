@@ -1,11 +1,13 @@
 import type { CanvasElement } from '@tatva/contracts';
 import { scene } from '@tatva/core';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Share, StyleSheet } from 'react-native';
 import { BoardHub } from '@/components/canvas/board/BoardHub';
 import { PRESENT_WORDS, SHARE_WORDS as W } from '@/components/canvas/board/share-copy';
 import { hitArea, wrap } from '@/components/canvas/test-utils';
+import { ToastProvider } from '@/components/Overlays';
 import { fileBody, presentPages } from './canvas/moodboard-share';
+import { COPY_LINK } from './copy-link';
 
 /** MB-09: the Share sheet and presenting, on the phone. */
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -27,6 +29,8 @@ jest.mock('@/lib/api', () => {
 });
 jest.mock('@/lib/share', () => ({ publicUrl: (p: string) => `https://web.example${p}` }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'key' }));
+const mockCopy = jest.fn<Promise<boolean>, [string]>(() => Promise.resolve(true));
+jest.mock('expo-clipboard', () => ({ setStringAsync: (t: string) => mockCopy(t) }));
 const mockSheet = jest.fn(() => Promise.resolve());
 jest.mock('expo-sharing', () => ({ shareAsync: (...a: unknown[]) => mockSheet(...(a as [])) }));
 const mockDownload = jest.fn(() => Promise.resolve());
@@ -104,7 +108,11 @@ const file = (status: string) => ({
 });
 let answers: Record<string, unknown[]>;
 const openShare = async (offline = false, els = board) => {
-  wrap(<BoardHub id={uuid(80)} canvas={canvas(els)} offline={offline} selected={[]} />);
+  wrap(
+    <ToastProvider>
+      <BoardHub id={uuid(80)} canvas={canvas(els)} offline={offline} selected={[]} />
+    </ToastProvider>,
+  );
   fireEvent.press(screen.getByLabelText(W.title));
   if (!offline) await screen.findByTestId('share-present');
 };
@@ -124,7 +132,11 @@ beforeEach(() => {
 
 it('nothing is drawn while the switch is off', () => {
   mockOn = [];
-  wrap(<BoardHub id={uuid(80)} canvas={canvas()} offline={false} selected={[]} />);
+  wrap(
+    <ToastProvider>
+      <BoardHub id={uuid(80)} canvas={canvas()} offline={false} selected={[]} />
+    </ToastProvider>,
+  );
   expect(screen.queryByTestId('board-hub')).toBeNull();
 });
 
@@ -145,6 +157,25 @@ it('a link goes to the phone share menu with the role, the days and the photo ch
   });
   const made = mockRequest.mock.calls.find((c) => c[1].method === 'POST')!;
   expect(made[1].body).toEqual({ role: 'commenter', expires_in_days: 90, include_photos: false });
+});
+
+it('Copy link makes a link only when pressed, copies it and says so, without the share menu', async () => {
+  answers['POST /canvas/documents/D/shares'] = [{ token: 'tok' }];
+  const menu = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+  await openShare();
+  fireEvent.press(await screen.findByTestId('share-link'));
+  const posts = () => mockRequest.mock.calls.filter((c) => c[1].method === 'POST');
+  expect(posts()).toHaveLength(0);
+  fireEvent.press(screen.getByTestId('copy-link'));
+  expect(await screen.findByText(COPY_LINK.copied)).toBeOnTheScreen();
+  expect(mockCopy).toHaveBeenCalledWith('https://web.example/shared/canvas/tok');
+  expect(posts()).toHaveLength(1);
+  expect(posts()[0]![1].body).toEqual({
+    role: 'viewer',
+    expires_in_days: 30,
+    include_photos: false,
+  });
+  expect(menu).not.toHaveBeenCalled();
 });
 
 it('stop sharing is one tap', async () => {
@@ -239,16 +270,19 @@ it('a screen reader finds what is on a presented page', async () => {
 });
 
 it('the label stays on a page with a Tatva AI picture, also with the controls hidden', async () => {
+  // The page's own label; the picture's mark says the same words, smaller.
+  const pageLabel = () => within(screen.getByTestId('present-label'));
   await openShare(true);
   fireEvent.press(screen.getByTestId('share-present'));
   await screen.findByTestId('present-board');
   expect(screen.queryByTestId('present-label')).toBeNull();
   fireEvent.press(screen.getByLabelText(PRESENT_WORDS.next));
   expect(screen.getByText(PRESENT_WORDS.page(2, 2))).toBeOnTheScreen();
-  expect(screen.getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
+  expect(pageLabel().getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
+  expect(pageLabel().getByTestId('honesty-label')).toBeOnTheScreen();
   fireEvent.press(screen.getByTestId(`present-page-${uuid(5)}`));
   expect(screen.queryByLabelText(PRESENT_WORDS.exit)).toBeNull();
-  expect(screen.getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
+  expect(pageLabel().getByText(scene.TATVA_AI_LABEL)).toBeOnTheScreen();
 });
 
 it('present pages hold no note and no empty place; a board without frames is one page', () => {
@@ -281,7 +315,11 @@ it('only a PDF asks for the page of what is on the moodboard', () => {
 });
 
 it('the way in is a full target with a name', () => {
-  wrap(<BoardHub id={uuid(80)} canvas={canvas()} offline={false} selected={[]} />);
+  wrap(
+    <ToastProvider>
+      <BoardHub id={uuid(80)} canvas={canvas()} offline={false} selected={[]} />
+    </ToastProvider>,
+  );
   const area = hitArea(screen.getByLabelText(W.title));
   expect(area.h).toBeGreaterThanOrEqual(48);
   expect(area.w).toBeGreaterThanOrEqual(48);

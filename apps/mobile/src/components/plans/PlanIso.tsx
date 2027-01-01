@@ -6,12 +6,13 @@ import {
   planOrbitFit,
   planOrbitModel,
   wrapYaw,
+  type PlanOrbitFace,
   type PlanOrbitView,
 } from '@tatva/design';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Path, Polygon } from 'react-native-svg';
 import { Button } from '@/components/Button';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
@@ -188,6 +189,20 @@ export function PlanIso({
 
   const stroke = fit.w / Math.max(width, 1) / screen.zoom;
   const outline = model.reduced;
+  // Outlines next to each other in the drawing order look the same as one line drawing, and one
+  // is far less for the phone to update on every step of a drag than one shape per wall face.
+  const shapes: (PlanOrbitFace | string)[] = [];
+  for (const f of faces) {
+    if (!outline || f.floor) {
+      shapes.push(f);
+      continue;
+    }
+    const d = `M${f.points.map((p) => `${p.x},${p.y}`).join('L')}Z`;
+    const before = shapes.length - 1;
+    const run = shapes[before];
+    if (typeof run === 'string') shapes[before] = run + d;
+    else shapes.push(d);
+  }
   const roomName = selected ? (plan.rooms.find((r) => r.id === selected)?.name ?? null) : null;
   const turn = (by: number) => setView((v) => ({ ...v, yaw_deg: wrapYaw(v.yaw_deg + by) }));
 
@@ -223,13 +238,24 @@ export function PlanIso({
                 height={height}
                 viewBox={`${fit.minX} ${fit.minY} ${fit.w} ${fit.h}`}
               >
-                {faces.map((f, i) => {
+                {shapes.map((f, i) => {
+                  if (typeof f === 'string')
+                    return (
+                      <Path
+                        key={i}
+                        d={f}
+                        fill="none"
+                        stroke={color.borderStrong}
+                        strokeWidth={stroke}
+                        testID="plan-3d-outlines"
+                      />
+                    );
                   const isSel = f.floor && f.object_id === selected;
                   return (
                     <Polygon
                       key={i}
                       points={f.points.map((p) => `${p.x},${p.y}`).join(' ')}
-                      fill={isSel ? color.surfaceSelected : outline && !f.floor ? 'none' : f.fill}
+                      fill={isSel ? color.surfaceSelected : f.fill}
                       fillOpacity={1 - f.shade}
                       stroke={isSel ? color.actionPrimary : color.borderStrong}
                       strokeWidth={isSel ? stroke * 3 : stroke}

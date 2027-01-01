@@ -1,5 +1,6 @@
 import {
   FileStatus,
+  Me,
   ResubmitVerification,
   SubmitVerification,
   VerificationStatusView,
@@ -15,6 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
+import { useProjects } from '@/lib/portfolio';
 import { saveProblem, useProfessionalRole, useRateLimit } from '@/lib/pro-onboarding';
 import { saveStep } from '@/lib/professional';
 import { pickImage, type PickedImage } from '@/lib/upload';
@@ -138,6 +140,23 @@ type Problem =
   | { kind: 'missing'; names: string[]; slots: string[]; refs: number[]; firstProject: boolean };
 
 /**
+ * Says at the top of the form that a first project is needed too, so nobody fills in everything and
+ * learns it from Submit. The server still decides; while the projects cannot be read, nothing shows.
+ */
+function FirstProjectNotice({ minPhotos, open }: { minPhotos: number; open: () => void }) {
+  const { projects, error, refresh } = useProjects();
+  useFocusEffect(refresh);
+  if (!projects || error || projects.some((p) => p.image_count >= minPhotos)) return null;
+  return (
+    <Banner
+      tone="info"
+      title={P.firstProjectFirst(minPhotos)}
+      action={<LinkAction label={P.firstProject} onPress={open} />}
+    />
+  );
+}
+
+/**
  * P-06 Verification documents (tatva-pro-verification main sheet, every state; media-upload
  * 23.7 for capture). The slots come from the requirements setting, so the list grows without
  * code; each slot is one DocumentSlot with one pill, its kind radios, its photos and its number.
@@ -151,7 +170,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
   const toast = useToast();
   const offline = useOffline();
   const role = useProfessionalRole();
-  const { forget } = useAuth();
+  const { forget, setMe } = useAuth();
   const navigation = useNavigation();
   const params = useLocalSearchParams<{ mode?: string }>();
   const requirements = useVerificationRequirements();
@@ -571,6 +590,11 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
       });
       await verificationDraft.clear();
       setDeclared(false);
+      // Sent for checking counts as finished: read the member again so Home stops asking for it.
+      void api
+        .request('/me', { schema: Me })
+        .then(setMe)
+        .catch(() => undefined);
       if (mode === 'resubmit') {
         toast(P.sentToast);
         router.replace('/pro/verification');
@@ -692,20 +716,24 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
   const header = (short = false) => (
     <View style={styles.head}>
       <Text variant="title1" accessibilityRole="header">
-        {mode === 'resubmit' || mode === 'nothing' ? P.resubmitTitle : P.title}
+        {mode === 'nothing' ? P.nothingTitle : mode === 'resubmit' ? P.resubmitTitle : P.title}
       </Text>
       <Text variant="body" tone="secondary">
-        {mode === 'resubmit' || mode === 'nothing'
-          ? P.resubmitHelper
-          : short
-            ? P.helperShort
-            : P.helper}
+        {mode === 'nothing'
+          ? P.nothingHelper
+          : mode === 'resubmit'
+            ? P.resubmitHelper
+            : short
+              ? P.helperShort
+              : P.helper}
       </Text>
     </View>
   );
   const privacy = (
     <Banner tone="info" icon="locked" title={C.privacyTitle} message={C.privacyMessage} />
   );
+
+  const openProjects = () => router.push(onboarding ? '/onboarding/pro/portfolio' : '/portfolio');
 
   const topBanner = (() => {
     if (!problem) return null;
@@ -728,12 +756,7 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
             title={P.missingTitle(problem.names)}
             action={
               problem.firstProject ? (
-                <LinkAction
-                  label={P.firstProject}
-                  onPress={() =>
-                    router.push(onboarding ? '/onboarding/pro/portfolio' : '/portfolio')
-                  }
-                />
+                <LinkAction label={P.firstProject} onPress={openProjects} />
               ) : undefined
             }
           />
@@ -1113,6 +1136,12 @@ export function DocumentsScreen({ onboarding }: { onboarding: boolean }) {
       <>
         {header()}
         {topBanner}
+        {req?.first_project.required && problem?.kind !== 'missing' ? (
+          <FirstProjectNotice
+            minPhotos={req.first_project.min_attached_photos}
+            open={openProjects}
+          />
+        ) : null}
         {privacy}
         <Section title={P.documents}>{formSlots.map((s) => renderSlot(s.slot))}</Section>
         {refCount > 0 ? (

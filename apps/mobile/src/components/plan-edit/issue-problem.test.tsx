@@ -43,6 +43,23 @@ describe('a refused construction issue', () => {
     });
   });
 
+  it('a blocker opens the plan with its parts marked; one about the whole plan is only words', () => {
+    const onLeave = jest.fn();
+    const blockers = [
+      { rule_id: 'A', message: 'The door is wider than its wall.', element_ids: ['o1', 'w2'] },
+      { rule_id: 'B', message: 'The plan has no way in.', element_ids: [] },
+    ];
+    show(<GateNotice refusal={{ ...details, blockers }} planId="p1" onLeave={onLeave} />);
+    expect(screen.getAllByTestId('gate-blocker')).toHaveLength(1);
+    fireEvent.press(screen.getByRole('button', { name: 'The door is wider than its wall.' }));
+    expect(onLeave).toHaveBeenCalled();
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/plans/[id]',
+      params: { id: 'p1', show: 'o1,w2', rule: 'A' },
+    });
+    expect(screen.getByText('The plan has no way in.')).toBeTruthy();
+  });
+
   it('shows at most 5 blockers', () => {
     const blockers = Array.from({ length: 7 }, (_, i) => ({
       rule_id: `R-${i}`,

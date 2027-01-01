@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { RedesignExport, RedesignVersion, RedesignVersionList } from '@tatva/contracts';
 import * as Sharing from 'expo-sharing';
+import { Platform } from 'react-native';
 import { RedesignVersions } from '@/components/ai/RedesignVersions';
 import { EXPORT_POLL_MS } from '@/components/ai/RedesignExportSheet';
 import type * as ApiModule from '@/lib/api';
@@ -24,11 +25,16 @@ jest.mock('@/lib/session/store', () => ({
   sessionStore: { get: () => Promise.resolve('token') },
 }));
 const mockFiles = new Map<string, string>();
+const mockWrite = jest.fn();
+const mockPick = jest.fn(() =>
+  Promise.resolve({ createFile: (...a: unknown[]) => ({ write: () => void mockWrite(...a) }) }),
+);
 const mockDownload = jest.fn<Promise<void>, unknown[]>(() => Promise.resolve());
 jest.mock('expo-file-system', () => {
   class MockFile {
     name: string;
     uri: string;
+    bytes!: () => Promise<Uint8Array>;
     constructor(_d: unknown, name: string) {
       this.name = name;
       this.uri = `file:///cache/${name}`;
@@ -44,7 +50,12 @@ jest.mock('expo-file-system', () => {
       return mockDownload(url, file);
     }
   }
-  return { File: MockFile, Paths: { cache: 'cache' } };
+  MockFile.prototype.bytes = () => Promise.resolve(new Uint8Array([1]));
+  return {
+    File: MockFile,
+    Paths: { cache: 'cache' },
+    Directory: { pickDirectoryAsync: (): unknown => mockPick() },
+  };
 });
 
 const PROJECT = '00000000-0000-4000-8000-0000000000d1';
@@ -197,6 +208,33 @@ describe('EC-R-11 download with "Made with Tatva AI" (EC-011a)', () => {
     );
     expect(mockFiles.size).toBe(0);
     expect(calls('DELETE', `/rooms/exports/${EXPORT_ID}`)).toHaveLength(1);
+  });
+
+  it('on Android saves the picture into the folder the person picks, and says so', async () => {
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      serve([
+        exp({ status: 'ready', stage: 'ready', url: 'https://files.example.test/x.png?sig=1' }),
+      ]);
+      show(<RedesignVersions projectId={PROJECT} />);
+      await flush();
+      await press('Download this design');
+      await tick();
+      mockPick.mockRejectedValueOnce(new Error('closed'));
+      await press('Save to this phone');
+      expect(mockWrite).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('export-said')).toBeNull();
+      await press('Save to this phone');
+      expect(mockWrite).toHaveBeenCalledWith(
+        'Living room, version 2, Made with Tatva AI.png',
+        'image/png',
+      );
+      expect(screen.getByText('Saved to the folder you chose')).toBeTruthy();
+      expect(mockFiles.size).toBe(0);
+    } finally {
+      Platform.OS = os;
+    }
   });
 
   it('asks for before and after, and Stop deletes the running export', async () => {

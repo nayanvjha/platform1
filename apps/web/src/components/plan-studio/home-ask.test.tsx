@@ -268,7 +268,54 @@ describe('other starts (BF-012)', () => {
   it('"Upload a plan I have" opens the upload dialog', async () => {
     await mount(<PlanStudioApp simpleAvailable />);
     click(HOME_COPY['home.upload']);
-    expect(document.querySelector('dialog[open]')!.textContent).toContain('Upload a floor plan');
+    expect(document.querySelector('dialog[open]')!.textContent).toContain('Upload your plan');
+  });
+
+  it('PS-06: the upload step takes a chosen or a dropped file, and offers a sample plan', async () => {
+    await mount(<PlanStudioApp simpleAvailable />);
+    click(HOME_COPY['home.upload']);
+    const dialog = document.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('PNG, JPEG or PDF, up to 20 MB');
+    const sample = [...dialog.querySelectorAll('a')].find(
+      (a) => a.textContent === 'Try a sample plan',
+    );
+    expect(sample?.getAttribute('href')).toBe('/studio/plan/examples');
+
+    // "Choose a file" opens the browser's own picker.
+    const picker = dialog.querySelector<HTMLInputElement>('input[aria-label="Plan file"]')!;
+    const opened = vi.spyOn(picker, 'click').mockImplementation(() => undefined);
+    click('Choose a file');
+    expect(opened).toHaveBeenCalledTimes(1);
+
+    // A dropped file is read as a chosen one is: this one is no plan, and the reason is said.
+    const zone = dialog.querySelector('[data-testid="upload-drop-zone"]')!;
+    const send = (type: string, types: string[], files: File[]) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(e, { dataTransfer: { types, files, dropEffect: 'none' } });
+      act(() => void zone.dispatchEvent(e));
+      return e;
+    };
+    expect(send('dragover', ['text/plain'], []).defaultPrevented).toBe(false);
+    expect(send('dragover', ['Files'], []).defaultPrevented).toBe(true);
+    expect(zone.textContent).toContain('Let go to read this plan.');
+    const notes = new File(['not a plan'], 'notes.txt', { type: 'text/plain' });
+    // jsdom's Blob has no `arrayBuffer`.
+    const bytes = new TextEncoder().encode('not a plan').buffer;
+    Object.assign(notes, { slice: () => ({ arrayBuffer: () => Promise.resolve(bytes) }) });
+    expect(send('drop', ['Files'], [notes]).defaultPrevented).toBe(true);
+    await vi.waitFor(() =>
+      expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
+        'Only PNG, JPG and PDF files can be used.',
+      ),
+    );
+  });
+
+  it('PS-06: a drawing can be chosen only while drawings are read, and no sample without its page', async () => {
+    await mount(<PlanStudioApp spatial={{ input: true } as never} />);
+    clickStarting('Upload a floor plan');
+    const dialog = document.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('PNG, JPEG, PDF or DXF, up to 20 MB');
+    expect(dialog.textContent).not.toContain('Try a sample plan');
   });
 });
 

@@ -1,19 +1,25 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   stagesOf,
+  type BrainPanel,
   type HomeNextStep,
   type SpineProject,
   type StageRecords,
 } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type * as ReactModule from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, RefreshControl, StyleSheet } from 'react-native';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
+import { useLoad } from '@/lib/design';
 import { nextStepHref } from '@/lib/home-next-step';
+import { forgetKnownProjects, noteOwnProjects } from '@/lib/known-projects';
+import { journeyApi } from '@/lib/quotes';
+import { testIdOrder } from '@/lib/testing/fixtures';
 import { color } from '@/theme';
 import { HomeProjectScreen } from '../plans/HomeProjectScreen';
 import { flush, wrap } from '../project-record/testing';
+import { BrainPanelScreen } from './BrainPanelScreen';
 import { SpineProjectScreen, SpineProjectsScreen } from './SpineScreens';
 
 /** The Projects list and project page as one journey (prototype 10). Every name is a TEST FIXTURE. */
@@ -32,6 +38,11 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (fn: () => void) =>
     jest.requireActual<typeof ReactModule>('react').useEffect(fn, [fn]),
   useLocalSearchParams: () => ({}),
+}));
+let mockOffline = false;
+jest.mock('@/lib/connection', () => ({
+  ...jest.requireActual<object>('@/lib/connection'),
+  useIsOffline: () => mockOffline,
 }));
 let mockOn: string[] = [];
 let mockLoaded = true;
@@ -62,13 +73,14 @@ const project = (o: Partial<SpineProject> = {}): SpineProject => ({
 });
 const step = (o: Partial<HomeNextStep> = {}): HomeNextStep => ({
   id: 'find_ideas',
-  title: 'Find ideas for this room',
+  title: 'Find ideas for your home',
   line: 'Save the photos you like.',
   action: { label: 'Find ideas', route: `/canvas?project=${A}` },
   reason: 'Suggested by your project',
   ...o,
 });
 let projects: SpineProject[] = [];
+let cards: unknown[] | null = null;
 let next: HomeNextStep | null = null;
 let role = 'owner';
 let assets: unknown[] = [];
@@ -81,9 +93,12 @@ const filled = (id: string) =>
   );
 
 beforeEach(() => {
+  forgetKnownProjects();
   mockLoaded = true;
+  mockOffline = false;
   mockOn = ['project_spine', 'mvx_home_next_step'];
   projects = [project()];
+  cards = null;
   next = step();
   role = 'owner';
   assets = [];
@@ -91,6 +106,9 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockRequest.mockImplementation((path) => {
     if (path === '/me/projects') return Promise.resolve({ data: projects });
+    // An older server has no such route.
+    if (path === '/me/project-cards')
+      return cards ? Promise.resolve({ data: cards }) : Promise.reject(new Error('TEST 404'));
     if (path.includes('/next-step')) return Promise.resolve({ step: next });
     if (path.endsWith('/people'))
       return Promise.resolve({
@@ -228,6 +246,24 @@ describe('Projects list', () => {
     expect(screen.queryByText(/0 items/)).toBeNull();
   });
 
+  it('UX-07: each home says its rooms, and the others their next step in a line', async () => {
+    projects = [project(), project({ id: B, name: 'TEST Old house', last_activity_at: T })];
+    cards = [
+      { id: A, rooms: 4, next: { id: 'find_ideas', title: 'Find ideas for your home' } },
+      { id: B, rooms: 1, next: { id: 'add_brief', title: 'Add your room and budget' } },
+    ];
+    await list();
+    expect(within(screen.getByTestId('project-lead')).getByText(/4 rooms/)).toBeTruthy();
+    // The one that leads draws its step in full, so it is not said twice.
+    expect(screen.queryByText('Next: Find ideas for your home')).toBeNull();
+    const row = within(screen.getByTestId('more-projects'));
+    expect(row.getByText(/1 room(?!s)/)).toBeTruthy();
+    expect(row.getByText('Next: Add your room and budget')).toBeTruthy();
+    expect(
+      screen.getByLabelText(/^TEST Old house\. .*1 room\. Next: Add your room and budget$/),
+    ).toBeTruthy();
+  });
+
   it('asks for no step while the switch is off, or for someone who only looks', async () => {
     mockOn = ['project_spine'];
     await list();
@@ -262,12 +298,51 @@ describe('Project page', () => {
     expect(screen.getAllByText('TEST Sector 56 flat')).toHaveLength(1);
     expect(screen.getByLabelText('Discover: Nothing yet')).toBeTruthy();
     expect(filled('project-next-action')).toBe(true);
-    const tree = JSON.stringify(screen.toJSON());
-    const at = (id: string) => tree.indexOf(`"testID":"${id}"`);
+    const ids = testIdOrder(screen.toJSON());
+    const at = (id: string) => ids.indexOf(id);
     expect(at('hub-name')).toBeLessThan(at('hub-stages'));
     expect(at('hub-stages')).toBeLessThan(at('project-next'));
     expect(at('project-next')).toBeLessThan(at('hub-budget'));
     expect(at('hub-budget')).toBeLessThan(at('project-start'));
+  });
+
+  it('asks first for the five things the top of the page waits for (UX-06)', async () => {
+    mockOn = ['project_spine', 'mvx_home_next_step', 'mvx_brain_panel'];
+    await page();
+    const first = mockRequest.mock.calls.slice(0, 5).map(([p]) => p.replace(/\?.*$/, ''));
+    expect(first.sort()).toEqual(
+      [
+        `/home-projects/${A}`,
+        `/home-projects/${A}/journey`,
+        `/home-projects/${A}/next-step`,
+        `/home-projects/${A}/people`,
+        `/home-projects/${A}/jobs`,
+      ].sort(),
+    );
+  });
+
+  it('opens with the name the Projects list gave, before the page itself is read (UX-06)', async () => {
+    noteOwnProjects(projects);
+    const answer = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, ...rest) =>
+      path.startsWith(`/home-projects/${A}`) ? new Promise(() => {}) : answer(path, ...rest),
+    );
+    await page();
+    expect(screen.getByTestId('hub-name')).toHaveTextContent('TEST Sector 56 flat');
+    expect(screen.queryByTestId('hub-header')).toBeNull();
+    expect(screen.queryByTestId('hub-budget')).toBeNull();
+    expect(screen.getByTestId('journey-loading')).toBeTruthy();
+  });
+
+  it('waits for the page itself when someone only looks: a strip stands above the name', async () => {
+    projects = [project({ role: 'viewer' })];
+    noteOwnProjects(projects);
+    const answer = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, ...rest) =>
+      path.startsWith(`/home-projects/${A}`) ? new Promise(() => {}) : answer(path, ...rest),
+    );
+    await page();
+    expect(screen.queryByTestId('hub-name')).toBeNull();
   });
 
   it('never draws the shorter row before the switches say which layout is on (fault 6)', async () => {
@@ -303,7 +378,7 @@ describe('Project page', () => {
     fireEvent.press(screen.getByTestId('project-next-not-now'));
     await flush();
     expect(asked('/next-step/dismiss')).toBe(1);
-    expect(screen.queryByText('Find ideas for this room')).toBeNull();
+    expect(screen.queryByText('Find ideas for your home')).toBeNull();
   });
 
   it('the add-a-step form opens on a press', async () => {
@@ -311,6 +386,97 @@ describe('Project page', () => {
     expect(screen.queryByTestId('step-title')).toBeNull();
     fireEvent.press(screen.getByTestId('step-open'));
     expect(screen.getByTestId('step-title')).toBeTruthy();
+  });
+});
+
+/** The Brain page with the read its project page hands it. */
+function BrainAlone() {
+  const load = useLoad<BrainPanel | null>(() => journeyApi.panel(A), A);
+  return (
+    <BrainPanelScreen
+      projectId={A}
+      load={load}
+      footer={null}
+      onBack={jest.fn()}
+      onOpen={jest.fn()}
+    />
+  );
+}
+
+describe('Pull to refresh (INT-07 FR-9)', () => {
+  it('reads the project, its steps and what was chosen again, and says so while it does', async () => {
+    mockOn = ['project_spine', 'mvx_brain_panel', 'mvx_ai_project_records'];
+    wrap(<HomeProjectScreen id={A} />);
+    await flush();
+    const control = () =>
+      screen.UNSAFE_getByType(RefreshControl).props as {
+        refreshing: boolean;
+        enabled: boolean;
+        onRefresh: () => void;
+      };
+    expect(control()).toMatchObject({ refreshing: false, enabled: true });
+    const before = ['/journey', '/ai-selections', '/brain-panel', '/people'].map(asked);
+    act(() => control().onRefresh());
+    expect(control().refreshing).toBe(true);
+    await flush();
+    expect(control().refreshing).toBe(false);
+    ['/journey', '/ai-selections', '/brain-panel', '/people'].forEach((part, i) =>
+      expect([part, asked(part)]).toEqual([part, before[i]! + 1]),
+    );
+  });
+
+  it('reads the Brain page again, and does nothing offline', async () => {
+    wrap(<BrainAlone />);
+    await flush();
+    const control = () =>
+      screen.UNSAFE_getByType(RefreshControl).props as {
+        enabled: boolean;
+        onRefresh?: () => void;
+      };
+    const before = asked('/brain-panel');
+    act(() => control().onRefresh!());
+    await flush();
+    expect(asked('/brain-panel')).toBe(before + 1);
+    screen.unmount();
+    mockOffline = true;
+    wrap(<BrainAlone />);
+    await flush();
+    expect(control().enabled).toBe(false);
+    expect(control().onRefresh).toBeUndefined();
+  });
+});
+
+describe('The Brain page is read ahead (INT-07)', () => {
+  it('opens with its facts at the press, and is read once more', async () => {
+    mockOn = ['project_spine', 'mvx_brain_panel'];
+    const answer = mockRequest.getMockImplementation()!;
+    let held = false;
+    mockRequest.mockImplementation((path, ...rest) => {
+      if (!path.includes('/brain-panel')) return answer(path, ...rest);
+      if (held) return new Promise(() => {});
+      return Promise.resolve({
+        project_id: A,
+        project_name: 'TEST Sector 56 flat',
+        generated_at: T,
+        audience: 'member',
+        conflicts: [],
+        can_resolve: true,
+        sections: [],
+        remembered: null,
+      });
+    });
+    wrap(<HomeProjectScreen id={A} />);
+    await flush();
+    expect(asked('/brain-panel')).toBe(1);
+    held = true;
+    fireEvent.press(screen.getByTestId('mode-more'));
+    await flush();
+    // Android opens it at the press; an iPhone waits for the sheet to slide away.
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    fireEvent.press(screen.getByTestId('mode-more-brain'));
+    os.restore();
+    expect(screen.getByTestId('brain-panel')).toBeTruthy();
+    expect(asked('/brain-panel')).toBe(2);
   });
 });
 

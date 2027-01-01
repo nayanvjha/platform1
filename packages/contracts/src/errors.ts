@@ -317,6 +317,7 @@ export const ERROR_STATUS = {
   PART_CHECKS_FAILED: 409,
   // W3.02: physical sample approval.
   FILE_NOT_ALLOWED: 422,
+  FIRM_RATE_FILE: 422,
   SAMPLE_ALREADY_RECORDED: 409,
   SAMPLE_PHOTO_REQUIRED: 409,
   SAMPLE_STALE: 409,
@@ -471,6 +472,8 @@ export const DEFAULT_ERROR_MESSAGE: Partial<Record<ErrorCode, string>> = {
     'This Tatva AI suggestion is out of date. Ask Tatva AI again for a fresh suggestion.',
   PART_CHECKS_FAILED:
     'The 3D preview of this Tatva AI suggestion failed its part checks. Ask Tatva AI again, or change the piece yourself.',
+  FIRM_RATE_FILE:
+    'That rate file could not be read. Save it again as CSV or Excel and try once more.',
   FILE_NOT_ALLOWED: 'That photo cannot be used here. Take a new sample photo and try again.',
   SAMPLE_ALREADY_RECORDED:
     'This sample already has its photo. Request a new sample to record another.',

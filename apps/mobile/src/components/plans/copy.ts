@@ -22,6 +22,7 @@ export const PLAN_APP = {
   listLoading: 'Loading your home plans',
   error: 'Your plan could not be opened. Try again.',
   listError: 'Your home plans could not be loaded. Try again.',
+  listOffline: "You're offline. Connect to see your home plans.",
   tryAgain: 'Try again',
   offline: "You're offline",
   /** 063: said with the version and its time under the drawing. */
@@ -45,6 +46,10 @@ export const PLAN_APP = {
   tooLarge: "This home is too large for the phone's 3D view. The 2D plan shows everything.",
   isoEmpty: 'Nothing to show in 3D yet: the plan has no walls.',
   noRooms: 'This plan has no rooms yet.',
+  /** PS-05: one blocker of "Fix these first", marked on the drawing. */
+  markedPlan: 'Fix this part of the plan',
+  showHint: 'Shows it on the plan',
+  markedBody: 'Marked on the plan below.',
   roomUnscaled: 'not scaled yet. Set the scale from one length you know, then ask again.',
   roomOpen: 'Size not known yet: the room is not closed by walls',
   notKnown: 'Not known yet',
@@ -56,9 +61,25 @@ export const PLAN_APP = {
   checksEmpty: 'Nothing was checked: the plan has no walls or rooms yet.',
   checksNone: 'The checks flag nothing on this plan.',
   /** 062, 063: when the version on screen was saved, also the one kept for no connection. */
+  /** PS-04 (AC-9): the drawing files made from the plan. */
+  files: {
+    title: 'Drawing files',
+    kept: 'Files are kept for a short time after they are made.',
+    matches: 'Matches this plan.',
+    earlier: (n: number) => `Made from an earlier version ${n}.`,
+    made: (at: string) => `Made ${at}`,
+    open: 'Open',
+    openNamed: (name: string) => `Open ${name}`,
+    offline: 'Needs a connection',
+    listOffline: 'The list of files needs a connection.',
+    failed: 'This file could not be opened. It may no longer be kept.',
+  },
   versionSaved: (n: number, at: string) => `Plan version ${n}, saved ${at}. Pinch to zoom.`,
   /** 062: the drawing's outside size, for a screen reader; the drawing shows it as lines. */
   overall: (width: string, depth: string) => `${width} wide and ${depth} deep outside.`,
+  /** PS-04: the area line under the drawing; every room of the floor, inside its walls. */
+  roomsTotal: (area: string, estimated: boolean) =>
+    `The rooms add up to ${estimated ? 'about ' : ''}${area}, inside the walls.`,
   /** PS-02: what the sizes on the drawing are measured between. */
   sizeBasis: 'Room sizes are wall centre to wall centre. Overall sizes are outside.',
   /** The letter beside the north arrow. */
@@ -160,7 +181,7 @@ export const fill = (s: string, vars: Record<string, string>): string =>
  * of the person's words is named as Tatva AI. */
 export const NEW_PLAN = {
   entry: 'Plan a new house',
-  title: 'Plan a new house',
+  title: 'Plan my home',
   defaultName: 'My home',
   wordsTitle: 'Describe the home you want',
   wordsLede:
@@ -178,6 +199,8 @@ export const NEW_PLAN = {
   readByRules:
     'Filled in from your words by simple rules, without Tatva AI. Please check each one.',
   name: 'Project name',
+  into: 'Save it in',
+  intoNew: 'A new project',
   width: 'Plot width, ft',
   depth: 'Plot depth, ft',
   sideError: 'Enter 10 to 196',

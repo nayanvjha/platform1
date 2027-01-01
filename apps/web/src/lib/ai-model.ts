@@ -48,6 +48,7 @@ export const CAPABILITY_LABEL: Readonly<Record<AiCapability, string>> = {
   part_model: 'Furniture parts',
   // SMC-10: reading a search sentence.
   search_parse: 'Search by sentence',
+  room_talk: 'Talk about a room',
 };
 
 /** Run status pills: tone, icon and label, never colour alone. */
@@ -84,6 +85,10 @@ export const REPORT_TARGET_LABEL: Readonly<Record<ReportTarget, string>> = {
   photo_answer: 'Photo answer',
   // PT-05: a comment on a shared board.
   board_comment: 'Board comment',
+  // MB-07: a comment on a moodboard.
+  canvas_comment: 'Moodboard comment',
+  // PT-10: a page a member published.
+  publication: 'Published page',
 };
 
 /** The provenance a run carries (`AiProvenance` plus the capability it ran for). */

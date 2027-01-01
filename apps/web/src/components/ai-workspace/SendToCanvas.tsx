@@ -32,7 +32,7 @@ export function SendToCanvas({ version }: { version: RedesignVersion }) {
     if (target === 'new') {
       if (!chosen) {
         setBusy(false);
-        return setNote('Pick a project for the new canvas first.');
+        return setNote('Pick a project for the new moodboard first.');
       }
       const made = await createDocument(`Studio version ${version.number}`, chosen);
       docId = made.ok ? made.data.id : null;
@@ -54,11 +54,11 @@ export function SendToCanvas({ version }: { version: RedesignVersion }) {
         onClick={() => void open()}
         data-tool="send_to_canvas"
       >
-        Send to Canvas
+        Send to a moodboard
       </button>
     );
   return (
-    <div role="group" aria-label="Send to Canvas" className={styles.resultBar}>
+    <div role="group" aria-label="Send to a moodboard" className={styles.resultBar}>
       <CanvasProjectSelect projects={projects} chosen={chosen} onChange={setChosen} />
       <button
         type="button"
@@ -66,7 +66,7 @@ export function SendToCanvas({ version }: { version: RedesignVersion }) {
         disabled={busy || !chosen}
         onClick={() => void send('new')}
       >
-        New canvas
+        New moodboard
       </button>
       {docs.slice(0, 8).map((d) => (
         <button

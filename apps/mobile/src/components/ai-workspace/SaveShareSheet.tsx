@@ -13,11 +13,13 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/Overlays';
 import { space } from '@/theme';
+import { PUBLISH_CONCEPT } from '../publications/publish-copy';
+import { HonestyLabel } from '../states/StateKit';
 import { t } from './workspace-copy';
 import { WsButton, WsText } from './ws-kit';
 
 export interface SaveShareRow {
-  id: 'keep' | 'project' | 'share' | 'download' | 'moodboard' | 'ask';
+  id: 'keep' | 'project' | 'share' | 'download' | 'moodboard' | 'ask' | 'publish' | 'remove';
   title: string;
   says: string;
   /** Absent: the row is not offered. */
@@ -37,6 +39,10 @@ export function saveShareRows(i: {
   /** FR-8 and FR-9: the existing ways to a moodboard and to a professional. */
   onMoodboard?: (() => void) | null;
   onAsk?: (() => void) | null;
+  /** PT-08 FR-1: absent while publishing is off. */
+  onPublish?: (() => void) | null;
+  /** FR-10: deletes this one picture. Absent for the member's own photo. */
+  onRemove?: (() => void) | null;
   /** Checking: sharing and download wait for the check. */
   checking: boolean;
   /** Offline or a saved copy: nothing that writes. */
@@ -99,6 +105,24 @@ export function saveShareRows(i: {
           disabled: i.checking || off,
         }
       : null,
+    i.onPublish
+      ? {
+          id: 'publish',
+          title: PUBLISH_CONCEPT.row,
+          says: PUBLISH_CONCEPT.row_says,
+          onPress: i.onPublish,
+          disabled: i.checking || off,
+        }
+      : null,
+    i.onRemove
+      ? {
+          id: 'remove',
+          title: SAVE_SHARE_COPY.remove,
+          says: SAVE_SHARE_COPY.removeSays,
+          onPress: i.onRemove,
+          ...(off ? { disabled: true } : {}),
+        }
+      : null,
   ];
   return rows.filter((r): r is SaveShareRow => r !== null);
 }
@@ -106,12 +130,15 @@ export function saveShareRows(i: {
 export function SaveShareSheet({
   rows,
   checking,
+  offline = false,
   pictureDate,
   project,
   onClose,
 }: {
   rows: readonly SaveShareRow[];
   checking: boolean;
+  /** Says why nothing can be pressed (MVP-D-053: nothing is queued offline). */
+  offline?: boolean;
   /** The picture's own date (ISO), for the label line. */
   pictureDate: string | null;
   /** INT-02: the save button that files the picture for a room, in place of the "project" row's. */
@@ -121,12 +148,18 @@ export function SaveShareSheet({
   return (
     <BottomSheet visible onClose={onClose} title={t('ws.saveshare.title')} tabletPanel>
       <View style={s.body} testID="ws-saveshare-sheet">
-        <WsText variant="caption" tone="secondary" ownStop testID="ws-saveshare-label">
-          {aiConceptLabelLine(pictureDate)}
-        </WsText>
+        <HonestyLabel
+          kind="ai_concept"
+          line={aiConceptLabelLine(pictureDate)}
+          testID="ws-saveshare-label"
+        />
         {checking ? (
           <WsText variant="small" live testID="ws-saveshare-checking">
             {t('ws.saveshare.checking')}
+          </WsText>
+        ) : offline ? (
+          <WsText variant="small" live testID="ws-saveshare-offline">
+            {SAVE_SHARE_COPY.offline}
           </WsText>
         ) : null}
         {rows.map((r) => (
@@ -138,7 +171,7 @@ export function SaveShareSheet({
             ) : (
               <WsButton
                 label={r.title}
-                variant="secondary"
+                variant={r.id === 'remove' ? 'tertiary' : 'secondary'}
                 disabled={r.disabled === true || r.onPress === null}
                 onPress={() => r.onPress?.()}
                 testID={`ws-saveshare-${r.id}-button`}

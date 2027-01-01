@@ -1,4 +1,11 @@
-import type { BoardActivity, BoardAddedBy, BoardDetail, BoardViewerRole } from '@tatva/contracts';
+import type {
+  BoardActivity,
+  BoardAddedBy,
+  BoardDetail,
+  BoardItem,
+  BoardSections,
+  BoardViewerRole,
+} from '@tatva/contracts';
 import { boardRoleAtLeast } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL } from '@tatva/core';
 import { router } from 'expo-router';
@@ -9,7 +16,7 @@ import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { boardProblemOf, boardsApi } from '@/lib/boards';
 import { formatDay } from '@/lib/dates';
-import { refreshFeatures } from '@/lib/features';
+import { featureOn, refreshFeatures, useFeatures } from '@/lib/features';
 import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { color, size, space } from '@/theme';
 import { AppBar } from '../AppBar';
@@ -18,20 +25,30 @@ import { MasonryGrid, type MasonryItem } from '../canvas/MasonryGrid';
 import { PaletteStrip } from '../canvas/PaletteStrip';
 import { FilterChip, ListRow } from '../Display';
 import { useToast } from '../Overlays';
+import { OverflowMenu } from '../safety/OverflowMenu';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { StatusScreen } from '../StatusScreen';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { aspectOf, BoardItemTile } from './BoardItemTile';
 import { BoardComments, boardItemName } from './BoardComments';
+import { groupBySection } from './board-groups';
+import { activePeople, BoardFaces, type Member } from './BoardFaces';
 import { BoardPeople, PEOPLE } from './BoardPeople';
+import { SECTIONS, useBoardSections } from './BoardSections';
 import { BOARDS } from './copy';
 import { MEMBER_BOARD, activityLine } from './member-board-copy';
 
 type Tab = 'board' | 'comments' | 'recent' | 'people';
 type Load =
   | { kind: 'loading' }
-  | { kind: 'ready'; board: BoardDetail; role: BoardViewerRole; owner: string }
+  | {
+      kind: 'ready';
+      board: BoardDetail;
+      role: BoardViewerRole;
+      owner: string;
+      people: readonly Member[];
+    }
   | { kind: 'gone' }
   | { kind: 'paused' }
   | { kind: 'failed' };
@@ -47,6 +64,7 @@ async function readShared(boardId: string) {
     board,
     role: members.viewer_role,
     owner: members.members.find((m) => m.role === 'owner')?.name ?? 'The owner',
+    people: activePeople(members),
   };
   return { load, added: by.items };
 }
@@ -63,8 +81,8 @@ async function goneOrPaused(): Promise<Load> {
 
 /**
  * PT-05 (`mvx_board_collab`): the contents of a board shared with me. The board's items in the
- * masonry, each non-owner item with "Added by {name}"; an editor may add a note and remove only
- * what they added; a viewer or commenter does not change it. "Comments" is where everyone but a viewer
+ * masonry, under its sections when it has any, each non-owner item with "Added by {name}"; an editor
+ * may add a note, arrange the sections (FR-7), and move and remove only what they added (FR-1); a viewer or commenter does not change it. "Comments" is where everyone but a viewer
  * says what they think, about the board or one item. "Recent" lists the activity, "People" the
  * members, and "Leave this board" is always there for a collaborator. A removed member reads a
  * neutral "no longer shared with you" with no board name. Offline the board stays readable from
@@ -87,6 +105,36 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
   // Each read has a turn: an answer that is no longer the newest one asked for is dropped.
   const turn = useRef(0);
   const reload = () => setTick((t) => t + 1);
+  const features = useFeatures();
+  const sectionsOn =
+    featureOn(features, 'mvx_save_v2') && featureOn(features, 'smc_board_sections');
+  const [sections, setSections] = useState<BoardSections | null>(null);
+  const [menuFor, setMenuFor] = useState<BoardItem | null>(null);
+  const arrange = useBoardSections({
+    boardId,
+    sections,
+    onChange: setSections,
+    onStale: reload,
+    offline,
+  });
+  const shown = load.kind === 'ready' ? load.board : null;
+  useEffect(() => {
+    if (!sectionsOn || !shown) return;
+    let active = true;
+    boardsApi.sections(boardId).then(
+      (s) => {
+        if (active) setSections(s);
+      },
+      // Sections are extra: without them the board is one plain grid.
+      () => {
+        if (active) setSections(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+    // Read again whenever the board was: what the others filed shows too.
+  }, [boardId, sectionsOn, shown]);
 
   useEffect(() => {
     let active = true;
@@ -204,7 +252,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
       toast(MEMBER_BOARD.itemRemoved);
       reload();
     } catch {
-      toast(MEMBER_BOARD.noteFailed);
+      toast(MEMBER_BOARD.removeFailed);
     }
   }
 
@@ -251,6 +299,10 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
           .filter(Boolean)
           .join(' · ')}
       </Text>
+      <BoardFaces
+        people={load.kind === 'ready' ? load.people : []}
+        onPress={() => setTab('people')}
+      />
       <PaletteStrip
         colours={board.palette.map((s, i) => ({
           hex: s.hex,
@@ -277,8 +329,18 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
           {role === 'owner' ? null : (
             <Text variant="small" tone="secondary">
               {MEMBER_BOARD.ideasHint}
+              {sectionsOn && sections ? ` ${MEMBER_BOARD.sectionsHint}` : ''}
             </Text>
           )}
+          {sectionsOn && sections ? (
+            <Button
+              label={SECTIONS.manage}
+              variant="tertiary"
+              disabled={offline}
+              onPress={arrange.manage}
+              testID="member-board-sections"
+            />
+          ) : null}
           <TextField
             label={MEMBER_BOARD.noteLabel}
             value={note}
@@ -327,7 +389,7 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
             item={item}
             width={width}
             noteCaption={noteCaptionFor(item.id)}
-            onMenu={by?.mine && canEdit ? () => void removeMine(item.id) : undefined}
+            onMenu={by?.mine && canEdit ? () => setMenuFor(item) : undefined}
           />
           {by && item.kind !== 'note' ? (
             <Text variant="caption" tone="tertiary" testID={`added-by-${item.id}`}>
@@ -351,6 +413,10 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
       );
     },
   }));
+
+  // PT-04 SCR-15, for the people it is shared with: the same tiles, under their sections.
+  const cells = new Map(masonry.map((m) => [m.id, m]));
+  const groups = groupBySection([...tiles, ...notes], sectionsOn ? sections : null);
 
   // The owner has nothing to leave.
   const footer =
@@ -390,6 +456,31 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
               {header}
               <Text variant="body">{MEMBER_BOARD.empty}</Text>
             </View>
+          ) : groups ? (
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <View style={styles.pad}>{header}</View>
+              {groups.map((g) => (
+                <View key={g.key} testID={`member-board-section-${g.key}`}>
+                  <View
+                    style={styles.sectionHead}
+                    accessible
+                    accessibilityRole="header"
+                    accessibilityLabel={BOARDS.sectionA11y(g.name, g.items.length)}
+                  >
+                    <Text variant="title3">{g.name}</Text>
+                    <Text variant="small" tone="secondary">
+                      {BOARDS.sectionCount(g.items.length)}
+                    </Text>
+                  </View>
+                  <MasonryGrid
+                    items={g.items.flatMap((i) => cells.get(i.id) ?? [])}
+                    status="loaded"
+                    listLabel={`${board?.name ?? ''}, ${g.name}`}
+                    nested
+                  />
+                </View>
+              ))}
+            </ScrollView>
           ) : (
             <MasonryGrid
               items={masonry}
@@ -436,6 +527,37 @@ export function MemberBoardScreen({ boardId }: { boardId: string }) {
         )}
       </KeyboardAvoidingView>
       {footer}
+      <OverflowMenu
+        visible={menuFor !== null}
+        title={menuFor ? MEMBER_BOARD.itemActions(boardItemName(menuFor)) : ''}
+        onClose={() => setMenuFor(null)}
+        items={
+          menuFor
+            ? [
+                ...(sectionsOn && sections
+                  ? [
+                      {
+                        label: SECTIONS.moveItem,
+                        icon: 'dashboard' as const,
+                        disabled: offline,
+                        disabledReason: BOARDS.offlineAction,
+                        onPress: () => arrange.move(menuFor.id),
+                      },
+                    ]
+                  : []),
+                {
+                  label: MEMBER_BOARD.removeItem,
+                  icon: 'delete' as const,
+                  destructive: true,
+                  disabled: offline,
+                  disabledReason: BOARDS.offlineAction,
+                  onPress: () => void removeMine(menuFor.id),
+                },
+              ]
+            : []
+        }
+      />
+      {arrange.sheets}
     </SafeAreaView>
   );
 }
@@ -447,6 +569,14 @@ const styles = StyleSheet.create({
   header: { gap: space[12] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   add: { gap: space[8] },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: size.gutter,
+    marginTop: space[16],
+    marginBottom: space[8],
+  },
   bar: {
     paddingHorizontal: size.gutter,
     paddingVertical: space[8],

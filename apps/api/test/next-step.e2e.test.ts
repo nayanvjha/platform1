@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { HomeNextStepResponse, HomeProjectDetail, OtpVerifyResult } from '@tatva/contracts';
+import {
+  HomeNextStepResponse,
+  HomeProjectDetail,
+  OtpVerifyResult,
+  ProjectCardList,
+} from '@tatva/contracts';
+import { applyPlanCommand, createBlankPlan } from '@tatva/design';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DevLogSmsSender } from '../src/modules/auth/sms/dev-log.sender';
@@ -202,6 +208,48 @@ describe('Home next step (UX-04)', () => {
     await until(-1);
     expect((await step(site))?.id).toBe(shown.id);
     expect((await step())?.id).toBe(shown.id);
+  });
+
+  it('UX-07: each project card has its rooms and its step, for those who may see them', async () => {
+    const cards = async (who: Member) =>
+      ProjectCardList.parse((await as(who.token).get('/me/project-cards').expect(200)).body).data;
+    const mine = (await cards(owner)).find((c) => c.id === projectId)!;
+    // The same step as the project's own read, and nothing said of rooms before there is a plan.
+    expect(mine.next?.id).toBe((await step())?.id);
+    expect(mine.rooms).toBeNull();
+    const plan = applyPlanCommand(createBlankPlan('Our flat'), {
+      type: 'add_rect_room',
+      x_mm: 0,
+      y_mm: 0,
+      w_mm: 3_000,
+      h_mm: 3_000,
+      name: 'Bedroom',
+      room_type: 'bedroom',
+    });
+    await as(owner.token).post('/plans', { scene: plan, project_id: projectId }).expect(201);
+    expect((await cards(owner))[0]).toMatchObject({ id: projectId, rooms: 1 });
+
+    // Someone invited sees no card until they join; a viewer then reads the rooms, never a step.
+    const guest = await k.homeowner('Isha Sen', 'homeowner');
+    await h.db.sql`
+      INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+      VALUES (${projectId}, ${guest.userId}, 'viewer', 'invited', ${owner.userId})`;
+    expect(await cards(guest)).toEqual([]);
+    await h.db.sql`UPDATE project_members SET status = 'active' WHERE user_id = ${guest.userId}`;
+    expect(await cards(guest)).toEqual([{ id: projectId, rooms: 1, next: null }]);
+    expect(await cards(stranger)).toEqual([]);
+
+    // "Not now" and the switch hold here too.
+    await as(owner.token)
+      .post(`/home-projects/${projectId}/next-step/dismiss`, { step_id: mine.next!.id })
+      .expect(200);
+    expect((await cards(owner))[0]!.next?.id).toBe((await step())?.id);
+    await setting('features.mvx_home_next_step', false);
+    expect((await cards(owner))[0]!.next).toBeNull();
+    await setting('features.mvx_home_next_step', true);
+    await setting('features.project_spine', false);
+    await as(owner.token).get('/me/project-cards').expect(404);
+    await setting('features.project_spine', true);
   });
 
   it('refuses a step name it does not know', async () => {

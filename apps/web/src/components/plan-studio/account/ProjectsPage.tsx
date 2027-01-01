@@ -3,6 +3,7 @@
 import { HomeProjectDetail, HomeProjectList, type HomeProjectSummary } from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
+import { forgetProjectContext } from '@/lib/project-context';
 import styles from '../studio.module.css';
 import { SharedWithMe } from '../share/SharedWithMe';
 import { ProjectTeamPanel } from '../../sharing/ProjectTeamPanel';
@@ -183,6 +184,18 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
           {error}
         </p>
       ) : null}
+      {error && !items ? (
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => {
+            setError(null);
+            void load();
+          }}
+        >
+          Try again
+        </button>
+      ) : null}
       {items && items.length === 0 ? <p className={styles.muted}>{PROJECTS_COPY.empty}</p> : null}
       <ul className={styles.projectCards}>
         {(items ?? []).map((p) => (
@@ -198,7 +211,9 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
                       body: { name: renaming.name.trim() },
                     }),
                   ).then((ok) => {
-                    if (ok) setRenaming(null);
+                    if (!ok) return;
+                    forgetProjectContext(p.id);
+                    setRenaming(null);
                   });
                 }}
               >
@@ -313,7 +328,10 @@ export function ProjectsPage({ consultation = false }: { consultation?: boolean 
                     onClick={() =>
                       void act(PROJECTS_COPY.delete, () =>
                         memberFetch(`/home-projects/${p.id}`, null, { method: 'DELETE' }),
-                      ).then(() => setDeleting(null))
+                      ).then((ok) => {
+                        if (ok) forgetProjectContext(p.id);
+                        setDeleting(null);
+                      })
                     }
                   >
                     {PROJECTS_COPY.yes_delete}

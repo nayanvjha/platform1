@@ -22,6 +22,7 @@ export const SHARE_WORDS = {
       : `Your ${n} photos are left out of the link.`,
   photosIn: 'Your own photos are shown to anyone with the link.',
   makeLink: 'Share a link',
+  copyLink: 'Copy link',
   makingLink: 'Making your link',
   linkFailed: 'The link could not be made. Try again.',
   noAddress: 'This version of the app cannot make a web link.',

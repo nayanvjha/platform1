@@ -51,6 +51,8 @@ export const COMMENT_WORDS = localised({
     itemGone: 'The item was removed',
     former: 'Former member',
     removedComment: 'Comment removed',
+    report: 'Report',
+    reportA11y: (who: string) => `Report the comment by ${who}`,
     you: 'You',
     gone: 'You no longer have access',
     goneBody: 'The owner removed you, or this moodboard was deleted.',
@@ -60,6 +62,15 @@ export const COMMENT_WORDS = localised({
     summaryFailed: 'The notes did not load',
     copy: 'Copy the notes',
     copied: 'Copied',
+    ask: 'Start an enquiry with these notes',
+    askHint:
+      'They become your message, and you can change it before you send. Nothing else from this moodboard is shared.',
+    askNone: 'Save a professional to this home first, and you can start here.',
+    askFind: 'Find professionals',
+    askFailed: 'Your professionals did not load.',
+    askRetry: 'Try again',
+    askOffline: 'Connect to the internet to start an enquiry.',
+    askSomeone: 'Professional',
   },
 });
 

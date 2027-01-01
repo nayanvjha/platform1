@@ -5,6 +5,8 @@ import {
   CollectionItemsResponse,
   CollectionListResponse,
   TaxonomyNodeTree,
+  HEADER,
+  CLIENT_FEATURE,
 } from '@tatva/contracts';
 import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
 import request from 'supertest';
@@ -258,6 +260,23 @@ describe('items: filters, sorts, cursor', () => {
     await get('/collections/kitchens/items?sort=price').expect(400);
   });
 
+  it('finds designs by the words in their own text, with the other filters still applied', async () => {
+    const say = (item: string, text: string) => h.db.sql`
+      UPDATE studio_designs SET search_text = ${text}
+       WHERE id = (SELECT studio_design_id FROM collection_items WHERE id = ${item})`;
+    const before = await h.db.sql<{ id: string; search_text: string }[]>`
+      SELECT id, search_text FROM studio_designs`;
+    await say(items[0]!, 'tufted velvet sofa in navy');
+    await say(items[1]!, 'grey velvet bed');
+    expect(await ids('q=velvet%20sofas')).toEqual([items[0]]);
+    expect((await ids('q=velvet')).sort()).toEqual([items[0]!, items[1]!].sort());
+    expect(await ids('q=velvet&node=island')).toEqual([items[1]]);
+    expect(await ids('q=%25')).toEqual([]);
+    await get('/collections/kitchens/items?q=').expect(400);
+    for (const d of before)
+      await h.db.sql`UPDATE studio_designs SET search_text = ${d.search_text} WHERE id = ${d.id}`;
+  });
+
   it('sorts by newest and by real saves in 30 days', async () => {
     const newest = await ids('sort=newest');
     expect(newest.slice(0, 3)).toEqual(items.slice(0, 3));
@@ -425,6 +444,20 @@ describe('G-07: home, numbered pages, views, save, sitemaps', () => {
     expect(JSON.stringify(page)).not.toMatch(/price|₹|rating/i);
   });
 
+  it("Design Library: a card's picture shape goes only to a client that reads it", async () => {
+    const read = async (headers: Record<string, string>) =>
+      CollectionItemsResponse.parse(
+        (await get('/collections/kitchens/items?limit=48').set(headers).expect(200)).body,
+      ).data;
+    const cards = await read({ [HEADER.clientFeatures]: CLIENT_FEATURE.cardPicture });
+    for (const c of cards) {
+      expect(c.picture).toMatchObject({ width: expect.any(Number), height: expect.any(Number) });
+      expect(typeof c.picture!.light).toBe('boolean');
+    }
+    // An app that does not declare it gets the same cards, field for field, without the new one.
+    expect(await read({})).toEqual(cards.map(({ picture: _new, ...today }) => today));
+  });
+
   it('home: only sections that meet their minimum; Recently added from live items; no Featured', async () => {
     const home = (await get('/collections/home').expect(200)).body as {
       sections: { key: string; items: unknown[]; tiles: unknown[] }[];
@@ -435,6 +468,23 @@ describe('G-07: home, numbered pages, views, save, sitemaps', () => {
     expect(keys).not.toContain('trending');
     // Styles needs 6 live style nodes with items; only Japandi has items, so it is absent.
     expect(keys).not.toContain('styles');
+  });
+
+  it('home: the named collections come before every other section', async () => {
+    await h.db
+      .sql`UPDATE collections SET kind = 'editorial', primary_node_id = NULL WHERE id = ${collectionId}`;
+    try {
+      const home = (await get('/collections/home').expect(200)).body as {
+        sections: { key: string; tiles: { path: string }[] }[];
+      };
+      const keys = home.sections.map((s) => s.key);
+      expect(keys[0]).toBe('collections');
+      expect(keys).toContain('recent');
+      expect(home.sections[0]!.tiles.map((t) => t.path)).toEqual(['c/kitchens']);
+    } finally {
+      await h.db
+        .sql`UPDATE collections SET kind = 'taxonomy', primary_node_id = ${await nodeId('rooms', 'kitchen')} WHERE id = ${collectionId}`;
+    }
   });
 
   it('views: one per visitor per day; a member counts by id; unknown item 404', async () => {

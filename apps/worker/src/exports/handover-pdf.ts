@@ -31,9 +31,6 @@ export interface HandoverPdfResult {
   noMoneyPages: number;
 }
 
-export const HANDOVER_COUNSEL_PLACEHOLDER =
-  '[COUNSEL F-PR-3: handover pack footer and the no-money wording]';
-
 const A4: [number, number] = [595, 842];
 const MARGIN = 40;
 const FOOTER = 46;
@@ -77,7 +74,8 @@ export async function renderHandoverPdf(
   pdf.setTitle(`${r.title}, handover pack`);
   pdf.setCreator('Tatva');
   pdf.setProducer('Tatva');
-  const spectral = await pdf.embedFont(fonts.spectral, { subset: true });
+  // Whole: pdf-lib's subsetting drops most of this font's letters (a title printed as "o").
+  const spectral = await pdf.embedFont(fonts.spectral, { subset: false });
   const plex = await pdf.embedFont(fonts.plex, { subset: true });
   const plexMedium = await pdf.embedFont(fonts.plexMedium, { subset: true });
   const [pw, ph] = A4;
@@ -235,7 +233,7 @@ export async function renderHandoverPdf(
     draw(r.no_money_line, 8, plexMedium);
     noMoneyPages += 1;
     draw(`${footer} · Page ${i + 1} of ${pages.length}`, 7, plex);
-    if (i === pages.length - 1) draw(HANDOVER_COUNSEL_PLACEHOLDER, 7, plex);
+    // F-PR-3: counsel's footer goes on the last page once written; no placeholder is printed (EC-003).
   });
   const bytes = await pdf.save();
   return { bytes, pageCount: pages.length, texts, noMoneyPages };

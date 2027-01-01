@@ -14,6 +14,7 @@ export const HUB = localised({
     rooms: 'Rooms',
     budget: 'Budget',
     professional: 'Professional',
+    jobs: (n: number) => `Jobs with professionals: ${n}`,
     budgets: {
       budget_friendly: 'Budget-friendly',
       balanced: 'Balanced',
@@ -35,7 +36,8 @@ export const HUB = localised({
   hi: {
     rooms: 'कमरे',
     budget: 'बजट',
-    professional: 'पेशेवर',
+    professional: 'प्रोफ़ेशनल',
+    jobs: (n: number) => `प्रोफ़ेशनल के साथ काम: ${n}`,
     budgets: {
       budget_friendly: 'किफ़ायती',
       balanced: 'संतुलित',
@@ -69,6 +71,7 @@ export function HubSummary({
   detail,
   rooms,
   professional,
+  jobs = 0,
   keptBudget = null,
   keptLoading = false,
   role,
@@ -77,14 +80,18 @@ export function HubSummary({
   name,
   stages,
   next,
+  facts = true,
   onRooms,
   onBudget,
   onProfessional,
 }: {
-  detail: HomeProjectDetail;
+  /** Null while it is read: only the picture and the name show, and nothing is called missing. */
+  detail: HomeProjectDetail | null;
   /** Rooms on the current plan; null while unknown. */
   rooms: number | null;
   professional: string | null;
+  /** UX-07 section 6: the Jobs in this project that were not cancelled; none says nothing. */
+  jobs?: number;
   /** The budget given with a request (`request_brief`), said when the Brief has none of its own. */
   keptBudget?: ProBudgetBand | null;
   /** That budget is still being read, so nothing is said to be missing yet. */
@@ -99,6 +106,8 @@ export function HubSummary({
   /** The stages with something in them, and the one next step; null where there is none to show. */
   stages: ReactNode;
   next: ReactNode;
+  /** False while what stands above the three facts is still on its way: they would move. */
+  facts?: boolean;
   onRooms: () => void;
   onBudget: () => void;
   /** Only where the job opens for this person. */
@@ -107,8 +116,8 @@ export function HubSummary({
   useLocale();
   // At larger text three cells would break a word in two, so they stand one under another.
   const stacked = useWindowDimensions().fontScale > 1.2;
-  const chosen = budgetChoiceOf(projectBudget(detail));
-  const city = detail.requirements?.city ?? null;
+  const chosen = detail ? budgetChoiceOf(projectBudget(detail)) : 'not_chosen';
+  const city = detail?.requirements?.city ?? null;
   const active = activeWhen(activeAt);
   const status = [active.charAt(0).toUpperCase() + active.slice(1), role]
     .filter(Boolean)
@@ -148,69 +157,84 @@ export function HubSummary({
       <Text variant="title1" accessibilityRole="header" testID="hub-name">
         {name}
       </Text>
-      <View style={styles.header}>
-        <View
-          style={styles.headerWords}
-          accessible
-          accessibilityLabel={[city ? HUB.place(city) : null, status].filter(Boolean).join(HUB.sep)}
-          testID="hub-header"
-        >
-          {city ? (
-            <View style={styles.place}>
-              <Icon name="location" size={size.iconSm} color={color.textTertiary} />
-              <Text variant="small" tone="secondary">
-                {city}
+      {detail ? (
+        <View style={styles.header}>
+          <View
+            style={styles.headerWords}
+            accessible
+            accessibilityLabel={[
+              city ? HUB.place(city) : null,
+              status,
+              jobs > 0 ? HUB.jobs(jobs) : null,
+            ]
+              .filter(Boolean)
+              .join(HUB.sep)}
+            testID="hub-header"
+          >
+            {city ? (
+              <View style={styles.place}>
+                <Icon name="location" size={size.iconSm} color={color.textTertiary} />
+                <Text variant="small" tone="secondary">
+                  {city}
+                </Text>
+              </View>
+            ) : null}
+            <Text variant="small" tone="tertiary">
+              {status}
+            </Text>
+            {jobs > 0 ? (
+              <Text variant="small" tone="tertiary" testID="hub-job-count">
+                {HUB.jobs(jobs)}
               </Text>
-            </View>
-          ) : null}
-          <Text variant="small" tone="tertiary">
-            {status}
-          </Text>
+            ) : null}
+          </View>
         </View>
-      </View>
+      ) : null}
       {stages}
       {next}
-      <View style={[styles.strip, stacked && styles.stacked]}>
-        {cells.map((c, i) => {
-          const cell = [
-            styles.cell,
-            stacked ? styles.cellStacked : null,
-            i > 0 && (stacked ? styles.ruleTop : styles.ruleLeft),
-          ];
-          const words = (
-            <>
-              <Text variant="caption" tone="tertiary">
-                {c.label}
-              </Text>
-              <Text variant="label" numberOfLines={2}>
-                {c.value}
-              </Text>
-            </>
-          );
-          return c.onPress ? (
-            <Pressable
-              key={c.key}
-              accessibilityRole="button"
-              accessibilityLabel={`${c.label}: ${c.value}`}
-              onPress={c.onPress}
-              style={({ pressed }) => [cell, pressed && styles.pressed]}
-              testID={`hub-${c.key}`}
-            >
-              {words}
-            </Pressable>
-          ) : (
-            <View
-              key={c.key}
-              accessible
-              accessibilityLabel={`${c.label}: ${c.value}`}
-              style={cell}
-              testID={`hub-${c.key}`}
-            >
-              {words}
-            </View>
-          );
-        })}
-      </View>
+      {facts ? (
+        <View style={[styles.strip, stacked && styles.stacked]}>
+          {cells.map((c, i) => {
+            const cell = [
+              styles.cell,
+              stacked ? styles.cellStacked : null,
+              i > 0 && (stacked ? styles.ruleTop : styles.ruleLeft),
+            ];
+            const words = (
+              <>
+                <Text variant="caption" tone="tertiary">
+                  {c.label}
+                </Text>
+                <Text variant="label" numberOfLines={2}>
+                  {c.value}
+                </Text>
+              </>
+            );
+            return c.onPress ? (
+              <Pressable
+                key={c.key}
+                accessibilityRole="button"
+                accessibilityLabel={`${c.label}: ${c.value}`}
+                onPress={c.onPress}
+                style={({ pressed }) => [cell, pressed && styles.pressed]}
+                testID={`hub-${c.key}`}
+              >
+                {words}
+              </Pressable>
+            ) : (
+              <View
+                key={c.key}
+                accessible
+                accessibilityLabel={`${c.label}: ${c.value}`}
+                style={cell}
+                testID={`hub-${c.key}`}
+              >
+                {words}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }

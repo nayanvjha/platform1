@@ -1,8 +1,11 @@
 import {
+  CLIENT_FEATURE,
   ErrorEnvelope,
+  HEADER,
   HomeProjectDetail,
   ProjectMember,
   ShortlistCompare,
+  ShortlistFaces,
   ShortlistList,
   SpineProjectList,
 } from '@tatva/contracts';
@@ -315,6 +318,65 @@ describe('shortlist', () => {
       await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${blocker}
                       AND blocked_user_id = ${blocked}`;
     }
+  });
+
+  it('gives the photo and rating of who is on the list, to those who may read it (section 6)', async () => {
+    const path = `/home-projects/${projectId}/shortlist/faces`;
+    const faces = async (t: string, p = path) =>
+      ShortlistFaces.parse((await as(t).get(p).expect(200)).body).faces;
+    const [a, b] = [pros[1]!, pros[2]!];
+    await h.db.sql`INSERT INTO professional_review_stats (professional_id, review_count, rating_avg)
+                   VALUES (${a.proId}, 4, 4.25), (${b.proId}, 2, 5)`;
+    await setFlag('features.mvx_reviews', true);
+    const of = (all: ShortlistFaces['faces'], id: string) =>
+      all.find((f) => f.professional_id === id);
+    let all = await faces(owner.token);
+    const listed = ShortlistList.parse((await list(owner.token).expect(200)).body).entries;
+    expect(all.map((f) => f.professional_id)).toEqual(
+      listed.filter((e) => e.available).map((e) => e.professional_id),
+    );
+    expect(of(all, a.proId)).toMatchObject({ rating_avg: 4.25, review_count: 4 });
+    // HZ-05 AC-3: no number from 2 reviews.
+    expect(of(all, b.proId)).toMatchObject({ rating_avg: null, review_count: 2 });
+    // Which of them is a sample, only for a build that reads it: an older one parses strictly.
+    expect(all.every((f) => !('is_sample' in f))).toBe(true);
+    await h.db.sql`UPDATE professionals SET is_sample = true WHERE id = ${a.proId}`;
+    const named = ShortlistFaces.parse(
+      (
+        await as(owner.token)
+          .get(path)
+          .set(HEADER.clientFeatures, CLIENT_FEATURE.shortlistSample)
+          .expect(200)
+      ).body,
+    ).faces;
+    expect(of(named, a.proId)?.is_sample).toBe(true);
+    expect(of(named, b.proId)?.is_sample).toBe(false);
+    await h.db.sql`UPDATE professionals SET is_sample = false WHERE id = ${a.proId}`;
+    // The same photo as their card in the directory: here the cover of their public project.
+    expect(all.every((f) => f.photo === null || f.photo.url.length > 0)).toBe(true);
+    // A viewer reads it too; a stranger learns nothing.
+    expect(await faces(viewer.token)).toHaveLength(all.length);
+    expect(codeOf((await as(stranger.token).get(path).expect(404)).body)).toBe('PROJECT_NOT_FOUND');
+    await setFlag('features.mvx_reviews', false);
+    all = await faces(owner.token);
+    expect(of(all, a.proId)).toMatchObject({ rating_avg: null, review_count: null });
+    // Blocked: gone from the photos as from the facts.
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                   VALUES (${a.userId}, ${owner.userId})`;
+    expect(of(await faces(owner.token), a.proId)).toBeUndefined();
+    await h.db.sql`DELETE FROM blocks WHERE blocker_user_id = ${a.userId}`;
+    // The member's own saved list, theirs alone.
+    await as(owner.token).put(`/me/saved-professionals/${b.proId}`).expect(200);
+    const mine = '/me/saved-professionals/faces';
+    expect((await faces(owner.token, mine)).map((f) => f.professional_id)).toEqual([b.proId]);
+    expect(await faces(viewer.token, mine)).toEqual([]);
+    await as(owner.token).del(`/me/saved-professionals/${b.proId}`).expect(204);
+    await setFlag('features.mvx_shortlist', false);
+    await as(owner.token).get(path).expect(404);
+    await as(owner.token).get(mine).expect(404);
+    await setFlag('features.mvx_shortlist', true);
+    await h.db.sql`DELETE FROM professional_review_stats
+                    WHERE professional_id IN (${a.proId}, ${b.proId})`;
   });
 
   it('keeps a saved professional for a member with no project, theirs alone, blocks hidden', async () => {

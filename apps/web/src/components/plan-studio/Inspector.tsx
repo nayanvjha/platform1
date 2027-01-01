@@ -40,6 +40,7 @@ import {
   typologyTargetMm2,
 } from '@tatva/design';
 import type { WallKind } from '@tatva/contracts';
+import { countWord } from './count-word';
 import type { RoomSizePrefs } from './prefs';
 import { useState } from 'react';
 import {
@@ -979,7 +980,7 @@ export function Inspector({
       <h3 className={styles.h3}>Totals</h3>
       <p
         className={styles.muted}
-      >{`${plan.walls.length} walls, ${plan.rooms.length} rooms, ${plan.openings.length} doors and windows.`}</p>
+      >{`${countWord(plan.walls.length, 'wall')}, ${countWord(plan.rooms.length, 'room')}, doors and windows: ${plan.openings.length}.`}</p>
     </div>
   );
 }

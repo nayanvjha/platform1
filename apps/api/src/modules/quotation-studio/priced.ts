@@ -10,7 +10,6 @@ import {
   type PricedDraftLine,
   type PricingMethod,
   type QuotationPricing,
-  type QuotationPricingInput,
   type TaxTreatment,
 } from '@tatva/contracts';
 import { sql, type SQL } from 'drizzle-orm';
@@ -25,7 +24,7 @@ export interface Runner {
   execute(query: SQL): PromiseLike<unknown>;
 }
 
-const rowsOf = async <T>(run: Runner, query: SQL) => (await run.execute(query)) as T[];
+export const rowsOf = async <T>(run: Runner, query: SQL) => (await run.execute(query)) as T[];
 
 /** Today in India, the calendar a quote's dates and its financial year follow. */
 export const todayIst = (now = new Date()) =>
@@ -47,42 +46,24 @@ export interface ProfileRow {
   payment_instructions: string;
 }
 
-export async function loadProfileRow(
-  run: Runner,
-  professionalId: string,
-): Promise<ProfileRow | null> {
-  const [row] = await rowsOf<ProfileRow>(
-    run,
-    sql`SELECT business_name, address, state_code, gstin, phone, email, logo_file_id,
-               number_prefix, default_terms, payment_instructions
-          FROM pro_quote_profiles WHERE professional_id = ${professionalId}`,
-  );
-  return row ?? null;
+/** Whose quote it is: a professional's, or a firm's for a client outside Tatva. */
+export interface QuoteOwner {
+  professional_id: string | null;
+  firm_id?: string | null;
 }
 
-/** Quantities the engine takes for a line a client sent. */
-export function pricingInput(
-  lines: readonly (PricedDraftLine & { line_key: string })[],
-  documentDiscount: Discount | null,
-  gst: GstContext,
-  roundToRupee: boolean,
-): QuotationPricingInput {
-  return {
-    lines: lines.map((l) => ({
-      key: l.line_key,
-      room: l.room,
-      method: l.pricing_method,
-      quantity: l.pricing_method === 'unit' ? l.quantity : null,
-      length: l.pricing_method === 'area' ? l.length : null,
-      width: l.pricing_method === 'area' ? l.width : null,
-      rate_paise: l.rate_paise,
-      discount: l.discount,
-      tax: { treatment: l.tax_treatment, rate_percent: l.tax_rate_percent },
-    })),
-    document_discount: documentDiscount,
-    gst,
-    round_to_rupee: roundToRupee,
-  };
+export async function loadProfileRow(run: Runner, owner: QuoteOwner): Promise<ProfileRow | null> {
+  const [row] = await rowsOf<ProfileRow>(
+    run,
+    owner.firm_id
+      ? sql`SELECT business_name, address, state_code, gstin, phone, email, NULL AS logo_file_id,
+                   number_prefix, default_terms, payment_instructions
+              FROM firms WHERE id = ${owner.firm_id}`
+      : sql`SELECT business_name, address, state_code, gstin, phone, email, logo_file_id,
+                   number_prefix, default_terms, payment_instructions
+              FROM pro_quote_profiles WHERE professional_id = ${owner.professional_id}`,
+  );
+  return row ?? null;
 }
 
 /** Lines that cannot even be stored as a draft; everything else is reported and blocks sending. */
@@ -200,7 +181,7 @@ export const storedHeader = async (run: Runner, projectId: string, version: numb
  */
 export async function stampPricedSend(
   run: Runner,
-  professionalId: string,
+  owner: QuoteOwner,
   projectId: string,
   version: number,
 ): Promise<void> {
@@ -210,7 +191,7 @@ export async function stampPricedSend(
   if (tooSmall.length > 0)
     throw new ApiError('PROJECT_STATE', { reason: 'stages_over_option', options: tooSmall });
   if (header.pricing_version === null) return;
-  const profile = await loadProfileRow(run, professionalId);
+  const profile = await loadProfileRow(run, owner);
   if (!profile) throw new ApiError('PROJECT_STATE', { reason: 'business_details' });
   // Registration may have changed since the draft was priced: the draft must be priced again.
   if (stateCodeFromGstin(profile.gstin) !== header.supplier_state_code)
@@ -222,11 +203,17 @@ export async function stampPricedSend(
   const fy = financialYear(today);
   const [counter] = await rowsOf<{ last_seq: number }>(
     run,
-    sql`INSERT INTO pro_quote_counters (professional_id, financial_year, last_seq)
-        VALUES (${professionalId}, ${fy}, 1)
-        ON CONFLICT (professional_id, financial_year)
-          DO UPDATE SET last_seq = pro_quote_counters.last_seq + 1
-        RETURNING last_seq`,
+    owner.firm_id
+      ? sql`INSERT INTO firm_quote_counters (firm_id, financial_year, last_seq)
+            VALUES (${owner.firm_id}, ${fy}, 1)
+            ON CONFLICT (firm_id, financial_year)
+              DO UPDATE SET last_seq = firm_quote_counters.last_seq + 1
+            RETURNING last_seq`
+      : sql`INSERT INTO pro_quote_counters (professional_id, financial_year, last_seq)
+            VALUES (${owner.professional_id}, ${fy}, 1)
+            ON CONFLICT (professional_id, financial_year)
+              DO UPDATE SET last_seq = pro_quote_counters.last_seq + 1
+            RETURNING last_seq`,
   );
   const snapshot = {
     business_name: profile.business_name,

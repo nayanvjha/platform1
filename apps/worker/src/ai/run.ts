@@ -24,8 +24,10 @@ import {
   answeredCallPaise,
   appendWorkflowContext,
   buildWorkflowContext,
+  CreditRefused,
   OUTPUT_COPIES,
   OUTPUT_HOOKS,
+  paidBy,
   redactForLog,
   stripPii,
   validateOutput,
@@ -38,7 +40,7 @@ import { readWorkflowContextSetting, sqlWorkflowContextLoader } from '@tatva/db'
 import type { Storage } from '@tatva/storage';
 import type { Sql } from 'postgres';
 import { chargeRun } from './credits';
-import { storeAiOutput, type StoredAiOutput } from '../media/ai-output';
+import { AiRunCancelled, storeAiOutput, type StoredAiOutput } from '../media/ai-output';
 import { moderateAiOutput } from '../media/ai-output-moderation';
 import type { ImageModerator } from '../media/moderation';
 import {
@@ -56,6 +58,7 @@ import { runSurfaceEdit } from './surface-edit';
 import { runRoomEdit, runRoomSegment } from './workspace-edit';
 import { isPlanPicture, pictureChecks, pictureInstructionFor, pictureSource } from './plan-picture';
 import { tryPictureDrift } from './picture-drift';
+import { isHomeRoomPicture, runHomeRoomPicture } from './home-room-picture';
 import { isRoomVisual, runRoomVisual } from './room-visual';
 import {
   aiSettings,
@@ -129,6 +132,8 @@ export interface RunDeps {
    * `pending` as before ARD 13.
    */
   moderator?: ImageModerator;
+  /** Tatva's private room service, for a picture of a planned bedroom. */
+  roomEngine?: { url: string; key: string };
   /** ARD 13: the API request id carried in the J-30 job data; written into every event detail. */
   requestId?: string;
 }
@@ -234,13 +239,16 @@ export const SETUP_REFUSALS: ReadonlySet<string> = new Set([
  */
 export function refusalCode(err: unknown): string | null {
   return err instanceof AiProviderError &&
-    (SETUP_REFUSALS.has(err.message) || /^provider_\d{3}$/.test(err.message))
+    (SETUP_REFUSALS.has(err.message) ||
+      err instanceof CreditRefused ||
+      /^provider_\d{3}$/.test(err.message))
     ? err.message + (err.providerCode ? ` ${err.providerCode}` : '')
     : null;
 }
 
 export function mapError(err: unknown): RunFailure {
   if (err instanceof RunFailure) return err;
+  if (err instanceof AiRunCancelled) return new RunFailure('CANCELLED', 'cancelled');
   if (err instanceof AiProviderError) {
     switch (err.kind) {
       case 'policy':
@@ -258,6 +266,7 @@ export function mapError(err: unknown): RunFailure {
       case 'input_rejected':
         return new RunFailure('INPUT_REJECTED');
       case 'refused':
+        if (err instanceof CreditRefused) return new RunFailure('PROVIDER_UNAVAILABLE');
         // Only a registry or setup refusal means "not set up"; any other refusal is a bad request.
         return new RunFailure(
           SETUP_REFUSALS.has(err.message) ? 'NO_ADAPTER' : 'PROVIDER_BAD_REQUEST',
@@ -339,6 +348,16 @@ export const USE_RETURN_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
+  const [who] = await deps.sql<{ user_id: string; project_id: string | null }[]>`
+    SELECT user_id, project_id FROM ai_runs WHERE id = ${runId}`;
+  if (!who) return { status: 'skipped' };
+  // Every provider call of the run is counted for this person and project (packages/ai/src/credit.ts).
+  return paidBy({ userId: who.user_id, runId, project: who.project_id ?? undefined }, () =>
+    workAiJob(deps, runId),
+  );
+}
+
+async function workAiJob(deps: RunDeps, runId: string): Promise<RunOutcome> {
   const { sql } = deps;
   const sleep = deps.sleep ?? defaultSleep;
   const [run] = await sql<RunRow[]>`
@@ -834,6 +853,8 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
               err instanceof AiProviderError &&
               (err.kind === 'rate_limited' || err.kind === 'unavailable');
             if (!retryable) throw err;
+            // An account out of credit stays out of credit: no waits, on to the stand-in if any.
+            if (refused === 'provider_402') break;
             if (i < BACKOFF_MS.length) {
               if (Date.now() + BACKOFF_MS[i]! > deadline) throw new RunFailure('TIMED_OUT');
               await sleep(BACKOFF_MS[i]!);
@@ -934,8 +955,10 @@ export async function runAiJob(deps: RunDeps, runId: string): Promise<RunOutcome
     }
 
     // Room to real: the exact drawing, Claude's choices, the picture and its checks (room-visual.ts).
-    if (isRoomVisual(cap, params)) {
-      return await runRoomVisual({
+    // A planned bedroom: one picture from Tatva's own drawing of it (home-room-picture.ts).
+    if (isRoomVisual(cap, params) || isHomeRoomPicture(cap, params)) {
+      const work = isRoomVisual(cap, params) ? runRoomVisual : runHomeRoomPicture;
+      return await work({
         deps,
         runId,
         userId: run.user_id,

@@ -65,7 +65,9 @@ export function CommunityProjects() {
     <View style={styles.list} testID="community-projects">
       <View style={styles.heading}>
         <Text variant="title2" accessibilityRole="header">
-          {COMMUNITY.projectsHeading}
+          {read.data.some((x) => x.is_sample)
+            ? COMMUNITY.projectsWithSamples
+            : COMMUNITY.projectsHeading}
         </Text>
         {read.fromCache && read.loadedAt ? (
           <Text variant="caption" tone="tertiary">

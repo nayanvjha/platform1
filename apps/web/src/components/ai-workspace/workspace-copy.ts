@@ -429,6 +429,7 @@ export const WS = {
   'ws.edit.stage.checking': 'Checking the result',
   'ws.edit.stage.saving': 'Saving the new version',
   'ws.edit.done': 'Your change is ready. Compare it with the version before.',
+  'ws.edit.ready_in_versions': 'Your change is ready. It is in Versions.',
   'ws.edit.ready_not_current': 'Your edit is ready.',
   // AHS-P06.7: the outside-the-mark check (shown only while `ahs_photo_tools` is on and it ran).
   'ws.edit.outside_unchanged': 'Outside your mark: unchanged.',
@@ -614,6 +615,8 @@ export const WS = {
   'ws.chat.offline': 'You are offline. Your message stays here until you are back online.',
   'ws.chat.consent': 'To chat about this photo, allow Tatva AI to work on it first.',
   'ws.chat.send_failed': 'Your message was not sent. Try again.',
+  'ws.chat.answer_failed':
+    'Your answer did not get through. Try again. The change is never made twice.',
   'ws.chat.retry': 'Try again',
   'ws.chat.earlier': 'Show earlier messages',
   'ws.chat.option_hint': 'Choose one, or type your own answer',
@@ -686,7 +689,7 @@ export const WS = {
     'Puts this picture on your home project as a concept picture, not a plan, not a quote.',
   'ws.saveshare.share': 'Share a link',
   'ws.saveshare.share_says':
-    'A private link to this picture only. They see this picture, not your settings or other versions. You can stop a link any time.',
+    'A private link to this picture and the photo it was made from. They see those two, not your settings or other versions. You can stop a link any time.',
   'ws.saveshare.download': 'Download',
   'ws.saveshare.download_says': 'A picture file with the Tatva AI mark drawn on it. It is free.',
   'ws.saveshare.moodboard_failed': 'The moodboard could not be made. Try again.',
@@ -785,6 +788,8 @@ export const WS = {
     'This design changed somewhere else. We have loaded the latest version.',
   'ws.err.not_found': 'We could not find this design.',
   'ws.err.rate_limited': 'Too many tries in a short time. Please wait a minute.',
+  'ws.err.rate_limited_hours':
+    'You have started as many new designs as one day allows. You can start another in about {wait}. The ones you made still work.',
   'ws.err.network': 'We could not reach Tatva. Check your connection and try again.',
   'ws.err.unknown': 'Something went wrong. Please try again.',
   'ws.run.provider_unavailable':

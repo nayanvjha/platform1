@@ -30,13 +30,13 @@ const enc = encodeURIComponent;
 function startHref(step: JourneyStepKey, id: string, tools: JourneyTools): string | null {
   switch (step) {
     case 'discover':
-      return tools.collections ? '/collections' : tools.ideas ? '/ideas' : null;
+      return tools.collections ? '/collections' : tools.ideas ? `/ideas?project=${enc(id)}` : null;
     case 'create':
       return tools.canvas ? `/canvas?project=${enc(id)}` : null;
     case 'design':
       return tools.plan ? '/studio/plan/projects' : null;
     case 'specify':
-      return '/professionals';
+      return `/professionals?project=${enc(id)}`;
     case 'execute':
       return null;
   }

@@ -374,6 +374,13 @@
   line-height: var(--tv-type-small-line);
 }
 
+.usageLow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-2);
+  color: var(--tv-status-warning-text);
+}
+
 .warn {
   margin: 0;
   color: var(--tv-status-warning-text);
@@ -675,7 +682,8 @@
 .canvas {
   grid-area: canvas;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* The picture row keeps the .stage minimum: at 0 it spilled over the buttons under it on a phone. */
+  grid-template-rows: auto minmax(16rem, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--tv-space-12);
   min-width: 0;
@@ -767,6 +775,43 @@
 }
 
 .stagePanel > * {
+  margin: 0;
+}
+
+/* AI-02: a design held back by the room check, and what the check says about a shown one. */
+.heldLine {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tv-space-8);
+  text-align: left;
+}
+
+.stagePanel[data-stage='held'] {
+  width: max-content;
+}
+
+.heldLine > svg,
+.badge[data-room] > svg,
+.roomCheck svg {
+  flex: none;
+}
+
+.heldActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8);
+}
+
+.roomCheck {
+  display: grid;
+  gap: var(--tv-space-2);
+}
+
+.roomCheck > p {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-4);
   margin: 0;
 }
 
@@ -2151,6 +2196,53 @@ span.readingChip {
   gap: var(--tv-space-12);
   padding-top: var(--tv-space-16);
   border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+/* AI-05: listed products to replace an object with. */
+.productRows {
+  display: grid;
+  gap: var(--tv-space-8);
+  max-height: calc(var(--tv-space-80) * 4);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.productRow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-12);
+  width: 100%;
+  min-height: var(--tv-target-min);
+  padding: var(--tv-space-8);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* AI-03: one line each for colour mood, budget feel and Vastu, open in place. */
+.lookOption {
+  border-bottom: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+
+.lookOption > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--tv-space-12);
+  min-height: var(--tv-target-min);
+  cursor: pointer;
+}
+
+.lookOptionBody {
+  display: grid;
+  gap: var(--tv-space-8);
+  padding-bottom: var(--tv-space-16);
 }
 
 .designerSummary {

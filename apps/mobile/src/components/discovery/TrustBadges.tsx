@@ -3,10 +3,11 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ListRow } from '@/components/Display';
-import { BottomSheet } from '@/components/Overlays';
 import { Text } from '@/components/Text';
-import { badgeDay, fetchMyBadges, useBadgesOn } from '@/lib/trust-badges';
+import { badgeDay, badgeWords, fetchMyBadges, useBadgesOn } from '@/lib/trust-badges';
 import { space } from '@/theme';
+import { BadgeSheet } from './BadgeSheet';
+import { t } from '@/lib/t';
 
 /**
  * HZ-11 FR-3: the profile's badges; a tap says what one means and the numbers behind it. The verified
@@ -21,21 +22,7 @@ export function ProfileBadges({ badges: held }: { badges: TrustBadge[] }) {
       {badges.map((b) => (
         <ListRow key={b.code} title={b.label} onPress={() => setOpen(b)} />
       ))}
-      <BottomSheet visible={open !== null} onClose={() => setOpen(null)} title={open?.label ?? ''}>
-        {open ? (
-          <View style={styles.sheet}>
-            <Text variant="body">{open.meaning}</Text>
-            {open.basis.map((line) => (
-              <Text key={line.label} variant="body">
-                {line.label}: {line.value}
-              </Text>
-            ))}
-            <Text variant="small" tone="secondary">
-              Given by Tatva on {badgeDay(open.granted_at)}. Badges cannot be bought.
-            </Text>
-          </View>
-        ) : null}
-      </BottomSheet>
+      <BadgeSheet badge={open} onClose={() => setOpen(null)} />
     </View>
   );
 }
@@ -59,19 +46,26 @@ export function MyTrustBadges({ held }: { held?: number }) {
   return (
     <View style={styles.column}>
       <Text variant="label" accessibilityRole="header">
-        How to earn badges
+        {t('home.pro.badges')}
       </Text>
       {data.held.map((b) => (
-        <ListRow key={b.code} title={b.label} supporting={`Held since ${badgeDay(b.granted_at)}`} />
+        <ListRow
+          key={b.code}
+          title={badgeWords(b).label}
+          supporting={t('home.pro.badges_held', { day: badgeDay(b.granted_at) })}
+        />
       ))}
       {data.to_earn.map((b) => (
-        <ListRow key={b.code} title={b.label} supporting={b.how} />
+        <ListRow key={b.code} title={badgeWords(b).label} supporting={badgeWords(b).how} />
       ))}
       {data.removed.map((b) => (
         <ListRow
           key={b.code}
-          title={b.label}
-          supporting={`Removed by Tatva until ${badgeDay(b.held_until)}: ${b.reason}`}
+          title={badgeWords(b).label}
+          supporting={t('home.pro.badges_removed', {
+            day: badgeDay(b.held_until),
+            reason: b.reason,
+          })}
         />
       ))}
     </View>
@@ -80,5 +74,4 @@ export function MyTrustBadges({ held }: { held?: number }) {
 
 const styles = StyleSheet.create({
   column: { gap: space[8], paddingHorizontal: space[16] },
-  sheet: { gap: space[8], paddingBottom: space[16] },
 });

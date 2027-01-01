@@ -16,8 +16,8 @@ const pdf = 'apps/worker/src/exports';
 
 /** [surface, file, what draws the words] */
 export const SURFACES = [
-  ['result (phone)', `${phone}/ai-workspace/DesignCanvas.tsx`, />\s*\{AI_CONCEPT_LABEL\}\s*</],
-  ['result (web)', `${web}/ai-workspace/DesignCanvas.tsx`, />\s*\{AI_CONCEPT_LABEL\}\s*</],
+  ['result (phone)', `${phone}/ai-workspace/DesignCanvas.tsx`, /<HonestyLabel kind="ai_concept"/],
+  ['result (web)', `${web}/ai-workspace/DesignCanvas.tsx`, /<HonestyLabel kind="ai_concept"/],
   ['share card (phone)', `${phone}/ai-workspace/SaveShareSheet.tsx`, /\{aiConceptLabelLine\(/],
   ['share card (web)', `${web}/ai-workspace/SaveShareDialog.tsx`, /=\{aiConceptLabelLine\(/],
   [
@@ -25,21 +25,29 @@ export const SURFACES = [
     `${phone}/projects/HubSelections.tsx`,
     /<HonestyLabel kind="ai_concept"/,
   ],
-  ['saved concept (web)', `${web}/member/FromTatvaAi.tsx`, /<HonestyLabel kind="ai_concept"/],
+  [
+    'saved concept (web)',
+    `${web}/member/FromTatvaAi.tsx`,
+    /<HonestyLabel\s[^>]*kind="ai_concept"\s+line=\{aiConceptLabelLine\(/,
+  ],
   ['PNG export, one picture', `${pdf}/redesign-png.ts`, /[^{,\s]\s*aiConceptLabelLine\(madeAt\)/],
   [
     'PNG export, before and after',
     `${pdf}/redesign-png.ts`,
-    /PAIR_FOOTER_TEXT = `[^`]*\$\{AI_CONCEPT_LABEL\}/,
+    /pairFooterText = [^`]*`[^`]*\$\{aiConceptLabelLine\(madeAt\)\}`/,
   ],
   ['PDF export, moodboard', `${pdf}/canvas-footer.ts`, /hasAi \? AI_LABEL/],
   ['PDF export, board', `${pdf}/board-pdf.ts`, /\['Made with Tatva AI', AI_CONCEPT_LABEL\]/],
   ['PDF export, design specification', `${pdf}/spec-pdf.ts`, /`[^`]*\$\{AI_CONCEPT_LABEL\}/],
-  ['public share page, design', `${web}/sharing/RoomShareView.tsx`, />\s*\{aiConceptLabelLine\(/],
+  [
+    'public share page, design',
+    `${web}/sharing/RoomShareView.tsx`,
+    /<HonestyLabel kind="ai_concept" line=\{aiConceptLabelLine\(/,
+  ],
   [
     'public share page, moodboard',
     'apps/web/src/app/site/shared/canvas/[token]/page.tsx',
-    /\{scene\.TATVA_AI_LABEL\}/,
+    /<HonestyLabel kind="ai_concept"/,
   ],
   // No Tatva AI concept is ever offered for a portfolio; a downloaded one has the words in the picture.
   [
@@ -51,7 +59,17 @@ export const SURFACES = [
 
 /** The words themselves: each constant the surfaces draw must still say them. */
 export const WORDS = [
-  ['AI_CONCEPT_LABEL', 'packages/contracts/src/ai-label.ts', `AI_CONCEPT_LABEL = '${LABEL}'`],
+  [
+    'AI_CONCEPT_LABEL',
+    'packages/contracts/src/ai-label.ts',
+    "AI_CONCEPT_LABEL = LABELS['labels.ai_concept.text'].en;",
+  ],
+  // UX-09: the words are kept once, in the copy catalogue.
+  [
+    'labels.ai_concept.text',
+    'packages/contracts/src/copy/labels.ts',
+    `'labels.ai_concept.text': {\n    en: '${LABEL}'`,
+  ],
   ['TATVA_AI_LABEL', 'packages/core/src/scene/outside.ts', `TATVA_AI_LABEL = '${LABEL}'`],
 ];
 

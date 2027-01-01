@@ -4,6 +4,7 @@ import {
   CLIENT_FEATURE,
   HEADER,
   RedesignExport,
+  RedesignPeople,
   RedesignShareCreated,
   RedesignSharesRevoked,
   RedesignSharing,
@@ -69,7 +70,7 @@ import { PreviewProject } from './approximate-room-model';
 type Fetcher = typeof fetch;
 type Opts = { signal?: AbortSignal; f?: Fetcher };
 
-/** AI-04: this page reads the job fields on a project, a run and a reading, and says so. */
+/** AI-04: this page reads the job fields on a project, a run and a reading, and says so. AI-02: and the room check. */
 const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
   plainFetch(
     path,
@@ -78,7 +79,7 @@ const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
       ...init,
       headers: {
         ...init.headers,
-        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults},${CLIENT_FEATURE.aiReferences}`,
+        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults},${CLIENT_FEATURE.aiReferences},${CLIENT_FEATURE.designProject},${CLIENT_FEATURE.aiGate}`,
       },
     },
     f,
@@ -314,6 +315,15 @@ export const restoreVersion = (versionId: string, expected: string | null, o: Op
     o.f,
   );
 
+/** AI-12 FR-10: deletes one version; the answer is what is left. */
+export const deleteVersion = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}`,
+    RedesignVersionList,
+    { method: 'DELETE', signal: o.signal },
+    o.f,
+  );
+
 /**
  * Duplicate a version. ARD 10 Branch: `sameProject` adds a `copy` of it to the same project (made
  * current) and answers with that project's versions; without it a new project is made as before.
@@ -426,6 +436,27 @@ export const revokeAllShares = (versionId: string, o: Opts = {}) =>
     `/rooms/versions/${enc(versionId)}/shares/revoke-all`,
     RedesignSharesRevoked,
     { method: 'POST', signal: o.signal },
+    o.f,
+  );
+
+/** AI-12 FR-5: the people on the home project this version can be sent to, and sending it to one. */
+export const readPeople = (versionId: string, o: Opts = {}) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/people`,
+    RedesignPeople,
+    { signal: o.signal },
+    o.f,
+  );
+
+export const sendToPerson = (
+  versionId: string,
+  body: { user_id: string; note?: string },
+  o: Opts = {},
+) =>
+  memberFetch(
+    `/rooms/versions/${enc(versionId)}/people`,
+    RedesignPeople,
+    { method: 'POST', body, signal: o.signal },
     o.f,
   );
 

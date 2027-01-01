@@ -1,4 +1,4 @@
-import { AiCapabilityLive } from '@tatva/contracts';
+import { AI_COMPLETION_NOTICE, AiCapabilityLive } from '@tatva/contracts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as core from '@tatva/core';
@@ -20,7 +20,7 @@ describe('NTF-67 Tatva AI run ready (MB-8-T20)', () => {
   it('carries generic text only: no image, no prompt, no output, no run id', () => {
     for (const capability of AiCapabilityLive.options) {
       const copy = NTF.aiRunReady(capability);
-      expect(copy).toMatchObject({ code: 'NTF-67', group: 'updates', deepLink: '/ai/history' });
+      expect(copy).toMatchObject({ code: 'NTF-67', group: 'messages', deepLink: '/ai/history' });
       expect(Object.keys(copy).sort()).toEqual(
         ['body', 'code', 'deepLink', 'group', 'priority', 'title'].sort(),
       );
@@ -274,7 +274,15 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ),
     warning: reasons.map((r) => NTF.warning(r)),
     contentHidden: (
-      ['message', 'board', 'Tatva AI design', 'question', 'photo answer', 'comment'] as const
+      [
+        'message',
+        'board',
+        'Tatva AI design',
+        'question',
+        'photo answer',
+        'comment',
+        'page',
+      ] as const
     ).flatMap((kind) => reasons.map((r) => NTF.contentHidden(kind, r, `/messages/${id}`))),
     suspended: reasons.map((r) => NTF.suspended(r)),
     reinstated: [NTF.reinstated(at)],
@@ -300,6 +308,7 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     planApprovalComplete: [NTF.planApprovalComplete(`/plans/${id}`)],
     projectInvited: [NTF.projectInvited(who)],
     boardInvited: [NTF.boardInvited(who)],
+    designSent: [NTF.designSent(who, true, id), NTF.designSent(who, false, id)],
     projectInviteAccepted: [NTF.projectInviteAccepted(who, id)],
     projectMemberRemoved: [NTF.projectMemberRemoved()],
     canvasComment: (['thread', 'reply', 'mention'] as const).map((kind) =>
@@ -330,7 +339,7 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
   /** The builders `@tatva/core` shares with the worker, the push wording of NTF-16 included. */
   const SHARED: Record<string, Built[]> = {
     ntf08SlaPassed: [core.ntf08SlaPassed(id, 30)],
-    ntf10Verified: [core.ntf10Verified()],
+    ntf10Verified: [true, false].map((l) => core.ntf10Verified(l)),
     ntf11NeedsMore: [1, 3].map((n) => core.ntf11NeedsMore(n)),
     ntf12Rejected: [...Object.values(core.VERIFICATION_REASON_TEXT), ...reasonWords].map((t) =>
       core.ntf12Rejected(t),
@@ -367,11 +376,20 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ntf28LeadWaiting: [core.ntf28LeadWaiting(id)],
     ntf33PortfolioPhotoHidden: [core.ntf33PortfolioPhotoHidden(id)],
     ntf33MessageUnderReview: [core.ntf33MessageUnderReview(id)],
+    ntf33PublicationUnderReview: [core.ntf33PublicationUnderReview()],
     ntf33PhotoUnderReview: [core.ntf33PhotoUnderReview(job, id)],
     ntf33PhotoQuestionUnderReview: (['question', 'answer'] as const).map((half) =>
       core.ntf33PhotoQuestionUnderReview(half),
     ),
     ntf33BoardCommentUnderReview: [core.ntf33BoardCommentUnderReview()],
+    ntf33CanvasCommentUnderReview: [core.ntf33CanvasCommentUnderReview()],
+    ntf33RightsHeld: (['photo', 'project', 'board'] as const).flatMap((c) => [
+      core.ntf33RightsHeld(c, job, false),
+      core.ntf33RightsHeld(c, null, true),
+    ]),
+    ntf66RightsHoldEnded: [true, false].map((back) =>
+      core.ntf66RightsHoldEnded('board', job, back),
+    ),
     ntf40HandoverPackReady: [core.ntf40HandoverPackReady(job, id)],
     ntf49ChangeApproved: Object.keys(core.PROPOSED_FIELD_LABEL).map((f) =>
       core.ntf49ChangeApproved(f),
@@ -379,7 +397,9 @@ describe('no notice carries a way to reach somebody, or an amount (INT-08 AC-5)'
     ntf50ChangeNotApproved: [...Object.values(core.VERIFICATION_REASON_TEXT), ...reasonWords].map(
       (t) => core.ntf50ChangeNotApproved('gstin', t),
     ),
-    ntf51Reinstated: [core.ntf51Reinstated()],
+    ntf51Reinstated: [true, false].map((l) => core.ntf51Reinstated(l)),
+    ntf56JobStarted: [core.ntf56JobStarted(who, job, id)],
+    ntf67AiRunReady: Object.values(AI_COMPLETION_NOTICE).map((t) => core.ntf67AiRunReady(t)),
     ntf64ClaimDecided: (['verified', 'rejected'] as const).map((d) => core.ntf64ClaimDecided(d)),
     ntf69PictureApproved: (['profile_photo', 'logo'] as const).map((p) =>
       core.ntf69PictureApproved(p),

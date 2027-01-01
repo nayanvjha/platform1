@@ -555,6 +555,26 @@ describe('PATCH references and POST coa-check (routes 10 and 11)', () => {
 });
 
 describe('POST /admin/verifications/{id}/decision (route 12)', () => {
+  it('verified while the profile misses the minimum: the notice does not say homeowners see it', async () => {
+    const gate = (enabled: boolean) => h.db.sql`
+      INSERT INTO settings (key, value, description)
+      VALUES ('features.mvx_pro_gate', ${JSON.stringify({ enabled })}::jsonb, 'test')
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+    const p = await submitted('Half Done', {});
+    await allGood(p.caseId);
+    await gate(true);
+    try {
+      await decide('ops', p.caseId, { outcome: 'verified' }).expect(200);
+    } finally {
+      await gate(false);
+    }
+    const [ntf] = await notices(await userIdOf(p.proId));
+    expect(ntf).toMatchObject({
+      event_code: 'NTF-10',
+      title: 'Your profile is verified. See what is left before homeowners can find you.',
+    });
+  });
+
   it('verifies: the profile and its published project become public, contacts are erased', async () => {
     const p = await submitted('Verify Me', { business: true });
     const live = await kit.published(p.token, 1, 'Published kitchen');

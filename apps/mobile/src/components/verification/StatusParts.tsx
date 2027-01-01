@@ -5,6 +5,7 @@ import { color, radius, size, space } from '@/theme';
 import { Card, StatusPill, VerifiedBadge } from '../Display';
 import { Text } from '../Text';
 import { VERIFICATION_COPY as C, type PillSpec } from './copy';
+import { t } from '@/lib/t';
 
 /** A titled section inside a phone body (x-sec): title-3, then the content 12 below. */
 export function VerificationSection({ title, children }: { title: string; children: ReactNode }) {
@@ -120,10 +121,18 @@ export function VerificationItem({
 
 /**
  * Fact lines (x-facts): what homeowners read, each with circle-check in bronze; `plain` is the
- * "What changes now" list with a neutral check.
+ * "What changes now" list with a neutral check; `missing` is what is still to add, never a tick.
  */
-export function FactList({ facts, plain = false }: { facts: string[]; plain?: boolean }) {
-  const icon = plain ? 'check' : 'status-success';
+export function FactList({
+  facts,
+  plain = false,
+  missing = false,
+}: {
+  facts: string[];
+  plain?: boolean;
+  missing?: boolean;
+}) {
+  const icon = missing ? 'status-not-started' : plain ? 'check' : 'status-success';
   return (
     <View accessibilityRole="list" style={styles.facts}>
       {facts.map((f) => (
@@ -132,7 +141,7 @@ export function FactList({ facts, plain = false }: { facts: string[]; plain?: bo
             <Icon
               name={icon}
               size={size.iconSm}
-              color={plain ? color.textTertiary : color.verifiedIcon}
+              color={plain || missing ? color.textTertiary : color.verifiedIcon}
             />
           </View>
           <Text variant="small" tone="secondary" style={styles.factText}>
@@ -175,7 +184,7 @@ export function WeekCounts({ counts }: { counts: { views: number; enquiries: num
     return (
       <Card style={styles.statsOff}>
         <Text variant="small" tone="secondary">
-          {C.statsOff}
+          {t('home.pro.stats_off')}
         </Text>
       </Card>
     );
@@ -190,8 +199,8 @@ export function WeekCounts({ counts }: { counts: { views: number; enquiries: num
   );
   return (
     <View style={styles.stats}>
-      {tile(counts.views, C.statsViews)}
-      {tile(counts.enquiries, C.statsEnquiries)}
+      {tile(counts.views, t('home.pro.stats_views'))}
+      {tile(counts.enquiries, t('home.pro.stats_enquiries'))}
     </View>
   );
 }

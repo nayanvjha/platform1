@@ -2,7 +2,7 @@ import type { Idea } from '@tatva/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { bandsFrom, feedPath, readCities } from '@/lib/web-ideas';
-import { BandLinks, IdeasGrid, ideasHref, WEB_IDEAS_COPY } from './IdeasGrid';
+import { BandLinks, IdeasGrid, ideasHref, projectAsked, WEB_IDEAS_COPY } from './IdeasGrid';
 
 const idea: Idea = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -30,6 +30,21 @@ const idea: Idea = {
 };
 
 describe('EC-I-10 web Ideas (EC-007)', () => {
+  it('keeps the project the member came from, so a save there proposes its board (PT-04 FR-1)', () => {
+    const P = '00000000-0000-4000-8000-0000000000aa';
+    expect([
+      projectAsked(P),
+      projectAsked('x"'),
+      projectAsked([P]),
+      projectAsked(undefined),
+    ]).toEqual([P, null, null, null]);
+    expect(renderToStaticMarkup(<IdeasGrid ideas={[idea]} project={P} />)).toContain(
+      `href="/ideas/${idea.id}?project=${P}"`,
+    );
+    const filters = renderToStaticMarkup(<BandLinks bands={{}} project={P} />);
+    expect(filters.match(/href="/g)!.length).toBe(filters.split(`project=${P}"`).length - 1);
+  });
+
   it('cards show the photo, who made it and Sample; never a price or product', () => {
     const out = renderToStaticMarkup(<IdeasGrid ideas={[idea]} />);
     expect(out).toContain('href="/ideas/00000000-0000-4000-8000-000000000001"');
@@ -39,6 +54,15 @@ describe('EC-I-10 web Ideas (EC-007)', () => {
     expect(out).toContain('>Warm living<');
     expect(out).toContain(WEB_IDEAS_COPY.sample);
     expect(out).not.toMatch(/₹|\bRs\b|price|buy/i);
+  });
+
+  it("PT-03 FR-3: the maker's name opens their profile, apart from the link to the idea", () => {
+    const out = renderToStaticMarkup(<IdeasGrid ideas={[{ ...idea, place: 'Sector 56' }]} />);
+    const links = [...out.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)];
+    expect(links.map((l) => l[1])).toEqual([`/ideas/${idea.id}`, '/professionals/meera']);
+    expect(links[0]![2]).not.toContain('Meera Shah<');
+    expect(links[1]![2]).toBe('By Meera Shah');
+    expect(out).toContain('</a>, Sector 56');
   });
 
   it('PT-03 AC-7: every one of 20 sampled cards has image alt text and its caption', () => {

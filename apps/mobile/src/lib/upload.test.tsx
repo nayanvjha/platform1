@@ -4,7 +4,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/Overlays';
 import { ProfileImage } from '@/components/ProfileImage';
 import type * as ApiModule from '@/lib/api';
-import { cropPixels, pickImages, refuseOnPhone, uploadFile, UploadFailed } from '@/lib/upload';
+import {
+  cropPixels,
+  pickImages,
+  pollUntilSettled,
+  prepareImage,
+  refuseOnPhone,
+  uploadFile,
+  UploadFailed,
+} from '@/lib/upload';
 
 // Native modules are replaced: the pipeline logic is under test, not the platform.
 const mockResize = jest.fn();
@@ -20,11 +28,13 @@ jest.mock('expo-image-manipulator', () => ({
         mockResize(...a);
       },
       renderAsync: () =>
-        Promise.resolve({ saveAsync: () => Promise.resolve({ uri: 'file:///out.jpg' }) }),
+        Promise.resolve({ saveAsync: (o: unknown) => Promise.resolve({ uri: mockSave(o) }) }),
     }),
   },
 }));
 let mockUnreadable = '';
+const mockSave = jest.fn<string, [unknown]>(() => 'file:///out.jpg');
+const mockSizes: Record<string, number> = {};
 const mockUploadAsync = jest.fn<Promise<{ status: number }>, [Record<string, unknown>]>();
 jest.mock('expo-file-system', () => ({
   UploadType: { MULTIPART: 1 },
@@ -35,7 +45,9 @@ jest.mock('expo-file-system', () => ({
     arrayBuffer() {
       if ((this as unknown as { uri: string }).uri === mockUnreadable)
         return Promise.reject(new Error('unreadable'));
-      return Promise.resolve(new Uint8Array(1234).buffer);
+      return Promise.resolve(
+        new Uint8Array(mockSizes[(this as unknown as { uri: string }).uri] ?? 1234).buffer,
+      );
     }
     createUploadTask(url: string, options: Record<string, unknown>) {
       return { uploadAsync: () => mockUploadAsync({ url, ...options }) };
@@ -518,5 +530,61 @@ describe('a built-in sample room', () => {
     const made = await uploadFile(sample, 'ai_input', { maxEdge: 1200 });
     expect(made.prepared.uri).toBe('file:///out.jpg');
     mockUnreadable = '';
+  });
+});
+
+describe('a room photo with a size to aim for (AI-01 AC-3)', () => {
+  const qualities = () => mockSave.mock.calls.map(([o]) => (o as { compress: number }).compress);
+  const photo = { uri: 'file:///room.jpg', width: 4000, height: 3000, mimeType: 'image/jpeg' };
+  beforeEach(() => mockSave.mockClear());
+
+  it('lowers the quality only until the file is small enough', async () => {
+    Object.assign(mockSizes, { 'file:///q0.7': 300_000, 'file:///q0.55': 190_000 });
+    mockSave.mockImplementation((o) => `file:///q${(o as { compress: number }).compress}`);
+    const made = await prepareImage(photo, false, 1536, 200_000);
+    expect(qualities()).toEqual([0.7, 0.55]);
+    expect(made).toMatchObject({ uri: 'file:///q0.55', size: 190_000 });
+  });
+
+  it('keeps the last step when none is small enough, and changes nothing for other photos', async () => {
+    Object.assign(mockSizes, { 'file:///q0.55': 250_000, 'file:///q0.45': 220_000 });
+    const made = await prepareImage(photo, false, 1536, 200_000);
+    expect(made).toMatchObject({ uri: 'file:///q0.45', size: 220_000 });
+    mockSave.mockClear();
+    await prepareImage(photo, false, 1536);
+    expect(qualities()).toEqual([0.85]);
+    mockSave.mockImplementation(() => 'file:///out.jpg');
+  });
+});
+
+describe('waiting for the check', () => {
+  it('asks every half second for four seconds, then every two seconds', async () => {
+    jest.useFakeTimers();
+    try {
+      const pending = status({
+        ready: false,
+        scan_status: 'pending',
+        moderation_status: 'pending',
+      });
+      const asked: number[] = [];
+      const t0 = Date.now();
+      let ready = false;
+      mockRequest.mockImplementation((path: string) => {
+        if (!path.endsWith('/status')) return Promise.reject(new Error(path));
+        asked.push(Date.now() - t0);
+        return Promise.resolve(ready ? status() : pending);
+      });
+      const done = pollUntilSettled(FILE_ID, pending as never);
+      await jest.advanceTimersByTimeAsync(4_000);
+      expect(asked).toEqual([500, 1000, 1500, 2000, 2500, 3000, 3500, 4000]);
+      ready = true;
+      await jest.advanceTimersByTimeAsync(1_900);
+      expect(asked).toHaveLength(8);
+      await jest.advanceTimersByTimeAsync(100);
+      expect(asked).toHaveLength(9);
+      await expect(done).resolves.toBe('ready');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

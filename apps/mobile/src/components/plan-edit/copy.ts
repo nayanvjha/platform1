@@ -241,6 +241,7 @@ export const PLAN_EDIT = localised({
     openStamped: (pages: number) =>
       `Open the approved set (${pages} ${pages === 1 ? 'page' : 'pages'})`,
     filesNotReady: 'The files are not ready yet. Check back in a minute.',
+    fileGone: 'The file for this revision is no longer available.',
     openFailed: 'The file could not be opened. Try again.',
     // Estimate views (068)
     byTrade: 'By trade',
@@ -284,12 +285,28 @@ export const PLAN_3D = localised({
 export const PLAN_SCALE = localised({
   en: {
     title: 'Not scaled yet',
+    /** Above the plan, since the way to set it sits under the drawing. */
+    below: 'Not scaled yet. See what to do under the plan.',
+    /** The row that stays once the scale is set, in the website's words. */
+    isSet: 'Scale set from a length you typed',
+    a11ySet: 'Scale: set from a length you typed.',
     a11yNotSet: 'Scale: not set. Sizes are hidden until you set it.',
-    why: 'Sizes stay hidden until the plan is scaled. You need one wall you have measured.',
+    why: 'Sizes stay hidden until the plan is scaled. You need one length you have measured.',
     noPicture:
       'The plan picture was taken off before its scale was set. Add it again in Plan Studio on a laptop, then set the scale.',
     noWalls: 'No walls are drawn on this floor yet. Trace them in Plan Studio on a laptop first.',
     open: 'Set the scale',
+    from: 'What did you measure?',
+    ways: { wall: 'One wall', corners: 'Between two corners' },
+    pickRoom: 'Choose the room you measured, on the plan or in the list below.',
+    openRoom: 'The walls of this room do not close, so it has no corners. Choose another room.',
+    pickCorners: 'Choose the two corners you measured between. They are numbered on the plan.',
+    pickSecond: 'Now choose the other corner.',
+    corner: (n: number, down: 'top' | 'bottom', across: 'left' | 'right') =>
+      `Corner ${n}, ${down} ${across}`,
+    pickedCorners: (a: number, b: number, px: string) =>
+      `Corners ${a} and ${b} picked: ${px} px apart on the picture.`,
+    cornersShort: 'Pick two corners further apart.',
     pickWall: 'Tap the wall you measured on the plan above.',
     picked: (px: string) => `Wall picked: ${px} px long on the picture.`,
     how: 'How did you measure it?',

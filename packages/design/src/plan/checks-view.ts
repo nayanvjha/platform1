@@ -545,6 +545,7 @@ function whereOf(
  */
 export function plainSource(source: string): string {
   return source
+    .replace(/\s*\([^()]*TATVA-DOCS[^()]*\)/g, '')
     .replace(/\s*\bvia\s+TATVA-DOCS\/\S+/g, '')
     .replace(/TATVA-DOCS\/\S+\s*/g, '')
     .replace(/\s*\((?:DS-|D-DS-|29-KB|spec\s)[^)]*\)/g, '')
@@ -564,7 +565,7 @@ export function ruleLine(entry: PlanRuleEntry, finding: PlanFinding | null): str
   const source = raw ? plainSource(raw) : null;
   if (source) return `${name}. Source: ${source.replace(/\.$/, '')}.`;
   return entry.basis === 'geometric'
-    ? `${name}. Measured from your plan.`
+    ? `${name}. Worked out from the lines of your plan.`
     : `${name}. No source recorded yet.`;
 }
 

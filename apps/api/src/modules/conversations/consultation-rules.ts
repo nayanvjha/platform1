@@ -1,4 +1,5 @@
 import {
+  CONSULTATION_DAYS_AHEAD,
   CONSULTATION_MODE_LABELS,
   CONSULTATION_TIMELINE_LABELS,
   type ConsultationCreate,
@@ -14,7 +15,13 @@ const BAND_WORDS: Record<ConsultationCreate['budget_band'], string> = {
   '40l_plus': 'above 40 lakh rupees',
 };
 const PART_WORDS = { morning: 'morning', afternoon: 'afternoon', evening: 'evening' } as const;
-const ROOM_WORDS = (r: string) => r.replace(/_/g, ' ');
+const ROOM_NAMES: Record<string, string> = {
+  living: 'living room',
+  kids_bedroom: "kids' bedroom",
+  pooja: 'pooja room',
+  other: 'whole home, or other',
+};
+const ROOM_WORDS = (r: string) => ROOM_NAMES[r] ?? r.replace(/_/g, ' ');
 
 /**
  * A window is a real calendar day from today (India date) to 90 days ahead, no repeats. Returns the
@@ -27,7 +34,7 @@ export function windowsIssue(windows: ConsultationWindow[], today: string): stri
     const d = Date.parse(`${w.date}T00:00:00Z`);
     if (Number.isNaN(d)) return 'window_invalid';
     if (d < t) return 'window_in_the_past';
-    if (d - t > 90 * 86_400_000) return 'window_too_far';
+    if (d - t > CONSULTATION_DAYS_AHEAD * 86_400_000) return 'window_too_far';
     const key = `${w.date}:${w.part}`;
     if (seen.has(key)) return 'window_repeated';
     seen.add(key);
@@ -83,9 +90,9 @@ export function projectFacts(b: ConsultationCreate): Record<string, string | num
   };
 }
 
-/** The professional's reply as a plain message. */
+/** The professional's reply as a plain message. An accepted time is one they asked for: nothing is left to confirm. */
 export function responseText(action: 'accept' | 'propose', w: ConsultationWindow): string {
   return action === 'accept'
-    ? `I can do ${windowWords(w)}. Please confirm.`
+    ? `I can do ${windowWords(w)}. That time is agreed.`
     : `Could we do ${windowWords(w)} instead?`;
 }

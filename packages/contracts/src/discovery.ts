@@ -2,6 +2,7 @@ import { ImageCrop, ImagePair, RoomType } from './portfolio';
 import { ConversationStatus, ConversationSummary } from './conversations';
 import { CategoryRef, LocalityRef, PublicImage, ServiceRef } from './refs';
 import { ProBudgetBand, WorkLanguage } from './professionals';
+import { CitySlug } from './taxonomy';
 import { VerificationDocType } from './verification';
 import { z } from './zod';
 
@@ -560,6 +561,8 @@ export const DirectoryQuery = z
     style_ids: z.array(id).min(1).max(3).optional(),
     responds_within: DirectoryRespondsWithin.optional(),
     pincode: DirectoryPincode.optional(),
+    /** INT-01 FR-6: only professionals who work in an area of this city. No installed app sends it. */
+    city: CitySlug.optional(),
     /** Ignored while reviews are off. */
     min_rating: DirectoryMinRating.optional(),
     /** With `min_rating`: keep profiles that have fewer than 3 reviews too. */
@@ -599,6 +602,8 @@ export const DirectoryFilterKey = z.enum([
   'min_rating',
   'responds_within',
   'pincode',
+  /** Answered only to a query that sent `city`. */
+  'city',
 ]);
 export type DirectoryFilterKey = z.infer<typeof DirectoryFilterKey>;
 
@@ -609,7 +614,10 @@ export const DirectoryMeta = z
     /** One plain line per active filter ("Budget: 5 to 15 lakh rupees"). */
     filter_lines: z.array(z.string()),
     result_count: z.number().int().min(0),
-    /** Only when nothing matches: how many would show with that one filter removed. */
+    /**
+     * For each active filter that hides anyone: how many would show with that one removed. Always
+     * more than `result_count`; before HZ-06 FR-7 it was filled only when nothing matched.
+     */
     relax: z.array(
       z.object({ filter: DirectoryFilterKey, count: z.number().int().min(1) }).strict(),
     ),
@@ -658,8 +666,12 @@ export const DIRECTORY_LANGUAGE_LABEL: Readonly<Record<WorkLanguage, string>> = 
 export const SAVED_SEARCH_LIMIT = 10;
 export const SAVED_SEARCH_NAME_MAX = 60;
 
-/** The filters a saved search keeps: the directory vocabulary without paging or the count flag. */
+/**
+ * The filters a saved search keeps: the directory vocabulary without paging or the count flag, and
+ * without `city` (INT-01): the city is the project's, and installed apps read saved searches strictly.
+ */
 export const SavedSearchQuery = DirectoryQuery.omit({
+  city: true,
   cursor: true,
   limit: true,
   count_only: true,
@@ -667,7 +679,12 @@ export const SavedSearchQuery = DirectoryQuery.omit({
 export type SavedSearchQuery = z.infer<typeof SavedSearchQuery>;
 
 export const SavedSearchCreate = z
-  .object({ name: z.string().trim().min(1).max(SAVED_SEARCH_NAME_MAX), query: SavedSearchQuery })
+  .object({
+    name: z.string().trim().min(1).max(SAVED_SEARCH_NAME_MAX),
+    query: SavedSearchQuery,
+    /** HZ-06 FR-7: one of the member's own home projects; 404 for any other. */
+    home_project_id: z.uuid().nullable().optional(),
+  })
   .strict();
 export type SavedSearchCreate = z.infer<typeof SavedSearchCreate>;
 
@@ -677,6 +694,11 @@ export const SavedSearch = z
     name: z.string(),
     query: SavedSearchQuery,
     created_at: z.iso.datetime({ offset: false }),
+    /**
+     * The home project it was saved for. Sent only when asked (`?include=project`, or a save that
+     * names `home_project_id`): this object is strict, so an installed app never receives the key.
+     */
+    home_project: z.object({ id: z.uuid(), name: z.string() }).strict().nullable().optional(),
   })
   .strict();
 export type SavedSearch = z.infer<typeof SavedSearch>;
@@ -685,3 +707,7 @@ export const SavedSearchList = z
   .object({ searches: z.array(SavedSearch), limit: z.literal(SAVED_SEARCH_LIMIT) })
   .strict();
 export type SavedSearchList = z.infer<typeof SavedSearchList>;
+
+/** `GET /me/saved-searches`: what a newer client asks for on top of the searches. */
+export const SavedSearchListQuery = z.object({ include: z.literal('project').optional() });
+export type SavedSearchListQuery = z.infer<typeof SavedSearchListQuery>;

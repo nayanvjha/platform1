@@ -38,3 +38,17 @@ test('the open sheet fits a small phone', async ({ page }) => {
   );
   expect(wide).toBeLessThanOrEqual(0);
 });
+
+test('the contact buttons stand one above the other, at every width', async ({ page }) => {
+  for (const width of [360, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('http://localhost:3000/professionals/rohit-bansal');
+    const actions = page.locator('#profile-actions');
+    const ask = actions.getByRole('link', { name: 'Request a consultation' });
+    await expect(ask).toBeVisible();
+    // One line of words in a button as wide as its card, never squeezed into a tall block.
+    const [button, card] = [(await ask.boundingBox())!, (await actions.boundingBox())!];
+    expect(button.height).toBeLessThanOrEqual(64);
+    expect(button.width).toBeGreaterThan(card.width * 0.8);
+  }
+});

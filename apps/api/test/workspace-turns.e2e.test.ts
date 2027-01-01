@@ -366,6 +366,7 @@ describe('POST /workspace/projects/:id/turns', () => {
         },
       })}::jsonb WHERE id = ${p.id}`;
     const blocked = { status: 'blocked', action: { failure_code: 'locked_light' } };
+    await setting('features.mvx_ai_save_share', { enabled: true });
     await setting('features.mvx_ai_object_edit', { enabled: true });
     try {
       // Planned while the light was free, then locked before "Make it".
@@ -401,7 +402,8 @@ describe('POST /workspace/projects/:id/turns', () => {
       await lock(free);
       expect((await ask(free)).status).toBe('queued');
     } finally {
-      await h.db.sql`DELETE FROM settings WHERE key = 'features.mvx_ai_object_edit'`;
+      await h.db
+        .sql`DELETE FROM settings WHERE key IN ('features.mvx_ai_object_edit', 'features.mvx_ai_save_share')`;
     }
   });
 

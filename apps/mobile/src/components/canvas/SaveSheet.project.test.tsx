@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { SaveSheet, type BoardOption, type SaveSheetProjectScope } from './SaveSheet';
 import { wrap } from './test-utils';
 
@@ -116,8 +116,20 @@ describe('SaveSheet project scope (037)', () => {
 });
 
 describe('SaveSheet likes and note (036)', () => {
-  it('shows the five chips once saved and toggles one', () => {
+  it('offers Colours, Layout, Material, Lighting, Storage and Whole look once saved (PT-04 FR-2)', () => {
     const l = likes({ value: ['colour', 'material'] });
+    wrap(<SaveSheet {...base} likes={l} />);
+    const chips = ['Colours', 'Layout', 'Material', 'Lighting', 'Storage', 'Whole look'];
+    const offered = within(screen.getByTestId('save-sheet-likes'));
+    for (const c of chips) expect(offered.getByText(c)).toBeTruthy();
+    expect(screen.queryByText('Furniture')).toBeNull();
+    expect(screen.queryByText('Mood')).toBeNull();
+    fireEvent.press(screen.getByTestId('save-sheet-like-whole_look'));
+    expect(l.onToggle).toHaveBeenCalledWith('whole_look');
+  });
+
+  it('keeps an earlier reason where it was chosen, so it can be taken off, and toggles it', () => {
+    const l = likes({ value: ['colour', 'mood'] });
     wrap(<SaveSheet {...base} likes={l} />);
     expect(screen.getByText('What do you like about it?')).toBeTruthy();
     expect(screen.getByTestId('save-sheet-like-colour').props.accessibilityState).toEqual({

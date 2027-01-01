@@ -3,19 +3,24 @@ import { AI_CONCEPT_LABEL, AI_SELECTION_COPY as C, type AiSelection } from '@tat
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { designerProjectPath } from '@/components/ai-workspace/paths';
 import { FromTatvaAi, UNDO_MS } from './FromTatvaAi';
 import { UseInProject } from './UseInProject';
 
 // INT-02 on the web. Every name here is a TEST FIXTURE.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const calls: { path: string; method: string; body?: unknown }[] = [];
+const calls: { path: string; method: string; body?: unknown; headers?: unknown }[] = [];
 let answers: Record<string, unknown> = {};
 vi.mock('@/lib/member-api', async (original) => ({
   ...(await original<object>()),
-  memberFetch: (path: string, _s: unknown, init: { method?: string; body?: unknown } = {}) => {
+  memberFetch: (
+    path: string,
+    _s: unknown,
+    init: { method?: string; body?: unknown; headers?: unknown } = {},
+  ) => {
     const method = init.method ?? 'GET';
-    calls.push({ path, method, body: init.body });
+    calls.push({ path, method, body: init.body, headers: init.headers });
     const hit = answers[`${method} ${path.split('?')[0]!.split('/').at(-1)}`];
     const next: unknown = Array.isArray(hit) ? hit.shift() : hit;
     return Promise.resolve(next ?? { ok: false, status: 500, code: 'INTERNAL_ERROR', details: {} });
@@ -116,6 +121,8 @@ describe('Use in my project on the web', () => {
         method: 'POST',
         path: `/home-projects/${P.id}/ai-selections`,
         body: { redesign_version_id: ID(9), replace: false },
+        // AI-12 FR-3: every read and write asks for how the picture was made.
+        headers: { 'x-tatva-client-features': 'selection_facts,selection_source' },
       },
     ]);
     expect(host.textContent).toContain('In My home');
@@ -171,6 +178,66 @@ describe('From Tatva AI on the web project page', () => {
     );
   });
 
+  it('INT-02 FR-4: links the maker to the design it came from, and nobody else', async () => {
+    answers = {
+      'GET ai-selections': ok(
+        listOf([
+          sel({ source: { kind: 'design', id: ID(50) } }),
+          sel({ id: ID(21), source: { kind: 'idea', id: ID(51) } }),
+          sel({ id: ID(22) }),
+          // Opens in the app only.
+          sel({ id: ID(23), source: { kind: 'room', id: ID(52) } }),
+        ]),
+      ),
+    };
+    await show(<FromTatvaAi projectId={P.id} toDesigner />);
+    const links = [...host.querySelectorAll('a')].filter((a) =>
+      a.textContent.startsWith(C.openSource),
+    );
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      `/studio/ai/workspace/${ID(50)}`,
+      `/studio/ai/workspace/idea/${ID(51)}`,
+    ]);
+    expect(links[0]!.textContent).toContain('Living room concept');
+  });
+
+  it('AI-12 FR-3: shows how the picture was made, and asks for it by name', async () => {
+    answers = {
+      'GET ai-selections': ok(
+        listOf(
+          [
+            sel({
+              facts: {
+                style: 'Japandi',
+                settings: ['What stays: Strict'],
+                changed: ['Walls in paint, your choice'],
+                source_file_id: ID(41),
+                made_at: '2026-12-19T10:00:00.000Z',
+              },
+            }),
+            sel({ id: ID(21) }),
+          ],
+          false,
+        ),
+      ),
+    };
+    await show(<FromTatvaAi projectId={P.id} toDesigner />);
+    expect(calls[0]!.headers).toEqual({
+      'x-tatva-client-features': 'selection_facts,selection_source',
+    });
+    expect(host.querySelectorAll('details')).toHaveLength(1);
+    const facts = host.querySelector(`[data-testid="selection-facts-${ID(20)}"]`)!;
+    for (const words of ['Style: Japandi', 'What stays: Strict', 'Walls in paint, your choice'])
+      expect(facts.textContent).toContain(words);
+    // FR-2: the dated mark stands on the card, once, without opening anything.
+    const dated = `${AI_CONCEPT_LABEL}. Not to scale. 19 Dec 2026`;
+    expect(host.textContent.split(dated)).toHaveLength(2);
+    expect(facts.textContent).not.toContain(dated);
+    expect(facts.querySelector('img')!.getAttribute('src')).toBe(
+      `/api/v1/home-projects/${P.id}/assets/${ID(30)}/image?variant=thumb&of=source`,
+    );
+  });
+
   it('removes with eight seconds to undo, then the offer goes', async () => {
     vi.useFakeTimers();
     answers = {
@@ -187,6 +254,18 @@ describe('From Tatva AI on the web project page', () => {
     await step(() => button(C.remove).click());
     await step(() => vi.advanceTimersByTime(UNDO_MS + 1));
     expect(button(C.undo)).toBeUndefined();
+  });
+
+  it('AI-01 FR-1: an empty list starts the guided flow in this project while that flow is on', async () => {
+    answers = { 'GET ai-selections': ok(listOf([])) };
+    const start = () =>
+      [...host.querySelectorAll('a')]
+        .find((a) => a.textContent === C.emptyAction)
+        ?.getAttribute('href');
+    await show(<FromTatvaAi key="on" projectId={P.id} toDesigner guided />);
+    expect(start()).toBe(designerProjectPath(P.id));
+    await show(<FromTatvaAi key="off" projectId={P.id} toDesigner />);
+    expect(start()).toBe('/studio/ai');
   });
 
   it('a viewer reads only; someone it is not for sees nothing; a failure offers a retry', async () => {

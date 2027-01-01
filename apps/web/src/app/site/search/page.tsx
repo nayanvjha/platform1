@@ -1,12 +1,21 @@
 import type { Metadata } from 'next';
+import { ROOM_LABEL } from '@tatva/core';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
+import { BoardsSearch } from '@/components/site/BoardsSearch';
 import { DescribeSearch } from '@/components/site/DescribeSearch';
+import { PhotoSearch } from '@/components/site/PhotoSearch';
+import { ScopeLinks } from '@/components/site/ScopeLinks';
+import { SearchCards } from '@/components/site/SearchCards';
+import scopeStyles from '@/components/site/search-scope.module.css';
 import { SiteSearchBox } from '@/components/site/SiteSearchBox';
 import { SiteSection } from '@/components/site/SiteSection';
 import styles from '@/components/site/site.module.css';
-import { SEARCH_COPY as C } from '@/content/site/search';
+import { BOARDS_FIELD, SEARCH_COPY as C } from '@/content/site/search';
+import { scopeFrom, searchHref, type SiteScope } from '@/lib/search-scope';
+import { signedIn } from '@/lib/signed-in';
 import { requireEditorial } from '@/lib/site-editorial';
+import { readAppFeatures } from '@/lib/site-features';
 import { popularSearches, queryFrom, QUERY_MAX, siteSearch } from '@/lib/site-search';
 
 export const dynamic = 'force-dynamic';
@@ -27,8 +36,36 @@ export default async function SearchPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const f = await requireEditorial();
-  const q = queryFrom((await searchParams).q);
-  const [outcome, popular] = await Promise.all([siteSearch(q, f), popularSearches(f)]);
+  const params = await searchParams;
+  // PT-06: without the switch there is one scope and no row of them, as before.
+  const scopes: SiteScope[] = f.searchV2
+    ? [
+        'all',
+        ...(f.ideas ? (['ideas'] as const) : []),
+        ...(f.searchPros ? (['professionals'] as const) : []),
+        ...(f.boardCollab && (await signedIn(f)) ? (['boards'] as const) : []),
+      ]
+    : ['all'];
+  const scope = scopeFrom(params.scope, scopes);
+  if (scope === 'boards')
+    return (
+      <div className={styles.page}>
+        <header className={styles.hero}>
+          <h1 className={styles.headline}>{C.title}</h1>
+          <ScopeLinks scope={scope} scopes={scopes} q="" field={BOARDS_FIELD} />
+        </header>
+        <BoardsSearch />
+      </div>
+    );
+  const q = queryFrom(params.q);
+  const [outcome, popular] = await Promise.all([
+    siteSearch(q, f, scope),
+    // The popular words are rooms and styles, which find no professional.
+    scope === 'professionals' ? [] : popularSearches(f),
+  ]);
+  // PT-07: signed-in members only; the server still decides who may use it (FR-9).
+  const byPhoto = f.photoSearch && scope !== 'professionals' && (await signedIn(f));
+  const lookOn = byPhoto && (await readAppFeatures())?.flags.mvx_look_search?.state === 'on';
   const hits =
     outcome.kind === 'results' ? outcome.groups.reduce((n, g) => n + g.hits.length, 0) : 0;
   return (
@@ -47,6 +84,7 @@ export default async function SearchPage({
               defaultValue={q}
               maxLength={QUERY_MAX}
               className={styles.searchInput}
+              {...(f.searchV2 ? { scope: scope === 'all' ? 'ideas' : scope } : {})}
             />
           ) : (
             <input
@@ -60,13 +98,19 @@ export default async function SearchPage({
               autoComplete="off"
             />
           )}
+          {scope === 'all' ? null : <input type="hidden" name="scope" value={scope} />}
           <button type="submit" className={buttonClass('primary', 'md')}>
             {C.submit}
           </button>
         </form>
-        <p className={styles.muted}>{C.photo}</p>
+        {f.searchV2 ? <ScopeLinks scope={scope} scopes={scopes} q={q} field="site-q" /> : null}
       </header>
-      {f.describeSearch ? <DescribeSearch products={f.productSearch} /> : null}
+      {byPhoto ? (
+        <PhotoSearch save={f.saveV2 === true} findPros={lookOn} roomNames={ROOM_LABEL} />
+      ) : null}
+      {f.describeSearch && scope !== 'professionals' ? (
+        <DescribeSearch products={f.productSearch} {...(f.searchV2 ? { scoped: true } : {})} />
+      ) : null}
       {outcome.kind === 'results' ? (
         <SiteSection
           page="search"
@@ -78,9 +122,40 @@ export default async function SearchPage({
             Results
           </h2>
           {outcome.failed ? <p role="status">{C.failed}</p> : null}
+          {outcome.read ? (
+            <p data-testid="search-read">
+              {C.readAs([
+                ...outcome.read.filters,
+                ...(outcome.read.rest ? [outcome.read.rest] : []),
+              ])}
+              {outcome.read.notUsed.length > 0 ? (
+                <span className={styles.muted}> {C.notUsedHere(outcome.read.notUsed)}</span>
+              ) : null}
+            </p>
+          ) : null}
+          {f.searchV2 && hits > 0 ? (
+            <p role="status" className={styles.muted}>
+              {C.shown(hits)}
+            </p>
+          ) : null}
           {hits === 0 && !outcome.failed ? (
             <div data-testid="search-empty">
               <p className="t-title-3">{C.empty(q)}</p>
+              {outcome.relaxed.length > 0 ? (
+                <ul className={scopeStyles.relax}>
+                  {outcome.relaxed.map((r) => (
+                    <li key={r.q}>
+                      <Link
+                        href={r.href ?? searchHref(scope, r.q)}
+                        className={buttonClass('secondary', 'md')}
+                        prefetch={false}
+                      >
+                        {C.relax(r.label, r.count)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
           ) : null}
           {outcome.groups
@@ -95,16 +170,23 @@ export default async function SearchPage({
                 <h3 id={`g-${g.kind}`} className="t-title-2">
                   {C.groups[g.kind]}
                 </h3>
-                <ul className={styles.results}>
-                  {g.hits.map((h) => (
-                    <li key={h.id}>
-                      <Link href={h.href} className={styles.textLink} prefetch={false}>
-                        {h.title}
-                      </Link>{' '}
-                      <span className={styles.muted}>{h.meta}</span>
-                    </li>
-                  ))}
-                </ul>
+                {g.kind === 'professionals' ? (
+                  <ul className={styles.results}>
+                    {g.hits.map((h) => (
+                      <li key={h.id}>
+                        <Link href={h.href} className={styles.textLink} prefetch={false}>
+                          {h.title}
+                        </Link>{' '}
+                        <span className={styles.muted}>
+                          {h.meta}
+                          {h.sample ? ` · ${C.sample}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <SearchCards hits={g.hits} />
+                )}
                 {g.seeAll ? (
                   <Link href={g.seeAll} className={styles.textLink} prefetch={false}>
                     {C.seeAll}
@@ -122,11 +204,7 @@ export default async function SearchPage({
           <ul className={styles.chips}>
             {popular.map((p) => (
               <li key={p}>
-                <Link
-                  href={`/search?q=${encodeURIComponent(p)}`}
-                  className={styles.chip}
-                  prefetch={false}
-                >
+                <Link href={searchHref(scope, p)} className={styles.chip} prefetch={false}>
                   {p}
                 </Link>
               </li>

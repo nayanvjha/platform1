@@ -1,5 +1,6 @@
 import {
   Me,
+  PROFILE_MINIMUM_RULE,
   ProfessionalUpdateResult,
   type ProfessionalSelf,
   type PublicVerification,
@@ -288,7 +289,7 @@ export default function PreviewStep() {
       tone="neutral"
       icon="hide"
       title="Only you can see this"
-      message="Homeowners see only verified professionals. Submit your documents to start the check."
+      message={`${PROFILE_MINIMUM_RULE} Submit your documents to start the check.`}
       action={onboarding ? undefined : frameAction('Submit documents', toDocuments)}
     />
   );

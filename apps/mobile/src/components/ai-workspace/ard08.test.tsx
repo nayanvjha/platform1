@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import {
   colourName,
   type ReferenceAnalysis,
@@ -160,6 +161,37 @@ describe('Inspiration section (E.19)', () => {
     expect(isDisabled(add)).toBe(false);
     await press(add);
     expect(p.onAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('the empty tile widens with the text size, so "inspiration" keeps to one line', async () => {
+    const before = Dimensions.get('window');
+    const width = async (fontScale: number) => {
+      Dimensions.set({ window: { ...before, fontScale } });
+      slots();
+      await flush();
+      const tile = screen.getByTestId('ws-refs-add').props as { style: StyleProp<ViewStyle> };
+      const w = StyleSheet.flatten(tile.style).width;
+      screen.unmount();
+      return w;
+    };
+    expect(await width(1)).toBe(96);
+    expect(await width(1.3)).toBe(120);
+    Dimensions.set({ window: before });
+  });
+
+  it('the words under a picture have room at a large text size, on a short Remove', async () => {
+    const before = Dimensions.get('window');
+    Dimensions.set({ window: { ...before, fontScale: 1.3 } });
+    const r = ref(1, { status: 'ready' });
+    slots({ references: [r] });
+    await flush();
+    const col = screen.getByTestId(`ws-ref-${r.id}`).props as {
+      style: StyleProp<ViewStyle>;
+    };
+    expect(StyleSheet.flatten(col.style).width).toBe(120);
+    expect(screen.getByText('Remove')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove reference 1' })).toBeTruthy();
+    Dimensions.set({ window: before });
   });
 
   it('the one-time note shows before the first add and never again (kept on the phone)', async () => {

@@ -94,6 +94,7 @@ export const REVIEW_COPY = {
   yours: 'Your review',
   already: 'You already reviewed this job.',
   offline: 'You are offline. Your words are kept; send when connected.',
+  fromClient: "Your client's review",
   askTitle: 'Ask for a review',
   askBody: 'Send your client a one-time link. Only the homeowner of this job can use it.',
   ask: 'Ask for a review',
@@ -115,6 +116,7 @@ export const REVIEW_COPY = {
   count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
   ratingLine: (avg: number, n: number) =>
     `${avg.toFixed(1)} (${n === 1 ? '1 review' : `${n} reviews`})`,
+  answersTitle: 'What homeowners ticked',
   empty: 'No reviews yet',
   loadFailed: "Reviews didn't load.",
   blockedText:

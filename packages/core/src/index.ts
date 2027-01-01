@@ -5,6 +5,8 @@ export * from './uuid';
 export * from './verification-notifications';
 export * from './verification-facts';
 export * from './professional-extras';
+export * from './trade-search';
+export * from './city-search';
 export * from './profile-photo';
 export * from './rooms';
 export * from './places';
@@ -15,6 +17,7 @@ export * from './text-screen';
 export * from './call-link';
 export * from './messaging-notifications';
 export * from './message-preview';
+export * from './moodboard-notes';
 export * from './safety';
 export * from './push';
 export * from './notification-channels';
@@ -38,6 +41,10 @@ export * as scene from './scene';
 export * from './approvals';
 export * from './error-report-scrub';
 export * from './release-name';
+export * from './picture-zoom';
 /** P0.1: the locale string layer (pure; the app holds the active-locale store). */
 export * from './i18n';
+export * from './search/directory-sentence';
 export * from './search/scope-chips';
+/** The bedroom page's words and small rules (namespaced: `bedroom.money`, ...). */
+export * as bedroom from './bedroom';

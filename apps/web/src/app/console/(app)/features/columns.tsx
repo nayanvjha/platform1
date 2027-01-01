@@ -20,6 +20,7 @@ export const FEATURES_COPY = {
     'Every feature has one switch in the central registry. Local and staging start ON, production starts OFF until the founder signs off. ON never skips consent, limits or security.',
   change:
     'To change a switch, run settings:set features.flags with a reason. Each change is written to the audit log.',
+  history: 'See every change',
   caption: 'Features, in registry order',
   providersTitle: 'AI providers',
   providersCaption: 'AI providers: whether a key is set, never the key',
@@ -31,6 +32,7 @@ export const FEATURES_COPY = {
   no: 'No',
   noKeyNeeded: 'No key needed',
   never: 'No change recorded',
+  notStored: 'Not set',
 } as const;
 
 export const ENV_LABEL: Record<FlagEnv, string> = {
@@ -62,6 +64,7 @@ export const NEED_LABEL: Record<FeatureNeed, string> = {
   ai_key: 'Missing: AI provider key (Gemini) and its adapter',
   rate_source: 'Missing: rate source (SD-12)',
   vastu_source: 'Missing: Vastu rule source (SD-13)',
+  row_rules: 'Missing: a database login held by the row rules',
 };
 
 export function FeatureStatePill({ state }: { state: FeatureState }) {
@@ -101,6 +104,12 @@ export function flagColumns(byId: Map<string, string>): Column<AdminFeatureFlag>
           ))}
         </>
       ),
+    },
+    {
+      // QA-09 section 6: a switch can be stored on and still be off here, because of what it needs.
+      key: 'stored',
+      label: 'Stored',
+      render: (f) => (f.override === null ? FEATURES_COPY.notStored : onOff(f.override)),
     },
     {
       key: 'why',

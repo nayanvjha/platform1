@@ -251,7 +251,7 @@ describe('wording', () => {
     await setLocaleOverride('hi');
     try {
       expect(HOME_BLOCKS_COPY.waiting).toBe('आपके लिए रुके काम');
-      expect(waitingTitle(estimate)).toBe('देखने के लिए अनुमान');
+      expect(waitingTitle(estimate)).toBe('देखने के लिए कोटेशन');
       expect(waitingSub(estimate)).toBe(`Rao residence, ${inr(124_000_000)}`);
       const kinds: MeHomeWaitingItem['kind'][] = [
         'review_estimate',

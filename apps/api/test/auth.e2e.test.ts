@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import {
   ConsentResult,
@@ -93,14 +94,35 @@ describe('POST /auth/otp/request', () => {
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
   });
 
+  it('sends one number at most three codes in 15 minutes (L-1)', async () => {
+    const phone = newPhone();
+    for (let i = 0; i < 3; i += 1) {
+      await requestCode(phone).expect(202);
+      const pauses = await h.valkey.keys('*L-1a*');
+      expect(pauses.length).toBeGreaterThan(0);
+      await h.valkey.del(...pauses); // the 30 s pause has passed
+    }
+    const res = await requestCode(phone).expect(429);
+    expect(res.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(30);
+  });
+
+  it('sends codes to at most ten numbers an hour from one address (L-2)', async () => {
+    for (let i = 0; i < 10; i += 1) await requestCode(newPhone()).expect(202);
+    const res = await requestCode(newPhone()).expect(429);
+    expect(res.body.error.code).toBe('RATE_LIMITED');
+  });
+
   it('fails closed with 503 when the limits store is down (REQ-AUTH-004)', async () => {
     const valkey = h.app.get<Redis>(VALKEY);
+    const closed = once(valkey, 'end');
     valkey.disconnect();
+    await closed;
     try {
       const res = await requestCode(newPhone()).expect(503);
       expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
     } finally {
-      if (valkey.status === 'end' || valkey.status === 'close') await valkey.connect();
+      await valkey.connect();
     }
   });
 });

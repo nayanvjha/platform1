@@ -158,6 +158,16 @@ export const SiteVisitWall = z
       )
       .optional(),
     open_wall: z.boolean().optional(),
+    /** PS-03 section 6: the wall's two ends on its floor, only for a client that lists `site_sketch`. */
+    line: z
+      .object({
+        ax_mm: z.number().int(),
+        ay_mm: z.number().int(),
+        bx_mm: z.number().int(),
+        by_mm: z.number().int(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type SiteVisitWall = z.infer<typeof SiteVisitWall>;
@@ -247,7 +257,10 @@ export const SiteCorrectionPreview = z
     /** The version the visit's submit wrote; apply needs it to still be the current version. */
     result_version: z.number().int().min(1),
     current_version: z.number().int().min(1),
-    /** The plan moved on since the visit: apply would answer 409 `PLAN_SITE_VERSION_STALE`. */
+    /**
+     * The plan moved on since the visit: apply would answer 409 `PLAN_SITE_VERSION_STALE`. Versions
+     * that only applied this visit's own corrections do not count.
+     */
     stale: z.boolean(),
     /** Only the plan owner may apply (FR-6). */
     can_apply: z.boolean(),

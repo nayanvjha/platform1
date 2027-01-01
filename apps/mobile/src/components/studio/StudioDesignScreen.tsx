@@ -31,6 +31,7 @@ import { SampleTag, Tag } from '../Display';
 import { Banner, useOffline } from '../States';
 import { IDEAS } from '../ideas/copy';
 import { MakerCard } from '../ideas/MakerCard';
+import { useMakerFacts } from '../ideas/useMakerFacts';
 import { AdaptToRoom } from '../design/AdaptToRoom';
 import { PushedScreen } from '../PushedScreen';
 import { Text } from '../Text';
@@ -161,6 +162,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
     ProfessionalProfile,
   );
   const prof = profile.data;
+  const makerFacts = useMakerFacts(pro?.slug ?? null, prof);
   // MVP-T2-4: the verified line only while the maker is verified now (C-02's rule).
   const verifiedNow = makerVerifiedNow(pro?.verified, profile.status, profile.fromCache);
   // D-TC-16: "Message {first}" opens M-03 with this design as the origin.
@@ -237,7 +239,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
   const placeAspect = clampAspect(peek?.width ?? 4, peek?.height ?? 3);
   if (load.kind === 'loading') {
     return (
-      <PushedScreen title={STUDIO.title}>
+      <PushedScreen title={STUDIO.ideaTitle}>
         <View
           style={[styles.photo, { width: placeWidth, height: placeWidth / placeAspect }]}
           testID="studio-design-loading"
@@ -260,7 +262,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
   if (load.kind === 'gone' || load.kind === 'error') {
     const gone = load.kind === 'gone';
     return (
-      <PushedScreen title={STUDIO.title} center>
+      <PushedScreen title={STUDIO.ideaTitle} center>
         <View style={styles.state}>
           <Text variant="title2" style={styles.centre}>
             {gone ? STUDIO.gone : load.offline ? STUDIO.offline : STUDIO.loadError}
@@ -302,7 +304,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
 
   return (
     <PushedScreen
-      title={STUDIO.title}
+      title={STUDIO.ideaTitle}
       footer={
         <View style={styles.footer}>
           {flags.boards ? (
@@ -332,7 +334,13 @@ export function StudioDesignScreen({ id }: { id: string }) {
             />
           </View>
           {/* Icon only: three labelled buttons wrapped "See the pr / oject" (RMX3782, 19 Dec). */}
-          <ShareSheet kind="idea" id={d.id} title={d.title} compact />
+          <ShareSheet
+            kind="idea"
+            id={d.id}
+            title={d.title}
+            webPath={`/ideas/${d.idea.id}`}
+            compact
+          />
         </View>
       }
     >
@@ -421,6 +429,7 @@ export function StudioDesignScreen({ id }: { id: string }) {
             checks={prof?.verification.checks ?? null}
             verifiedAt={prof?.verification.verified_at ?? null}
             verified={verifiedNow}
+            facts={makerFacts}
             onFacts={
               prof && verifiedNow
                 ? () => {

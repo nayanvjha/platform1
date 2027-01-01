@@ -7,8 +7,11 @@ import { suggestFor } from './SiteSearchBox';
 
 const features = vi.hoisted(() => ({ searchSuggest: false, ideas: false, productSearch: false }));
 vi.mock('@/lib/site-editorial', () => ({ requireEditorial: () => Promise.resolve(features) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/web-events', () => ({ webEvent: vi.fn() }));
+vi.mock('next/headers', () => ({ cookies: () => Promise.resolve({ get: () => undefined }) }));
 vi.mock('@/lib/public-api', () => ({
+  publicOrigin: () => 'https://tatva.test',
   publicRead: () => Promise.resolve({ kind: 'gone' }),
   publicPost: () => Promise.resolve({ kind: 'gone' }),
 }));

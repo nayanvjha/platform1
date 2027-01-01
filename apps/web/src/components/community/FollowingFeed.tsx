@@ -121,9 +121,12 @@ export function FollowingFeed() {
   return (
     <div className={styles.stack}>
       {page.data.length === 0 ? (
-        <EmptyState icon="people" title={none ? HOMES.followingEmptyTitle : HOMES.noNewTitle}>
-          {none ? HOMES.followingEmptyBody : HOMES.noNewBody}
-        </EmptyState>
+        // Someone who follows only boards has them below, so nothing here says it is empty.
+        none && page.boards.length > 0 ? null : (
+          <EmptyState icon="people" title={none ? HOMES.followingEmptyTitle : HOMES.noNewTitle}>
+            {none ? HOMES.followingEmptyBody : HOMES.noNewBody}
+          </EmptyState>
+        )
       ) : (
         <ul className={styles.grid}>
           {page.data.map((h) => (
@@ -165,6 +168,12 @@ export function FollowingFeed() {
                   </Link>
                   <span className={styles.muted}>{HOMES.by(b.display_name)}</span>
                 </span>
+                <FollowButton
+                  kind="board"
+                  target={{ id: b.id, display_name: b.title }}
+                  following
+                  onChange={reload}
+                />
               </li>
             ))}
           </ul>
@@ -212,7 +221,7 @@ function ProRow({
         </Link>
         {detail ? <span className={styles.muted}>{detail}</span> : null}
       </span>
-      <FollowButton professional={pro} following={following} onChange={onChange} />
+      <FollowButton target={pro} following={following} onChange={onChange} />
     </li>
   );
 }

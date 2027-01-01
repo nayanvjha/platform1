@@ -195,7 +195,7 @@ describe('consent and the gateway (AC-2, AC-3, AC-4)', () => {
     await flag(true);
     const without = AiStatus.parse((await get(ho.token, '/api/v1/ai/status').expect(200)).body);
     expect(without.capabilities.design_brief?.remaining).toBeUndefined();
-    await setting('ai.limits', { design_brief: { count: 3, period_days: 30, warn_at: 2 } });
+    await setting('ai.limits', { design_brief: { count: 3, period_days: 30, warn_at: 1 } });
     const used = await gateway.usedInPeriod(ho.userId, 'design_brief', 30);
     await h.db.sql`INSERT INTO ai_usage (user_id, capability, period_start, count)
                    VALUES (${ho.userId}, 'design_brief', ${used.periodStart.toISOString().slice(0, 10)}::date, 1)

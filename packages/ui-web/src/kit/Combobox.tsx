@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -14,6 +15,8 @@ import styles from './Combobox.module.css';
 export interface ComboboxOption {
   id: string;
   label: string;
+  /** PT-06: options with the same group stand together under its name. */
+  group?: string;
 }
 
 export const COMBOBOX_DEBOUNCE_MS = 200;
@@ -41,6 +44,7 @@ export function Combobox({
   listLabel,
   countLabel,
   load,
+  onTake,
 }: {
   /** The input's id, for the caller's `<label htmlFor>`. */
   id: string;
@@ -56,6 +60,8 @@ export function Combobox({
   countLabel: (n: number) => string;
   /** Asks for suggestions. Must be stable (a module function or `useCallback`). */
   load: (text: string, signal: AbortSignal) => Promise<readonly ComboboxOption[]>;
+  /** Acts on an option itself and answers true; otherwise the option fills the box and searches. */
+  onTake?: (option: ComboboxOption) => boolean;
 }) {
   const scripted = useSyncExternalStore(
     never,
@@ -117,6 +123,7 @@ export function Combobox({
     if (!el) return;
     el.value = o.label;
     close();
+    if (onTake?.(o)) return;
     el.form?.requestSubmit();
   };
 
@@ -184,20 +191,28 @@ export function Combobox({
             <ul id={listId} role="listbox" aria-label={listLabel} className={styles.list}>
               {options.map((o, i) => (
                 // The input keeps focus and handles every key; a press is the pointer's way in.
-                <li
-                  key={o.id}
-                  id={optionId(i)}
-                  role="option"
-                  aria-selected={i === active}
-                  aria-posinset={i + 1}
-                  aria-setsize={options.length}
-                  className={styles.option}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => take(o)}
-                >
-                  {o.label}
-                </li>
+                <Fragment key={o.id}>
+                  {o.group && o.group !== options[i - 1]?.group ? (
+                    // Seen here; each option says its group itself, so a list reader is not stopped.
+                    <li role="presentation" aria-hidden="true" className={styles.group}>
+                      {o.group}
+                    </li>
+                  ) : null}
+                  <li
+                    id={optionId(i)}
+                    role="option"
+                    aria-label={o.group ? `${o.label}, ${o.group}` : undefined}
+                    aria-selected={i === active}
+                    aria-posinset={i + 1}
+                    aria-setsize={options.length}
+                    className={styles.option}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => take(o)}
+                  >
+                    {o.label}
+                  </li>
+                </Fragment>
               ))}
             </ul>
           ) : (

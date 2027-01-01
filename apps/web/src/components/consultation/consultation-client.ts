@@ -1,4 +1,6 @@
 import {
+  CLIENT_FEATURE,
+  HEADER,
   type ConsultationCreate,
   ConsultationCreated,
   ConsultationRequest,
@@ -27,7 +29,7 @@ export const consultationApi = {
     }),
 };
 /** The message kinds this page draws as cards; any other arrives as its plain line. */
-const DRAWS = { 'x-tatva-message-kinds': 'plan,project_share' };
+const DRAWS = { 'x-tatva-message-kinds': 'plan,project_share,redesign' };
 export const threadApi = {
   messages: (conversationId: string, cursor?: string) =>
     memberFetch(
@@ -36,7 +38,9 @@ export const threadApi = {
       { headers: DRAWS },
     ),
   detail: (conversationId: string) =>
-    memberFetch(`/conversations/${enc(conversationId)}`, ConversationDetail),
+    memberFetch(`/conversations/${enc(conversationId)}`, ConversationDetail, {
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.chatStanding },
+    }),
   /** The request on the conversation; 404 when there is none. */
   request: (conversationId: string) =>
     memberFetch(`/conversations/${enc(conversationId)}/consultation`, ConsultationRequest),

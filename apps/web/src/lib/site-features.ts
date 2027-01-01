@@ -17,6 +17,8 @@ export interface SiteFeatures {
   /** The AI Redesign workspace (web sign-in and `ai_workspace`). */
   redesign: boolean;
   signIn: boolean;
+  /** AI-01: the guided "Redesign my room" (`mvx_ai_designer_entry`). Present only while on. */
+  designer?: true;
   /** The member shell: `web_member_shell` and web sign-in. */
   memberShell: boolean;
   /** G-04: the editorial website (`site_editorial`). */
@@ -38,12 +40,26 @@ export interface SiteFeatures {
   searchSuggest: boolean;
   /** SMC-10: "Describe it" on the search page (`smc_nl_search`). */
   describeSearch: boolean;
+  /** PT-06: one search with a scope (`mvx_search_v2`). Present only while on. */
+  searchV2?: true;
+  /** PT-06: Professionals is a scope of its own once the directory is on (`mvx_directory_v2`). */
+  searchPros?: true;
+  /** PT-07: search by photo (`mvx_visual_search`, with web sign-in). Present only while on. */
+  photoSearch?: true;
   /** SMC-26: the home journey card (`smc_journey`, which needs the project spine). */
   journey: boolean;
   /** SMC-26: "Convert to plan" on a project's canvas: every switch the canvas asks for is on. */
   canvasToPlan: boolean;
   /** PS-06: "Upload a plan" and the plan list on a project (`mvx_plan_upload_in_project`). */
   uploadPlan?: boolean;
+  /** One bedroom as a plan, in 3D and with an example price (`lab_room_page`). Present only while on. */
+  bedroom?: true;
+  /** Rooms kept in a member's project (`lab_room_save`, with web sign-in). Present only while on. */
+  keptRooms?: true;
+  /** A kept room goes to a professional with a request (`lab_send_room`). Present only while on. */
+  sendRoom?: true;
+  /** A quotation read beside a kept room (`lab_quote_check`). Present only while on. */
+  quoteCheck?: true;
   /** PT-05: boards shared with family and a designer (`mvx_board_collab`, with web sign-in). Present only while on. */
   boardCollab?: true;
   /** HZ-09: the consultation request and its thread (`mvx_consultation`, with web sign-in). Present only while on. */
@@ -54,6 +70,14 @@ export interface SiteFeatures {
   consultationConcepts?: true;
   /** HZ-09 FR-2: the request starts with what the project holds (`mvx_project_context`). Present only while on. */
   consultationPrefill?: true;
+  /** INT-01: member tools name the project they save into (`mvx_project_context`, in the member shell). Present only while on. */
+  projectContext?: true;
+  /** MB-01: "Moodboards" with its start sheet (`mvx_moodboard_entry` and `canvas_web`, in the member shell). Present only while on. */
+  moodboards?: true;
+  /** UX-04: one next step on the member's Home (`mvx_home_next_step`, with the project spine, in the member shell). Present only while on. */
+  homeNext?: true;
+  /** UX-04 FR-4: "Describe the room you want" on Home (the guided designer must open too). Present only while on. */
+  describeRoom?: true;
   /** PT-04 FR-8: "Save to a board" on the web idea page (`mvx_save_v2`, with web sign-in). Present only while on. */
   saveV2?: true;
   /** PT-04: the web save files into the room's section (`smc_board_sections` too). */
@@ -70,6 +94,28 @@ export interface SiteFeatures {
   quoteDocument?: true;
   /** INT-05 FR-7: two or three quotes side by side (`mvx_quote_compare` too). Present only while on. */
   quoteCompare?: true;
+  /** Firms and their jobs for clients not on Tatva (`lab_firms`, which needs the quote document). Present only while on. */
+  firms?: true;
+  /** A firm's own rate file (`lab_firm_rates` too). Present only while on. */
+  firmRates?: true;
+  /** A client's room in a firm's job (`lab_client_rooms`). Present only while on. */
+  clientRooms?: true;
+  /** A firm's page opens on what waits on this person (`lab_firm_today`). */
+  firmToday?: true;
+  /** A job's site work after its client agreed (`lab_firm_site`). */
+  firmSite?: true;
+  /** A design's cost at the firm's own rates (`lab_cost_sheet` too). Present only while on. */
+  firmCost?: true;
+  /** A proposal made from a design, and the client's answer (`lab_proposal` too). */
+  firmProposal?: true;
+  /** A firm's data and what it allows (`lab_firm_privacy` too). Present only while on. */
+  firmPrivacy?: true;
+  /** Client and internal files of a firm's quote (`lab_firm_exports` too). Present only while on. */
+  firmFiles?: true;
+  /** Timing a task on a firm's job (`lab_pilot_measure` too). Present only while on. */
+  firmTiming?: true;
+  /** The check of a quote and what a job cost (`lab_actuals` too). Present only while on. */
+  firmActuals?: true;
   /** INT-06: the start of a job and its tabs (`mvx_job_start`). Present only while on. */
   jobStart?: true;
   /** INT-07: the project's steps and the Project Brain (`mvx_brain_panel`). Present only while on. */
@@ -110,6 +156,9 @@ export function siteFeaturesFrom(
     productSearch: on('catalogue') && on('product_search'),
     plan: planOn,
     redesign: signIn && on('ai_workspace'),
+    ...(signIn && on('ai_workspace') && flags?.flags.mvx_ai_designer_entry?.state === 'on'
+      ? { designer: true as const }
+      : {}),
     signIn,
     memberShell,
     editorial: (flags?.flags.site_editorial?.state ?? 'off') === 'on',
@@ -121,7 +170,18 @@ export function siteFeaturesFrom(
     projectSpine: (flags?.flags.project_spine?.state ?? 'off') === 'on',
     searchSuggest:
       on('inspiration_feed') && (flags?.flags.smc_search_suggest?.state ?? 'off') === 'on',
+    ...((flags?.flags.mvx_search_v2?.state ?? 'off') === 'on'
+      ? {
+          searchV2: true as const,
+          ...((flags?.flags.mvx_directory_v2?.state ?? 'off') === 'on'
+            ? { searchPros: true as const }
+            : {}),
+        }
+      : {}),
     describeSearch: on('inspiration_feed') && (flags?.flags.smc_nl_search?.state ?? 'off') === 'on',
+    ...(signIn && (flags?.flags.mvx_visual_search?.state ?? 'off') === 'on'
+      ? { photoSearch: true as const }
+      : {}),
     journey: (flags?.flags.smc_journey?.state ?? 'off') === 'on',
     canvasToPlan:
       planOn &&
@@ -134,6 +194,20 @@ export function siteFeaturesFrom(
     // PS-06: only present when on, so older readers of the shape see no new key.
     ...(planOn && signIn && flags?.flags.mvx_plan_upload_in_project?.state === 'on'
       ? { uploadPlan: true as const }
+      : {}),
+    ...(flags?.flags.lab_room_page?.state === 'on' ? { bedroom: true as const } : {}),
+    ...(memberShell && flags?.flags.lab_room_save?.state === 'on'
+      ? {
+          keptRooms: true as const,
+          ...(flags.flags.lab_quote_check?.state === 'on' ? { quoteCheck: true as const } : {}),
+        }
+      : {}),
+    ...(memberShell &&
+    flags?.flags.lab_send_room?.state === 'on' &&
+    flags.flags.mvx_consultation?.state === 'on' &&
+    // The page chooses from the directory.
+    flags.flags.mvx_directory_v2?.state === 'on'
+      ? { sendRoom: true as const }
       : {}),
     ...(memberShell && (flags?.flags.mvx_board_collab?.state ?? 'off') === 'on'
       ? { boardCollab: true as const }
@@ -153,6 +227,23 @@ export function siteFeaturesFrom(
               }
             : {}),
         }
+      : {}),
+    ...(memberShell &&
+    flags?.flags.mvx_moodboard_entry?.state === 'on' &&
+    flags.flags.canvas_web?.state === 'on'
+      ? { moodboards: true as const }
+      : {}),
+    ...(memberShell && flags?.flags.mvx_home_next_step?.state === 'on'
+      ? {
+          ...(flags.flags.project_spine?.state === 'on' ? { homeNext: true as const } : {}),
+          ...(flags.flags.ai_workspace?.state === 'on' &&
+          flags.flags.mvx_ai_designer_entry?.state === 'on'
+            ? { describeRoom: true as const }
+            : {}),
+        }
+      : {}),
+    ...(memberShell && flags?.flags.mvx_project_context?.state === 'on'
+      ? { projectContext: true as const }
       : {}),
     ...((flags?.flags.smc_nav_v3?.state ?? 'off') === 'on' ? { navV3: true as const } : {}),
     ...(memberShell && (flags?.flags.mvx_save_v2?.state ?? 'off') === 'on'
@@ -192,6 +283,27 @@ export function siteFeaturesFrom(
           ...(flags.flags.quotation_studio?.state === 'on'
             ? {
                 quoteDocument: true as const,
+                ...(flags.flags.lab_firms?.state === 'on' ? { firms: true as const } : {}),
+                ...(flags.flags.lab_client_rooms?.state === 'on'
+                  ? { clientRooms: true as const }
+                  : {}),
+                ...(flags.flags.lab_firm_site?.state === 'on' ? { firmSite: true as const } : {}),
+                ...(flags.flags.lab_firm_today?.state === 'on' ? { firmToday: true as const } : {}),
+                ...(flags.flags.lab_firm_rates?.state === 'on' ? { firmRates: true as const } : {}),
+                ...(flags.flags.lab_cost_sheet?.state === 'on' ? { firmCost: true as const } : {}),
+                ...(flags.flags.lab_proposal?.state === 'on'
+                  ? { firmProposal: true as const }
+                  : {}),
+                ...(flags.flags.lab_firm_privacy?.state === 'on'
+                  ? { firmPrivacy: true as const }
+                  : {}),
+                ...(flags.flags.lab_firm_exports?.state === 'on'
+                  ? { firmFiles: true as const }
+                  : {}),
+                ...(flags.flags.lab_pilot_measure?.state === 'on'
+                  ? { firmTiming: true as const }
+                  : {}),
+                ...(flags.flags.lab_actuals?.state === 'on' ? { firmActuals: true as const } : {}),
                 ...(flags.flags.mvx_quote_compare?.state === 'on'
                   ? { quoteCompare: true as const }
                   : {}),

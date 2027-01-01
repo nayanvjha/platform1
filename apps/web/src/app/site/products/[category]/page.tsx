@@ -14,7 +14,7 @@ import styles from '@/components/products/products.module.css';
 import { filtersFrom, productsOn, readBrowse } from '@/lib/web-products';
 
 export const metadata: Metadata = {
-  title: 'Products | Tatva',
+  title: { absolute: 'Products | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

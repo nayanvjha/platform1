@@ -7,6 +7,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { answersFrom } from '../me/onboarding-homeowner.rules';
+import { AiSelectionsService } from '../projects/ai-selections.service';
 import { projectAccess, type ProjectHead } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { NextStepService } from './next-step.service';
@@ -28,6 +29,7 @@ export class ProjectJourneyService {
     private readonly features: FeatureFlagsService,
     private readonly requirements: RequirementsService,
     private readonly nextStep: NextStepService,
+    private readonly selections: AiSelectionsService,
   ) {}
 
   private async head(actor: UserActor, id: string, need: 'view' | 'edit'): Promise<ProjectHead> {
@@ -74,10 +76,13 @@ export class ProjectJourneyService {
 
   private async facts(actor: UserActor, head: ProjectHead): Promise<JourneyFacts> {
     const id = head.id;
-    const [record, plansOn] = await Promise.all([
+    const [record, plansOn, chosen] = await Promise.all([
       this.features.isOn('project_management'),
       this.features.isOn('plan_generation'),
+      this.selections.chosenRooms(id),
     ]);
+    // A design approved and also chosen for a room is one choice, not two.
+    const chosenVersions = (chosen ?? []).flatMap((c) => c.redesign_version_id ?? []);
     const [[r], state] = await Promise.all([
       this.handle.db.execute(sql`
         WITH seat AS (
@@ -103,7 +108,11 @@ export class ProjectJourneyService {
             WHERE kind IN ('studio_design', 'redesign_version', 'ai_output'))::int AS concepts,
           (SELECT count(*) FROM design_projects d
             WHERE d.home_project_id = ${id} AND d.deleted_at IS NULL
-              AND d.approved_redesign_version_id IS NOT NULL)::int AS chosen,
+              AND d.approved_redesign_version_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM redesign_versions v
+                               WHERE v.project_id = d.id
+                                 AND v.id::text IN (SELECT jsonb_array_elements_text(
+                                       ${JSON.stringify(chosenVersions)}::jsonb))))::int AS approved,
           (SELECT count(*) FROM home_plans h
             WHERE h.project_id = ${id} AND h.deleted_at IS NULL)::int AS plans,
           (SELECT count(*) FROM project_shortlist s WHERE s.home_project_id = ${id})::int AS shortlist,
@@ -135,7 +144,7 @@ export class ProjectJourneyService {
           saves: number;
           boards: number;
           concepts: number;
-          chosen: number;
+          approved: number;
           plans: number;
           shortlist: number;
           enquiries: number;
@@ -191,7 +200,7 @@ export class ProjectJourneyService {
         place: Boolean(req?.city || kept?.pincode || told.city),
       },
       concepts: r!.concepts,
-      chosenConcepts: r!.chosen,
+      chosenConcepts: (chosen?.length ?? 0) + r!.approved,
       plans: plansOn ? r!.plans : 0,
       planId: plan?.id ?? null,
       rooms: schedule

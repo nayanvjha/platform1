@@ -9,6 +9,7 @@ import {
   ErrorEnvelope,
   FEATURE_FLAGS,
   FeatureFlagId,
+  FLAGS_BUILD_0_4_0_READS,
   FLAGS_OLD_BUILDS_READ,
   HEADER,
 } from '@tatva/contracts';
@@ -82,17 +83,21 @@ describe('GET /app/features (EC-003)', () => {
   });
 
   it('names to an older build only what it reads, and a cache keeps the two answers apart', async () => {
-    const res = await request(server()).get('/api/v1/app/features').expect(200);
-    expect(Object.keys((res.body as AppFeatures).flags).sort()).toEqual(
-      [...FLAGS_OLD_BUILDS_READ].sort(),
-    );
-    expect(res.headers.vary).toContain(HEADER.clientFeatures);
     // Release A's own words do not open the list: it sends other ones.
     const a = await request(server())
       .get('/api/v1/app/features')
       .set(HEADER.clientFeatures, [CLIENT_FEATURE.snagNoDue, CLIENT_FEATURE.declaredAi].join(','))
       .expect(200);
-    expect(a.body).toEqual(res.body);
+    expect(Object.keys((a.body as AppFeatures).flags).sort()).toEqual(
+      [...FLAGS_OLD_BUILDS_READ].sort(),
+    );
+    expect(a.headers.vary).toContain(HEADER.clientFeatures);
+    // App 0.4.0 as installed sends no words at all, and knows nine names fewer.
+    const res = await request(server()).get('/api/v1/app/features').expect(200);
+    expect(Object.keys((res.body as AppFeatures).flags).sort()).toEqual(
+      [...FLAGS_BUILD_0_4_0_READS].sort(),
+    );
+    expect(res.headers.vary).toContain(HEADER.clientFeatures);
   });
 
   it('follows the stored switch, then a features.flags override, and requires its parents', async () => {
@@ -296,7 +301,12 @@ describe('GET /admin/features (EC-A-01, EC-A-10)', () => {
       allowed_here: true,
     });
     // The test env sets GEMINI_API_KEY and the Gemini adapter is built (Wall Studio).
-    expect(status.needs).toEqual({ ai_key: true, rate_source: false, vastu_source: true });
+    expect(status.needs).toEqual({
+      ai_key: true,
+      rate_source: false,
+      vastu_source: true,
+      row_rules: true,
+    });
   });
 
   it('EC-016: the rate source is met only with both estimate switches on and a published card', async () => {

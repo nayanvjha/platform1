@@ -213,11 +213,11 @@ test('the homeowner reads the quote by room with GST and terms, then accepts it'
   await expect(est).toContainText('Base cabinets');
   await expect(est).toContainText('Version 2, sent 1 Dec 2026');
   await expect(est).toContainText('600 x 560 x 720 mm. BWP plywood');
-  await expect(est).toContainText('Reason from Ankit');
+  await expect(est).toContainText('Reason from Ankit Sharma Interiors');
   await expect(est).toContainText('Moved the TV unit to the living room wall');
   const totals = page.getByTestId('totals');
   await expect(totals).toContainText('SubtotalRs 1,00,000');
-  await expect(totals).toContainText('GST at 18%, added by AnkitRs 18,000');
+  await expect(totals).toContainText('GST at 18%, added by Ankit Sharma InteriorsRs 18,000');
   await expect(totals).toContainText('Quote totalRs 1,18,000');
   const terms = page.getByTestId('terms');
   await expect(terms).toContainText('Payment terms, written by Ankit Sharma Interiors');
@@ -254,7 +254,7 @@ test('the homeowner declines the quote on the web', async ({ page }, info) => {
 
   await page.getByRole('button', { name: 'Decline this version' }).click();
   const d = page.getByRole('alertdialog', { name: 'Decline version 2?' });
-  await expect(d).toContainText('Ankit will be told you asked for changes.');
+  await expect(d).toContainText('Ankit Sharma Interiors will be told you asked for changes.');
   await d.getByRole('button', { name: 'Decline' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Quote declined' })).toBeVisible();
   expect(w.s.calls).toEqual([
@@ -262,7 +262,7 @@ test('the homeowner declines the quote on the web', async ({ page }, info) => {
   ]);
   const est = page.getByTestId('estimate');
   await expect(est).toContainText('You asked for changes');
-  await expect(est).toContainText('Ankit can send a new version.');
+  await expect(est).toContainText('Ankit Sharma Interiors can send a new version.');
 });
 
 test('a version whose plan changed cannot be accepted', async ({ page }, info) => {
@@ -273,7 +273,7 @@ test('a version whose plan changed cannot be accepted', async ({ page }, info) =
 
   await expect(page.getByRole('button', { name: 'Accept quote' })).toBeDisabled();
   await expect(page.getByTestId('decision-plan-stale')).toContainText(
-    'Ankit needs to recalculate and send it again',
+    'Ankit Sharma Interiors needs to recalculate and send it again',
   );
   const stale = page.getByTestId('plan-stale');
   await expect(stale).toContainText('Plan changed since this quote');

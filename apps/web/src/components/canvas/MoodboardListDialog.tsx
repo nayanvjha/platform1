@@ -1,12 +1,13 @@
 'use client';
 
-import { SIZE_LABELS, type MoodboardProductList } from '@tatva/contracts';
-import { scene } from '@tatva/core';
+import type { MoodboardProductList } from '@tatva/contracts';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { itemPath } from '../products/paths';
-import { readMoodboardProducts, readProduct } from './canvas-client';
+import { readMoodboardProducts } from './canvas-client';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
+import { PRODUCT_SHEET as W } from './product-sheet-copy';
 
 const STATUS_WORDS: Record<string, string> = {
   retired: 'No longer available',
@@ -39,57 +40,27 @@ export function byRoom(items: readonly Row[]): { room: string; items: Row[] }[] 
 
 /**
  * MB-06 (TODO(UX-03): the shared sheet kit replaces this dialog): "What is on this moodboard", the
- * real products by room with the size shown as words and no price. An editor may change the size of
- * one (a single undo step); "Ask the maker" opens the product's own page, where the enquiry is.
+ * real products by room with the size shown as words and no price. Each opens its own sheet, where an
+ * editor changes the size and finish; "Ask the maker" opens the product's own page, where the enquiry is.
  */
 export function MoodboardListDialog({
   docId,
-  onSize,
+  canEdit,
+  onOpen,
   onClose,
 }: {
   docId: string;
-  /** Absent for people who may only look. */
-  onSize?: (elementId: string, variantId: string, sizeLine: string | null) => void;
+  canEdit: boolean;
+  /** Opens the sheet of one product (MB-06 FR-2), where its size and finish are changed. */
+  onOpen: (elementId: string) => void;
   onClose: () => void;
 }) {
   const [list, setList] = useState<MoodboardProductList | 'error' | null>(null);
-  const [note, setNote] = useState('');
   useEffect(() => {
     void readMoodboardProducts(docId).then((r) => setList(r.ok ? r.data : 'error'));
   }, [docId]);
-  const size = async (p: Row, variantId: string) => {
-    const r = await readProduct(p.product_id);
-    const v = r.ok ? r.data.variants.find((x) => x.id === variantId) : undefined;
-    if (!v) return setNote('The size could not be changed. Try again.');
-    onSize?.(p.element_id, v.id, scene.sizeLine(v));
-    setNote(`${p.name} is now ${v.label}. Undo takes it back.`);
-    setList((l) =>
-      l && l !== 'error'
-        ? {
-            ...l,
-            items: l.items.map((x) =>
-              x.element_id === p.element_id
-                ? {
-                    ...x,
-                    variant_id: v.id,
-                    size_provenance: v.size_provenance,
-                    size_label: SIZE_LABELS[v.size_provenance],
-                  }
-                : x,
-            ),
-          }
-        : l,
-    );
-  };
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="mb-list-title"
-      className={styles.dialog}
-      data-testid="moodboard-list-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <ModalBox labelledBy="mb-list-title" testId="moodboard-list-dialog" onClose={onClose}>
       <section aria-labelledby="mb-list-title">
         <h2 id="mb-list-title">What is on this moodboard</h2>
         {list === null ? <p className={styles.muted}>Loading products.</p> : null}
@@ -110,20 +81,15 @@ export function MoodboardListDialog({
                     {g.items.map((p) => (
                       <li key={p.element_id} className={styles.thread}>
                         <p>{productLine(p)}</p>
-                        {onSize && p.status === 'active' && p.variants.length > 1 ? (
-                          <label>
-                            Size of {p.name}{' '}
-                            <select
-                              value={p.variant_id ?? p.variants[0]!.id}
-                              onChange={(e) => void size(p, e.target.value)}
-                            >
-                              {p.variants.map((v) => (
-                                <option key={v.id} value={v.id}>
-                                  {v.label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                        {p.status === 'active' ? (
+                          <button
+                            type="button"
+                            className={styles.textButton}
+                            aria-label={`${canEdit ? W.change : W.view}, ${p.name}`}
+                            onClick={() => onOpen(p.element_id)}
+                          >
+                            {canEdit ? W.change : W.view}
+                          </button>
                         ) : null}
                         {p.status === 'active' ? (
                           <Link
@@ -144,15 +110,12 @@ export function MoodboardListDialog({
             <p className={styles.muted}>No products on this moodboard yet.</p>
           )
         ) : null}
-        <p className={styles.muted} role="status">
-          {note}
-        </p>
       </section>
       <div className={styles.dialogActions}>
         <button type="button" className={styles.textButton} onClick={onClose}>
           Close
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }

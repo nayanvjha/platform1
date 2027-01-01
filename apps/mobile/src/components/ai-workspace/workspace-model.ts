@@ -1,12 +1,14 @@
 import { ALLOWANCE } from '../ai/copy';
 import {
   AI_ACTIVE_STATUSES,
+  AI_GATE_COPY,
   INSUFFICIENT_CREDITS_WORDS,
   PROVIDER_DOWN_TEXT,
   PROVIDER_DOWN_TITLE,
   READING_ROOM_LABELS,
   WORKSPACE_DEFAULT_CONCEPTS,
   WORKSPACE_SEED_MAX,
+  heldLine,
   type GenerateConceptsRequest,
   type PreservationMode,
   type RedesignVersion,
@@ -56,8 +58,26 @@ export const newestRunOf = (p: Pick<WorkspaceProject, 'runs'>) => runsNewestFirs
 export const madeConcepts = (run: WorkspaceRun): WorkspaceConcept[] =>
   run.concepts.filter((c) => c.file_id !== null);
 
-/** How many concepts the run was asked for (from its progress), at least the ones it holds. */
-export const askedConcepts = (run: WorkspaceRun) => Math.max(run.of ?? 0, run.concepts.length, 1);
+/**
+ * How many concepts the run was asked for (from its progress), at least the ones it holds. A design
+ * held back by the room check (AI-02) has its own note, so it is not a slot that failed.
+ */
+export const askedConcepts = (run: WorkspaceRun) =>
+  Math.max((run.of ?? 0) - (run.held_count ?? 0), run.concepts.length, 1);
+
+/** AI-02 FR-5: the second drawing of a design that did not keep the room. */
+export const tryingAgain = (run: WorkspaceRun) => !!run.trying_again && isActiveRun(run);
+
+/**
+ * The server answers the same choices, pressed again within ten minutes, with the run it already
+ * made (a double press). When that run had ended on this screen before the press, the person wants
+ * a new design, so the request goes once more as one.
+ */
+export const answeredWithOld = (
+  before: readonly WorkspaceRun[],
+  body: { regenerate: boolean },
+  answer: Pick<WorkspaceRun, 'run_id'>,
+): boolean => !body.regenerate && before.some((r) => r.run_id === answer.run_id && !isActiveRun(r));
 
 export type RunView =
   | 'queued'
@@ -81,7 +101,9 @@ export function runView(run: WorkspaceRun): RunView {
     case 'saving':
       return run.stage;
     case 'partial':
-      return isActiveRun(run) ? 'partial' : 'partial_final';
+      if (isActiveRun(run)) return 'partial';
+      // A design the room check held back is told by its own line, not as one that failed.
+      return run.held_count && made > 0 && made >= askedConcepts(run) ? 'success' : 'partial_final';
     case 'done':
       if (made === 0) return 'failure';
       return made < askedConcepts(run) ? 'partial_final' : 'success';
@@ -94,6 +116,7 @@ export function runView(run: WorkspaceRun): RunView {
 export function stageLine(run: WorkspaceRun): string {
   const made = madeConcepts(run).length;
   const of = askedConcepts(run);
+  if (tryingAgain(run)) return AI_GATE_COPY.tryingAgain;
   switch (runView(run)) {
     case 'queued':
       return t('ws.state.queued');
@@ -138,6 +161,7 @@ const RUN_ERROR_KEYS: Record<string, WsKey> = {
 
 /** The failure line for a run's error code (status words when the run has no code). */
 export function runErrorLine(run: WorkspaceRun): string {
+  if (run.error_code === 'IMAGE_GATE_HELD') return heldLine(run);
   if (run.error_code && RUN_ERROR_KEYS[run.error_code]) return t(RUN_ERROR_KEYS[run.error_code]!);
   if (run.status === 'blocked_policy') return t('ws.run.policy_blocked');
   if (run.status === 'unclear_photo') return t('ws.run.unclear_photo');
@@ -228,6 +252,19 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
     // G-24: a priced run is refused when the available credits are short; say so, not the generic line.
     case 'INSUFFICIENT_CREDITS':
       return { kind: 'message', text: INSUFFICIENT_CREDITS_WORDS };
+    case 'RATE_LIMITED': {
+      // The day's cap on new designs answers with hours to wait; every other limit clears within a minute or two.
+      const wait = Number(r.details.retry_after_s ?? 0);
+      return {
+        kind: 'message',
+        text:
+          wait > 120
+            ? t('ws.err.rate_limited_hours', {
+                wait: wait > 3600 ? `${Math.ceil(wait / 3600)} hours` : 'an hour',
+              })
+            : t('ws.err.rate_limited'),
+      };
+    }
     default:
       return { kind: 'message', text: t(API_ERROR_KEYS[r.code] ?? 'ws.err.unknown') };
   }
@@ -473,13 +510,17 @@ export interface GenInput {
  * the allowance words ('This uses 1 design. 19 of 20 designs left.'), instead of the older uses
  * line, while `mvx_ai_allowance` is on.
  */
-export function allowanceLine(a: {
-  remaining: number;
-  limit: number;
-  next_free_at: string | null;
-}): string {
+export function allowanceLine(
+  a: {
+    remaining: number;
+    limit: number;
+    next_free_at: string | null;
+  },
+  /** What this press uses: one design, unless the job says otherwise (two steps use two). */
+  cost: string = ALLOWANCE.costLine,
+): string {
   const left = ALLOWANCE.left(a.remaining, a.limit, ALLOWANCE.noun(a.limit));
-  if (a.remaining > 0) return `${ALLOWANCE.costLine} ${left}`;
+  if (a.remaining > 0) return `${cost} ${left}`;
   return a.next_free_at ? `${left} ${ALLOWANCE.frees(shortDate(a.next_free_at))}` : left;
 }
 
@@ -921,3 +962,6 @@ export function assumptionLine(
     : t('ws.assume.style_auto');
   return t('ws.assume.line', { room, style });
 }
+
+/** Runs started by a press in this sitting: arriving on their page is not coming back to them. */
+export const startedRuns = new Set<string>();

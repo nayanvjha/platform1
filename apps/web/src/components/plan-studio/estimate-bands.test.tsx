@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { RateCard } from '@tatva/contracts';
+import { HONESTY_LABELS, type RateCard } from '@tatva/contracts';
 import {
   BAND_COPY,
   DEFAULT_BRIEF,
@@ -133,7 +133,9 @@ describe('BF-131 bands (web)', () => {
             'Source: TEST FIXTURE',
           );
       expect(v.textContent).not.toMatch(/\btotal\b|cost will be|book now/i);
-      expect(v.textContent.split('Vendor-confirmed price').join('')).not.toMatch(/price/i);
+      // The estimate label's own catalogue hint says "price"; nothing else may.
+      const own = v.textContent.split(HONESTY_LABELS.estimate.hint).join('');
+      expect(own.split('Vendor-confirmed price').join('')).not.toMatch(/price/i);
       assertNoAiWord(v.textContent);
       // The indicative label now reads as available.
       const indicative = [...v.querySelectorAll('[data-available]')].find((d) =>

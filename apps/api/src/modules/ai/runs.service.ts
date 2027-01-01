@@ -23,6 +23,9 @@ import type { Queue } from 'bullmq';
 import { randomBytes } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { OUTPUT_NOT_DELETED } from './deleted-output';
+import { gateErrorCode, gateRunFields } from './gate-answer';
+import { enterFirmOf, isFirmStaff } from '../../common/firm-scope';
 import { assertAiOutputReleasable } from './output-review';
 import { rememberWrongStyle } from '../workspace/preferences';
 import { decodeCursor, encodeCursor } from '../../common/pagination/cursor';
@@ -37,6 +40,7 @@ import { iso, isoOrNull, pgArray } from './sql-values';
 interface RunRow {
   id: string;
   user_id: string;
+  firm_id: string | null;
   capability: AiRun['capability'];
   status: AiRun['status'];
   provider: string | null;
@@ -98,19 +102,25 @@ export class AiRunsService {
   }
 
   private async own(actor: UserActor, id: string): Promise<RunRow> {
-    const rows = await this.db.sql<RunRow[]>`
-      SELECT id, user_id, capability, status, provider, model_id, region, prompt_version, data_left_india,
+    const read = () => this.db.sql<RunRow[]>`
+      SELECT id, user_id, firm_id, capability, status, provider, model_id, region, prompt_version, data_left_india,
              output, progress, error_code, created_at, finished_at
         FROM ai_runs WHERE id = ${id} AND user_id = ${actor.userId} AND deleted_at IS NULL`;
-    if (!rows[0]) throw new ApiError('AI_RUN_NOT_FOUND');
-    return rows[0];
+    let [run] = await read();
+    // A run made for a firm is the firm's: it closes to a person who has left.
+    if (!run && (await enterFirmOf(this.db.db, actor.userId, 'ai_run', id))) [run] = await read();
+    if (!run || (run.firm_id && !(await isFirmStaff(this.db.db, actor.userId, run.firm_id))))
+      throw new ApiError('AI_RUN_NOT_FOUND');
+    return run;
   }
 
   private async outputs(runIds: string[]): Promise<OutputRow[]> {
     if (runIds.length === 0) return [];
     return this.db.sql<OutputRow[]>`
-      SELECT id, run_id, variant_index, file_id, kept, feedback, feedback_text
-        FROM ai_run_outputs WHERE run_id = ANY (${pgArray(runIds)}::uuid[]) ORDER BY run_id, variant_index`;
+      SELECT o.id, o.run_id, o.variant_index, o.file_id, o.kept, o.feedback, o.feedback_text
+        FROM ai_run_outputs o
+       WHERE o.run_id = ANY (${pgArray(runIds)}::uuid[]) AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}
+       ORDER BY o.run_id, o.variant_index`;
   }
 
   /**
@@ -141,7 +151,8 @@ export class AiRunsService {
     const r = await this.own(actor, id);
     const names = await this.projectNames(actor, [r.id]);
     const outs = await this.outputs([r.id]);
-    const progress = r.progress as AiRun['progress'];
+    const read = gateRunFields(r.progress, r.output);
+    const progress = read.progress as AiRun['progress'] | null;
     return {
       id: r.id,
       capability: r.capability,
@@ -151,7 +162,7 @@ export class AiRunsService {
       cover_output_id: outs.find((o) => o.file_id)?.id ?? null,
       ...(names ? { project_name: names.get(r.id) ?? null } : {}),
       progress: progress?.stage ? progress : { stage: 'queued' },
-      output: r.output,
+      output: read.output,
       outputs: outs.map(toOutput),
       provenance: {
         provider: r.provider,
@@ -160,7 +171,7 @@ export class AiRunsService {
         prompt_version: r.prompt_version,
         data_left_india: r.data_left_india,
       },
-      error_code: (r.error_code as AiRun['error_code']) ?? null,
+      error_code: gateErrorCode((r.error_code as AiRun['error_code']) ?? null),
       finished_at: isoOrNull(r.finished_at),
     };
   }
@@ -180,8 +191,9 @@ export class AiRunsService {
        WHERE r.user_id = ${actor.userId} AND r.deleted_at IS NULL
          AND NOT (r.params @> '{"stage":"intake"}'::jsonb)
          AND NOT (r.params @> '{"kind":"board_brief"}'::jsonb)
-         -- SMC-10: a search is not a design, and an installed app refuses a list naming it.
-         AND r.capability <> 'search_parse'
+         -- SMC-10: neither a search nor room talk is a design, and an installed app refuses a list
+         -- naming one.
+         AND r.capability NOT IN ('search_parse', 'room_talk')
          AND ${this.openable()}
          ${q.capability ? this.db.sql`AND r.capability = ${q.capability}::ai_capability` : this.db.sql``}
          ${q.kept === '1' ? this.db.sql`AND EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.run_id = r.id AND o.kept)` : this.db.sql``}
@@ -213,7 +225,7 @@ export class AiRunsService {
     const rows = await this.db.sql<SummaryRow[]>`
       SELECT r.id, r.capability, r.status, r.created_at FROM ai_runs r
        WHERE r.user_id = ${userId} AND r.deleted_at IS NULL
-         AND r.capability <> 'search_parse'
+         AND r.capability NOT IN ('search_parse', 'room_talk')
          AND ${this.openable()}
          AND (r.status IN ('queued', 'running', 'partial', 'failed')
               OR (r.status = 'done'
@@ -280,6 +292,7 @@ export class AiRunsService {
 
   private async summaries(rows: SummaryRow[]): Promise<AiRunSummary[]> {
     const outs = await this.outputs(rows.map((r) => r.id));
+    const covers = await this.coverFiles(outs);
     return rows.map((r) => {
       const mine = outs.filter((o) => o.run_id === r.id);
       return {
@@ -289,8 +302,21 @@ export class AiRunsService {
         created_at: iso(r.created_at),
         kept_count: mine.filter((o) => o.kept).length,
         cover_output_id: mine.find((o) => o.file_id)?.id ?? null,
+        ...(covers
+          ? { cover_file_id: mine.find((o) => o.file_id && covers.has(o.file_id))?.file_id ?? null }
+          : {}),
       };
     });
+  }
+
+  /** The pictures among these outputs that still exist. Null when the client cannot read the field. */
+  private async coverFiles(outs: OutputRow[]): Promise<Set<string> | null> {
+    if (!clientHasFeature(CLIENT_FEATURE.aiRunCover)) return null;
+    const ids = outs.flatMap((o) => (o.file_id ? [o.file_id] : []));
+    if (ids.length === 0) return new Set();
+    const live = await this.db.sql<{ id: string }[]>`
+      SELECT id FROM files WHERE id = ANY (${pgArray(ids)}::uuid[]) AND deleted_at IS NULL`;
+    return new Set(live.map((f) => f.id));
   }
 
   /** 202 when queued, running or partial; 409 otherwise. Finished concepts are kept (21/04 section 6.2). */
@@ -386,7 +412,8 @@ export class AiRunsService {
     >`
       SELECT o.id, o.file_id, f.purpose::text AS purpose, f.moderation_status::text AS moderation
         FROM ai_run_outputs o LEFT JOIN files f ON f.id = o.file_id
-       WHERE o.id = ${body.output_id} AND o.run_id = ${id}`;
+       WHERE o.id = ${body.output_id} AND o.run_id = ${id}
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}`;
     if (!out[0]?.file_id) throw new ApiError('AI_RUN_NOT_FOUND');
     // ARD 13 (D-ARD-20): a board can be shared, so only an approved AI image goes on one.
     assertAiOutputReleasable(out[0].purpose, out[0].moderation);

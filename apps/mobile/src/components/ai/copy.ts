@@ -8,9 +8,9 @@ import {
   STALE_RUN_TEXT,
   aiFailureOfError,
   aiFailureOfRun,
+  heldLine,
   type AiCapability,
   type AiFailureKind,
-  type AiFeedback,
 } from '@tatva/contracts';
 import type { RunState } from '@/lib/ai';
 
@@ -23,6 +23,8 @@ export function runErrorText(code: string | null | undefined): string | null {
   if (code === 'PROVIDER_BAD_REQUEST') return PROVIDER_BAD_REQUEST_TEXT;
   if (code === 'INPUT_REJECTED') return INPUT_REJECTED_TEXT;
   if (code === 'CHECK_FAILED') return CHECK_FAILED_TEXT;
+  // AI-02: this list knows the code only, so the line names no window or door and claims no use.
+  if (code === 'IMAGE_GATE_HELD') return heldLine({ use_returned: false });
   // MVP-T46: the shared table decides provider down and timed out; never the general words.
   const kind = aiFailureOfRun(code);
   if (kind === 'provider_down') return aiStateLine('provider_down');
@@ -770,6 +772,7 @@ export const CAPABILITY_NAME: Record<AiCapability, { title: string; noun: string
   part_model: { title: 'Furniture parts', noun: 'proposal' },
   // SMC-10: never listed in history (the API leaves it out); the record needs every capability.
   search_parse: { title: 'Search by sentence', noun: 'search' },
+  room_talk: { title: 'Your room', noun: 'answer' },
 };
 
 /**
@@ -811,10 +814,12 @@ export const CREDITS = {
 } as const;
 
 /**
- * Design parity P2.8 (screens 052, 059): feedback on one Tatva AI result. One label per
- * `AiFeedback` value; 052's "It changed too much" has no value in the enum, so it is not offered.
+ * Design parity P2.8 (screens 052, 059): feedback on one Tatva AI result. The
+ * reasons themselves are `AI_DOWN_REASONS`.
  */
 export const FEEDBACK = {
+  /** PT-10 FR-1: beside "What is wrong?", for a picture our team should see. */
+  report: 'Report this design',
   problemTitle: 'What is wrong?',
   usefulTitle: 'Was this useful?',
   useful: 'Feedback',
@@ -832,14 +837,8 @@ export const FEEDBACK = {
   close: 'Close',
   save: 'Save',
   noOther: 'This does not change your other work.',
-  reason: {
-    liked: 'This is good',
-    wrong_room: 'It is not my room',
-    changed_structure: 'The shape or windows moved',
-    wrong_style: 'Not the style I asked for',
-    low_quality: 'Not good enough',
-    other: 'Something else',
-  } satisfies Record<AiFeedback, string>,
+  /** The reasons after a thumbs down are `AI_DOWN_REASONS`, the same words on the web. */
+  liked: 'This is good',
 } as const;
 
 export const ACCOUNT_ROWS = {

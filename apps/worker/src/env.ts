@@ -7,6 +7,8 @@ export const WorkerEnv = z
   .object({
     APP_ENV: z.enum(['local', 'test', 'staging', 'production']),
     DATABASE_URL: z.string().url(),
+    /** PT-07: the image encoder (ONNX), as on the API. Unset means the library is not embedded. */
+    VISUAL_SEARCH_MODEL_PATH: z.string().min(1).optional(),
     /**
      * MB-8: the `tatva_ai` login for the AI jobs (prompt 09 section 7, "the worker's AI jobs run as
      * tatva_ai"). Optional: without it the AI jobs use DATABASE_URL (local and test).
@@ -14,6 +16,8 @@ export const WorkerEnv = z
     DATABASE_URL_AI: z.string().url().optional(),
     /** EC-009a: the Claude key (Railway variable); with it the `anthropic` adapter registers. */
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    /** Live Tatva AI for testers (`anthropic-testers`): a key of its own organization and credit. */
+    ANTHROPIC_TESTER_API_KEY: z.string().min(1).optional(),
     /** AI3-01: Claude capabilities that use native structured output (comma list or `all`). */
     ANTHROPIC_NATIVE_SCHEMA: z.string().max(2000).optional(),
     /** Wall Studio: the Gemini key (Railway variable); with it the `gemini` image adapter registers. */
@@ -34,6 +38,12 @@ export const WorkerEnv = z
      * domain is not decided (OD-12); until it is set the PDF links name tatva.in, as the design does.
      */
     PUBLIC_WEB_URL: z.string().url().default('https://tatva.in'),
+    /** Tatva's private room service, as on the API. Unset: no picture of a planned bedroom is made. */
+    ROOM_ENGINE_URL: z
+      .string()
+      .regex(/^https?:\/\/[^\s/]+$/)
+      .optional(),
+    ROOM_ENGINE_KEY: z.string().min(32).optional(),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

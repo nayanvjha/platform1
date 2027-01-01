@@ -28,6 +28,19 @@ function client(fetchImpl: jest.Mock, token: string | null = null) {
 }
 
 describe('api client', () => {
+  it('keeps the address of a picture the app already shows when a page is read again', async () => {
+    const at = (sig: string) =>
+      `https://files.test/files/a/display.jpg?X-Amz-Date=${sig}&X-Amz-Expires=300&X-Amz-Signature=${sig}&response-content-type=image%2Fjpeg`;
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json({ url: at('1') }))
+      .mockResolvedValueOnce(json({ url: at('2') }));
+    const api = client(fetchImpl);
+    const schema = z.object({ url: z.string() });
+    expect(await api.request('/boards', { schema })).toEqual({ url: at('1') });
+    expect(await api.request('/boards', { schema })).toEqual({ url: at('1') });
+  });
+
   it('sends a UUID request id, app headers and the bearer token, and validates the response', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(json(status));
     const result = await client(fetchImpl, 'tok').request('/app/status', { schema: AppStatus });
@@ -40,14 +53,16 @@ describe('api client', () => {
     expect(headers['x-tatva-platform']).toBe('android');
     // TB-3 (D-TB-31): this build draws brief cards, so the server sends them as briefs.
     // TB-11 (D-TB-104): the app draws document cards too. PR-1 (D-PR1-05): project cards.
-    expect(headers['x-tatva-message-kinds']).toBe('brief,document,project_event,project_share');
+    expect(headers['x-tatva-message-kinds']).toBe(
+      'brief,document,project_event,project_share,redesign',
+    );
     // TB-8 (D-TB-56): this build reads scene v2.
     expect(headers['x-tatva-scene-versions']).toBe('1,2');
     // 104 V1 (option 1), 007: this build reads both fields on a job row. Without this header the
     // server leaves the key off, which is what keeps builds that predate it parsing the jobs list.
     expect(headers['x-tatva-job-fields']).toBe('waiting_count,agreed_total_paise');
     expect(headers['x-tatva-client-features']).toBe(
-      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai,open_flags,job_photo,person_trade,idea_source,consent_facts,ai_jobs,source_removed,moodboard_cards,ai_surfaces,ai_results,plan_label,site_basis,job_started,job_weekly,card_option,quote_fees,compare_accepted,ai_references',
+      'snag_no_due,handover_waits,ai_run_project,notice_project,declared_ai,open_flags,job_photo,person_trade,idea_source,card_picture,consent_facts,ai_jobs,source_removed,moodboard_cards,ai_surfaces,ai_results,plan_label,site_basis,site_sketch,job_started,job_weekly,card_option,quote_fees,confirmed_stages,compare_accepted,ai_references,selection_facts,selection_source,concept_style,like_aspects,board_activity,look_nearby,milestone_owner,design_project,shortlist_sample,ai_run_cover,chat_standing,onboarding_answers,rights_held,ai_gate',
     );
   });
 

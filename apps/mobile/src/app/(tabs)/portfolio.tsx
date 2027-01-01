@@ -1,7 +1,7 @@
 import { PORTFOLIO_LIMITS, type PortfolioProjectOwn } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
@@ -29,6 +29,7 @@ import {
 } from '@/lib/portfolio';
 import { useFeatures } from '@/lib/features';
 import { IMPORT_COPY, portfolioImportOn } from '@/lib/portfolio-import';
+import { portfolioConsentApi, portfolioConsentOn } from '@/lib/portfolio-consent';
 import { usePortfolioWords } from '@/lib/portfolio-words';
 import { useProfessionalRole } from '@/lib/pro-onboarding';
 import { useProfessional } from '@/lib/professional';
@@ -45,12 +46,13 @@ import { SegmentTabs } from '@/components/SegmentTabs';
 import { useAppFlags } from '@/lib/boards';
 import { useNavV3 } from '@/lib/nav-v3';
 
-type Filter = 'all' | 'published' | 'draft' | 'hidden' | 'attention';
+type Filter = 'all' | 'published' | 'draft' | 'waiting' | 'hidden' | 'attention';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'published', label: 'Published' },
   { key: 'draft', label: 'Drafts' },
+  { key: 'waiting', label: 'Waiting for client' },
   { key: 'hidden', label: 'Hidden' },
   { key: 'attention', label: 'Needs attention' },
 ];
@@ -61,7 +63,8 @@ export const FILTER_FROM = 6;
 const IN_FILTER: Record<Filter, (s: OwnerCardStatus) => boolean> = {
   all: () => true,
   published: (s) => s === 'published' || s === 'published_not_public',
-  draft: (s) => s === 'draft',
+  draft: (s) => s === 'draft' || s === 'waiting',
+  waiting: (s) => s === 'waiting',
   hidden: (s) => s === 'hidden',
   attention: (s) => s === 'held_for_review' || s === 'removed',
 };
@@ -93,6 +96,7 @@ export const MENU: Record<OwnerCardStatus, MenuRow[]> = {
   published: ['edit', 'hide', 'delete'],
   published_not_public: ['edit', 'hide', 'delete'],
   draft: ['edit', 'delete'],
+  waiting: ['edit', 'delete'],
   hidden: ['edit', 'show', 'delete'],
   held_for_review: ['edit', 'delete'],
   removed: ['view', 'delete'],
@@ -108,6 +112,32 @@ const MENU_LABEL: Record<MenuRow, string> = {
 function openSupport() {
   const url = supportMailto('Portfolio project') ?? websiteUrl('/help');
   if (url) void Linking.openURL(url);
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * HZ-04 section 6: the drafts whose client has been asked. Read again whenever the list is, and
+ * only while asking is on. A read that fails keeps what was known: a draft then says "Draft".
+ */
+function useWaitingForClient(projects: PortfolioProjectOwn[] | undefined): ReadonlySet<string> {
+  const on = portfolioConsentOn(useFeatures());
+  const [ids, setIds] = useState(NONE);
+  // The client may have been asked on the project's own page since: read again on the way back too.
+  const [visit, setVisit] = useState(0);
+  useFocusEffect(useCallback(() => setVisit((n) => n + 1), []));
+  useEffect(() => {
+    if (!on || !projects?.some((p) => p.status === 'draft')) return;
+    let live = true;
+    portfolioConsentApi.waiting().then(
+      (r) => live && setIds(new Set(r.data.map((w) => w.portfolio_project_id))),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [on, projects, visit]);
+  return on ? ids : NONE;
 }
 
 /**
@@ -182,6 +212,8 @@ function PortfolioManager({
     role.me?.active_role !== 'homeowner',
   );
   const chip = chipState(pro?.verification_status, dash);
+  const waiting = useWaitingForClient(projects);
+  const statusOf = (p: PortfolioProjectOwn) => ownerCardStatus(p, waiting.has(p.id));
   const [filter, setFilter] = useState<Filter>('all');
   const [menu, setMenu] = useState<PortfolioProjectOwn | null>(null);
   const [hideOnly, setHideOnly] = useState<PortfolioProjectOwn | null>(null);
@@ -374,7 +406,14 @@ function PortfolioManager({
       </>
     );
   } else {
-    const shown = projects.filter((p) => IN_FILTER[filter](ownerCardStatus(p)));
+    const shown = projects.filter((p) => IN_FILTER[filter](statusOf(p)));
+    // Its chip is there only while a client is being waited for.
+    const filters = FILTERS.filter(
+      (f) =>
+        f.key !== 'waiting' ||
+        filter === 'waiting' ||
+        projects.some((p) => statusOf(p) === 'waiting'),
+    );
     const notVerified =
       !!pro && pro.verification_status !== 'verified' && pro.verification_status !== 'suspended';
     body = (
@@ -416,7 +455,7 @@ function PortfolioManager({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chips}
           >
-            {FILTERS.map((f) => (
+            {filters.map((f) => (
               <FilterChip
                 key={f.key}
                 label={f.label}
@@ -450,7 +489,7 @@ function PortfolioManager({
                 title={p.title}
                 meta={projectMeta(p)}
                 photoCount={p.image_count}
-                status={ownerCardStatus(p)}
+                status={statusOf(p)}
                 coverUri={p.cover_image_url}
                 extra={projectExtra(p)}
                 onPress={() => router.push(editHref(p.id))}
@@ -533,7 +572,7 @@ function PortfolioManager({
 
       <BottomSheet visible={menu !== null} onClose={() => setMenu(null)} title={menu?.title ?? ''}>
         {menu
-          ? MENU[ownerCardStatus(menu)].map((row) => (
+          ? MENU[statusOf(menu)].map((row) => (
               <ListRow
                 key={row}
                 title={MENU_LABEL[row]}

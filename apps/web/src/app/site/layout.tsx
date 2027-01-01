@@ -1,7 +1,9 @@
 import { PHONE_3D_PATH } from '@tatva/contracts';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import { AppFrame } from '@/components/AppFrame';
 import { PublicShell } from '@/components/public/PublicShell';
+import { shownInApp } from '@/lib/in-app';
 import { isMemberShellPath } from '@/lib/member-shell';
 
 /**
@@ -12,5 +14,6 @@ import { isMemberShellPath } from '@/lib/member-shell';
 export default async function SiteLayout({ children }: { children: ReactNode }) {
   const path = (await headers()).get('x-tatva-path') ?? '/';
   if (isMemberShellPath(path) || path.split('?')[0] === PHONE_3D_PATH) return children;
+  if (await shownInApp()) return <AppFrame>{children}</AppFrame>;
   return <PublicShell>{children}</PublicShell>;
 }

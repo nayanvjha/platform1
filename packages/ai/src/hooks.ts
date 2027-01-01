@@ -620,9 +620,50 @@ export function copyDesignSpec(output: unknown, params: Record<string, unknown>)
   return {
     ...o,
     concepts: (list as unknown[]).map((c, i): unknown =>
-      c && typeof c === 'object' ? { ...(c as Record<string, unknown>), index: i + 1 } : c,
+      c && typeof c === 'object'
+        ? { ...withoutBadLines(c as Record<string, unknown>), index: i + 1 }
+        : c,
     ),
   };
+}
+
+/** The stored brief schema's citation form and line lengths (`ai_prompts`, design_spec p2). */
+const CITE_RE = /^(direction|style|room|preferences)(\.[a-z_]+(\[[0-9]\])?)?$/;
+const WHY_MAX = 160;
+const SPEC_LINE_MAX = 60;
+
+/**
+ * One malformed citation or over-long line used to refuse the whole brief, so it was written twice
+ * (about 8 s and a second charge; half the replays on 31 Dec 2026). Only the bad line goes. A list
+ * that would be left empty is kept as it came, so the schema still refuses a brief with nothing in it.
+ */
+function withoutBadLines(concept: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...concept };
+  const keep = (key: string, lines: unknown[]) => {
+    if (lines.length > 0) out[key] = lines;
+  };
+  for (const key of ['lighting', 'furniture_language']) {
+    const lines = concept[key];
+    if (Array.isArray(lines))
+      keep(
+        key,
+        lines.filter((l) => typeof l !== 'string' || l.length <= SPEC_LINE_MAX),
+      );
+  }
+  if (Array.isArray(concept.why))
+    keep(
+      'why',
+      (concept.why as unknown[]).flatMap((w): unknown[] => {
+        // A p1 answer has plain strings here; they carry no citation.
+        if (typeof w === 'string') return w.length <= WHY_MAX ? [w] : [];
+        const line = w as { text?: unknown; cites?: unknown } | null;
+        if (!line || !Array.isArray(line.cites)) return [w];
+        if (typeof line.text === 'string' && line.text.length > WHY_MAX) return [];
+        const cites = line.cites.filter((c) => typeof c === 'string' && CITE_RE.test(c));
+        return cites.length > 0 ? [{ ...line, cites }] : [];
+      }),
+    );
+  return out;
 }
 
 /**
@@ -649,9 +690,38 @@ export function referenceAnalysisIssues(output: unknown): BusinessViolation[] {
   return issues;
 }
 
+/** Stands in for the two colours the reading's shape asks for; nothing shows or uses it. */
+const NO_PALETTE = ['#ffffff', '#000000'];
+
+/**
+ * The prompt asks for empty lists on a refused picture, but the reading needs two colours, so every
+ * real refusal failed the check and the member read "We could not read this picture". Code keeps the
+ * reason and what was seen, and empties the rest: nothing about a refused picture is kept.
+ */
+function refusedReading(item: Record<string, unknown>): Record<string, unknown> {
+  const a = item.analysis as Record<string, unknown> | null | undefined;
+  if (!a || typeof a !== 'object' || typeof a.refusal !== 'string') return item;
+  return {
+    ...item,
+    analysis: {
+      ...a,
+      palette: NO_PALETTE,
+      materials: [],
+      furniture: [],
+      lighting: [],
+      style_words: [],
+      style_match: null,
+      composition: { view: 'wide', height: 'eye_level' },
+      mood: [],
+      notes: [],
+    },
+  };
+}
+
 /**
  * ARD 08: code decides which picture each item belongs to: items are matched to the files sent, in
- * order (`params.member_references`), and cut to that count; the model never picks a file id.
+ * order (`params.member_references`), and cut to that count; the model never picks a file id. A
+ * refused picture's reading is emptied (`refusedReading`).
  */
 export function copyReferenceAnalysis(output: unknown, params: Record<string, unknown>): unknown {
   const o = output as { items?: unknown } | null;
@@ -667,7 +737,7 @@ export function copyReferenceAnalysis(output: unknown, params: Record<string, un
       .slice(0, sent.length)
       .map((it, i): unknown =>
         it && typeof it === 'object'
-          ? { ...(it as Record<string, unknown>), file_id: sent[i] }
+          ? refusedReading({ ...(it as Record<string, unknown>), file_id: sent[i] })
           : it,
       ),
   };

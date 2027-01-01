@@ -60,8 +60,25 @@ describe('PS-01 baseline report', () => {
     expect(compareBaselines(before, after, 'one-room dxf: header tidy (PR 999)')).toHaveLength(2);
   });
 
+  it('keeps the four phone timings of the benchmark home beside the report (FR-5)', () => {
+    const { device } = JSON.parse(readFileSync(FILE, 'utf8')) as BaselineReport;
+    expect(device?.plan_id).toBe('benchmark-home');
+    expect(Object.keys(device!.median_ms).sort()).toEqual([
+      'open_3d',
+      'plan_list_open',
+      'plan_open_2d',
+      'wall_save',
+    ]);
+    for (const ms of Object.values(device!.median_ms)) expect(ms).toBeGreaterThan(0);
+  });
+
   it('matches the committed baseline (CI gate; refresh only with a reason)', () => {
-    if (process.env.PS_BASELINE_WRITE === '1') writeFileSync(FILE, first);
+    if (process.env.PS_BASELINE_WRITE === '1') {
+      // The phone timings are measured, not worked out here, so a refresh keeps them.
+      const { device } = JSON.parse(readFileSync(FILE, 'utf8')) as BaselineReport;
+      const made = JSON.parse(first) as BaselineReport;
+      writeFileSync(FILE, stableJson(device ? { ...made, device } : made));
+    }
     expect(existsSync(FILE)).toBe(true);
     // FR-3: the report as a file, with when and where it was made kept outside the compared body.
     if (process.env.PS_BASELINE_REPORT)

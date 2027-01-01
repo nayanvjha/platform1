@@ -42,6 +42,7 @@ import { CropOverlay, type CropPlace } from './CropOverlay';
 import { ExportDialog } from './ExportDialog';
 import { AssistDialog } from './AssistDialog';
 import { colourRowOps, PaletteDialog, RecolourBar, recoloured } from './PaletteDialog';
+import { ModalBox } from './ModalBox';
 import { MoodboardListDialog } from './MoodboardListDialog';
 import { NoteOnItemDialog } from './NoteOnItemDialog';
 import { NotesDialog } from './NotesDialog';
@@ -57,7 +58,13 @@ import {
   titleBlockOps,
   snapTargets,
 } from './geometry';
-import { hiddenClosure, toggleHiddenOps, withoutHidden, declaredLabel } from './layers';
+import {
+  hiddenClosure,
+  toggleHiddenOps,
+  withoutHidden,
+  declaredLabel,
+  tatvaAiBadge,
+} from './layers';
 import { LayersPanel } from './LayersPanel';
 import { TemplatesPanel } from './templates/TemplatesPanel';
 import { FramePageSize } from './templates/PageSizeTiles';
@@ -69,6 +76,7 @@ import {
   shouldOffer,
   type PendingRecord,
 } from './pending-store';
+import { productIdOf, ProductSheet } from './ProductSheet';
 import { SelectionBar } from './SelectionBar';
 import { ShareDialog } from './ShareDialog';
 import { VersionsPanel } from './VersionsPanel';
@@ -243,6 +251,8 @@ export interface CanvasFeatures {
   redesign?: boolean;
   /** MB-06 (`features.mvx_moodboard_products`): the list of real products on the moodboard. */
   products?: boolean;
+  /** MB-07 FR-6 with HZ-08 and HZ-09: the notes can start an enquiry to a saved professional. */
+  enquiry?: boolean;
   /** MB-05 (`features.mvx_moodboard_palette`): palettes, finishes and recolour. */
   palette?: boolean;
   /** MB-08 (`features.mvx_moodboard_assist`): "Suggest with Tatva AI". */
@@ -257,12 +267,15 @@ export function CanvasEditor({
   id,
   interior = false,
   openBrief = false,
+  openAssist = false,
   features = {},
 }: {
   id: string;
   interior?: boolean;
   /** SMC-26: a link asked for the board brief. Opening it this way changes nothing. */
   openBrief?: boolean;
+  /** MB-08: started "With Tatva AI", so its brief is open first. */
+  openAssist?: boolean;
   features?: CanvasFeatures;
 }) {
   const router = useRouter();
@@ -314,9 +327,11 @@ export function CanvasEditor({
   const [filledAt, setFilledAt] = useState<scene.History | null>(null);
   /** MB-07: the item a note is being written for. */
   const [noting, setNoting] = useState<string | null>(null);
+  /** MB-06 FR-2: the product whose sheet is open, while it is the one selected. */
+  const [productAt, setProductAt] = useState<string | null>(null);
   const [dialog, setDialog] = useState<
     'export' | 'share' | 'list' | 'notes' | 'palette' | 'assist' | null
-  >(null);
+  >(openAssist && features.assist ? 'assist' : null);
   /** MB-05: a recolour being looked at; drawn over the document, never saved until Apply. */
   const [tint, setTint] = useState<{ name: string; colours: scene.PaletteColour[] } | null>(null);
   const [threads, setThreads] = useState<CanvasThread[]>([]);
@@ -937,7 +952,7 @@ export function CanvasEditor({
             new K.Text({
               // W1.01: the level words with the mark, as in the exports and share pages; W2.03: a room
               // picture from the board brief says Tatva AI concept.
-              text: `${p.generated ? GENERATED_LABEL : 'Made with Tatva AI'}\n${OUTPUT_LEVEL_LABELS[1]}`,
+              text: tatvaAiBadge(p),
               fontSize: typePx(TYPE.caption, TYPE.body),
               padding: parseFloat(tok('--tv-space-4')) || 0,
               fill: colour('onInverse', 'onInverse'),
@@ -1322,11 +1337,16 @@ export function CanvasEditor({
               : [hit]
             : [],
         );
+        setProductAt(
+          features.products && hit && !shift && productIdOf(docRef.current!.scene.get(hit))
+            ? hit
+            : null,
+        );
         if (hit) {
           const el = docRef.current!.scene.get(hit)!;
           const said = declaredLabel(el, declared.current);
           setAnnounce(
-            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}` : ''}${said ? `, ${said}` : ''}${scene.isSuggested(el) ? `, ${scene.SUGGESTED_LABEL}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
+            `${el.type}${el.props.generated ? `, ${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}` : el.props.made_with_ai ? `, made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}, ${scene.TATVA_AI_LABEL}` : ''}${said ? `, ${said}` : ''}${scene.isSuggested(el) ? `, ${scene.SUGGESTED_LABEL}` : ''}, at ${Math.round(el.x)}, ${Math.round(el.y)}`,
           );
         }
         return;
@@ -1414,7 +1434,7 @@ export function CanvasEditor({
       const box = host.current?.getBoundingClientRect();
       setMenu({ x: ev.evt.clientX - (box?.left ?? 0), y: ev.evt.clientY - (box?.top ?? 0), ids });
     });
-  }, [doc, tool, canEdit, canComment, apply, selected, stageReady]);
+  }, [doc, tool, canEdit, canComment, apply, selected, stageReady, features.products]);
 
   const zoomTo = useCallback(
     (to: 'in' | 'out' | 'fit' | 'selection' | '100') => {
@@ -1503,11 +1523,12 @@ export function CanvasEditor({
   };
 
   /** Fits one rectangle (scene units) into the view with a margin. */
-  const fitRect = useCallback((r: scene.Rect, margin = 40) => {
+  const fitRect = useCallback((r: scene.Rect, margin = 40, most = Infinity) => {
     const st = stageRef.current;
     if (!st) return;
     const next = clampZoom(
       Math.min(
+        most,
         (st.width() - margin * 2) / Math.max(r.w, 1),
         (st.height() - margin * 2) / Math.max(r.h, 1),
       ),
@@ -1520,6 +1541,28 @@ export function CanvasEditor({
     setZoom(next);
     st.batchDraw();
   }, []);
+
+  // Opened with something out of view: show all of it, never larger than life. A moodboard made on the
+  // phone starts around the middle of its page, which here is the top left corner.
+  const opened = useRef(false);
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!doc || !stageReady || !st || opened.current) return;
+    const sc = doc.scene;
+    const all = scene.unionRect([...sc.keys()].flatMap((x) => scene.absoluteRect(sc, x) ?? []));
+    const inView =
+      !all ||
+      (all.x >= 0 && all.y >= 0 && all.x + all.w <= st.width() && all.y + all.h <= st.height());
+    if (inView) {
+      opened.current = true;
+      return;
+    }
+    const raf = requestAnimationFrame(() => {
+      opened.current = true;
+      fitRect(all, 40, 1);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [doc, stageReady, fitRect]);
 
   /** SMC-04: one item's top left corner on the page, its turn and the zoom, as Konva draws it. */
   const placeOf = useCallback((elementId: string): CropPlace | null => {
@@ -2586,6 +2629,21 @@ export function CanvasEditor({
               }}
             />
           ) : null}
+          {only && only.id === productAt && productIdOf(only) && !cropping && !present ? (
+            <ProductSheet
+              key={only.id}
+              element={only}
+              onApply={
+                canEdit && !only.locked
+                  ? (props) => apply([{ op: 'update', id: only.id, fields: { props } }])
+                  : undefined
+              }
+              onClose={() => {
+                setProductAt(null);
+                stageBox.current?.focus();
+              }}
+            />
+          ) : null}
           {cropping && cropEl ? (
             <CropOverlay
               key={cropping.id}
@@ -2702,7 +2760,7 @@ export function CanvasEditor({
           }}
         />
       ) : null}
-      {dialog === 'assist' && doc ? (
+      {dialog === 'assist' && doc && canEdit ? (
         <AssistDialog
           docId={id}
           version={doc.version}
@@ -2719,6 +2777,10 @@ export function CanvasEditor({
         <PaletteDialog
           docId={id}
           one={only}
+          share={{
+            ids: scene.swatchesToShare(doc.scene, selected),
+            saved: doc.status === 'saved',
+          }}
           onAdd={(colours) => {
             const top = scene.childrenOf(doc.scene, null).at(-1)?.z ?? 0;
             const at = middle();
@@ -2754,23 +2816,21 @@ export function CanvasEditor({
         <MoodboardListDialog
           docId={id}
           onClose={closeDialog}
-          onSize={
-            canEdit
-              ? (el, variant_id, size_line) => {
-                  const props = { ...doc?.scene.get(el)?.props, variant_id };
-                  apply([
-                    {
-                      op: 'update',
-                      id: el,
-                      fields: { props: size_line ? { ...props, size_line } : props },
-                    },
-                  ]);
-                }
-              : undefined
-          }
+          canEdit={canEdit}
+          onOpen={(el) => {
+            setDialog(null);
+            setSelected([el]);
+            setProductAt(el);
+          }}
         />
       ) : null}
-      {dialog === 'notes' ? <NotesDialog docId={id} onClose={closeDialog} /> : null}
+      {dialog === 'notes' ? (
+        <NotesDialog
+          docId={id}
+          askFor={features.enquiry ? (meta?.project_id ?? null) : null}
+          onClose={closeDialog}
+        />
+      ) : null}
       {dialog === 'share' ? (
         <ShareDialog
           docId={id}
@@ -2783,13 +2843,7 @@ export function CanvasEditor({
         />
       ) : null}
       {offer ? (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="restore-title"
-          className={styles.dialog}
-          data-testid="canvas-restore"
-        >
+        <ModalBox role="alertdialog" labelledBy="restore-title" testId="canvas-restore">
           <h2 id="restore-title">Changes on this device were not saved</h2>
           <p>
             {offer.ops.length} change{offer.ops.length === 1 ? '' : 's'} from{' '}
@@ -2828,15 +2882,10 @@ export function CanvasEditor({
               Restore unsaved changes
             </button>
           </div>
-        </div>
+        </ModalBox>
       ) : null}
       {doc?.status === 'conflict' && doc.conflict ? (
-        <div
-          role="alertdialog"
-          aria-modal="true"
-          aria-labelledby="conflict-title"
-          className={styles.dialog}
-        >
+        <ModalBox role="alertdialog" labelledBy="conflict-title">
           <h2 id="conflict-title">Someone else changed this at the same time</h2>
           <p>
             {doc.conflict.fields.length} change{doc.conflict.fields.length === 1 ? '' : 's'}{' '}
@@ -2850,7 +2899,7 @@ export function CanvasEditor({
               Keep mine
             </button>
           </div>
-        </div>
+        </ModalBox>
       ) : null}
       {doc?.status === 'offline' ? (
         <div role="status" className={styles.banner}>
@@ -2865,13 +2914,7 @@ export function CanvasEditor({
         </div>
       ) : null}
       {sheet ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sheet-title"
-          className={styles.dialog}
-          onKeyDown={(e) => e.key === 'Escape' && setSheet(false)}
-        >
+        <ModalBox labelledBy="sheet-title" onClose={() => setSheet(false)}>
           <h2 id="sheet-title">Keyboard shortcuts</h2>
           <table className={styles.sheet}>
             <thead>
@@ -2899,7 +2942,7 @@ export function CanvasEditor({
           >
             Close
           </button>
-        </div>
+        </ModalBox>
       ) : null}
     </div>
   );

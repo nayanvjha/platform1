@@ -210,7 +210,17 @@ describe('plan studio API', () => {
           .set(bearer(ho.token))
           // BF-043: v1 (the setting's default here) shows no layout with a room under its
           // minimum, so this asks for v2, the engine `generateHome` defaults to.
-          .send({ brief: { ...DEFAULT_BRIEF, bedrooms: 3, bathrooms: 2 }, engine: 'v2' })
+          // One outer wall (230 mm) over the default plot, so all three layouts have room inside it.
+          .send({
+            brief: {
+              ...DEFAULT_BRIEF,
+              bedrooms: 3,
+              bathrooms: 2,
+              plot_width_mm: DEFAULT_BRIEF.plot_width_mm + 230,
+              plot_depth_mm: DEFAULT_BRIEF.plot_depth_mm + 230,
+            },
+            engine: 'v2',
+          })
           .expect(200)
       ).body,
     );
@@ -1115,6 +1125,8 @@ describe('plan-2 (DS-006)', () => {
       const res = await ask(body);
       expect(res.variants).toEqual([]);
       expect(res.cannot_fit?.cause, JSON.stringify(res)).toBe(cause);
+      // What is listed as a suggestion is not said in the text above it too.
+      for (const r of res.cannot_fit!.relax_suggestions) expect(res.refused).not.toContain(r.label);
       expect(Object.values(res.cannot_fit!.numbers).every(Number.isFinite)).toBe(true);
       // Plain words: no rule ids, no severity words.
       expect(res.refused).not.toMatch(/\b(RM|PL)-[A-Z0-9-]+|\berror\b|\bwarning\b/);
@@ -1270,7 +1282,7 @@ describe('plan-2 (DS-006)', () => {
     );
     for (const v of off.variants) {
       expect(v.components!.some((c) => c.key === 'vastu')).toBe(false);
-      expect(v.vastu_summary).toBe('Not evaluated: you chose not to use Vastu.');
+      expect(v.vastu_summary).toBe('Vastu was not checked for this plan.');
     }
   });
 

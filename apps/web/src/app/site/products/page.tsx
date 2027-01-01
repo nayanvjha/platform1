@@ -11,7 +11,7 @@ import { productsOn, readCategories } from '@/lib/web-products';
 
 /** Not indexed until the founder signs off production (as the web Ideas pages). */
 export const metadata: Metadata = {
-  title: 'Products | Tatva',
+  title: { absolute: 'Products | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

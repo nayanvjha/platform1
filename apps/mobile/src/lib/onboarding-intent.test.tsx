@@ -6,6 +6,7 @@ import { OnboardingResume } from '@/components/onboarding/OnboardingResume';
 import RoleScreen from '@/app/onboarding/role';
 import IntentRoute from '@/app/onboarding/homeowner/intent';
 import InterestsRoute from '@/app/onboarding/homeowner/interests';
+import SettingUpRoute from '@/app/onboarding/homeowner/setting-up';
 import { OnboardingGoalsRow } from '@/components/onboarding/OnboardingGoalsRow';
 import type * as ReactModule from 'react';
 import type * as NativeModule from 'react-native';
@@ -26,17 +27,21 @@ jest.mock('@/lib/api', () => ({
 
 const mockReplace = jest.fn<void, unknown[]>();
 const mockPush = jest.fn<void, unknown[]>();
+const mockBack = jest.fn<void, unknown[]>();
+const mockDismissTo = jest.fn<void, unknown[]>();
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual<typeof ReactModule>('react');
   return {
     router: {
       replace: (...a: unknown[]) => mockReplace(...a),
       push: (...a: unknown[]) => mockPush(...a),
-      back: jest.fn(),
+      back: (...a: unknown[]) => mockBack(...a),
+      dismissTo: (...a: unknown[]) => mockDismissTo(...a),
       canGoBack: () => true,
     },
     useFocusEffect: (cb: () => void | (() => void)) => useEffect(cb, [cb]),
-    useLocalSearchParams: () => ({}),
+    useLocalSearchParams: () => mockParams,
     Redirect: ({ href }: { href: string }) => {
       mockReplace(href);
       return null;
@@ -98,6 +103,7 @@ beforeEach(async () => {
   mockStore.clear();
   resetFeatures();
   mockOffline = false;
+  mockParams = {};
   on = ['mvx_onboarding_intent'];
   answer = () => Promise.resolve({ project_id: PROJECT, landing: 'redesign' });
   mockRequest.mockImplementation((path, opts) =>
@@ -223,6 +229,45 @@ describe('setting up', () => {
     });
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home?welcome=1'));
     expect(posts()).toHaveLength(2);
+  });
+});
+
+describe('started from Home (UX-04 FR-3)', () => {
+  beforeEach(() => {
+    mockParams = { from: 'home' };
+  });
+
+  it('does not ask again what was already chosen on Home', async () => {
+    show(<IntentRoute />);
+    const chosen = await screen.findByRole('radio', { name: 'Start a project' });
+    expect(chosen.props.accessibilityState).toMatchObject({ checked: true });
+  });
+
+  it('Back is Home, never the role step, and the next opening of the app does not return here', async () => {
+    show(<IntentRoute />);
+    fireEvent.press(await screen.findByRole('radio', { name: 'Just looking' }));
+    expect(mockStore.has(KEY)).toBe(true);
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockStore.has(KEY)).toBe(false);
+  });
+
+  it('goes on to the project and leaves the same Home under it, without the first welcome', async () => {
+    on = ['mvx_onboarding_intent', 'room_upload'];
+    await refreshFeatures();
+    const step = show(<IntentRoute />);
+    fireEvent.press(await screen.findByRole('radio', { name: 'Redesign my room with Tatva AI' }));
+    await act(() => {
+      fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+      return Promise.resolve();
+    });
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/homeowner/setting-up?from=home');
+    step.unmount();
+    show(<SettingUpRoute />);
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/home'));
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenLastCalledWith('/ai');
   });
 });
 

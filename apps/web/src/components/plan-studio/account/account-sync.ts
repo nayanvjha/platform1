@@ -9,6 +9,7 @@ import {
   type PlanScene,
 } from '@tatva/contracts';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
+import { forgetProjectContext } from '@/lib/project-context';
 import { createAutosave, REAL_TIMERS, type Autosave, type Timers } from './autosave';
 import { writeLink, type AccountLink } from './link';
 import { backoffMs, clearOutbox, readOutbox, tooLarge, writeOutbox } from './outbox';
@@ -165,7 +166,9 @@ export function createAccountSync(options: {
       method: 'PATCH',
       body,
     });
-    if (r.ok) extrasSent = json;
+    if (!r.ok) return;
+    extrasSent = json;
+    forgetProjectContext(link.project_id);
   };
 
   const failure = (r: Extract<MemberResult<unknown>, { ok: false }>) => {

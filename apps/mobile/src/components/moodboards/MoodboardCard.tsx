@@ -38,7 +38,7 @@ export function MoodboardCard({
         <Cover card={card} />
         {ai ? (
           <View style={styles.ai}>
-            <Text variant="caption" numberOfLines={1}>
+            <Text variant="caption" numberOfLines={2}>
               {MOODBOARD.madeWithAi}
             </Text>
           </View>
@@ -69,8 +69,9 @@ function Cover({ card }: { card: Card }) {
   if (card.kind === 'document' && files.length > 0)
     return (
       <View style={styles.mosaic}>
-        {files.slice(0, files.length >= 4 ? 4 : 1).map((f) => (
-          <View key={f} style={files.length >= 4 ? styles.quarter : styles.fill}>
+        {files.slice(0, files.length >= 4 ? 4 : 1).map((f, i) => (
+          // The same photo can be on the moodboard twice.
+          <View key={`${f}-${i}`} style={files.length >= 4 ? styles.quarter : styles.fill}>
             <CanvasImage docId={card.id} fileId={f} onScreen={false} label={card.title} />
           </View>
         ))}

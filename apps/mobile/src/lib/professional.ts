@@ -8,6 +8,7 @@ import type { Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from './api';
 import { messageFor } from './errors';
+import { catalogued } from './t';
 
 /** The last profile read in this session, for the offline preview (P-07 "Offline, cached"). */
 let cached: { pro: ProfessionalSelf; at: number } | null = null;
@@ -25,7 +26,11 @@ export function useProfessional() {
       .request('/professionals/me', { schema: ProfessionalSelf })
       .then((p) => {
         cached = { pro: p, at: Date.now() };
-        if (active) setPro(p);
+        if (!active) return;
+        setPro(p);
+        // An earlier refusal, such as the wrong side of the account, is over.
+        setError(null);
+        setErrorCode(null);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -47,7 +52,21 @@ export function useProfessional() {
   }, []);
   /** Re-reads without clearing what is on screen (return from an edit screen). */
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
-  return { pro, setPro, error, errorCode, reload, refresh, loading: pro === undefined && !error };
+  /** The profile a save answered with: on screen at once, with no second read (HZ-02 AC-4). */
+  const accept = useCallback((p: ProfessionalSelf) => {
+    cached = { pro: p, at: Date.now() };
+    setPro(p);
+  }, []);
+  return {
+    pro,
+    setPro,
+    accept,
+    error,
+    errorCode,
+    reload,
+    refresh,
+    loading: pro === undefined && !error,
+  };
 }
 
 /** Saves the onboarding step reached (PROFILE-012: resume where the professional left off). */
@@ -84,15 +103,15 @@ export function routeForStep(step: string | null | undefined): Href {
  * Named completeness items (REQ-PRO-008), never a percentage; wording and order from the
  * pro-profile sheet ("Finish your profile, all seven items", VERIFY-026).
  */
-export const MISSING_LABEL: Record<MissingItem, string> = {
-  business_name: 'Add your business name',
-  bio: 'Add a short bio',
-  primary_category: 'Choose your main category',
-  services: 'Add the services you offer',
-  localities: 'Add the areas you serve',
-  portfolio_images: 'Add at least 3 project photos',
-  verification_documents: 'Submit your verification documents',
-};
+export const MISSING_LABEL: Record<MissingItem, string> = catalogued({
+  business_name: 'home.pro.add.business_name',
+  bio: 'home.pro.add.bio',
+  primary_category: 'home.pro.add.primary_category',
+  services: 'home.pro.add.services',
+  localities: 'home.pro.add.localities',
+  portfolio_images: 'home.pro.add.photos',
+  verification_documents: 'home.pro.add.documents',
+});
 export const MISSING_ORDER: MissingItem[] = [
   'business_name',
   'bio',

@@ -16,6 +16,11 @@ const client = vi.hoisted(() => ({
   readNotesSummary: vi.fn(),
 }));
 vi.mock('./canvas-client', () => client);
+const shortlist = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/member-api', async (real) => ({
+  ...(await real<object>()),
+  memberFetch: shortlist,
+}));
 vi.mock('@/lib/web-events', () => ({ webEvent: vi.fn() }));
 import { menuItems } from './CanvasEditor';
 import { CommentsPanel } from './CommentsPanel';
@@ -108,4 +113,40 @@ it('notes that did not load can be tried again', async () => {
   await show(<NotesDialog docId="d" onClose={() => undefined} />);
   await press('Try again');
   expect(host.textContent).toContain('Sofa: darker');
+});
+
+describe('the notes start an enquiry (MB-07 FR-6)', () => {
+  const notes = {
+    ok: true,
+    data: { lines: [{ thread_id: null, element_id: 'a', line: 'Sofa: darker' }] },
+  };
+  it('links each professional saved for this home, with the notes named by id', async () => {
+    client.readNotesSummary.mockResolvedValue(notes);
+    shortlist.mockResolvedValue({
+      ok: true,
+      data: {
+        entries: [
+          { available: true, slug: 'asha-rao', display_name: 'Asha Rao', business_name: null },
+          { available: false, slug: null, display_name: 'TEST gone', business_name: null },
+        ],
+      },
+    });
+    await show(<NotesDialog docId="d1" askFor="p1" onClose={() => undefined} />);
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(shortlist).toHaveBeenCalledWith('/home-projects/p1/shortlist', expect.anything());
+    const links = [...host.querySelectorAll('[data-testid=notes-ask] a')];
+    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Asha Rao', '/professionals/asha-rao/enquire?project=p1&notes=d1'],
+    ]);
+  });
+  it('says what to do with nobody saved, and is not there without a home', async () => {
+    client.readNotesSummary.mockResolvedValue(notes);
+    shortlist.mockResolvedValue({ ok: true, data: { entries: [] } });
+    await show(<NotesDialog docId="d1" askFor="p1" onClose={() => undefined} />);
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+    expect(host.textContent).toContain('Save a professional to this home first');
+    act(() => root.render(<p />));
+    await show(<NotesDialog docId="d1" onClose={() => undefined} />);
+    expect(host.querySelector('[data-testid=notes-ask]')).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
@@ -66,6 +66,7 @@ vi.mock('@/lib/site-features', () => ({
 
 import CanvasPage from '@/app/site/canvas/[id]/page';
 import { CanvasEditor, type CanvasFeatures } from './CanvasEditor';
+import { ModalBox } from './ModalBox';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const ok = (data: unknown) => Promise.resolve({ ok: true, data });
@@ -187,6 +188,33 @@ describe('with the switch off', () => {
     flags.on = ['canvas_web', 'smc_canvas_polish'];
     expect((await props()).features.polish).toBe(true);
   });
+});
+
+// MB-01 FR-1 with MB-08: `/canvas/{id}?do=assist`, from "With Tatva AI" in the start sheet.
+it('a moodboard started with Tatva AI opens on its brief, only while the switch is on', async () => {
+  const both = ['canvas_web', 'mvx_moodboard_assist', 'canvas_interior_tools'];
+  client.readDocument.mockReturnValue(
+    ok({
+      document: { title: 'Living room', role: 'owner', project_id: null, version: 1 },
+      elements: [],
+    }),
+  );
+  const asked = async (search: Record<string, string>, on: string[]) => {
+    flags.on = on;
+    const el = await CanvasPage({
+      params: Promise.resolve({ id: ID }),
+      searchParams: Promise.resolve(search),
+    });
+    act(() => root.render(el));
+    await tick(20);
+    await tick(20);
+    return byId('assist-dialog');
+  };
+  expect(await asked({ do: 'assist' }, ['canvas_web'])).toBeNull();
+  act(() => root.render(null));
+  expect(await asked({}, both)).toBeNull();
+  act(() => root.render(null));
+  expect(await asked({ do: 'assist' }, both)).not.toBeNull();
 });
 
 // SMC-26: `/canvas/{id}?do=plan`, from "Convert to plan" on a project or from a shared link.
@@ -396,7 +424,7 @@ describe('with the switch on', () => {
     await open(true, [TEXT]);
     click(byId('canvas-share')!);
     expect(byId('share-words')!.textContent).toBe(
-      'People you invite can view or comment. Changes appear when they reopen the canvas.',
+      'People you invite can view or comment. Changes appear when they reopen the moodboard.',
     );
     expect(byId('share-dialog')!.contains(document.activeElement)).toBe(true);
     expect(byId('canvas-live')).toBeNull();
@@ -423,6 +451,70 @@ describe('with the switch on', () => {
     );
     expect(byId('canvas-live')!.querySelector('[aria-label="Asha"]')).not.toBeNull();
   });
+});
+
+// QA-07 FR-9: each dialog says `aria-modal`, so the keyboard stays in it whatever the polish switch says.
+describe('a dialog by keyboard', () => {
+  const press = (key: string, shiftKey = false) => {
+    const e = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true });
+    act(() => void document.activeElement!.dispatchEvent(e));
+    return e;
+  };
+  const start = async (button: string) => {
+    await open(false, [TEXT]);
+    const opener = byId(button)!;
+    act(() => opener.focus());
+    click(opener);
+    await tick(20);
+    return opener;
+  };
+  it.each([
+    ['canvas-export', 'export-dialog'],
+    ['canvas-share', 'share-dialog'],
+  ])('%s: the focus moves in, stays in, and goes back on Escape', async (button, id) => {
+    const opener = await start(button);
+    const dialog = byId(id)!;
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const stops = [...dialog.querySelectorAll<HTMLElement>('button, input')].filter(
+      (e) =>
+        !e.matches(':disabled') &&
+        !(e instanceof HTMLInputElement && e.type === 'radio' && !e.checked),
+    );
+    act(() => stops.at(-1)!.focus());
+    expect(press('Tab').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(stops[0]);
+    expect(press('Tab', true).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(stops.at(-1));
+    press('Escape');
+    expect(byId(id)).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+});
+
+it('a dialog keeps the keyboard when the button that had it is switched off or goes away', () => {
+  const close = vi.fn();
+  const show = (inside: ReactNode) =>
+    act(() =>
+      root.render(
+        <ModalBox labelledBy="t" testId="box" onClose={close}>
+          <h2 id="t">Title</h2>
+          {inside}
+        </ModalBox>,
+      ),
+    );
+  for (const after of [<button key="b" disabled />, null]) {
+    show(<button key="b" data-testid="go" />);
+    act(() => byId('go')!.focus());
+    expect(document.activeElement).toBe(byId('go'));
+    show(after);
+    expect(document.activeElement).toBe(byId('box'));
+  }
+  act(() => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+  });
+  expect(close).toHaveBeenCalledTimes(1);
 });
 
 describe('the export dialog', () => {

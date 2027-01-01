@@ -11,6 +11,12 @@ import { dateInWords, MILESTONE } from './milestone-copy';
 import { isoFromParts } from './milestone-api';
 import { MilestonesScreen } from './MilestonesScreen';
 import { ProjectHomeScreen } from './ProjectHomeScreen';
+import { ActivityScreen } from './ActivityScreen';
+import { ChangesScreen } from './ChangesScreen';
+import { HandoverScreen } from './HandoverScreen';
+import { IssueDetailScreen } from './IssueDetailScreen';
+import { IssuesScreen } from './IssuesScreen';
+import { MilestoneDetailScreen } from './MilestoneDetailScreen';
 import {
   estimate,
   K1,
@@ -38,6 +44,10 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual<typeof ApiModule>('@/lib/api');
   return { ...actual, api: { request: (path: string, opts?: Opts) => mockRequest(path, opts) } };
 });
+jest.mock('@/lib/auth', () => ({
+  ...jest.requireActual<object>('@/lib/auth'),
+  useAuth: () => ({ state: { kind: 'signed_out' }, setMe: jest.fn() }),
+}));
 const mockOffline = jest.fn(() => false);
 jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<object>('@/lib/connection'),
@@ -221,6 +231,20 @@ describe('PR-04 milestones timeline', () => {
     await show();
     expect(screen.getByText(MILESTONE.emptyTitle)).toBeTruthy();
     expect(screen.getByText(MILESTONE.emptyBodyHome('Ankit'))).toBeTruthy();
+  });
+
+  it('a milestone sent before handover can still be confirmed, and nothing else', async () => {
+    p = active({ status: 'handover' });
+    list = [milestone({ status: 'submitted', submitted_at: LATER })];
+    await show();
+    expect(screen.getByText(MILESTONE.handover)).toBeTruthy();
+    expect(screen.getByTestId(`milestone-confirm-${list[0]!.seq}`)).toBeTruthy();
+    expect(screen.queryByTestId(`milestone-raise-${list[0]!.seq}`)).toBeNull();
+    screen.unmount();
+    p = active({ status: 'closed' });
+    await show();
+    expect(screen.getByText(MILESTONE.closed)).toBeTruthy();
+    expect(screen.queryByTestId(`milestone-confirm-${list[0]!.seq}`)).toBeNull();
   });
 
   it('marks a frozen job read only', async () => {
@@ -434,5 +458,56 @@ describe('PR-11 milestones section', () => {
     fireEvent.press(screen.getByTestId('milestone-save'));
     expect(screen.getByText(MILESTONE.fieldTitleNeeded)).toBeTruthy();
     expect(screen.getByText(MILESTONE.dateError)).toBeTruthy();
+  });
+});
+
+describe("a job on the reader's other side", () => {
+  const refused = () =>
+    mockRequest.mockImplementation((path) =>
+      path === '/me/active-role'
+        ? Promise.resolve({})
+        : Promise.reject(
+            new ApiError('ROLE_REQUIRED', 403, 'r', { required_role: 'professional' }),
+          ),
+    );
+
+  it.each([
+    ['milestones', <MilestonesScreen key="m" id={PID} />],
+    ['the job', <ProjectHomeScreen key="h" id={PID} />],
+    ['the estimate', <EstimateScreen key="e" id={PID} version={1} />],
+    ['the estimate editor', <EstimateEditorScreen key="d" id={PID} />],
+    ['one milestone', <MilestoneDetailScreen key="o" id={PID} mid={M2} />],
+    ['handover', <HandoverScreen key="v" id={PID} />],
+    ['issues', <IssuesScreen key="i" id={PID} />],
+    ['one issue', <IssueDetailScreen key="u" id={PID} issueId={M2} />],
+    ['changes', <ChangesScreen key="c" id={PID} version={2} />],
+    ['activity', <ActivityScreen key="a" id={PID} />],
+  ])('%s: offers the switch, not a lost connection', async (_name, node) => {
+    refused();
+    wrap(node);
+    await flush();
+    expect(screen.getByText('This job is on your Professional side')).toBeTruthy();
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
+  });
+
+  it('opens after the switch', async () => {
+    refused();
+    wrap(<MilestonesScreen id={PID} />);
+    await flush();
+    const opened = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation((path, opts) =>
+      path === `/projects/${PID}`
+        ? Promise.resolve(p)
+        : path === `/projects/${PID}/milestones`
+          ? Promise.resolve({ data: list })
+          : opened(path, opts),
+    );
+    fireEvent.press(screen.getByText('Switch to Professional'));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(
+      '/me/active-role',
+      expect.objectContaining({ method: 'PATCH', body: { role: 'professional' } }),
+    );
+    expect(screen.getByText('False ceiling done')).toBeTruthy();
   });
 });

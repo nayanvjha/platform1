@@ -1,6 +1,6 @@
 import { CollectionItemsQuery } from '@tatva/contracts';
 import { describe, expect, it } from 'vitest';
-import { facetQuery, filtersFrom, itemsQuery } from './collections.query';
+import { facetQuery, filtersFrom, itemsQuery, photoCredit, searchWords } from './collections.query';
 
 const C = '00000000-0000-4000-8000-0000000000c1';
 
@@ -18,6 +18,30 @@ describe('collections facet query builder (G-05 task 8)', () => {
       realOnly: false,
       hideAi: false,
     });
+  });
+
+  it('reads a search as plain words, plurals as singular, small words left out', () => {
+    expect(searchWords('Sofas for the living room')).toEqual(['sofa', 'living', 'room']);
+    expect(searchWords('glass % _ sofa')).toEqual(['glass', 'sofa']);
+    expect(searchWords('design ideas')).toEqual(['design', 'idea']);
+    expect(searchWords('सोफा')).toEqual(['सोफा']);
+    expect(searchWords('!!')).toEqual([]);
+  });
+
+  it('asks for every word, as parameters, and finds nothing when no word was typed', () => {
+    const words = filtersFrom(CollectionItemsQuery.parse({ q: 'velvet sofas' }));
+    const b = itemsQuery(C, words, 'newest', null, 24);
+    expect(b.params).toEqual(expect.arrayContaining(['%velvet%', '%sofa%']));
+    expect(b.text).not.toContain('velvet');
+    expect(b.text.match(/search_text ILIKE/g)).toHaveLength(2);
+    const none = itemsQuery(
+      C,
+      filtersFrom(CollectionItemsQuery.parse({ q: '!!' })),
+      'newest',
+      null,
+      24,
+    );
+    expect(none.text).toContain('AND FALSE');
   });
 
   it('never puts a query-string value into the SQL text: every value is a numbered parameter', () => {
@@ -87,4 +111,20 @@ describe('collections facet query builder (G-05 task 8)', () => {
     // Child nodes only exist under a collection's own node.
     expect(facetQuery(C, f, 'node', null).text).toContain('FALSE');
   });
+});
+
+describe('the credit under a photo', () => {
+  it.each([
+    ['Tatva Environment', 'Photo: Tatva Environment'],
+    ['Photo: Tatva Environment', 'Photo: Tatva Environment'],
+    ['Photo by Test Person, CC0. Resized.', 'Photo: Test Person, CC0. Resized.'],
+    [
+      'Redrawn by Tatva from Test Plans, CC BY 4.0.',
+      'Redrawn by Tatva from Test Plans, CC BY 4.0.',
+    ],
+    ['Photobyte Studio', 'Photo: Photobyte Studio'],
+    ['Tatva concept board. Not a photo.', 'Tatva concept board. Not a photo.'],
+  ])('says "Photo" once, and never for a drawing: %s', (text, shown) =>
+    expect(photoCredit(text)).toBe(shown),
+  );
 });

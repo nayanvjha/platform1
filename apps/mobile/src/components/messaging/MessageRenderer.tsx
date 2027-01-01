@@ -9,6 +9,7 @@ import { CallLinkCard } from './CallLink';
 import { ProjectEventCard } from './ProjectEventCard';
 import { PlanMessageCard } from './PlanMessageCard';
 import { ProjectShareCard } from './ProjectShareCard';
+import { RedesignMessageCard } from './RedesignMessageCard';
 import { BUBBLE, SYSTEM } from './copy';
 import { DeliveryLine, MessageBubble, SystemLine, type Delivery } from './ThreadParts';
 
@@ -37,6 +38,8 @@ export interface RenderContext {
   onOpenProject?: (href: string) => void;
   /** P2.5: a shared-project card opens the Shared project screen (087). */
   onOpenProjectShare?: (shareId: string) => void;
+  /** AI-12 FR-5: a sent room design opens the one version that was sent. */
+  onOpenRedesign?: (shareId: string) => void;
   /** 079 I2: the plan card opens the version that was sent, not the newest one. */
   onOpenPlan?: (planId: string, version: number, mine: boolean) => void;
 }
@@ -247,6 +250,24 @@ const projectShare: Renderer = (m, ctx) => {
   );
 };
 
+/** AI-12 FR-5: a room design sent into the conversation; a hidden one shows only the neutral line. */
+const redesign: Renderer = (m, ctx) => {
+  if (!m.redesign && !m.hidden) {
+    return m.body ? text({ ...m, kind: 'text' }, ctx) : <SystemLine text={BUBBLE.unknown} />;
+  }
+  if (m.hidden || !m.redesign) return <SystemLine text={BUBBLE.hidden} />;
+  const card = m.redesign;
+  return (
+    <RedesignMessageCard
+      card={card}
+      mine={m.sender === 'me'}
+      counterpartFirst={ctx.counterpartFirst}
+      time={formatTime(m.created_at)}
+      onOpen={ctx.onOpenRedesign ? () => ctx.onOpenRedesign!(card.share_id) : undefined}
+    />
+  );
+};
+
 /**
  * The message renderer registry (P9.10-5, D-P9-37): one renderer per `kind`. Amendment A cards
  * (board, brief, document, product, order) register here in their own phases; an unknown kind
@@ -261,6 +282,7 @@ export const MESSAGE_RENDERERS: Record<string, Renderer> = {
   document,
   project_event: projectEvent,
   project_share: projectShare,
+  redesign,
   plan,
 };
 

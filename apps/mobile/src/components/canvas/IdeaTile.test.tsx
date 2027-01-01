@@ -43,6 +43,21 @@ describe('IdeaTile', () => {
     expect(screen.getByText('Kavya R.')).toBeTruthy();
   });
 
+  it('at large text a tile with no title gives its name and its level line a second line', () => {
+    // Collections, 27 Dec: "Level 1: Visual idea only" read "Level 1: Visual id..." at 1.3.
+    mockScale = 1.3;
+    wrap(
+      <IdeaTile
+        {...base}
+        onSave={undefined}
+        room="Kitchen 1 in white"
+        professional="Level 1: Visual idea only"
+      />,
+    );
+    expect(screen.getByText('Kitchen 1 in white').props.numberOfLines).toBe(2);
+    expect(screen.getByText('Level 1: Visual idea only').props.numberOfLines).toBe(2);
+  });
+
   it('032: a title takes the room’s place on up to two lines; without one nothing changes', () => {
     const { rerender } = wrap(<IdeaTile {...base} title="Warm kitchen" />);
     expect(screen.getByText('Warm kitchen').props.numberOfLines).toBe(2);

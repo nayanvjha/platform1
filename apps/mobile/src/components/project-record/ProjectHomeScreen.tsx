@@ -1,3 +1,5 @@
+import { wrongSideTitle, EDITOR, HEAD, HOME_SCREEN, START } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import { JobReviewCard } from '@/components/reviews/JobReviewCard';
 import {
   FORMER_PROFESSIONAL_NAME,
@@ -8,9 +10,9 @@ import {
   type EstimateSummary,
   type Project,
 } from '@tatva/contracts';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
@@ -35,7 +37,6 @@ import {
 import { color, size, space } from '@/theme';
 import { ACTIVITY } from './activity-copy';
 import { APPROVALS } from './approvals-copy';
-import { EDITOR, HEAD, HOME_SCREEN, START } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { HANDOVER } from './handover-copy';
 import { issueApi } from './issue-api';
@@ -60,6 +61,15 @@ export function counterpartOf(p: Project): string {
   return p.my_side === 'homeowner'
     ? (p.professional_name ?? FORMER_PROFESSIONAL_NAME)
     : p.homeowner.display_name;
+}
+
+/**
+ * The same name inside a sentence: a homeowner by first name, a professional in full, since theirs is
+ * a business name whenever they have one ("Oakline Furniture", never "Oakline").
+ */
+export function nameInSentence(p: Project): string {
+  const name = counterpartOf(p);
+  return p.my_side === 'homeowner' ? name : firstOf(name);
 }
 
 /** The header caption: proposed, agreed or cancelled, with the day. */
@@ -88,10 +98,13 @@ export function headMeta(p: Project): string | null {
 export function ProjectHomeScreen({
   id,
   initialTab = 'estimate',
+  fromAlert = false,
 }: {
   id: string;
   /** The job tab strip's Files tab opens the overview on Files (R-01). */
   initialTab?: 'estimate' | 'files';
+  /** Opened from an alert (UX-07): what was open before has nothing to do with this Job. */
+  fromAlert?: boolean;
 }) {
   const copy = useRecordCopy();
   const offline = useIsOffline();
@@ -218,8 +231,23 @@ export function ProjectHomeScreen({
   );
   const barTitle = words ? jobWords().title : HOME_SCREEN.title;
   // UX-07: a Job opened from a push goes back to its Project, then to the Projects tab.
-  const back = () =>
-    router.canGoBack() ? router.back() : router.replace(homeId ? projectHref(homeId) : '/messages');
+  const toProject = fromAlert && homeId ? projectHref(homeId) : null;
+  const back = () => {
+    if (toProject) router.replace(toProject);
+    else if (router.canGoBack()) router.back();
+    else router.replace(homeId ? projectHref(homeId) : '/messages');
+  };
+  // Android's own Back does the same.
+  useFocusEffect(
+    useCallback(() => {
+      if (!toProject) return undefined;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        router.replace(toProject);
+        return true;
+      });
+      return () => sub.remove();
+    }, [toProject]),
+  );
 
   if (load.kind === 'loading') {
     return (
@@ -237,7 +265,13 @@ export function ProjectHomeScreen({
       <SafeAreaView style={styles.safe}>
         <AppBar variant="back" title={barTitle} onBack={back} />
         <View style={styles.center}>
-          {notFound ? (
+          {load.problem.kind === 'wrong_side' ? (
+            <WrongSide
+              to={load.problem.to}
+              title={wrongSideTitle(load.problem.to)}
+              onSwitched={reload}
+            />
+          ) : notFound ? (
             <ErrorState
               variant="not-available"
               title={copy.HOME_SCREEN.notFoundTitle}
@@ -368,26 +402,6 @@ export function ProjectHomeScreen({
           ))}
         </LinesCard>
       )}
-      {earlier.length > 0 ? (
-        <View style={styles.earlier}>
-          <Text variant="title3" accessibilityRole="header">
-            {HOME_SCREEN.earlier}
-          </Text>
-          <LinesCard>
-            {earlier.map((e, i) => (
-              <VersionRow
-                key={e.version}
-                first={i === 0}
-                label={copy.HOME_SCREEN.estimateVersion(e.version)}
-                total={totalOf(e)}
-                plus={feeOpen(e)}
-                caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
-                onPress={() => openVersion(e)}
-              />
-            ))}
-          </LinesCard>
-        </View>
-      ) : null}
       <View style={styles.links}>
         {p.accepted_estimate_version !== null ? (
           <ListRow
@@ -474,6 +488,27 @@ export function ProjectHomeScreen({
           />
         ) : null}
       </View>
+      {/* Below the job's own pages: a job with many versions must not push them off screen. */}
+      {earlier.length > 0 ? (
+        <View style={styles.earlier}>
+          <Text variant="title3" accessibilityRole="header">
+            {HOME_SCREEN.earlier}
+          </Text>
+          <LinesCard>
+            {earlier.map((e, i) => (
+              <VersionRow
+                key={e.version}
+                first={i === 0}
+                label={copy.HOME_SCREEN.estimateVersion(e.version)}
+                total={totalOf(e)}
+                plus={feeOpen(e)}
+                caption={feeOpen(e) ? `${captionOf(e)}. ${QUOTE_WORDS.plusFee}` : captionOf(e)}
+                onPress={() => openVersion(e)}
+              />
+            ))}
+          </LinesCard>
+        </View>
+      ) : null}
     </View>
   );
 

@@ -32,6 +32,7 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { TurnModal } from '../TurnModal';
 import { PLAN_EDIT } from '../plan-edit/copy';
+import { SHELL } from '../nav/shell-copy';
 import { NEW_PLAN } from '../plans/copy';
 import { RowThumb } from './ProjectThumb';
 import { RoomFacts } from './RoomFacts';
@@ -91,6 +92,7 @@ export function ViewOnlyStrip({
  */
 export function ProjectRooms({
   projectId,
+  uploadTo,
   projectName,
   plans,
   viewOnly,
@@ -100,6 +102,8 @@ export function ProjectRooms({
 }: {
   /** Given to its owner only: a project with no plan then offers "Plan a new house" into it. */
   projectId?: string;
+  /** PS-06 FR-1: given to whoever may edit, while the switch is on: "Upload a plan" into it. */
+  uploadTo?: string;
   projectName: string;
   /** The project's plans (`GET /home-projects/:id`), null while they load. */
   plans: HomeProjectPlan[] | null;
@@ -188,6 +192,16 @@ export function ProjectRooms({
 
   const banner = readOnly ? <ViewOnlyStrip ownerName={ownerName} testID="rooms-view-only" /> : null;
 
+  const upload = uploadTo ? (
+    <ListRow
+      title={SHELL.choices.uploadPlan.title}
+      supporting={SHELL.choices.uploadPlan.body}
+      icon="file-upload"
+      onPress={() => router.push({ pathname: '/plans/upload', params: { project: uploadTo } })}
+      testID="rooms-upload-plan"
+    />
+  ) : null;
+
   if (plans === null && plansFailed) {
     return (
       <View style={styles.root} testID="mode-body-rooms">
@@ -233,6 +247,7 @@ export function ProjectRooms({
             onPress={() => router.push('/plans')}
           />
         )}
+        {upload}
       </View>
     );
   }
@@ -351,6 +366,7 @@ export function ProjectRooms({
             testID="rooms-share"
           />
         ) : null}
+        {upload}
       </View>
 
       {adding ? (

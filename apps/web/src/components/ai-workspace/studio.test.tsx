@@ -217,7 +217,7 @@ describe('Studio tools', () => {
       [...host.querySelectorAll('[data-tool]')].map((b) => b.getAttribute('data-tool')),
     ).toEqual(['variations', 'extend', 'enhance', 'upscale']);
     expect(host.textContent).toContain('Change one part');
-    expect(host.textContent).not.toMatch(/Send to Canvas|Animate/);
+    expect(host.textContent).not.toMatch(/Send to a moodboard|Animate/);
     expect(toolOn(features(['studio_workspace_v2']), 'image_edit')).toBe(false);
   });
 

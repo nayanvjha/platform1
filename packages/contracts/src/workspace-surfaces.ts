@@ -1,6 +1,6 @@
 import { AI_CONCEPT_LABEL } from './ai-label';
 import { z } from './zod';
-import { colourName } from './colour-names';
+import { colourName, deltaE76 } from './colour-names';
 import { STYLE_SPECS } from './style-specs';
 import {
   EditKind,
@@ -190,6 +190,18 @@ export const SURFACE_COPY = {
   keep: 'Keep as it is',
   fromProject: 'From this project',
   fromStyle: 'From this style',
+  /** FR-2: the colours of one of the member's moodboards, offered beside the project's own. */
+  moodboard: "Use a moodboard's colours",
+  otherMoodboard: 'Choose another moodboard',
+  chooseMoodboard: 'Your moodboards',
+  fromMoodboard: (title: string) => `From ${title}`,
+  moodboardLoading: 'Loading your moodboards',
+  moodboardColoursLoading: 'Loading its colours',
+  moodboardFailed: 'Your moodboards could not load. Try again.',
+  moodboardColoursFailed: 'Its colours could not load. Try again.',
+  moodboardsNone: 'You have no moodboard yet.',
+  moodboardNoColours: 'This moodboard has no colours on it. Add colour swatches to it first.',
+  moodboardOffline: 'You are offline. Moodboards need a connection.',
   recent: 'Used lately',
   basics: 'Everyday colours',
   timeOfDay: 'Time of day',
@@ -542,7 +554,11 @@ export const draftWords = (
   ...(lightChosen(d) ? [surfaceLightWords(d.light)] : []),
 ];
 
-/** The colours already in the project: its designs' palettes, then its inspiration pictures'. */
+/** Two colours closer than this (CIE76) look like one swatch shown twice. Our own choice. */
+const SAME_SWATCH = 5;
+
+/** The colours already in the project: its designs' palettes, then its inspiration pictures'. A
+ * shade that looks the same as one already in the row is left out. */
 export function projectColours(p: {
   runs: readonly { concepts: readonly { palette: readonly string[] }[] }[];
   references: readonly { analysis: { palette: readonly string[] } | null }[];
@@ -551,8 +567,33 @@ export function projectColours(p: {
     ...p.runs.flatMap((r) => r.concepts.flatMap((k) => k.palette)),
     ...p.references.flatMap((r) => r.analysis?.palette ?? []),
   ].map((h) => h.toLowerCase());
-  return [...new Set(all)].slice(0, 12);
+  const row: string[] = [];
+  for (const hex of all)
+    if (row.length < 12 && !row.some((kept) => kept === hex || deltaE76(kept, hex) < SAME_SWATCH))
+      row.push(hex);
+  return row;
 }
+
+/** How many colours a moodboard gives the picker: as many as the project's own row. */
+export const MOODBOARD_COLOURS_MAX = 12;
+
+/** The colours on a moodboard: its swatches in the order they were placed, each once, none hidden. */
+export function moodboardColours(
+  elements: readonly { type: string; hidden?: boolean; props: Record<string, unknown> }[],
+): string[] {
+  const all = elements.flatMap((e) => {
+    const hex = Hex.safeParse(
+      typeof e.props.hex === 'string' ? e.props.hex.toLowerCase() : undefined,
+    );
+    return e.type === 'swatch' && !e.hidden && hex.success ? [hex.data] : [];
+  });
+  return [...new Set(all)].slice(0, MOODBOARD_COLOURS_MAX);
+}
+
+/** The moodboard the design already takes pictures from, so its colours are there at once. */
+export const designMoodboard = (p: {
+  references: readonly { source?: { document_id?: string } }[];
+}): string | null => p.references.find((r) => r.source?.document_id)?.source?.document_id ?? null;
 
 /** Whether a catalogue finish can go with this choice (a stone name with stone, never paint). */
 const FINISH_FAMILIES: Partial<Record<FloorMaterial | WallFinish, readonly string[]>> = {

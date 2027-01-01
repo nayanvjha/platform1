@@ -47,6 +47,10 @@
   white-space: nowrap;
 }
 
+.badgeIcon {
+  gap: var(--tv-space-4);
+}
+
 .badgeWarn {
   background: var(--tv-status-warning-bg);
   color: var(--tv-status-warning-text);
@@ -288,6 +292,36 @@
   margin: 0;
   color: var(--tv-text-secondary);
   font-size: var(--tv-type-small-size);
+}
+
+/* A part whose code could not be fetched: a card in the middle of its space, above the view buttons
+   that lie along the space's edges. */
+.loadedLater {
+  display: grid;
+  place-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 24rem;
+  padding: var(--tv-space-16);
+}
+
+.loadedLaterCard {
+  position: relative;
+  z-index: var(--tv-z-sticky);
+  max-width: 24rem;
+  padding: var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+}
+
+.loadedLaterCard p {
+  margin: 0 0 var(--tv-space-12);
+}
+
+.loadedLaterCard .btn + .btn {
+  margin-left: var(--tv-space-8);
 }
 
 .caption {
@@ -4649,6 +4683,36 @@
   overflow-x: auto;
 }
 
+/* The site visit table sits in a narrow panel: its width never stretches the panel. */
+.siteTable {
+  contain: inline-size;
+}
+
 .subRow td {
   padding-left: var(--tv-space-16);
+}
+
+/* PS-06 (section 6): where a plan is chosen or dropped. */
+.dropZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-24) var(--tv-space-16);
+  border: var(--tv-border-width-hairline) dashed var(--tv-border-control);
+  border-radius: var(--tv-radius-card);
+  text-align: center;
+}
+
+.dropZone p {
+  margin: 0;
+}
+
+.dropZoneOver {
+  border-color: var(--tv-border-selected);
+  outline: var(--tv-border-width-focus) solid var(--tv-border-selected);
+}
+
+.dropZoneChoose {
+  min-height: var(--tv-button-height-md);
 }

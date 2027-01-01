@@ -1,52 +1,57 @@
 import { ApiError, NetworkError } from './api';
+import { t } from './t';
 
 /** User-facing copy per error code (06 §12.37: what happened, what to do; never "something went wrong"). */
 export function messageFor(err: unknown): string {
   if (err instanceof NetworkError) {
-    return err.timedOut
-      ? 'Tatva took too long to answer. Try again.'
-      : "You're offline. Check your connection and try again.";
+    return err.timedOut ? t('errors.timed_out') : t('errors.offline');
   }
-  if (!(err instanceof ApiError)) return 'We could not complete this. Try again.';
+  if (!(err instanceof ApiError)) return t('errors.unknown');
   const d = err.details;
   const seconds = typeof d.retry_after_s === 'number' ? d.retry_after_s : null;
   const minutes = seconds ? Math.max(1, Math.ceil(seconds / 60)) : null;
   switch (err.code) {
     case 'VALIDATION_FAILED':
-      return 'Check the number: it should be a 10-digit Indian mobile number.';
+      return t('errors.validation_failed');
     case 'OTP_INVALID': {
       const left = typeof d.attempts_left === 'number' ? d.attempts_left : null;
-      return left === 0
-        ? 'That code is not right, and it can no longer be used. Ask for a new code.'
-        : `That code is not right.${left !== null ? ` ${left} ${left === 1 ? 'try' : 'tries'} left.` : ''}`;
+      if (left === null) return t('errors.otp_invalid');
+      if (left === 0) return t('errors.otp_invalid.none_left');
+      return left === 1
+        ? t('errors.otp_invalid.one_left', { left })
+        : t('errors.otp_invalid.some_left', { left });
     }
     case 'OTP_EXPIRED':
-      return 'This code has expired or was replaced. Ask for a new code.';
+      return t('errors.otp_expired');
     case 'OTP_LOCKED':
-      return `Too many wrong codes. Try again in ${minutes ?? 15} minutes.`;
+      return minutes === 1
+        ? t('errors.otp_locked.one', { minutes })
+        : t('errors.otp_locked', { minutes: minutes ?? 15 });
     case 'OTP_COOLDOWN':
-      return `Wait ${seconds ?? 30} seconds before asking for another code.`;
+      return t('errors.otp_cooldown', { seconds: seconds ?? 30 });
     case 'RATE_LIMITED':
-      return `Too many attempts. Try again in ${minutes ?? 1} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+      return (minutes ?? 1) === 1
+        ? t('errors.rate_limited.one', { minutes: 1 })
+        : t('errors.rate_limited.many', { minutes: minutes ?? 1 });
     case 'SERVICE_UNAVAILABLE':
-      return 'Sign-in is briefly unavailable. Try again in a minute.';
+      return t('errors.service_unavailable');
     case 'COA_REQUIRED':
-      return 'Enter your Council of Architecture registration number to continue.';
+      return t('errors.coa_required');
     case 'CATEGORY_INACTIVE':
-      return 'One of your choices is no longer offered. Choose another.';
+      return t('errors.category_inactive');
     case 'SERVICE_NOT_IN_CATEGORY':
-      return 'Your categories changed. Review your services.';
+      return t('errors.service_not_in_category');
     case 'PROFESSIONAL_PROFILE_EXISTS':
-      return 'Your professional profile already exists.';
+      return t('errors.professional_profile_exists');
     case 'ROLE_REQUIRED':
-      return 'Switch to your professional role to do this.';
+      return t('errors.role_required');
     case 'DELETION_ALREADY_PENDING':
-      return 'Deletion is already requested for this account.';
+      return t('errors.deletion_already_pending');
     case 'DELETION_PENDING':
-      return 'This account is scheduled for deletion. Contact Tatva support to keep it.';
+      return t('errors.deletion_pending');
     case 'MAINTENANCE':
-      return 'Tatva is being updated. Try again shortly.';
+      return t('errors.maintenance');
     default:
-      return `We could not complete this. Try again. (Code: ${err.code})`;
+      return t('errors.unknown_code', { code: err.code });
   }
 }

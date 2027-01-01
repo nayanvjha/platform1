@@ -1,3 +1,6 @@
+import { useLocale } from '@/lib/i18n';
+import { wrongSideTitle, FIXED_LINE } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import { unstagedLine, type Milestone, type Project } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
@@ -23,10 +26,10 @@ import { useQuietRefresh } from '@/lib/use-quiet-refresh';
 import { color, radius, size, space } from '@/theme';
 import { milestoneApi, sameStages, STAGE_REFRESH_MS, statusText } from './milestone-api';
 import { MILESTONE } from './milestone-copy';
-import { FIXED_LINE } from './copy';
 import { JobAppBar, JobOfflineBanner, JobTabs, jobSubtitle } from './JobFrame';
 import { jobHeader, rememberJobHeader } from './job-header-cache';
 import { JOB } from './job-copy';
+import { ownerText } from './MilestoneOwnerSection';
 import { MilestonePill } from './MilestoneParts';
 import { counterpartOf } from './ProjectHomeScreen';
 import { jobHref } from '@/lib/project-routes';
@@ -40,9 +43,17 @@ type Load =
 /** The read-only reason for a project, or null when both people can still act on milestones. */
 export function readOnlyOf(p: Project): { title: string; body: string } | null {
   if (p.frozen) return { title: MILESTONE.frozen, body: MILESTONE.frozenBody };
+  if (p.status === 'handover') return { title: MILESTONE.handover, body: '' };
   if (p.status !== 'active') return { title: MILESTONE.closed, body: '' };
   return null;
 }
+
+/** The homeowner confirms a sent milestone while the job is active, and while it waits for handover. */
+export const mayConfirm = (p: Project, m: Pick<Milestone, 'status'>) =>
+  p.my_side === 'homeowner' &&
+  !p.frozen &&
+  (p.status === 'active' || p.status === 'handover') &&
+  m.status === 'submitted';
 
 /**
  * PR-04 Milestones (W4.04, both seats), laid out to reference 095 (design-parity R-01): the job
@@ -57,6 +68,7 @@ export function readOnlyOf(p: Project): { title: string; body: string } | null {
 export function MilestonesScreen({ id }: { id: string }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  useLocale();
   const offline = useIsOffline();
   const studio = featureOn(useFeatures(), 'quotation_studio');
 
@@ -117,7 +129,13 @@ export function MilestonesScreen({ id }: { id: string }) {
           </>
         ) : (
           <View style={styles.center}>
-            {load.problem.kind === 'not_found' ? (
+            {load.problem.kind === 'wrong_side' ? (
+              <WrongSide
+                to={load.problem.to}
+                title={wrongSideTitle(load.problem.to)}
+                onSwitched={reload}
+              />
+            ) : load.problem.kind === 'not_found' ? (
               <ErrorState
                 variant="not-available"
                 title={MILESTONE.notFoundTitle}
@@ -222,7 +240,9 @@ export function MilestonesScreen({ id }: { id: string }) {
                 m={m}
                 last={i === list.length - 1}
                 status={statusText(m, p.my_side, first)}
-                act={home && !readOnly && m.status === 'submitted'}
+                owner={m.owner ? MILESTONE.ownerLine(ownerText(m.owner, p.my_side)) : null}
+                act={mayConfirm(p, m)}
+                issues={!readOnly}
                 lead={i === list.findIndex((x) => x.status === 'submitted')}
                 offline={offline}
                 open={(act) =>
@@ -257,16 +277,22 @@ export function MilestonesScreen({ id }: { id: string }) {
 function MilestoneRow({
   m,
   status,
+  owner,
   last,
   act,
+  issues,
   lead,
   offline,
   open,
 }: {
   m: Milestone;
   status: string;
+  /** QA-05: who looks after it, or null for nobody. */
+  owner: string | null;
   last: boolean;
   act: boolean;
+  /** Raising an issue too: not while the job waits for handover. */
+  issues: boolean;
   /** Only the first milestone that waits has the filled Confirm. */
   lead: boolean;
   offline: boolean;
@@ -287,6 +313,7 @@ function MilestoneRow({
       : MILESTONE.planned(m.due_date),
     moved ? JOB.movedFrom(m.planned_date, m.due_date, m.last_move_reason) : null,
     moved ? JOB.movedTimes(Math.max(m.slip.moves, 1), m.slip.days) : null,
+    owner,
     status,
   ].filter((t): t is string => !!t);
   return (
@@ -326,6 +353,11 @@ function MilestoneRow({
           ) : (
             <Text variant="body">{MILESTONE.planned(m.due_date)}</Text>
           )}
+          {owner ? (
+            <Text variant="caption" tone="secondary" testID={`milestone-owner-${m.seq}`}>
+              {owner}
+            </Text>
+          ) : null}
           {moved ? (
             <View style={styles.moved} testID={`milestone-moved-${m.seq}`}>
               <Icon name="schedule" size={size.iconSm} color={color.textSecondary} />
@@ -341,16 +373,18 @@ function MilestoneRow({
         {act ? (
           <View style={styles.actionsBox}>
             <View style={styles.actions}>
-              <View style={styles.wider}>
-                <Button
-                  label={JOB.raiseIssue}
-                  variant="secondary"
-                  size="md"
-                  disabled={offline}
-                  onPress={() => open('issue')}
-                  testID={`milestone-raise-${m.seq}`}
-                />
-              </View>
+              {issues ? (
+                <View style={styles.wider}>
+                  <Button
+                    label={JOB.raiseIssue}
+                    variant="secondary"
+                    size="md"
+                    disabled={offline}
+                    onPress={() => open('issue')}
+                    testID={`milestone-raise-${m.seq}`}
+                  />
+                </View>
+              ) : null}
               <View style={styles.flex}>
                 <Button
                   label={JOB.confirm}

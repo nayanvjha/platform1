@@ -123,6 +123,8 @@ export class ConsultationService {
     actor: UserActor,
     body: ConsultationCreate,
     key: string | undefined,
+    /** What goes with a new request, in its transaction. `body` is part of what a key stands for. */
+    along?: { body: object; run: (tx: Tx, conversationId: string) => Promise<void> },
   ): Promise<{ status: number; body: ConsultationCreated; replayed: boolean }> {
     await this.assertOn();
     const limits = await this.conversations.limits();
@@ -136,7 +138,12 @@ export class ConsultationService {
     return this.handle.db.transaction(async (tx) => {
       const result = await this.idempotency.run(
         tx,
-        { userId: me, scope: 'POST /conversations/consultation', key, body },
+        {
+          userId: me,
+          scope: 'POST /conversations/consultation',
+          key,
+          body: along ? { ...body, along: along.body } : body,
+        },
         async () => {
           // Checked only for a new request: a retry after midnight still returns the first one.
           const issue = windowsIssue(body.windows, await today(tx));
@@ -215,6 +222,7 @@ export class ConsultationService {
             RETURNING id, conversation_id, home_project_id, room_type, area_sqft, budget_band, timeline,
                       locality_id, pincode, mode, windows, note, status, accepted_window, proposed_window,
                       created_at, false AS hidden`)) as unknown as Row[];
+          await along?.run(tx, conversationId);
           return {
             status: started.status,
             resourceType: 'message',
@@ -257,7 +265,7 @@ export class ConsultationService {
     for (const versionId of versionIds) {
       const [onProject] = (await tx.execute(sql`
         SELECT pa.id FROM project_assets pa
-          JOIN redesign_versions v ON v.id = pa.redesign_version_id AND v.made_with_ai
+          JOIN redesign_versions v ON v.id = pa.redesign_version_id AND v.made_with_ai AND v.deleted_at IS NULL
           JOIN design_projects p ON p.id = v.project_id
                                 AND p.owner_user_id = ${me} AND p.deleted_at IS NULL
          WHERE pa.project_id = ${projectId} AND pa.kind = 'redesign_version'

@@ -236,7 +236,7 @@ describe('A-13 Notification centre', () => {
     await flush();
   };
 
-  it('groups each day by project, newest project first and "Other" last', async () => {
+  it('groups each day by project, the group with the newest notice first', async () => {
     const old = '2026-10-20T06:00:00.000Z';
     list = () => ({
       data: [
@@ -255,16 +255,16 @@ describe('A-13 Notification centre', () => {
     expect(headers()).toEqual([
       'Notifications',
       'Today',
+      'Other',
       'Rao residence',
       'Iyer apartment',
-      'Other',
       'Earlier',
     ]);
     expect(screen.getAllByText(/^Notice \d$/).map((t) => String(t.props.children))).toEqual([
+      'Notice 1',
       'Notice 2',
       'Notice 4',
       'Notice 3',
-      'Notice 1',
       'Notice 5',
     ]);
   });

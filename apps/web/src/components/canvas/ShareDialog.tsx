@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { designerMoodboardPath } from '@/components/ai-workspace/paths';
 import { webEvent } from '@/lib/web-events';
 import { createShare, listShares, revokeShare } from './canvas-client';
+import { ModalBox } from './ModalBox';
 import styles from './canvas.module.css';
 
 /** Runs an async handler from a JSX event attribute without returning its promise. */
@@ -27,7 +28,7 @@ export const ROLE_WORDS: Record<CanvasShareRole, string> = {
 
 /** SMC-15 (D-G-06): a shared link never moves by itself, with live editing or without it. */
 export const SHARE_WORDS =
-  'People you invite can view or comment. Changes appear when they reopen the canvas.';
+  'People you invite can view or comment. Changes appear when they reopen the moodboard.';
 
 const DAYS = [7, 30, 90] as const;
 
@@ -72,15 +73,8 @@ export function ShareDialog({
   }, [docId, tick]);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="share-title"
-      className={styles.dialog}
-      data-testid="share-dialog"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
-      <h2 id="share-title">{share ? 'Share moodboard' : 'Share this canvas'}</h2>
+    <ModalBox labelledBy="share-title" testId="share-dialog" onClose={onClose}>
+      <h2 id="share-title">{share ? 'Share moodboard' : 'Share this moodboard'}</h2>
       {projectId ? (
         <p>
           People who edit join through the project.{' '}
@@ -219,6 +213,6 @@ export function ShareDialog({
           Done
         </button>
       </div>
-    </div>
+    </ModalBox>
   );
 }

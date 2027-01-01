@@ -257,7 +257,7 @@ describe('what an answered call cost (fault 46)', () => {
     expect(paise).toBeLessThanOrEqual(parts);
   });
 
-  it('counts one ordinary attempt once, and cached input too', () => {
+  it('counts one ordinary attempt once, and input read again at its own lower price', () => {
     const one = { input_tokens: 5000, output_tokens: 500 };
     expect(
       anthropicBilledPaise('claude-sonnet-5-5', 'claude-sonnet-5-5', {
@@ -270,7 +270,32 @@ describe('what an answered call cost (fault 46)', () => {
         ...one,
         cache_read_input_tokens: 5000,
       }),
-    ).toBe(anthropicPaise('claude-sonnet-5-5', 10_000, 500));
+      // A twentieth of the price of new input.
+    ).toBe(anthropicPaise('claude-sonnet-5-5', 5250, 500));
+    // No such price is known for this model, so it counts in full.
+    expect(
+      anthropicBilledPaise('claude-haiku-5-5', 'claude-haiku-5-5', {
+        ...one,
+        cache_read_input_tokens: 5000,
+      }),
+    ).toBe(anthropicPaise('claude-haiku-5-5', 10_000, 500));
+  });
+
+  it('asks the API to keep instructions that come again, and holds enough for that', async () => {
+    const seen: Seen[] = [];
+    const adapter = new AnthropicAdapter(KEY, stub(200, message('{"a":1}'), seen), {
+      name: 'anthropic-testers',
+    });
+    const again = { ...structured, system: 's'.repeat(9000), reuse_system: true };
+    const res = await adapter.generateText(again);
+    expect(res.provider).toBe('anthropic-testers');
+    expect(JSON.stringify(seen[0])).toContain('ephemeral');
+    expect(adapter.estimate('generateText', again).paise).toBeGreaterThan(
+      adapter.estimate('generateText', { ...again, reuse_system: false }).paise,
+    );
+    await adapter.generateText({ ...structured, model_id: 'claude-haiku-5-5' });
+    expect(JSON.stringify(seen[1])).not.toContain('ephemeral');
+    expect(JSON.stringify(seen[1])).not.toContain('fallbacks');
   });
 
   it('reads a dated model name at its own line, and says nothing when no use came back', () => {

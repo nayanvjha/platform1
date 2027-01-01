@@ -175,6 +175,11 @@ it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
     fireEvent.press(screen.getByLabelText('Oak'));
     expect(screen.getByText('Size confirmed by the maker')).toBeOnTheScreen();
     expect(screen.getByText(W.preview)).toBeOnTheScreen();
+    // MB-06 FR-3: the preview says what it would be, in the colour chosen.
+    expect(screen.getByText('TEST sofa, Size 2, Oak')).toBeOnTheScreen();
+    expect(screen.getByTestId('product-preview-colour')).toHaveStyle({
+      backgroundColor: '#ccaa77',
+    });
     expect(mockApply).not.toHaveBeenCalled();
     for (let again = 0; again < ((trial - 1) % 3) + 1; again += 1) {
       fireEvent.press(screen.getByText(W.reset));
@@ -201,6 +206,14 @@ it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
     noPrice();
   },
 );
+
+it('the photo on a product page says what it is of (QA-07 FR-3)', async () => {
+  const key = Object.keys(answers).find((k) => (answers[k] as { card?: unknown })?.card)!;
+  answers[key] = item({ gallery: [{ image: { url: 'https://test.invalid/sofa.jpg' } }] });
+  hub({ selected: [uuid(10)] });
+  fireEvent.press(screen.getByTestId('hub-product'));
+  expect(await screen.findByLabelText('Photo of TEST sofa')).toBeOnTheScreen();
+});
 
 it('the picker filters by room, and says so when nothing fits', async () => {
   hub();

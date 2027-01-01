@@ -44,6 +44,11 @@ describe('Button', () => {
 });
 
 describe('TextField', () => {
+  it('lets a swipe that starts on an empty field move the page (Android font padding off)', () => {
+    render(<TextField label="Area" value="" onChangeText={jest.fn()} />);
+    expect(screen.getByLabelText('Area')).toHaveStyle({ includeFontPadding: false });
+  });
+
   it('keeps the label visible, marks optional fields and shows the error instead of the helper', () => {
     render(
       <TextField
@@ -128,6 +133,18 @@ describe('display', () => {
     expect(screen.getByText('99+', { includeHiddenElements: true })).toBeTruthy();
     rerender(<Badge count={0} />);
     expect(screen.queryByText('0', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('Avatar keeps its photo when only the signature of its address changes', () => {
+    const at = (uri: string) => <Avatar name="Asha Kapoor" uri={uri} />;
+    const { rerender } = render(at('https://s3.test/a.jpg?sig=1'));
+    const uri = () => (screen.getByLabelText('Asha Kapoor').props.source as { uri: string }).uri;
+    rerender(at('https://s3.test/a.jpg?sig=2'));
+    expect(uri()).toBe('https://s3.test/a.jpg?sig=1');
+    fireEvent(screen.getByLabelText('Asha Kapoor'), 'error');
+    expect(uri()).toBe('https://s3.test/a.jpg?sig=2');
+    rerender(at('https://s3.test/b.jpg?sig=1'));
+    expect(uri()).toBe('https://s3.test/b.jpg?sig=1');
   });
 
   it('Avatar falls back to initials', () => {

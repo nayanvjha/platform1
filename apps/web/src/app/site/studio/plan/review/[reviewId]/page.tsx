@@ -13,7 +13,7 @@ import styles from '@/components/plan-studio/studio.module.css';
  * off while `features.plan_review` is off. Never indexed.
  */
 export const metadata: Metadata = {
-  title: 'Plan review | Tatva',
+  title: { absolute: 'Plan review | Tatva' },
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

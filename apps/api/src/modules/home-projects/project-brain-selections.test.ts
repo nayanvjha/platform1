@@ -18,6 +18,8 @@ const base: BrainInput = {
 const chosen = [
   {
     id: '0a4de6e1-0002-4000-8000-000000000001',
+    asset_id: '0a4de6e1-0003-4000-8000-000000000001',
+    redesign_version_id: null,
     room_name: 'Living room',
     title: 'Modern warm',
     at: '2026-12-18T09:00:00.000Z',

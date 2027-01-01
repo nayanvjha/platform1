@@ -53,6 +53,7 @@ export function toQuery(f: Filters, cursor?: string | null, limit = 24): string 
     'home_type',
     'real_projects_only',
     'hide_ai',
+    'q',
     'sort',
   ] as const) {
     const v = f[k];
@@ -80,6 +81,8 @@ export function fromQuery(q: string): Filters {
   if (rs === 'small' || rs === 'medium' || rs === 'large') f.room_size = rs;
   if (p.get('real_projects_only') === 'true') f.real_projects_only = true;
   if (p.get('hide_ai') === 'true') f.hide_ai = true;
+  const words = p.get('q')?.trim().slice(0, 100);
+  if (words) f.q = words;
   const sort = p.get('sort');
   if (sort === 'newest' || sort === 'most_saved') f.sort = sort;
   return f;
@@ -98,6 +101,7 @@ export const filterCount = (f: Filters) =>
 /** The removable chips under the title: one per active filter value. */
 export function activeChips(f: Filters): { key: keyof Filters; value: string; label: string }[] {
   const out: { key: keyof Filters; value: string; label: string }[] = [];
+  if (f.q) out.push({ key: 'q', value: f.q, label: f.q });
   if (f.node) out.push({ key: 'node', value: f.node, label: f.node.replace(/-/g, ' ') });
   for (const k of ['style', 'colour', 'material'] as const)
     for (const v of f[k] ?? []) out.push({ key: k, value: v, label: v.replace(/-/g, ' ') });
@@ -121,9 +125,24 @@ export function removeChip(f: Filters, key: keyof Filters, value: string): Filte
 }
 
 /** A public image of a file through the web's stable image route; the thumb first on phones. */
-export function imageUri(fileId: string, variant: 'thumb' | 'display' = 'thumb'): string | null {
+export function imageUri(
+  fileId: string,
+  variant: 'w400' | 'w800' | 'thumb' | 'display' = 'thumb',
+): string | null {
   return publicUrl(`/images/${fileId}/${variant}`);
 }
+
+/**
+ * The lightest stored size that still looks sharp in a tile this wide: `w400` or `w800` (WebP, at
+ * an address the phone may keep) when the picture has them, else the 640 px thumb.
+ */
+export function tileVariant(c: Pick<CollectionItemCard, 'picture'>, pixels: number) {
+  if (!c.picture?.light) return 'thumb' as const;
+  return pixels <= 440 ? ('w400' as const) : ('w800' as const);
+}
+
+/** The whole library as one listing (`c/all-designs`); the home gives it its own row. */
+export const ALL_DESIGNS_PATH = 'c/all-designs';
 
 /** The phone's deep-link paths, the same as the web's. */
 export const designHref = (id: string) => `/designs/${id}` as const;
@@ -152,6 +171,34 @@ export const loadHome = () => api.request('/collections/home', { schema: Collect
 export const loadTree = () => api.request('/taxonomy/nodes', { schema: TaxonomyNodeTree });
 export const loadItem = (id: string) =>
   api.request(`/collections/items/${id}`, { schema: CollectionItemDetail });
+
+/**
+ * Cover pictures of the named collections (`c/{slug}`) and of each room, style, colour and material
+ * (`rooms/kitchen`), by path. The home tiles carry no picture
+ * (installed apps refuse a new field there), so the covers come from the list. Best effort: without
+ * them the tiles are plain words, as before.
+ */
+export async function loadCovers(): Promise<ReadonlyMap<string, string>> {
+  const out = new Map<string, string>();
+  const read = async (kind: 'editorial' | 'taxonomy') => {
+    let cursor: string | null = null;
+    for (let page = 0; page < 3; page += 1) {
+      const r: CollectionListResponse = await api.request(
+        `/collections?kind=${kind}&limit=48${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+        { schema: CollectionListResponse },
+      );
+      for (const c of r.data) {
+        const path = kind === 'editorial' ? `c/${c.slug}` : c.node_path;
+        if (path && c.cover_file_id) out.set(path, c.cover_file_id);
+      }
+      cursor = r.next_cursor;
+      if (!cursor) return;
+    }
+  };
+  // Each list on its own: one that fails takes only its own covers with it.
+  await Promise.allSettled([read('editorial'), read('taxonomy')]);
+  return out;
+}
 
 export async function collectionFor(path: string) {
   const r = await api.request(

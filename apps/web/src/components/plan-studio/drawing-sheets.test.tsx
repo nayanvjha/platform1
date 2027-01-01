@@ -9,6 +9,7 @@ import {
   DrawingSheetsCard,
   SHEETS_DELETE_AFTER_MS,
   SHEETS_OFF,
+  SHEETS_OFFLINE,
   SHEETS_PLAN_GONE,
   SHEETS_POLL_MS,
   SHEETS_REMOVED,
@@ -111,6 +112,24 @@ describe('drawing sheets card (DS-063)', () => {
     await render({ planId: PLAN, savedVersion: 3, unsaved: false, client });
     await click(button('Make drawing sheets'));
     expect(host.textContent).toContain(SHEETS_OFF);
+  });
+
+  it('offline: says it needs a connection and does not try; back online it can be made (PS-04)', async () => {
+    const line = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { client, calls } = fakeClient(exp());
+    await render({ planId: PLAN, savedVersion: 3, unsaved: false, client });
+    expect(host.textContent).toContain(SHEETS_OFFLINE);
+    const make = button('Make drawing sheets') as HTMLButtonElement;
+    expect(make.disabled).toBe(true);
+    line.mockReturnValue(true);
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      await Promise.resolve();
+    });
+    expect(host.textContent).not.toContain(SHEETS_OFFLINE);
+    await click(button('Make drawing sheets'));
+    expect(calls.create).toHaveLength(1);
+    line.mockRestore();
   });
 
   it('unsaved changes: names the saved version the sheets will use', async () => {

@@ -18,6 +18,7 @@ import {
   normalisePlanProvenance,
   orbitProject,
   PLAN_ORBIT_DEFAULT,
+  planOrbitFaces,
   planOrbitFit,
   planOrbitModel,
   outerExtentsOf,
@@ -29,8 +30,8 @@ import {
 import type * as ReactModule from 'react';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Linking, StyleSheet } from 'react-native';
-import { Polygon, Text as SvgText } from 'react-native-svg';
+import { Keyboard, Linking, StyleSheet } from 'react-native';
+import { Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { PlanEstimate } from '@/components/plans/PlanEstimate';
@@ -1017,6 +1018,19 @@ describe('065 3D: orbit, zoom and edit in 3D on the phone (P4.2)', () => {
     expect(screen.getByTestId('plan-3d-simpler-on')).toBeTruthy();
     // The fixture has windows and doors, so the simpler view (solid walls only) draws fewer faces.
     expect(facesDrawn()).toBeLessThan(fullCount);
+    // Every wall face is still there, drawn together as line drawings and not as a shape each.
+    const walls = planOrbitFaces(
+      planOrbitModel(scene, level, { reduced: true }),
+      PLAN_ORBIT_DEFAULT,
+    ).filter((f) => !f.floor).length;
+    // Icons are paths too: only the drawing's own are counted.
+    const drawings = screen
+      .UNSAFE_queryAllByType(Path)
+      .map((n) => n.props as { d: string; testID?: string })
+      .filter((x) => x.testID === 'plan-3d-outlines')
+      .map((x) => x.d);
+    expect(drawings.join('').split('M').length - 1).toBe(walls);
+    expect(drawings.length).toBeLessThan(walls / 4);
     await press(screen.getByTestId('plan-3d-detail'));
     expect(screen.queryByTestId('plan-3d-simpler-on')).toBeNull();
   });
@@ -1084,6 +1098,20 @@ describe('067: drawing issues', () => {
     await press(screen.getByTestId('drawing-open-issued'));
     expect(open).toHaveBeenCalledWith('https://files.test/b.pdf');
     open.mockRestore();
+  });
+
+  it('a ready revision whose file is gone says so', async () => {
+    const only = issue(ISSUE_A, 'A', homeDetail(scene).current_version, { files: [] });
+    serve({
+      extra: {
+        [`GET /plans/${PLAN_ID}/issues`]: ok({ items: [only] }),
+        [`GET /plans/${PLAN_ID}/issues/${ISSUE_A}`]: ok(only),
+      },
+    });
+    show(<DrawingsScreen planId={PLAN_ID} />);
+    await flush();
+    expect(screen.getByTestId('drawing-file-gone')).toBeTruthy();
+    expect(screen.queryByTestId('drawing-open-issued')).toBeNull();
   });
 
   it('no issues yet says how to make one', async () => {
@@ -1701,6 +1729,9 @@ describe('PS-02: the scale of a traced plan', () => {
     await openEditor();
     await flush();
   };
+  beforeEach(() => {
+    mockCalls.length = 0;
+  });
   afterEach(() => resetFeatures());
 
   it('switch off: no scale panel, sizes as before', async () => {
@@ -1710,6 +1741,21 @@ describe('PS-02: the scale of a traced plan', () => {
     expect(
       within(screen.getByTestId('plan-edit-status')).queryByText(PLAN_APP.notScaled),
     ).toBeNull();
+  });
+
+  it('puts the bottom buttons away while a length is typed, so they never cover it', async () => {
+    const heard: Record<string, (() => void)[]> = {};
+    const add = jest.spyOn(Keyboard, 'addListener').mockImplementation((name, fn) => {
+      (heard[name] ??= []).push(fn as () => void);
+      return { remove: () => undefined } as ReturnType<typeof Keyboard.addListener>;
+    });
+    await open('on');
+    expect(screen.getByTestId('plan-edit-save')).toBeTruthy();
+    act(() => heard.keyboardDidShow?.forEach((fn) => fn()));
+    expect(screen.queryByTestId('plan-edit-save')).toBeNull();
+    act(() => heard.keyboardDidHide?.forEach((fn) => fn()));
+    expect(screen.getByTestId('plan-edit-save')).toBeTruthy();
+    add.mockRestore();
   });
 
   it('picks a wall, says what was picked and typed, sets the scale, undoes and saves', async () => {
@@ -1740,10 +1786,17 @@ describe('PS-02: the scale of a traced plan', () => {
     expect(screen.getByText('You picked 400 px, you typed 3,000 mm.')).toBeTruthy();
     await press(screen.getByTestId('plan-scale-set'));
     expect(screen.queryByTestId('plan-scale')).toBeNull();
+    expect(screen.queryByText(PLAN_SCALE.below)).toBeNull();
     expect(screen.getByText(PLAN_SCALE.done)).toBeTruthy();
+    // FR-3: the row stays, in the website's words.
+    expect(screen.getByText('Scale set from a length you typed')).toBeTruthy();
+    expect(screen.getByLabelText(PLAN_SCALE.a11ySet)).toBeTruthy();
 
     await press(screen.getByTestId('plan-edit-undo'));
     expect(screen.getByTestId('plan-scale')).toBeTruthy();
+    // The panel sits under the drawing, so a line above it says so.
+    expect(screen.getByText(PLAN_SCALE.below)).toBeTruthy();
+    expect(screen.queryByTestId('plan-scale-set-row')).toBeNull();
     await press(screen.getByTestId('plan-edit-redo'));
     await press(screen.getByTestId('plan-edit-save'));
     await flush();
@@ -1752,6 +1805,58 @@ describe('PS-02: the scale of a traced plan', () => {
     // Measured inside the room: the drawn wall is longer by its two half joins.
     expect(Math.round(wallLengths(sent, TOP)!.inside_face)).toBe(3_000);
     expect(sent.walls.every((w) => w.length.source === 'calibrated')).toBe(true);
+  });
+
+  it('sets the scale between two corners, from the plan or the list, with no drag', async () => {
+    await open('on');
+    await press(screen.getByTestId('plan-scale-open'));
+    await press(screen.getByTestId('plan-scale-way-corners'));
+    expect(screen.getByText(PLAN_SCALE.pickRoom)).toBeTruthy();
+    await press(screen.getByTestId(/^plan-edit-pick-/));
+    expect(screen.getByText(PLAN_SCALE.pickCorners)).toBeTruthy();
+    // Each corner is on the plan, numbered, and in the list by its number and place.
+    const at = (down: 'top' | 'bottom', across: 'left' | 'right') => {
+      const name = new RegExp(`^Corner \\d, ${down} ${across}$`);
+      const row = screen.getAllByLabelText(name).map((e) => String(e.props.testID));
+      return row.find((id) => id.startsWith('plan-scale-corner-'))!;
+    };
+    const [from, to] = [at('top', 'left'), at('bottom', 'right')];
+    const n = (id: string) => Number(id.split('-').at(-1));
+    await press(screen.getByTestId(`plan-pin-${n(from) - 1}`));
+    expect(screen.getByTestId(from).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByText(PLAN_SCALE.pickSecond)).toBeTruthy();
+    // A tap that lands on a wall or the floor beside a corner loses nothing.
+    await press(screen.getByTestId(`plan-wall-${TOP}`));
+    await press(screen.getByTestId(to));
+    expect(screen.getByText(PLAN_SCALE.pickedCorners(n(from), n(to), '500'))).toBeTruthy();
+    expect(screen.queryByTestId('plan-handle-room')).toBeNull();
+
+    await press(screen.getByTestId('plan-scale-centre_line'));
+    await press(screen.getByTestId('plan-scale-unit-m'));
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('plan-scale-length'), '4');
+      await Promise.resolve();
+    });
+    expect(screen.getByText('You picked 500 px, you typed 4,000 mm.')).toBeTruthy();
+    // The keyboard covers the button, so its own Done key sets the scale too.
+    await act(async () => {
+      fireEvent(screen.getByTestId('plan-scale-length'), 'submitEditing');
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('plan-scale-set-row')).toBeTruthy();
+    expect(screen.queryByTestId(/^plan-pin-/)).toBeNull();
+    await press(screen.getByTestId('plan-edit-save'));
+    await flush();
+    // 5,000 across the drawing is 4,000 in the room: every side is four fifths as long.
+    const sent = saved().scene as PlanScene;
+    expect(Math.round(wallLengths(sent, TOP)!.centre_line)).toBe(3_200);
+    expect(sent.levels[0]!.underlay!.calibrated).toBe(true);
+  });
+
+  it('a plan with no picture has no scale row', async () => {
+    await open('on', homePlan());
+    expect(screen.queryByTestId('plan-scale')).toBeNull();
+    expect(screen.queryByTestId('plan-scale-set-row')).toBeNull();
   });
 
   it('says what to do when the picture or the walls are missing', async () => {

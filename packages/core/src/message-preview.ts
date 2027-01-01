@@ -53,6 +53,7 @@ export function messagePreview(input: PreviewInput): string | null {
     case 'document':
     case 'plan':
     case 'project_share':
+    case 'redesign':
       return input.snippet ? `${you}${input.snippet}` : null;
     case 'project_event':
       return input.snippet;

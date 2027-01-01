@@ -54,14 +54,16 @@ export class SearchParseService {
         SETTING.searchBudgetAmountBands.key,
         SETTING.searchBudgetAmountBands.schema,
       ),
-      this.taxonomy.ideaCities(),
+      body.scope === 'professionals'
+        ? this.taxonomy.workCities()
+        : this.taxonomy.ideaCities().then((c) => c.data),
     ]);
     const reading = readSentence(body.q, {
       dictionary,
       surface: body.surface,
       budgetWords: budgetWords ?? {},
-      // Empty while the city filter is off, so no chip is offered that the search would refuse.
-      cities: cities.data,
+      // Ideas: empty while the city filter is off, so no chip is offered that the search would refuse.
+      cities,
     });
     // Studio has no budget filter. Code turns an amount into a band, after Tatva AI has answered.
     const bands = body.surface === 'ideas' ? amountBands : undefined;
@@ -74,7 +76,9 @@ export class SearchParseService {
       return { chips, not_understood: leftOut, mode, ...(reason ? { reason } : {}) };
     };
     const result =
-      reading.unread.length === 0
+      // PT-06 FR-4: a search of professionals uses only the word lists' own filters, so there is
+      // nothing for Tatva AI to add and it is not asked.
+      reading.unread.length === 0 || body.scope === 'professionals'
         ? answer(wordsOnly(reading), 'words_only')
         : await this.ask(actor, body.q, reading, dictionary).then((read) =>
             typeof read === 'string'
@@ -100,7 +104,14 @@ export class SearchParseService {
       body.scope === 'professionals'
         ? (await this.taxonomy.activeCategories()).map((c) => ({ slug: c.slug, name: c.name }))
         : [];
-    const scoped = scopeChips(body.scope, result.chips, body.q, { trades });
+    const budgetWords = await this.settings.getOptional(
+      SETTING.searchBudgetWords.key,
+      SETTING.searchBudgetWords.schema,
+    );
+    const scoped = scopeChips(body.scope, result.chips, body.q, {
+      trades,
+      budgetWords: budgetWords ?? {},
+    });
     return { ...result, scope_chips: scoped.chips, scope_not_used: scoped.not_used_here };
   }
 

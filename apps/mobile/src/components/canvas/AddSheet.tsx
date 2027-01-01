@@ -36,6 +36,7 @@ import { SearchField } from '../SearchField';
 import { SegmentTabs } from '../SegmentTabs';
 import { Banner, ErrorState } from '../States';
 import { Text } from '../Text';
+import { ASSIST } from './board/assist-copy';
 import { CanvasSheet } from './CanvasSheet';
 import { IMPORT_WORDS as W } from './editing-copy';
 import { SHEET_GRID } from './PinnedSheet';
@@ -105,6 +106,7 @@ export function AddSheet({
   offline,
   onAdded,
   onCamera,
+  onSuggest,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -120,6 +122,8 @@ export function AddSheet({
   onAdded: (results: CanvasOpResult[], asked: number) => void;
   /** Opens the camera; answers 'denied' when the member has not allowed it. */
   onCamera: () => Promise<'denied' | void>;
+  /** MB-08 FR-1: Tatva AI suggestions; undefined while they are off. */
+  onSuggest?: () => void;
 }) {
   const tabs = addTabs(interior, inProject);
   const [tab, setTab] = useState<CanvasImportTab>(tabs[0]!.id);
@@ -259,6 +263,18 @@ export function AddSheet({
         <Text variant="caption" tone="secondary">
           {W.offlineCamera}
         </Text>
+      ) : null}
+      {onSuggest ? (
+        <Button
+          label={ASSIST.title}
+          variant="secondary"
+          disabled={offline || busy}
+          onPress={() => {
+            close();
+            onSuggest();
+          }}
+          testID="canvas-add-suggest"
+        />
       ) : null}
       {tabs.length > 1 ? (
         <SegmentTabs

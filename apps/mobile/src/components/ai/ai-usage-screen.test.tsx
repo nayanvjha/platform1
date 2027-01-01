@@ -79,8 +79,8 @@ describe('AI-10 AiUsageScreen', () => {
       screen.getByText(/You have used all 10 designs\. More free up on .*14 Jan/),
     ).toBeTruthy();
     expect(screen.getByText('See my saved designs')).toBeTruthy();
-    expect(screen.getByText(/^Used 1\. /)).toBeTruthy();
-    expect(screen.getByText(/^No design was used\. /)).toBeTruthy();
+    expect(screen.getByText(/^Used 1 design\. /)).toBeTruthy();
+    expect(screen.getByText(/^No edit was used\. /)).toBeTruthy();
   });
   it('offers a retry when nothing can be read', async () => {
     wrap(<AiUsageScreen />);
@@ -114,6 +114,15 @@ describe('AI-10 progress', () => {
     fireEvent.press(screen.getByTestId('ws-stage-cancel'));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Stopping')).toBeTruthy();
+  });
+  it('has one mark for each concept its line counts, else one for each stage', () => {
+    const marks = () => screen.getByTestId('ws-stage-marks', { includeHiddenElements: true });
+    const four = { ...run, stage: 'generating', concept: 2, of: 4 } as WorkspaceRun;
+    const view = wrap(<StageIndicator run={four} />);
+    expect(marks().children).toHaveLength(4);
+    view.unmount();
+    wrap(<StageIndicator run={{ ...four, concept: null, of: 1 }} />);
+    expect(marks().children).toHaveLength(3);
   });
   it('has no Cancel while saving, and nothing new without the switch', () => {
     const saving = { ...run, stage: 'saving' } as WorkspaceRun;

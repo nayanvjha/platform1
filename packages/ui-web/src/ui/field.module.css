@@ -26,6 +26,10 @@
 .input[aria-invalid='true'] {
   border-color: var(--tv-border-error);
 }
+/* Safari's engine lets a long choice in large text make the page wider than the phone. */
+select.input {
+  contain: paint;
+}
 .help {
   margin: 0;
   font-size: var(--tv-type-small-size);

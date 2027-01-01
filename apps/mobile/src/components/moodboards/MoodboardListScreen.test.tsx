@@ -1,14 +1,17 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import type * as React from 'react';
 import { Modal } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { moodboardsApi } from '@/lib/moodboards';
+import { spineApi } from '@/lib/project-spine';
 import { wrap as render } from '../project-record/testing';
 import { MoodboardListScreen } from './MoodboardListScreen';
 import { MOODBOARD } from './copy';
 
 /** The Moodboards list from this phone's copy: one notice, and only when the bar's strip is not there. */
 let mockOffline = false;
+let mockEntry = 'on';
 jest.mock('../States', () => ({
   ...jest.requireActual<object>('../States'),
   useOffline: () => mockOffline,
@@ -16,7 +19,7 @@ jest.mock('../States', () => ({
 jest.mock('@/lib/features', () => ({
   ...jest.requireActual<object>('@/lib/features'),
   useFeatures: () => ({
-    mvx_moodboard_entry: { state: 'on', missing: [] },
+    mvx_moodboard_entry: { state: mockEntry, missing: [] },
     canvas_phone: { state: 'on', missing: [] },
   }),
 }));
@@ -66,4 +69,31 @@ it('the start sheet has its window ready while the finger is still on the button
   fireEvent(button, 'pressOut');
   fireEvent.press(button);
   expect(await screen.findByTestId('moodboard-start')).toBeTruthy();
+});
+
+it('switched off: says so, with a way back', () => {
+  mockEntry = 'off';
+  render(<MoodboardListScreen projectId={null} />);
+  expect(screen.getByText(MOODBOARD.off)).toBeTruthy();
+  expect(screen.getByLabelText('Back')).toBeTruthy();
+  mockEntry = 'on';
+});
+
+it('a new one is saved to the project the page is on, also after another is chosen at the top', async () => {
+  mockOffline = false;
+  list.mockRejectedValue(new ApiError('UNEXPECTED_RESPONSE', 500, 'req-3'));
+  const mine = (id: string, name: string) => ({ id, name, role: 'owner', invite_id: null });
+  jest.spyOn(spineApi, 'projects').mockResolvedValue({
+    data: [mine('p-1', 'My designs'), mine('p-2', 'Asha home')],
+  } as unknown as Awaited<ReturnType<typeof spineApi.projects>>);
+  let choose: (id: string) => void = () => undefined;
+  function Page() {
+    const [project, setProject] = useState<string | null>(null);
+    choose = setProject;
+    return <MoodboardListScreen projectId={project} start />;
+  }
+  render(<Page />);
+  expect(await screen.findByText(MOODBOARD.savingTo('My designs'))).toBeTruthy();
+  act(() => choose('p-2'));
+  expect(await screen.findByText(MOODBOARD.savingTo('Asha home'))).toBeTruthy();
 });

@@ -5,6 +5,7 @@ import {
   EditChecks,
   PRESERVATION_PLACEHOLDER,
   PreservationSetting,
+  conceptPreservation,
   withoutQuality,
 } from './index';
 
@@ -34,6 +35,38 @@ describe('ai.checks preservation', () => {
     expect(PreservationSetting.safeParse({ ...PRESERVATION_PLACEHOLDER, i04: 1 }).success).toBe(
       false,
     );
+  });
+});
+
+describe('AI-02: the gate', () => {
+  const gate = {
+    verdict: 'drifted',
+    reason: 'layout_changed',
+    checked: ['room_lines'],
+    mode: 'report',
+    thresholds_version: PRESERVATION_PLACEHOLDER.thresholds_version,
+    elapsed_ms: 12,
+  } as const;
+
+  it('block is a mode, with at most one more drawing', () => {
+    const block = { ...PRESERVATION_PLACEHOLDER, mode: 'block' as const };
+    expect(PreservationSetting.parse(block)).toEqual(block);
+    expect(PreservationSetting.safeParse({ ...block, max_auto_retries: 0 }).success).toBe(true);
+    expect(PreservationSetting.safeParse({ ...block, max_auto_retries: 2 }).success).toBe(false);
+  });
+
+  it('the owner reads words, never a value, the mode or the time it took', () => {
+    const words = conceptPreservation({ size: true, preservation: { i01_f1: 0.4, gate } });
+    expect(words).toEqual({
+      verdict: 'drifted',
+      reason: 'layout_changed',
+      checked: ['room_lines'],
+      thresholds_version: gate.thresholds_version,
+    });
+    const checks = { size: true, aspect: true, blank: true, unchanged: true };
+    expect(ConceptChecks.safeParse({ ...checks, preservation: words }).success).toBe(true);
+    for (const none of [null, {}, { preservation: null }, { preservation: { gate: {} } }])
+      expect(conceptPreservation(none)).toBeNull();
   });
 });
 

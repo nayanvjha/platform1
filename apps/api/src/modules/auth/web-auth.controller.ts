@@ -40,7 +40,7 @@ const uuid = new ParseUUIDPipe({ exceptionFactory: () => new ApiError('NOT_FOUND
 const SESSION_ANY = { realm: 'app', auth: 'session', states: ANY_STATE, role: 'any' } as const;
 
 /** L-WEB-VERIFY (PROPOSED, seed 042): web code checks per IP per hour, beside the OTP limits. */
-const L_WEB_VERIFY = {
+export const L_WEB_VERIFY = {
   id: 'L-WEB-VERIFY',
   limit: 30,
   windowS: 3_600,
@@ -52,15 +52,16 @@ const L_WEB_VERIFY = {
  * DS-008 (D-DS rows, REVIEW): the member cookie. `__Host-` forces host-only, Secure and `Path=/`,
  * so it never reaches the admin host or a subdomain. `SameSite=Lax`, not Strict, so a link from the
  * website or a text message opens `/studio/plan` signed in; the CSRF check covers writes.
+ * Without `expiresAt` the browser forgets the cookies when it closes.
  */
-export function setMemberCookies(res: Response, token: string, expiresAt: Date): void {
-  const maxAge = Math.max(0, expiresAt.getTime() - Date.now());
+export function setMemberCookies(res: Response, token: string, expiresAt: Date | null): void {
+  const age = expiresAt ? { maxAge: Math.max(0, expiresAt.getTime() - Date.now()) } : {};
   res.cookie(MEMBER_SESSION_COOKIE, token, {
     httpOnly: true,
     secure: true,
     sameSite: 'lax',
     path: '/',
-    maxAge,
+    ...age,
   });
   // Readable by the page's script on purpose: it sends the value back in `x-tatva-csrf`.
   res.cookie(CSRF_COOKIE, randomToken(), {
@@ -68,7 +69,7 @@ export function setMemberCookies(res: Response, token: string, expiresAt: Date):
     secure: true,
     sameSite: 'lax',
     path: '/',
-    maxAge,
+    ...age,
   });
 }
 
@@ -166,11 +167,7 @@ export class WebAuthController {
       anonymousId: body.anonymous_id,
     });
     // Fixation: a session cookie that came with the sign-in is ended, so a planted one cannot live on.
-    const old = cookieValue(req, MEMBER_SESSION_COOKIE);
-    if (old) {
-      const planted = await this.sessions.resolve(old);
-      if (planted) await this.sessions.revoke(planted.sessionId, 'rotation');
-    }
+    await this.sessions.endPlanted(cookieValue(req, MEMBER_SESSION_COOKIE));
     setMemberCookies(res, result.session.token, new Date(result.session.expires_at));
     return {
       user: result.user,

@@ -146,7 +146,7 @@ describe('route table', () => {
         (r) =>
           // Every route under one project: a new one without a row fails here.
           r.path.startsWith('/api/v1/home-projects/:id/') ||
-          /^\/api\/v1\/me\/(project-invites|projects|library|approvals|ai-selections)/.test(
+          /^\/api\/v1\/me\/(project-cards|project-invites|projects|library|approvals|ai-selections)/.test(
             r.path,
           ) ||
           r.path === '/api/v1/collections/items/:id/save-to-project',
@@ -165,6 +165,48 @@ describe('the switch', () => {
     await as(owner.token).get(`/home-projects/${projectId}/assets`).expect(404);
     await as(owner.token).get(`/home-projects/${projectId}`).expect(200);
     await setFlag('features.project_spine', true);
+  });
+});
+
+describe('a board saved to a shared project', () => {
+  const collab = (on: boolean) => h.db.sql`
+    INSERT INTO settings (key, value)
+    VALUES ('features.flags', ${JSON.stringify({ overrides: { mvx_board_collab: on } })}::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+
+  it('is offered only to people who can open the board', async () => {
+    await setFlag('features.boards', true);
+    const [b] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner.userId}, 'Asha kitchen') RETURNING id`;
+    await h.db.sql`
+      INSERT INTO project_assets (project_id, kind, board_id, source_kind, added_by)
+      VALUES (${projectId}, 'board', ${b!.id}, 'board', ${owner.userId})`;
+    const offered = async (who: Who) => {
+      const list = ProjectAssetList.parse(
+        (await as(who.token).get(`/home-projects/${projectId}/assets?kind=board`).expect(200)).body,
+      );
+      const found = LibrarySearch.parse(
+        (await as(who.token).get('/me/library/search?q=Asha%20kitchen').expect(200)).body,
+      );
+      expect(found.items[0]!.asset.available).toBe(list.data[0]!.available);
+      return list.data[0]!.available;
+    };
+    const opens = async (who: Who) =>
+      (await as(who.token).get(`/boards/${b!.id}${who === owner ? '' : '/as-member'}`)).status ===
+      200;
+
+    expect([await offered(owner), await opens(owner)]).toEqual([true, true]);
+    expect([await offered(editor), await opens(editor)]).toEqual([false, false]);
+
+    await collab(true);
+    await h.db.sql`
+      INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+      VALUES (${b!.id}, ${editor.userId}, 'viewer', 'active', ${owner.userId}, now())`;
+    expect([await offered(editor), await opens(editor)]).toEqual([true, true]);
+    expect([await offered(viewer), await opens(viewer)]).toEqual([false, false]);
+    await collab(false);
+    expect([await offered(editor), await opens(editor)]).toEqual([false, false]);
+    await h.db.sql`DELETE FROM project_assets WHERE board_id = ${b!.id}`;
   });
 });
 
@@ -489,6 +531,27 @@ describe('save to project from collections, rights and the library', () => {
 });
 
 describe('MVP-T15: a board belongs to the home project', () => {
+  it('a renamed board has its new name in the project too (087)', async () => {
+    await setFlag('features.boards', true);
+    const board = (
+      await as(owner.token).post('/boards', { name: 'Old name' }, randomUUID()).expect(201)
+    ).body as { id: string };
+    await as(owner.token)
+      .post(
+        `/home-projects/${projectId}/assets`,
+        { kind: 'board', board_id: board.id },
+        randomUUID(),
+      )
+      .expect(201);
+    await as(owner.token).patch(`/boards/${board.id}`, { name: 'New name' }).expect(200);
+    const list = ProjectAssetList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/assets?kind=board`).expect(200)).body,
+    );
+    expect(list.data.map((a) => a.title)).toContain('New name');
+    expect(list.data.map((a) => a.title)).not.toContain('Old name');
+    await h.db.sql`DELETE FROM project_assets WHERE board_id = ${board.id}`;
+  });
+
   it('the owner attaches their board once; members read it; strangers and other people cannot', async () => {
     await setFlag('features.boards', true);
     const board = (
@@ -593,6 +656,50 @@ describe('invitations, leaving and removal', () => {
     const own = await invite(phoneOf(0), 'viewer').expect(422);
     expect(codeOf(own.body)).toBe('PLAN_INVITE_OWN_NUMBER');
     await as(owner.token).del(`/home-projects/${projectId}/members/${pending.id}`).expect(204);
+  });
+
+  it('an invitation reads the same whether or not the number has an account, until they join', async () => {
+    const known = await memberFactory(h, '97522')('Nila Bose', 'homeowner');
+    const said = async (path: string) =>
+      JSON.stringify((await as(owner.token).get(path).expect(200)).body);
+    const a = ProjectMember.parse((await invite('9752200000', 'viewer').expect(201)).body);
+    const b = ProjectMember.parse((await invite('9752299999', 'viewer').expect(201)).body);
+    const shape = { role: 'viewer', status: 'invited', first_name: null, pending_account: true };
+    expect(a).toMatchObject({ ...shape, phone_last4: '0000' });
+    expect(b).toMatchObject({ ...shape, phone_last4: '9999' });
+    const list = ProjectMemberList.parse(
+      (await as(owner.token).get(`/home-projects/${projectId}/members`).expect(200)).body,
+    );
+    expect(list.data.find((m) => m.id === a.id)).toEqual(a);
+    expect(await said(`/home-projects/${projectId}/people`)).not.toContain('Nila');
+    const notice = () => h.db.sql<{ body: string | null; seen: boolean }[]>`
+      SELECT body, read_at IS NOT NULL AS seen FROM notifications
+       WHERE user_id = ${known.userId} AND event_code = 'NTF-86' AND entity_id = ${projectId}`;
+    expect(await notice()).toEqual([{ body: 'Open Projects to accept or decline.', seen: false }]);
+    await as(known.token).post(`/me/project-invites/${a.id}/accept`).expect(200);
+    // Answered: nothing is left to accept, so the notice is read and stops asking.
+    expect(await notice()).toEqual([{ body: null, seen: true }]);
+    expect(await said(`/home-projects/${projectId}/members`)).toContain('Nila');
+    expect(await said(`/home-projects/${projectId}/people`)).toContain('Nila');
+    for (const m of [a, b])
+      await as(owner.token).del(`/home-projects/${projectId}/members/${m.id}`).expect(204);
+  });
+
+  it('a person who blocked the owner reads as any other number and hears nothing', async () => {
+    const away = await memberFactory(h, '97523')('Omar Khan', 'homeowner');
+    await h.db.sql`INSERT INTO blocks (blocker_user_id, blocked_user_id)
+                    VALUES (${away.userId}, ${owner.userId})`;
+    const m = ProjectMember.parse((await invite('9752300000', 'viewer').expect(201)).body);
+    expect(m).toMatchObject({ status: 'invited', first_name: null, phone_last4: '0000' });
+    const mine = SpineProjectList.parse(
+      (await as(away.token).get('/me/projects').expect(200)).body,
+    );
+    expect(mine.data).toEqual([]);
+    await as(away.token).post(`/me/project-invites/${m.id}/accept`).expect(404);
+    const told = await h.db.sql`
+      SELECT 1 FROM notifications WHERE user_id = ${away.userId} AND event_code = 'NTF-86'`;
+    expect(told).toHaveLength(0);
+    await as(owner.token).del(`/home-projects/${projectId}/members/${m.id}`).expect(204);
   });
 
   it('the member limit refuses with MEMBER_LIMIT_REACHED', async () => {

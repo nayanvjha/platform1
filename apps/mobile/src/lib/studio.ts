@@ -1,5 +1,6 @@
 import {
   LibraryDesignDetail,
+  SearchCounts,
   StudioCategoryList,
   StudioCategoryPage,
   StudioChipList,
@@ -18,6 +19,7 @@ import {
   TatvaAiConceptList,
   type ChipRef,
   type RoomType,
+  type SearchScope,
   type StudioFeedItem,
   type StudioFindScope,
   type StudioSearchFilters,
@@ -30,7 +32,7 @@ import { track } from './analytics';
 import { api, NetworkError } from './api';
 import type { Cached } from './boards';
 import { errorFacts } from './error-events';
-import { readCache, readLaunch, writeCache, writeLaunch } from './offline-cache';
+import { dropCache, readCache, readLaunch, writeCache, writeLaunch } from './offline-cache';
 
 /**
  * The app's Design Studio data layer (28-DESIGN-STUDIO Phase 1). `GET /studio/status` says whether
@@ -119,6 +121,31 @@ export function studioFindBody(ask: StudioFindAsk, cursor?: string | null, limit
  */
 export const SUGGEST_TEXT = /^[\p{L}\p{M} -]{1,40}$/u;
 
+const POPULAR_KEPT = 'studio:popular';
+
+/**
+ * PT-06: the popular chips. `onKept` gets the row this phone last showed, before the server is
+ * asked; the answer then takes its place. No connection keeps that row, any other failure or an
+ * empty answer hides it (D-TC-66).
+ */
+export async function loadPopular(show: (chips: StudioChipList['data']) => void): Promise<void> {
+  let answered = false;
+  const kept = readCache(POPULAR_KEPT, StudioChipList).then((c) => {
+    if (c && !answered) show(c.value.data);
+  });
+  try {
+    const now = await studioApi.popular();
+    answered = true;
+    writeCache(POPULAR_KEPT, now);
+    show(now.data);
+  } catch (err) {
+    if (err instanceof NetworkError) return kept;
+    answered = true;
+    dropCache(POPULAR_KEPT);
+    show([]);
+  }
+}
+
 export const studioApi = {
   status: () => api.request('/studio/status', { schema: StudioStatus }),
   categories: () =>
@@ -167,11 +194,26 @@ export const studioApi = {
       screenId: 'ST-03',
     }),
   /** Suggestions from Tatva's own word lists (D-TC-65); `q` is letters only (`SUGGEST_TEXT`). */
-  suggest: (q: string) =>
-    api.request(`/studio/search/suggest?q=${enc(q)}`, {
+  suggest: (q: string, scope?: SearchScope) =>
+    api.request(`/studio/search/suggest?q=${enc(q)}${scope ? `&scope=${scope}` : ''}`, {
       schema: StudioSuggestList,
       screenId: 'ST-03',
     }),
+  /** PT-06 FR-5: how many designs each of these searches would find, in order. */
+  findCounts: (asks: readonly StudioFindAsk[]) =>
+    api
+      .request('/studio/find/counts', {
+        method: 'POST',
+        body: {
+          searches: asks.map((a) => {
+            const { limit: _page, ...body } = studioFindBody(a);
+            return body;
+          }),
+        },
+        schema: SearchCounts,
+        screenId: 'ST-03',
+      })
+      .then((r) => r.counts),
   /** Popular search chips (D-TC-66): chip keys and labels, never counts or text. */
   popular: () =>
     api.request('/studio/search/popular', { schema: StudioChipList, screenId: 'ST-03' }),

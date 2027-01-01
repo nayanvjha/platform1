@@ -1,4 +1,6 @@
 import {
+  COA_NUMBER_RE,
+  GSTIN_RE,
   MAX_SERVICE_AREAS,
   MAX_STYLE_TAGS,
   RegistrationState,
@@ -81,6 +83,94 @@ export function stepToShow(
   return Math.min(n, furthest);
 }
 
+/**
+ * Where a person who comes back without a step in the address starts. Reach is optional, so the
+ * server's next step goes past it; one with nothing chosen there has not been through it yet.
+ */
+export function resumeStep(state: RegistrationState): number {
+  const reached = state.travel_limit_km !== null || state.remote_ok || state.pincodes.length > 0;
+  return state.next_step === 'budget' && !reached ? 3 : furthestStep(state.next_step);
+}
+
+/** What the trade step also asks, as the server holds it. */
+export const ProDetails = z.object({
+  business_name: z.string().nullable(),
+  gstin: z.string().nullable(),
+  coa_registration_no: z.string().nullable(),
+});
+export type ProDetails = z.infer<typeof ProDetails>;
+
+/** A verified professional's changes that wait for a Tatva check; the earlier details stay public. */
+export async function readWaitingChanges(fetcher?: typeof fetch): Promise<string[]> {
+  const r = await memberFetch(
+    '/professionals/me',
+    z.object({ pending_changes: z.record(z.string(), z.unknown()) }),
+    {},
+    fetcher,
+  );
+  return r.ok ? Object.keys(r.data.pending_changes) : [];
+}
+
+/** The same words as the phone's preview. */
+export const waitingText = (fields: string[]) =>
+  fields.includes('business_name')
+    ? 'Your new business name shows after we review it. The earlier name stays public until then.'
+    : 'Your change shows after we review it. The earlier details stay public until then.';
+
+/** The saved business name and numbers, or null when they could not be read. */
+export async function readProDetails(fetcher?: typeof fetch): Promise<ProDetails | null> {
+  const r = await memberFetch('/professionals/me', ProDetails, {}, fetcher);
+  return r.ok ? r.data : null;
+}
+
+export const TRADE_COPY = {
+  business: 'Business or studio name',
+  business_optional: 'Business or studio name (optional)',
+  business_missing: 'Add the name of your firm or studio.',
+  business_short: 'Use at least 2 letters.',
+  gstin: 'GSTIN (optional)',
+  gstin_help: 'Never shown on your profile.',
+  gstin_wrong:
+    "This GSTIN doesn't look right. A GSTIN has 15 characters. Check it or leave the field empty.",
+  coa: 'Council of Architecture registration number',
+  coa_help:
+    "The title 'Architect' appears on your profile only after we check this number with the Council of Architecture. This is required by the Architects Act, 1972.",
+  coa_missing: 'Enter your Council of Architecture registration number to continue.',
+  coa_wrong: 'A registration number looks like CA/2019/12345. Check it on your certificate.',
+} as const;
+
+export type DetailErrors = Partial<Record<keyof ProDetails, string>>;
+
+/** FR-7: a firm needs its name; a GSTIN is checked for its shape only; an architect needs a number. */
+export function detailErrors(d: {
+  firm: boolean;
+  business: string;
+  gstin: string;
+  coa: string;
+  needsCoa: boolean;
+}): DetailErrors {
+  const out: DetailErrors = {};
+  const business = d.business.trim();
+  if (d.firm && !business) out.business_name = TRADE_COPY.business_missing;
+  else if (business.length === 1) out.business_name = TRADE_COPY.business_short;
+  if (d.gstin.trim() && !GSTIN_RE.test(d.gstin.trim().toUpperCase()))
+    out.gstin = TRADE_COPY.gstin_wrong;
+  if (d.needsCoa) {
+    if (!d.coa.trim()) out.coa_registration_no = TRADE_COPY.coa_missing;
+    else if (!COA_NUMBER_RE.test(d.coa.trim().toUpperCase()))
+      out.coa_registration_no = TRADE_COPY.coa_wrong;
+  }
+  return out;
+}
+
+/** The fields a save changes. A number that no chosen trade needs is left as it is. */
+export function changedDetails(next: ProDetails, saved: ProDetails | null): Partial<ProDetails> {
+  const out: Partial<ProDetails> = {};
+  for (const key of ['business_name', 'gstin', 'coa_registration_no'] as const)
+    if (next[key] !== (saved?.[key] ?? null)) out[key] = next[key];
+  return out;
+}
+
 /** Pincode input: digits only, six long, not starting with 0 (India Post). */
 export function pincodeProblem(
   raw: string,
@@ -139,11 +229,27 @@ export async function addProfessionalRole(fetcher?: typeof fetch): Promise<RoleA
     { method: 'PATCH', body: { add: 'professional' } },
     fetcher,
   );
-  if (r.ok || r.code === 'ROLE_ALREADY_HELD') return 'added';
+  // Adding a second role leaves the first one active, and registration is for the active professional.
+  if (r.ok || r.code === 'ROLE_ALREADY_HELD')
+    return (await switchRole('professional', fetcher)) ? 'added' : 'failed';
   const fields = (r.details as { fields?: { rule?: unknown }[] }).fields ?? [];
   return r.status === 400 && fields.some((f) => f.rule === 'name_required')
     ? 'name_required'
     : 'failed';
+}
+
+/** Moves the account to a side it already has (`PATCH /me/active-role`). */
+export async function switchRole(
+  role: 'homeowner' | 'professional',
+  fetcher?: typeof fetch,
+): Promise<boolean> {
+  const r = await memberFetch(
+    '/me/active-role',
+    z.unknown(),
+    { method: 'PATCH', body: { role } },
+    fetcher,
+  );
+  return r.ok;
 }
 
 /** Saves the account's name (`PATCH /me`), which adding a role needs. Only success matters here. */
@@ -158,6 +264,9 @@ export function saveProblemText(r: Extract<MemberResult<unknown>, { ok: false }>
     return 'You are offline. What you chose is still here. Try again when you are back online.';
   if (r.status === 429)
     return 'You have made a lot of changes in a short time. Wait a minute and try again.';
+  if (r.code === 'COA_REQUIRED') return TRADE_COPY.coa_missing;
+  if (r.code === 'CATEGORY_INACTIVE')
+    return 'One of the trades you chose is no longer offered. Choose another and save again.';
   if (r.status === 409) return 'This account is suspended, so changes cannot be saved.';
   return "We couldn't save. What you chose is still here. Try again.";
 }

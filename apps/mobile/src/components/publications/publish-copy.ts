@@ -1,4 +1,6 @@
 import {
+  PUBLICATION_CONCEPT_LABEL,
+  PUBLICATION_CONCEPT_STATEMENT_VERSION,
   PUBLICATION_MIN_ITEMS,
   PUBLICATION_STATEMENT_VERSION,
   PUBLICATION_STATEMENTS,
@@ -47,6 +49,17 @@ export const PUBLISH = {
   copy: 'Copy link',
   share_message: (title: string, url: string) => `${title} on Tatva ${url}`,
   no_link: 'The link is not available in this build.',
+  // FR-8: the owner changes what the page shows; its link stays the same.
+  edit: 'Change what is shown',
+  edit_title: 'Change what is shown',
+  edit_intro:
+    'Tick everything the page should show from now on. Anything you leave out is taken off. The link stays the same.',
+  update: 'Update the page',
+  updating: 'Updating',
+  updated: 'Updated. The link is the same.',
+  keep: 'Keep the page as it is',
+  edit_failed: 'Could not update the page just now. Your choices are kept. Try again.',
+  not_live: 'This page is no longer published, so it cannot be changed. Publish the board again.',
   withdraw: 'Withdraw',
   withdraw_title: 'Withdraw this page?',
   withdraw_body:
@@ -60,6 +73,40 @@ export const PUBLISH = {
   too_few: `Tick at least ${PUBLICATION_MIN_ITEMS} of your own notes or colours.`,
   already: 'This board is already published.',
   statement_changed: 'The statement has changed. Read it again and confirm.',
+  checking: 'We are checking this. You can publish it when the check is done.',
+  under_review: 'Our team hid this after a report, so it cannot be published again.',
   gone: 'Publishing is not available for this board.',
   refused: (reason: IneligibleReason) => PUBLISH_REFUSAL_COPY[reason],
+} as const;
+
+/** PT-08 FR-1 and FR-5: the same words for one Tatva AI picture, where they differ. */
+export const PUBLISH_CONCEPT = {
+  ...PUBLISH,
+  title: 'Publish this picture',
+  row: 'Publish',
+  row_says: `Shows it to everyone under "${PUBLICATION_CONCEPT_LABEL}", with a name you choose.`,
+  intro: `It will show under "${PUBLICATION_CONCEPT_LABEL}" in Ideas, always with that label. Your room photo and your other pictures stay private.`,
+  label: PUBLICATION_CONCEPT_LABEL,
+  title_label: 'Title',
+  title_helper: 'Everyone sees this. No name, phone number or address.',
+  title_problem: 'Take out phone numbers, emails, links and addresses. Anyone can read the title.',
+  statement: PUBLICATION_STATEMENTS[PUBLICATION_CONCEPT_STATEMENT_VERSION] ?? '',
+  statement_heading: 'What this picture is',
+  statement_tick: 'I understand',
+  visibility: 'Anyone can see this. Search engines will not list it.',
+  reason_title: 'Add a title.',
+  reason_statement: 'Tick that you understand first.',
+  checking: 'We are checking this picture. You can publish it when the check is done.',
+  failed: 'Could not publish just now. Your words are kept. Try again.',
+  already: 'This picture is already published.',
+  gone: 'Publishing is not available for this picture.',
+  published_body: () => `It shows in Ideas under "${PUBLICATION_CONCEPT_LABEL}".`,
+  withdraw_body:
+    'It leaves Ideas and the link will say it is private or has expired within a minute. Your design stays as it is.',
+  load_failed: 'This picture could not be loaded.',
+  // The page anyone reads.
+  by: (name: string) => `Published by ${name}`,
+  report: 'Report',
+  page_gone: 'This is private or has expired.',
+  page_gone_body: 'The person who published it may have taken it back.',
 } as const;

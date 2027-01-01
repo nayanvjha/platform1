@@ -4,7 +4,7 @@ import type { FinishInfo } from '@tatva/design';
 import * as Clipboard from 'expo-clipboard';
 import { randomUUID } from 'expo-crypto';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { shareSelection } from '@/lib/canvas/moodboard-share';
 import { CANVAS_COLOURS } from '@/lib/canvas/palette';
@@ -17,7 +17,8 @@ import {
 } from '@/lib/canvas/palette-extract';
 import type { useCanvasDoc } from '@/lib/canvas/use-canvas-doc';
 import { readFinishes } from '@/lib/plan-edit';
-import { color, radius, size, space } from '@/theme';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { color, motion, radius, size, space } from '@/theme';
 import { Button } from '../../Button';
 import { SearchField } from '../../SearchField';
 import { SegmentTabs } from '../../SegmentTabs';
@@ -174,7 +175,13 @@ function Body({
           </Pair>
         }
       >
-        <Preview name={preview.name} plan={plan} docId={docId} canvas={canvas} />
+        <Preview
+          name={preview.name}
+          plan={plan}
+          before={canvas.doc.scene}
+          docId={docId}
+          canvas={canvas}
+        />
       </CanvasSheet>
     );
   // Below what scrolls, so the button and what it did are in sight however long the list is.
@@ -553,10 +560,13 @@ function useRecolour(sc: Map<string, scene.SceneElement> | undefined, palette: P
 function Preview({
   name,
   plan,
+  before,
   docId,
   canvas,
 }: {
   name: string;
+  /** The page as it is now, under the preview while it fades in. */
+  before: Map<string, scene.SceneElement>;
   plan: NonNullable<ReturnType<typeof useRecolour>>;
   docId: string;
   canvas: ReturnType<typeof useCanvasDoc>;
@@ -565,6 +575,41 @@ function Preview({
   const doc = canvas.doc!;
   const box = scene.unionRect(scene.childrenOf(plan.sc, null));
   const scale = box && width ? Math.min(width / box.w, PREVIEW / box.h) : 0;
+  const reduced = useReducedMotion();
+  const [fade] = useState(() => new Animated.Value(reduced ? 1 : 0));
+  const ready = scale > 0;
+  useEffect(() => {
+    if (reduced) {
+      fade.setValue(1);
+      return;
+    }
+    if (!ready) return;
+    const run = Animated.timing(fade, {
+      toValue: 1,
+      duration: motion.fast,
+      useNativeDriver: true,
+    });
+    run.start();
+    return () => run.stop();
+  }, [fade, ready, reduced]);
+  const place = box && {
+    transform: [
+      { translateX: (width - box.w * scale) / 2 - box.x * scale },
+      { translateY: (PREVIEW - box.h * scale) / 2 - box.y * scale },
+      { scale },
+    ],
+    transformOrigin: 'top left',
+  };
+  const drawn = (sc: Map<string, scene.SceneElement>) => (
+    <SceneView
+      docId={docId}
+      sc={sc}
+      files={doc.files}
+      selected={[]}
+      visible={plan.visible}
+      declared={canvas.declared}
+    />
+  );
   return (
     <View style={styles.body} testID="recolour-preview" accessibilityLiveRegion="polite">
       <Banner tone="neutral" title={W.previewing(name)} />
@@ -576,25 +621,20 @@ function Preview({
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       >
         {box && scale ? (
-          <View
-            style={{
-              transform: [
-                { translateX: (width - box.w * scale) / 2 - box.x * scale },
-                { translateY: (PREVIEW - box.h * scale) / 2 - box.y * scale },
-                { scale },
-              ],
-              transformOrigin: 'top left',
-            }}
-          >
-            <SceneView
-              docId={docId}
-              sc={plan.sc}
-              files={doc.files}
-              selected={[]}
-              visible={plan.visible}
-              declared={canvas.declared}
-            />
-          </View>
+          <>
+            {/* MB-05 section 6: the new colours fade in over the page as it is now. */}
+            {reduced ? null : (
+              <View style={StyleSheet.absoluteFill} testID="recolour-before">
+                <View style={place}>{drawn(before)}</View>
+              </View>
+            )}
+            <Animated.View
+              style={[StyleSheet.absoluteFill, { opacity: fade }]}
+              testID="recolour-after"
+            >
+              <View style={place}>{drawn(plan.sc)}</View>
+            </Animated.View>
+          </>
         ) : null}
       </View>
       <Text variant="body">

@@ -511,7 +511,7 @@ function validateLevel(
       rule_id: 'PL-MEAS-01',
       severity: 'info',
       basis: 'geometric',
-      message: `${weak.length} wall length${weak.length === 1 ? '' : 's'} rest on a Tatva AI estimate or the wall finder. Confirm them before anything is built.`,
+      message: `${weak.length} wall ${weak.length === 1 ? 'length was' : 'lengths were'} worked out by Tatva, not measured. Confirm ${weak.length === 1 ? 'it' : 'them'} before anything is built.`,
       element_ids: weak.map((w) => w.id),
       source: null,
     });

@@ -48,6 +48,7 @@ export function Filters({
   return (
     <FilterSheet>
       <form action={action} method="get" className={styles.filters} data-testid="filters">
+        {f.q ? <input type="hidden" name="q" value={f.q} /> : null}
         {facets.nodes.length ? (
           <label className={styles.field}>
             Type

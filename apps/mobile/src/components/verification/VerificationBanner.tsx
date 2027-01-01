@@ -12,6 +12,8 @@ import { Button } from '../Button';
 import { Banner } from '../States';
 import { Text } from '../Text';
 import { DOC_LABEL } from './copy';
+import { t } from '@/lib/t';
+import { useLocale } from '@/lib/i18n';
 
 /** A sent-back item as the dashboard lists it (`ProfessionalDashboard.banner.items`). */
 export interface BannerItem {
@@ -75,26 +77,26 @@ export function verificationBannerCopy(input: VerificationBannerInput): BannerCo
     case 'not_started':
       return {
         tone: 'neutral',
-        title: 'Get verified to appear in search',
-        message: 'Homeowners can only find and message verified professionals.',
-        action: 'Submit documents',
+        title: t('home.pro.verify.start'),
+        message: t('home.pro.verify.start_line'),
+        action: t('home.pro.verify.start_go'),
         dismissible: false,
       };
     case 'draft':
       return {
         tone: 'neutral',
-        title: 'Finish verification',
-        message: "Your documents aren't submitted yet.",
-        action: 'Continue',
+        title: t('home.pro.verify.draft'),
+        message: t('home.pro.verify.draft_line'),
+        action: t('home.pro.verify.draft_go'),
         dismissible: false,
       };
     case 'pending':
       return {
         tone: 'info',
         icon: 'status-pending',
-        title: "We're checking your documents",
-        message: "We usually review within 24 hours. We'll notify you when it's done.",
-        action: 'View status',
+        title: t('home.pro.verify.pending'),
+        message: t('home.pro.verify.pending_line'),
+        action: t('home.pro.verify.pending_go'),
         dismissible: false,
       };
     case 'needs_more': {
@@ -182,6 +184,7 @@ export function VerificationBanner({
   /** Announced once as an alert: the state was caused by a decision (P-10 Not approved). */
   urgent?: boolean;
 }) {
+  useLocale();
   const copy = verificationBannerCopy(input);
   return (
     <View style={styles.wrap}>

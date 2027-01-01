@@ -1,0 +1,121 @@
+/* A timer that runs. Semantic tokens only. */
+
+.time {
+  margin: 0;
+  font-family: var(--tv-type-title-1-family);
+  font-size: calc(var(--tv-type-title-1-size) * 1.5);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-24) var(--tv-space-16);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-strong);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-surface-card);
+}
+
+@media (min-width: 768px) {
+  .panel {
+    padding: var(--tv-space-24);
+  }
+}
+
+.fields {
+  display: grid;
+  /* Never wider than the box, however large the text. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tv-space-16);
+  align-items: end;
+}
+
+@media (min-width: 768px) {
+  .fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  }
+}
+
+/* The two presses a person makes most: large, side by side, also on a phone. */
+.main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--tv-space-12);
+  max-width: 30rem;
+}
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-16);
+  border-radius: var(--tv-radius-ctl);
+  background: var(--tv-bg-subtle);
+}
+
+.panel p,
+.item p,
+.ask p {
+  margin: 0;
+}
+
+.times {
+  display: grid;
+  gap: 0 var(--tv-space-24);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.times div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tv-space-16);
+  padding: var(--tv-space-4) 0;
+}
+
+.times dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* What was quoted, what it cost and what is left, side by side when there is room. */
+.three {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8) var(--tv-space-24);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An amount is never cut: with large text each stands on a line of its own. */
+.three div {
+  flex: 1 1 7rem;
+}
+
+.three dt {
+  color: var(--tv-text-secondary);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+
+.three dd {
+  margin: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tv-space-8);
+  padding: var(--tv-space-16) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-default);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -3,6 +3,7 @@ import type { WorkspaceProject, WorkspaceReference } from '@tatva/contracts';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MoodboardPieces } from './MoodboardPieces';
 import { BasedOn, LookReferences, ReferenceWords } from './ReferenceTools';
 
 // AI-07 on the web. Every value here is a TEST FIXTURE.
@@ -16,6 +17,10 @@ vi.mock('@/lib/member-api', async (original) => ({
       status: 200,
       data: allowed ? { allowed: true } : { allowed: false, reason: 'not_allowed' },
     }),
+}));
+const pieces = vi.fn<(id: string) => Promise<unknown>>();
+vi.mock('@/components/canvas/canvas-client', () => ({
+  readMoodboardProducts: (id: string) => pieces(id),
 }));
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ref = (over: Partial<WorkspaceReference> = {}): WorkspaceReference => ({
@@ -162,5 +167,48 @@ describe('Based on', () => {
     expect(host.querySelector('a')?.getAttribute('href')).toBe(`/ideas/${ID(5)}`);
     await show(<BasedOn project={p} run={{ created_at: '2026-12-19T10:00:00.000Z' }} />);
     expect(host.querySelector('[data-based-on]')).toBeNull();
+  });
+});
+
+describe('AI-07 FR-3 the furniture on a moodboard, on the web', () => {
+  const list = (...names: string[]) => ({
+    ok: true,
+    data: { items: names.map((name) => ({ name, status: 'active' })) },
+  });
+  const draw = async (sentence: string, onUse = vi.fn()) => {
+    await show(<MoodboardPieces documentId={ID(70)} sentence={sentence} online onUse={onUse} />);
+    return onUse;
+  };
+  const press = (sel: string) =>
+    act(() => {
+      host.querySelector<HTMLButtonElement>(sel)!.click();
+      return Promise.resolve();
+    });
+
+  it('puts the pieces in the sentence in one press, and says their photos are not sent', async () => {
+    pieces.mockResolvedValue(list('TEST Cane sofa', 'TEST Oak table'));
+    const onUse = await draw('Calm');
+    expect(pieces).toHaveBeenCalledWith(ID(70));
+    expect(host.textContent).toContain('Their photos are not sent to Tatva AI');
+    await press('[data-use-pieces]');
+    const said = 'Calm. With TEST Cane sofa, TEST Oak table';
+    expect(onUse).toHaveBeenCalledWith(said);
+    await draw(said);
+    expect(host.querySelector('[data-use-pieces]')).toBeNull();
+    expect(host.textContent).toContain('These pieces are in your sentence.');
+  });
+
+  it('shows nothing for a moodboard deleted since', async () => {
+    pieces.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND', details: {} });
+    await draw('Calm');
+    expect(host.querySelector('[data-look-pieces]')).toBeNull();
+  });
+
+  it('reads again after a failure, and shows nothing for a moodboard without products', async () => {
+    pieces.mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK', details: {} });
+    pieces.mockResolvedValue(list());
+    await draw('Calm');
+    await press('[data-look-pieces="failed"] button');
+    expect(host.querySelector('[data-look-pieces]')).toBeNull();
   });
 });

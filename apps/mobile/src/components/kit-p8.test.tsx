@@ -71,7 +71,7 @@ describe('ProfessionalCard (kit k-procard)', () => {
     const onPress = jest.fn();
     render(<ProfessionalCard card={KIT_CARD} onPress={onPress} />);
     const card = screen.getByRole('link', {
-      name: 'Sharma Interiors, Interior Designer, verified',
+      name: 'Sharma Interiors, Interior Designer, verified Aug 2026',
     });
     fireEvent.press(card);
     expect(onPress).toHaveBeenCalled();
@@ -82,6 +82,13 @@ describe('ProfessionalCard (kit k-procard)', () => {
     expect(screen.queryByRole('button')).toBeNull();
     for (const t of [/₹|\bRs\b/, /rating/i, /featured/i, /\+91/])
       expect(screen.queryByText(t)).toBeNull();
+  });
+
+  it('a sample says Sample and never Verified, on screen or aloud', () => {
+    render(<ProfessionalCard card={{ ...KIT_CARD, is_sample: true }} onPress={jest.fn()} />);
+    expect(screen.getByText('Sample')).toBeTruthy();
+    expect(screen.queryByText(/Verified/)).toBeNull();
+    expect(screen.getByRole('link').props.accessibilityLabel).not.toMatch(/verified/i);
   });
 
   it('says one year in the singular', () => {
@@ -393,7 +400,9 @@ describe('VerificationRow and FactsSheet (H-32, H-33)', () => {
     expect(screen.getByText("What verification doesn't mean")).toBeTruthy();
     expect(screen.getByText('Verification is not a guarantee of work quality.')).toBeTruthy();
     expect(
-      screen.getByText('Everyone you see on Tatva is verified. No one pays to appear higher.'),
+      screen.getByText(
+        'Our team checks professionals before they appear. Profiles marked Sample are examples. No one pays to appear higher.',
+      ),
     ).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'How results are ordered' }));
     expect(onOrdering).toHaveBeenCalled();

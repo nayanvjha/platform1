@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { isReturnPath } from '@/lib/sign-in-flow';
 import { CardList } from '../discovery/ResultParts';
 import { useMessageAction } from '../discovery/MessageAction';
+import { ProjectShortlists } from './ProjectShortlists';
 import { SavedProfessionals } from './SavedProfessionals';
 import { ProfileShortlist, HubFindPros, selectedConcept } from './ShortlistActions';
 
@@ -37,12 +38,22 @@ jest.mock('@/components/Overlays', () => ({
 }));
 jest.mock('../discovery/ProfessionalCard', () => ({ ProfessionalCard: () => null }));
 jest.mock('@/components/RoleSwitchSheet', () => ({ RoleSwitchSheet: () => null }));
+/** What each open page does when it comes to the front, so a test can go away and come back. */
+const mockOnFocus = new Set<() => void>();
 jest.mock('expo-router', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { useEffect } = require('react') as { useEffect: (f: () => void, d: unknown[]) => void };
   return {
     router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-    useFocusEffect: (cb: () => void) => useEffect(cb, [cb]),
+    useFocusEffect: (cb: () => void) =>
+      useEffect(() => {
+        mockOnFocus.add(cb);
+        const leave = cb() as unknown as (() => void) | undefined;
+        return () => {
+          mockOnFocus.delete(cb);
+          leave?.();
+        };
+      }, [cb]),
   };
 });
 
@@ -152,6 +163,35 @@ describe('Saved professionals', () => {
     );
   });
 
+  it('points to the shortlist of each project that has one', async () => {
+    const project = (n: number, name: string, invite: string | null = null) => ({
+      id: id(n),
+      name,
+      invite_id: invite,
+      last_activity_at: `2026-12-2${n}T00:00:00Z`,
+    });
+    mockRequest.mockImplementation((path) => {
+      if (path === '/me/projects')
+        return Promise.resolve({
+          data: [project(1, 'Flat'), project(2, 'Villa'), project(3, 'Not mine yet', id(8))],
+        });
+      if (path === `/home-projects/${id(2)}/shortlist`)
+        return Promise.resolve({ entries: [entry, entry], limit: 10, can_edit: true });
+      return Promise.resolve({ entries: [], limit: 10, can_edit: true });
+    });
+    render(<ProjectShortlists />);
+    await flush();
+    await flush();
+    expect(screen.queryByText('Flat')).toBeNull();
+    expect(screen.queryByText('Not mine yet')).toBeNull();
+    expect(screen.getByText('2 professionals')).toBeTruthy();
+    fireEvent.press(screen.getByText('Villa'));
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/home-projects/shortlist',
+      params: { project: id(2) },
+    });
+  });
+
   it('says when there are none, and offers a retry when it fails', async () => {
     mockRequest.mockResolvedValue({ entries: [], limit: 10, can_edit: true });
     const view = render(<SavedProfessionals showEmpty />);
@@ -186,17 +226,23 @@ describe('Add to shortlist', () => {
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
     expect(calls('PUT')).toEqual([path]);
-    // The message names the project and carries its own Undo, because it lies over the button.
-    const [words, action] = mockToast.mock.calls.at(-1) as [
+    // FR-1: the message names the project and carries Undo and the way to the list, because it lies
+    // over the button.
+    const [words, actions] = mockToast.mock.calls.at(-1) as [
       string,
-      { label: string; onPress: () => void },
+      { label: string; onPress: () => void }[],
     ];
     expect(words).toBe(
       data.length
         ? 'Added to the shortlist for Our flat'
         : 'Saved. Start a project to build a shortlist.',
     );
-    expect(action.label).toBe('Undo');
+    expect(actions.map((a) => a.label)).toEqual(['Undo', 'View shortlist']);
+    actions[1]!.onPress();
+    expect(router.push).toHaveBeenLastCalledWith({
+      pathname: '/home-projects/shortlist',
+      params: { project: data.length ? id(5) : '' },
+    });
     expect(screen.getByText('View shortlist')).toBeTruthy();
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
@@ -212,10 +258,40 @@ describe('Add to shortlist', () => {
     render(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
     fireEvent.press(screen.getByTestId('add-to-shortlist'));
     await flush();
-    act(() => (mockToast.mock.calls.at(-1) as [string, { onPress: () => void }])[1].onPress());
+    act(() =>
+      (mockToast.mock.calls.at(-1) as [string, { onPress: () => void }[]])[1][0]!.onPress(),
+    );
     await flush();
     expect(calls('DELETE')).toEqual([`/home-projects/${id(5)}/shortlist/${id(9)}`]);
     expect(screen.queryByText('View shortlist')).toBeNull();
+  });
+
+  it('Undo after looking at the list and coming back offers to add again', async () => {
+    let on: object[] = [];
+    mockRequest.mockImplementation((p, o) => {
+      if (p === '/me/projects') return Promise.resolve({ data: [home] });
+      if (o?.method === 'PUT') on = [{ professional_id: id(9) }];
+      if (o?.method === 'DELETE') on = [];
+      return Promise.resolve({ entries: on, limit: 10, can_edit: true });
+    });
+    const back = async () => {
+      act(() => [...mockOnFocus].forEach((f) => f()));
+      await flush();
+    };
+    render(<ProfileShortlist professionalId={id(9)} own={false} returnTo={BACK} />);
+    await flush();
+    fireEvent.press(screen.getByTestId('add-to-shortlist'));
+    await flush();
+    await back();
+    fireEvent.press(screen.getByText('Added. Undo'));
+    await flush();
+    expect(calls('DELETE')).toHaveLength(1);
+    expect(screen.queryByText('On your shortlist')).toBeNull();
+    expect(screen.getByText('Add to shortlist')).toBeTruthy();
+    // The next read decides again.
+    on = [{ professional_id: id(9) }];
+    await back();
+    expect(screen.getByText('On your shortlist')).toBeTruthy();
   });
 
   it('says so when they are already on it, and opens the list instead of adding again', async () => {

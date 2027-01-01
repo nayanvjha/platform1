@@ -79,6 +79,7 @@ function toPermission(p: Notifications.NotificationPermissionsStatus): OsPermiss
  */
 export async function permission(): Promise<{ status: OsPermission; canAskAgain: boolean }> {
   const p = await Notifications.getPermissionsAsync();
+  await allowBadgeIfNeverAsked(p);
   const status = toPermission(p);
   const unsettled = Platform.OS === 'android' && status === 'denied' && p.canAskAgain;
   return { status: unsettled ? 'undetermined' : status, canAskAgain: p.canAskAgain };
@@ -135,10 +136,24 @@ export async function registerDevice(tokenOverride?: string | null): Promise<Dev
   }
 }
 
+/** Alerts, sounds and the number on the icon (INT-08 FR-9). */
+const IOS_OPTIONS = { allowAlert: true, allowBadge: true, allowSound: true };
+
+/**
+ * Someone who allowed notifications before the app had an icon number was never asked for badges.
+ * iPhone shows no second question to a person who already said yes, so it is asked for once more.
+ * A person who turned badges off in Settings reads as `false`, not null, and is left alone.
+ */
+async function allowBadgeIfNeverAsked(p: Notifications.NotificationPermissionsStatus) {
+  if (Platform.OS !== 'ios' || p.ios?.allowsBadge !== null) return;
+  if (p.ios.status !== Notifications.IosAuthorizationStatus.AUTHORIZED) return;
+  await Notifications.requestPermissionsAsync({ ios: IOS_OPTIONS }).catch(() => undefined);
+}
+
 /** Asks the phone (the system dialog), then registers whatever the person chose. */
 export async function requestPermission(): Promise<OsPermission> {
   const r = await Notifications.requestPermissionsAsync({
-    ios: { allowAlert: true, allowBadge: false, allowSound: true },
+    ios: IOS_OPTIONS,
   });
   const status = toPermission(r);
   await registerDevice();
@@ -232,7 +247,8 @@ export function installHandler(): void {
         shouldShowBanner: show,
         shouldShowList: show,
         shouldPlaySound: show,
-        shouldSetBadge: false,
+        // The payload's number is the bell's own count (INT-08 FR-9).
+        shouldSetBadge: true,
       });
     },
   });
@@ -293,6 +309,15 @@ function communityListFor(code: string | null): string | null {
   return code === 'NTF-44' ? '/community?segment=following' : null;
 }
 
+/**
+ * INT-08 (PT-F41): a notice about a quote opens the quote. The stored link stays on the Job, which
+ * every installed app can open. NTF-73 (accepted) and NTF-75 (cancelled) are about the Job itself.
+ */
+function quoteFor(code: string | null, link: string | null): string | null {
+  if (!code || !['NTF-26', 'NTF-71', 'NTF-72', 'NTF-74', 'NTF-76'].includes(code)) return null;
+  return link && /^\/record\/[0-9a-f-]{36}$/i.test(link) ? `${link}/estimate/latest` : null;
+}
+
 export function planTap(
   data: unknown,
   ctx: {
@@ -303,7 +328,11 @@ export function planTap(
   },
 ): TapPlan {
   const p = readPushData(data);
-  const path = communityListFor(p.code) ?? phonePathForLink(p.link) ?? '/notifications';
+  const path =
+    communityListFor(p.code) ??
+    quoteFor(p.code, p.link) ??
+    phonePathForLink(p.link) ??
+    '/notifications';
   if (p.code === 'NTF-70') return { kind: 'update', notificationId: p.notificationId };
   if (!ctx.signedIn) return { kind: 'sign_in', returnTo: path };
   // Pending consent and deletion pending: the app's own gates decide (DL-8).

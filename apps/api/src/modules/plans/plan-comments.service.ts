@@ -424,7 +424,8 @@ export class PlanCommentsService {
     tx: Tx,
     p: {
       planId: string;
-      ownerId: string;
+      /** Null on a firm's plan: its staff read comments on the plan. */
+      ownerId: string | null;
       threadId: string;
       commentId: string;
       me: string;
@@ -463,7 +464,7 @@ export class PlanCommentsService {
          ORDER BY 1`)) as unknown as { id: string }[];
       for (const w of writers) await send(w.id, 'reply');
     } else {
-      await send(p.ownerId, 'thread');
+      if (p.ownerId) await send(p.ownerId, 'thread');
     }
   }
 

@@ -564,17 +564,56 @@ export interface BoardPlacementLike {
   caption?: boolean;
 }
 
+const TEXT_COLOURS = new Set([
+  'ink',
+  'muted',
+  'accent',
+  'sage',
+  'clay',
+  'sand',
+  'sky',
+  'rose',
+  'white',
+]);
+
+/** A board label as canvas text: the board's fonts and sizes mapped onto the canvas's own words. */
+export function labelProps(p: BoardPlacementLike): Record<string, unknown> {
+  const size =
+    p.size === 'title' || p.size === 'display'
+      ? 'l'
+      : p.size === 'eyebrow' || p.size === 'caption'
+        ? 's'
+        : 'm';
+  const align =
+    p.align === 'centre' || p.align === 'center'
+      ? 'centre'
+      : p.align === 'right'
+        ? 'right'
+        : 'left';
+  return {
+    text: (p.text ?? '').slice(0, 5000),
+    font: p.font === 'spectral' || p.font === 'display' ? 'display' : 'body',
+    size,
+    colour: p.colour && TEXT_COLOURS.has(p.colour) ? p.colour : 'ink',
+    align,
+  };
+}
+
 /**
  * Maps one A4 board's placements to elements inside one frame of the page size. Items become images
- * (or products where the board item is a catalogue product), labels become text with the same font,
- * size, colour token and alignment. An unknown placement kind is skipped and returned in `skipped`.
+ * (or products where the board item is a catalogue product), a colour stays a swatch and a note a
+ * sticky, labels become text (`labelProps`). An unknown
+ * placement kind, and a picture whose file has gone, is skipped and returned in `skipped`: never an
+ * empty picture.
  */
 export function boardToElements(
   page: { w: number; h: number },
   placements: readonly BoardPlacementLike[],
   items: ReadonlyMap<
     string,
-    { kind: 'image' | 'product'; file_id: string | null; product_id?: string | null }
+    | { kind: 'image' | 'product'; file_id: string | null; product_id?: string | null }
+    | { kind: 'swatch'; hex: string; name: string }
+    | { kind: 'sticky'; text: string }
   >,
   newId: () => string,
 ): { elements: Omit<SceneElement, 'version'>[]; skipped: string[] } {
@@ -609,7 +648,12 @@ export function boardToElements(
     };
     if (p.kind === 'item' && p.item_id) {
       const item = items.get(p.item_id);
-      if (!item) return void skipped.push(p.id);
+      if (!item || (item.kind === 'image' && !item.file_id)) return void skipped.push(p.id);
+      if (item.kind === 'swatch' || item.kind === 'sticky') {
+        const { kind, ...props } = item;
+        elements.push({ ...base, type: kind, props });
+        return;
+      }
       elements.push({
         ...base,
         type: item.kind,
@@ -625,13 +669,7 @@ export function boardToElements(
       elements.push({
         ...base,
         type: 'text',
-        props: {
-          text: p.text ?? '',
-          font: p.font ?? 'body',
-          size: p.size ?? 'm',
-          colour: p.colour ?? 'ink',
-          align: p.align ?? 'left',
-        },
+        props: labelProps(p),
       });
     } else skipped.push(p.id);
   });
@@ -651,3 +689,4 @@ export * from './board-check';
 export * from './callout';
 export * from './outside';
 export * from './recolour';
+export * from './swatches';

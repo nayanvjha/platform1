@@ -4,9 +4,10 @@
  */
 
 import type { StyleSlug, WorkspaceSettings } from '@tatva/contracts';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { useWorkspaceData } from '@/lib/workspace';
+import { OfflineStripRoom } from '../OfflineStripRoom';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
 import {
@@ -19,6 +20,7 @@ import {
   withSentence,
   type DesignerStep,
 } from './designer-model';
+import { LookOptions } from './LookOptions';
 import { StylePicker } from './StylePicker';
 import { SurfacesPanel } from './SurfacesPanel';
 import { WsScreen } from './WorkspaceScreens';
@@ -36,6 +38,9 @@ export function Frame({
   footer: ReactNode;
 }) {
   const n = stepNumber(step);
+  // Each step opens at its title, wherever the step before was scrolled to.
+  const body = useRef<ScrollView>(null);
+  useEffect(() => body.current?.scrollTo({ y: 0, animated: false }), [step]);
   return (
     <WsScreen testID={`designer-step-${step}`}>
       <View style={st.header}>
@@ -49,6 +54,8 @@ export function Frame({
           {COPY.stepOf(n)}
         </WsText>
       </View>
+      {/* The app's offline strip lies here; without the room it covered the steps and the title. */}
+      <OfflineStripRoom />
       {/* The approved prototype's step bar (05c): where you are, in words, never a percentage. */}
       <View style={st.steps} accessible={false} importantForAccessibility="no-hide-descendants">
         {DESIGNER_STEPS.map((k, i) => (
@@ -60,7 +67,7 @@ export function Frame({
           </View>
         ))}
       </View>
-      <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={body} contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
         <WsText variant="title1" header>
           {COPY.titles[step]}
         </WsText>
@@ -79,12 +86,15 @@ export function LookStep({
   styleLoad,
   tested,
   surfaces = false,
+  options,
   onChange,
   disabled,
 }: {
   tested?: readonly StyleSlug[];
   /** AI-06 (`mvx_ai_surfaces`): walls, floor, palette and light under the sentence. */
   surfaces?: boolean;
+  /** AI-03 (`mvx_ai_looks`): what the mood, budget feel and Vastu rows need; absent while off. */
+  options?: Pick<Parameters<typeof LookOptions>[0], 'band' | 'vastu' | 'facing'> | undefined;
   draft: WorkspaceSettings;
   styleLoad: ReturnType<typeof useWorkspaceData>['styleLoad'];
   onChange: (next: WorkspaceSettings) => void;
@@ -131,7 +141,12 @@ export function LookStep({
       <WsText variant="caption" tone="secondary">
         {`${text.length} of ${DESIGNER_SENTENCE_MAX}`}
       </WsText>
-      {surfaces ? <SurfacesPanel draft={draft} onChange={onChange} disabled={disabled} /> : null}
+      {options ? (
+        <LookOptions draft={draft} onChange={onChange} disabled={disabled} {...options} />
+      ) : null}
+      {surfaces ? (
+        <SurfacesPanel draft={draft} onChange={onChange} disabled={disabled} palette={!options} />
+      ) : null}
     </View>
   );
 }
@@ -164,7 +179,7 @@ export const st = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space[12],
-    minHeight: size.touch,
+    minHeight: size.appBar,
   },
   steps: {
     flexDirection: 'row',

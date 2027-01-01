@@ -136,7 +136,7 @@ describe('the Hindi set', () => {
     expect(repliesIn(120)).toBe('आम तौर पर 2 मिनट में जवाब देते हैं');
     expect(INBOX.refreshFailedProBody('4:05 pm')).toBe('4:05 pm पर खुले संदेश दिख रहे हैं।');
     expect(INBOX.newEnquiries(120)).toBe('नई पूछताछ 99+');
-    expect(ROW.a11y('Meera Nair', true, 2, '4:05 pm')).toBe(
+    expect(ROW.a11y('Meera Nair', 'verified', 2, '4:05 pm')).toBe(
       'Meera Nair, सत्यापित, 2 अनपढ़े, आख़िरी संदेश 4:05 pm',
     );
     expect(H11.aiSaved('14 Dec')).toBe('14 Dec को सहेजा गया');
@@ -174,10 +174,10 @@ describe('English is unchanged (regression)', () => {
     expect(repliesIn(3 * 3600)).toBe('Usually replies in 3 hours');
     expect(repliesIn(2 * 86400)).toBe('Usually replies in 2 days');
     expect(repliesIn(null)).toBeNull();
-    expect(INBOX.title).toBe('Messages');
+    expect(INBOX.title).toBe('Inbox');
     expect(INBOX.newEnquiries(null)).toBe('New enquiries');
     expect(ROW.waiting('5 h')).toBe('Waiting 5 h');
-    expect(ROW.a11y('Meera Nair', true, 2, '4:05 pm', 'Enquiry')).toBe(
+    expect(ROW.a11y('Meera Nair', 'verified', 2, '4:05 pm', 'Enquiry')).toBe(
       'Meera Nair, verified, Enquiry, 2 unread, last message 4:05 pm',
     );
     expect(PILL.newMessages(1)).toBe('1 new message');
@@ -189,7 +189,7 @@ describe('English is unchanged (regression)', () => {
     expect(startChoices(all).find((c) => c.id === 'professional')).toEqual({
       id: 'professional',
       title: 'Find a professional',
-      body: 'Verified designers and contractors near you.',
+      body: 'Designers and contractors near you.',
       route: '/',
     });
   });
@@ -212,7 +212,7 @@ describe('the Start chooser in Hindi (114)', () => {
     show(<StartChooser visible onClose={() => undefined} />);
     expect(screen.getByText('आज आप क्या डिज़ाइन करना चाहेंगे?')).toBeTruthy();
     expect(screen.getByText('प्रोफ़ेशनल खोजें')).toBeTruthy();
-    expect(screen.getByText('आपके पास के सत्यापित डिज़ाइनर और ठेकेदार।')).toBeTruthy();
+    expect(screen.getByText('आपके पास के डिज़ाइनर और ठेकेदार।')).toBeTruthy();
   });
 });
 

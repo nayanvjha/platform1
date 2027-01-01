@@ -42,7 +42,7 @@ export const PAYMENT =
 const SAID = [
   // The ranking promise on the directory.
   'Professionals who match your trade and area come first. Then those with recent work. No one pays to appear higher.',
-  'Everyone you see on Tatva is verified. No one pays to appear higher.',
+  'Our team checks professionals before they appear. Profiles marked Sample are examples. No one pays to appear higher.',
   'In the app, the order of results follows a published rule. No one can pay to appear higher.',
   // The professional's own words on how they are paid, printed on the quote.
   'How your client pays you, outside Tatva',
@@ -51,6 +51,11 @@ const SAID = [
   'No payment terms were written.',
   'Payment terms changed',
   'Fix the payment terms to send',
+  // Headings of a firm's own words on its proposal, the hint beside them, and what is left of a job.
+  'Payment',
+  'How to pay',
+  'Optional. In your own words, for example what is paid before you begin.',
+  'What is left pays for everything that is on no bill here, such as your office and your profit.',
   // The warning against typing payment details into a record.
   'Remove links, phone numbers and payment IDs. Agree how to pay directly with',
 ];

@@ -7,12 +7,11 @@ import {
   BoardSearchResult,
   BoardSections,
 } from '@tatva/contracts';
-import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
-import { keys } from '@tatva/storage';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
 import { createHarness, type Harness } from './harness';
+import { publishedLibraryDesign } from './library-design';
 import { bearer } from './member';
 
 /**
@@ -74,48 +73,6 @@ const move = (boardId: string, body: object) => call('post', `/${boardId}/items/
 const search = async (boardId: string, body: object) =>
   BoardSearchResult.parse((await call('post', `/${boardId}/search`).send(body).expect(200)).body)
     .item_ids;
-
-/** A published library design of one room (no storage objects: none are read). */
-async function libraryDesign(title: string, room: string): Promise<string> {
-  const [source] = await h.db.sql<{ id: string }[]>`
-    INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', 'Tatva editorial') RETURNING id`;
-  const [licence] = await h.db.sql<{ id: string }[]>`
-    INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_commercial, allowed_edit,
-                                  attribution_required, attribution_text, starts_at, review_due_at)
-    VALUES (${source!.id}, 'tatva-assignment', 'Tatva Environment', true, true, true,
-            'Photo for Tatva (test image)', now() - interval '30 days', now() + interval '180 days')
-    RETURNING id`;
-  const fileId = randomUUID();
-  const variants = {
-    original: keys.variant(fileId, 'original'),
-    display: keys.variant(fileId, 'display'),
-    thumb: keys.variant(fileId, 'thumb'),
-  };
-  const meta = {
-    display: { w: 2048, h: 1365, bytes: 1000 },
-    thumb: { w: 480, h: 320, bytes: 100 },
-  };
-  await h.db.sql`
-    INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, width, height,
-                       scan_status, moderation_status, exif_stripped, upload_completed_at,
-                       source_kind, rights, variants, variants_meta)
-    VALUES (${fileId}, ${LIBRARY_HOLDER_USER_ID}, 'library_asset', ${variants.original}, 'image/jpeg',
-            1000, 2400, 1600, 'clean', 'approved', true, now(), 'tatva_owned',
-            ${JSON.stringify({ licence_id: 'tatva-assignment', licence_record_id: licence!.id })}::jsonb,
-            ${JSON.stringify(variants)}::jsonb, ${JSON.stringify(meta)}::jsonb)`;
-  const [category] = await h.db.sql<{ id: string }[]>`SELECT id FROM studio_categories LIMIT 1`;
-  const [design] = await h.db.sql<{ id: string }[]>`
-    INSERT INTO studio_designs (source_kind, file_id, category_id, title, attribution, status, published_at)
-    VALUES ('licensed', ${fileId}, ${category!.id}, ${title},
-            ${JSON.stringify({ creator: 'Tatva Environment', licence_id: licence!.id, source_ref: null, consent_ref: null, label: 'tatva_editorial' })}::jsonb,
-            'published', now()) RETURNING id`;
-  await h.db.sql`
-    INSERT INTO library_assets (status, source_id, licence_id, file_id, title, room_type, category_id,
-                                content_kind, checklist, studio_design_id, published_at)
-    VALUES ('published', ${source!.id}, ${licence!.id}, ${fileId}, ${title}, ${room}::room_type,
-            ${category!.id}, 'editorial', '{}'::jsonb, ${design!.id}, now())`;
-  return design!.id;
-}
 
 beforeAll(async () => {
   h = await createHarness({ valkeyDb: 14 });
@@ -310,6 +267,98 @@ describe('sections', () => {
     expect((await fill()).sections).toEqual([]);
   });
 
+  it('a board takes 12 sections; one that already has more keeps and orders them (PT-05 FR-7)', async () => {
+    const b = await board('Twelve');
+    for (let i = 1; i <= 12; i++) await section(b, `Section ${i}`);
+    const refused = await call('post', `/${b}/sections`).send({ name: 'Section 13' });
+    expect([refused.status, JSON.stringify(refused.body)]).toEqual([
+      400,
+      expect.stringContaining('too_many'),
+    ]);
+    await h.db.sql`INSERT INTO board_sections (board_id, name, sort_order)
+                   SELECT ${b}, 'Old ' || n, 11 + n FROM generate_series(1, 3) n`;
+    const old = (await sections(b)).sections;
+    expect(old).toHaveLength(15);
+    await call('patch', `/${b}/sections/${old[14]!.id}`)
+      .send({ position: 0, name: 'Entrance' })
+      .expect(200);
+    // Adding the rooms of a project with none changes nothing, so it is not refused.
+    await call('post', `/${b}/sections/from-rooms`).expect(200);
+    const now = (await sections(b)).sections.map((s) => s.name);
+    expect([now.length, now[0]]).toEqual([15, 'Entrance']);
+    await call('post', `/${b}/sections`).send({ name: 'One more' }).expect(400);
+    await call('post', `/${b}/search`)
+      .send({ section_ids: old.map((s) => s.id) })
+      .expect(200);
+  });
+
+  describe('for the people on a shared board (PT-05 FR-1, FR-7)', () => {
+    const SHARED = { ...ON, mvx_board_collab: true, mvx_save_v2: true };
+    const join = (b: string, who: Member, role: string) => h.db.sql`
+      INSERT INTO board_members (board_id, user_id, role, status, invited_by, accepted_at)
+      VALUES (${b}, ${who.userId}, ${role}, 'active', ${ho.userId}, now())
+      ON CONFLICT (board_id, user_id) DO UPDATE SET role = excluded.role`;
+    const addAs = async (b: string, who: Member, text: string): Promise<string> => {
+      const res = await call('post', `/${b}/member-items`, who)
+        .set('Idempotency-Key', randomUUID())
+        .send(note(text));
+      expect(res.status).toBe(201);
+      return (res.body as { item: { id: string } }).item.id;
+    };
+
+    it('an editor adds, renames, orders and removes sections, and moves only their own items', async () => {
+      await overrides(SHARED);
+      const b = await board('Shared');
+      const theirs = await add(b, note('From the owner'));
+      await join(b, other, 'editor');
+      const made = async (name: string) =>
+        BoardSections.parse(
+          (await call('post', `/${b}/sections`, other).send({ name }).expect(200)).body,
+        ).sections.find((s) => s.name === name)!.id;
+      const kitchenId = await made('Kitchen');
+      const bathId = await made('Bath');
+      await call('patch', `/${b}/sections/${bathId}`, other)
+        .send({ name: 'Bathroom', position: 0 })
+        .expect(200);
+      expect((await sections(b)).sections.map((s) => s.name)).toEqual(['Bathroom', 'Kitchen']);
+      const own = await addAs(b, other, 'Open shelves');
+      const to = (ids: string[]) =>
+        call('post', `/${b}/items/move`, other).send({ item_ids: ids, section_id: kitchenId });
+      await to([own]).expect(200);
+      await to([theirs]).expect(404);
+      await to([own, theirs]).expect(404);
+      await call('post', `/${b}/sections/file-item`, other)
+        .send({ item_id: theirs, room_type: 'kitchen' })
+        .expect(404);
+      const now = await sections(b);
+      expect(now.sections.find((s) => s.id === kitchenId)!.item_ids).toEqual([own]);
+      expect(now.unsorted_item_ids).toEqual([theirs]);
+      // The owner moves anyone's.
+      await move(b, { item_ids: [own, theirs], section_id: bathId }).expect(200);
+      await call('delete', `/${b}/sections/${kitchenId}`, other).expect(200);
+      expect((await sections(b)).sections.map((s) => s.name)).toEqual(['Bathroom']);
+    });
+
+    it('viewers and commenters only read them; strangers, and everyone once it is off, read 404', async () => {
+      await overrides(SHARED);
+      const b = await board('Read only');
+      const s = await section(b, 'Wood');
+      for (const role of ['viewer', 'commenter']) {
+        await join(b, other, role);
+        const seen = await call('get', `/${b}/sections`, other).expect(200);
+        expect(BoardSections.parse(seen.body).sections.map((x) => x.name)).toEqual(['Wood']);
+        await call('post', `/${b}/sections`, other).send({ name: 'Mine' }).expect(403);
+        await call('patch', `/${b}/sections/${s}`, other).send({ name: 'Mine' }).expect(403);
+        await call('delete', `/${b}/sections/${s}`, other).expect(403);
+      }
+      await call('get', `/${b}/sections`, pro).expect(404);
+      await join(b, other, 'editor');
+      await overrides({ ...SHARED, mvx_board_collab: false });
+      await call('get', `/${b}/sections`, other).expect(404);
+      await call('post', `/${b}/sections`, other).send({ name: 'Mine' }).expect(404);
+    });
+  });
+
   it('the collage takes pictures in section order, then unsorted, and stops at four', async () => {
     const b = await board();
     expect((await sections(b)).collage).toEqual([]);
@@ -343,6 +392,19 @@ describe('search inside a board', () => {
     expect(await search(b, { q: 'bright kitchen' })).toEqual([photo]);
     expect(await search(b, { q: '%' })).toEqual([]);
     expect(await search(b, {})).toEqual([teak, sand, photo]);
+  });
+
+  it('finds an item by its section and by what was liked about it (PT-06 FR-8)', async () => {
+    const b = await board();
+    const filed = await add(b, note('Brass handles'));
+    const photo = await add(b, idea(kitchen));
+    const s = await section(b, 'Utility corner');
+    await move(b, { item_ids: [filed], section_id: s }).expect(200);
+    await call('patch', `/${b}/items/${photo}`)
+      .send({ liked_aspects: ['layout'] })
+      .expect(200);
+    expect(await search(b, { q: 'utility' })).toEqual([filed]);
+    expect(await search(b, { q: 'layout' })).toEqual([photo]);
   });
 
   it('narrows by kind, section and measured colour together', async () => {
@@ -412,9 +474,9 @@ describe('what shares the board', () => {
 
   it("designs share the room, skip what is saved, and keep the member's own choice", async () => {
     await overrides({ ...ON, studio: true });
-    const saved = await libraryDesign('Saved pooja', 'pooja');
-    const same = await libraryDesign('Quiet pooja', 'pooja');
-    const apart = await libraryDesign('Plain bath', 'bathroom');
+    const saved = await publishedLibraryDesign(h, 'Saved pooja', 'pooja');
+    const same = await publishedLibraryDesign(h, 'Quiet pooja', 'pooja');
+    const apart = await publishedLibraryDesign(h, 'Plain bath', 'bathroom');
     const b = await board();
     await add(b, { kind: 'library_design', design_id: saved });
     const r = await ideas(b);

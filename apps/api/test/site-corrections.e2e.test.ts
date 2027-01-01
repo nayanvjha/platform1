@@ -102,10 +102,10 @@ async function visitPlan(): Promise<{ plan: PlanDetail; visit: SiteVisitSummary 
 }
 
 /**
- * Submits: wall 0 read inside face exactly, wall 1 inside face `offMm` longer, walls 2 and 3 as an
+ * Submits: wall 0 read inside face `off0Mm` longer (exact unless given), wall 1 inside face `offMm` longer, walls 2 and 3 as an
  * older app (centre to centre, exact).
  */
-async function measureAndSubmit(visitId: string, offMm: number) {
+async function measureAndSubmit(visitId: string, offMm: number, off0Mm = 0) {
   const detail = SiteVisitDetail.parse(
     (await as(pro.token, NEW).get(`/api/v1/site-visits/${visitId}`).expect(200)).body,
   );
@@ -114,7 +114,7 @@ async function measureAndSubmit(visitId: string, offMm: number) {
   const measurements = [
     {
       element_id: walls[0]!.wall_id,
-      measured_mm: side(0).inside_mm,
+      measured_mm: side(0).inside_mm + off0Mm,
       basis: 'inside_face',
       room_id: side(0).room_id,
       photo_file_ids: [await photo(pro.userId)],
@@ -204,6 +204,26 @@ describe('site visit inside-face readings (PS-03 FR-1 to FR-3, FR-9)', () => {
     expect(off).not.toHaveProperty('measurement_basis_supported');
     expect(off.walls[0]).not.toHaveProperty('room_options');
     await setFlag(INSIDE, { enabled: true });
+  });
+
+  it('says where each wall stands only to a client that lists site_sketch', async () => {
+    const { visit } = await visitPlan();
+    const read = async (features: string) =>
+      SiteVisitDetail.parse(
+        (
+          await as(pro.token, { [HEADER.clientFeatures]: features })
+            .get(`/api/v1/site-visits/${visit.id}`)
+            .expect(200)
+        ).body,
+      );
+    // Installed apps list site_basis and parse a wall strictly without the new key.
+    for (const w of (await read(CLIENT_FEATURE.siteBasis)).walls)
+      expect(w).not.toHaveProperty('line');
+    const drawn = await read(`${CLIENT_FEATURE.siteBasis},${CLIENT_FEATURE.siteSketch}`);
+    for (const w of drawn.walls) {
+      const { ax_mm, ay_mm, bx_mm, by_mm } = w.line!;
+      expect(Math.round(Math.hypot(bx_mm - ax_mm, by_mm - ay_mm))).toBe(w.drawn_mm);
+    }
   });
 
   it('accepts an older app payload, and refuses an inside-face reading of a room the wall does not bound', async () => {
@@ -332,8 +352,47 @@ describe('site corrections (PS-03 FR-4, FR-6, FR-7)', () => {
              (SELECT count(*)::int FROM home_plan_versions WHERE plan_id = ${plan.id}) AS n`;
     expect(row).toMatchObject({ note: applied.note, n: 3 });
 
-    // AC-4: the plan moved on since the visit, so a second apply is stale (1 of 1).
-    const stale = await as(ho.token).post(`/api/v1/plans/${plan.id}/site-corrections/apply`, body);
-    expect(codeOf(stale.body)).toBe('PLAN_SITE_VERSION_STALE');
+    // What was applied is no longer listed as still to do, and cannot be applied twice.
+    const after = SiteCorrectionPreview.parse(
+      (await as(ho.token).post(`/api/v1/site-visits/${visit.id}/corrections/preview`).expect(200))
+        .body,
+    );
+    expect(after).toMatchObject({ current_version: 3, stale: false, proposals: [] });
+    const twice = await as(ho.token).post(`/api/v1/plans/${plan.id}/site-corrections/apply`, body);
+    expect(codeOf(twice.body)).toBe('PLAN_SITE_STATE');
+  });
+
+  it('applies one correction after another; an edit in between makes the visit stale (AC-4)', async () => {
+    const { plan, visit } = await visitPlan();
+    await measureAndSubmit(visit.id, 40, 60);
+    const preview = async () =>
+      SiteCorrectionPreview.parse(
+        (await as(ho.token).post(`/api/v1/site-visits/${visit.id}/corrections/preview`).expect(200))
+          .body,
+      );
+    const apply = (id: string) =>
+      as(ho.token).post(`/api/v1/plans/${plan.id}/site-corrections/apply`, {
+        visit_id: visit.id,
+        proposal_ids: [id],
+        confirm: true,
+      });
+    const first = await preview();
+    expect(first.proposals.map((p) => p.outcome)).toEqual(['apply_side_move', 'apply_side_move']);
+    expect((await apply(first.proposals[0]!.id)).status).toBe(200);
+    const second = await preview();
+    expect(second).toMatchObject({ current_version: 3, stale: false });
+    expect(second.proposals.map((p) => p.id)).toEqual([first.proposals[1]!.id]);
+
+    // The owner changes the plan: the correction left is told, not applied.
+    const now = PlanDetail.parse(
+      (await as(ho.token).get(`/api/v1/plans/${plan.id}`).expect(200)).body,
+    );
+    await as(ho.token)
+      .put(`/api/v1/plans/${plan.id}`, { base_version: 3, scene: now.scene })
+      .expect(200);
+    const third = await preview();
+    expect(third).toMatchObject({ current_version: 4, stale: true });
+    expect(third.proposals).toHaveLength(1);
+    expect(codeOf((await apply(third.proposals[0]!.id)).body)).toBe('PLAN_SITE_VERSION_STALE');
   });
 });

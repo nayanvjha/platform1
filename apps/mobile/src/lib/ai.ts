@@ -424,6 +424,18 @@ const ASKED_FOR: readonly AiCapability[] = [
   'image_enhance',
   'image_upscale',
 ];
+/** Words-only steps inside a design or a plan: there is nothing of theirs to open, so no list shows them. */
+const STEPS: readonly AiCapability[] = [
+  'reference_analysis',
+  'design_spec',
+  'room_segment',
+  'design_turn',
+  'room_check',
+  'spatial_explain',
+  'plan_edit',
+  'plan_explain',
+];
+export const isStep = (run: AiRunSummary) => STEPS.includes(run.capability);
 export const askedFor = (run: AiRunSummary) => ASKED_FOR.includes(run.capability);
 
 /** 058 V2: the four states a list of runs is read by. */
@@ -439,6 +451,8 @@ export function isTerminalShown(run: AiRunSummary): boolean {
 
 /** Discard waits this long for "Undo" before the run is removed from the server (prompt 68.1). */
 export const AI_UNDO_MS = 4_000;
+/** "Undo" stays this long: it has faded away before the change goes, so it is never offered too late. */
+export const AI_UNDO_SHOWN_MS = AI_UNDO_MS - 400;
 
 /** Rewrites the offline copy after a change, so an offline read matches what the screen showed. */
 export function rememberAiRuns(runs: AiRunSummary[]): void {

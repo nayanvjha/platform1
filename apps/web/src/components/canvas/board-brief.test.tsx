@@ -312,6 +312,29 @@ describe('BoardBriefPanel: Show me this room (W2.03)', () => {
     expect(placed).toEqual([]);
   });
 
+  it('says a picture was too close to a reference when none was kept (AI-07 FR-6)', async () => {
+    approved();
+    client.listRoomImages.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        items: [
+          room({
+            status: 'failed',
+            error_code: 'CHECK_FAILED',
+            notes: ['copied_reference'],
+            outputs: [],
+          }),
+        ],
+      },
+    });
+    await show(true, true);
+    const run = host.querySelector('[data-testid="room-run"]')!;
+    expect(run.textContent).toContain('This was too close to your reference photo.');
+    expect(run.textContent).not.toContain(ROOM_WORDS.failed);
+    expect(placed).toEqual([]);
+  });
+
   it('a viewer sees the pictures made but cannot start one', async () => {
     approved();
     client.listRoomImages.mockResolvedValue({

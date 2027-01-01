@@ -22,14 +22,17 @@ import {
   aiAdapterNames,
   dataLeavesIndia,
   effectiveRoute,
+  FAKE_ADAPTER,
+  firmRefusal,
+  PHOTO_CAPABILITIES,
   stripPii,
   stripPiiDeep,
   type AiUse,
   setInrPerUsd,
 } from '@tatva/ai';
-import { type DbHandle } from '@tatva/db';
+import { firmOfScope, readFirmAiState, type DbHandle } from '@tatva/db';
 import { AI_RUN_JOB, type AiRunData } from '@tatva/storage';
-import { clientHasFeature, currentRequestId } from '../../common/request-context';
+import { clientHasFeature, currentFirmScope, currentRequestId } from '../../common/request-context';
 import type { Queue } from 'bullmq';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
@@ -39,6 +42,7 @@ import { LegalNoticesService } from '../me/legal-notices.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { CreditsService } from '../credits/credits.service';
+import { refusedByFirm } from './call-capability';
 import { libraryAiRefusals } from './library-guard';
 import { AI_REGISTRY } from './registry.token';
 import { iso, pgArray } from './sql-values';
@@ -92,6 +96,11 @@ export interface CreateRunInput {
    * `params.spec_id` but kept out of the input hash, so the same settings still dedupe.
    */
   specId?: string;
+  /**
+   * QA-03 FR-2: facts the server adds to the stored `params` for the record only. Kept out of the
+   * input hash, so a press sent twice is still one run when such a fact changes in between.
+   */
+  recordParams?: Record<string, unknown>;
   /** ARD 03C: sha256 of the compiled instruction (`ai_runs.instruction_hash`). */
   instructionHash?: string;
   /**
@@ -167,6 +176,13 @@ interface ConsentHolding {
  * at the cap cannot both pass. Text runs reserve their estimate as image runs do. The lock covers the
  * read and the insert only, never a provider call.
  */
+/**
+ * AI-10 FR-2: `ai.limits` keeps `warn_at` as uses made (18 of 20); the apps compare it with uses
+ * left, so it is sent as uses left (2).
+ */
+const warnAtLeft = (limit: { count: number; warn_at: number }) =>
+  Math.max(0, limit.count - limit.warn_at);
+
 @Injectable()
 export class AiGatewayService {
   constructor(
@@ -257,6 +273,14 @@ export class AiGatewayService {
     // LIVE-02: a set-up, switched-on fallback serves when the primary has no key here.
     const route = this.runnableRoute(stored, capability, providers);
     if (!route) throw new ApiError('AI_DISABLED', { reason: 'not_set_up' });
+    // A firm's work also needs the firm's own permission and a provider approved for firms.
+    const firmId = firmOfScope(currentFirmScope());
+    if (firmId) {
+      const reason = PHOTO_CAPABILITIES.has(capability)
+        ? 'firm_photo'
+        : firmRefusal(await readFirmAiState(this.db.sql, firmId), stored, providers, FAKE_ADAPTER);
+      if (reason) throw new ApiError('AI_DISABLED', { reason });
+    }
     const consent = await this.consent(actor.userId);
     if (!consent.current || !consent.noticeVersion) throw new ApiError('AI_CONSENT_REQUIRED');
     return { route, consentVersion: consent.noticeVersion };
@@ -310,7 +334,7 @@ export class AiGatewayService {
       const used = await this.usedInPeriod(actor.userId, capability, limit.period_days);
       entry.remaining = Math.max(0, limit.count - used.count);
       entry.reset_at = used.resetAt.toISOString();
-      entry.warn_at = limit.warn_at;
+      entry.warn_at = warnAtLeft(limit);
     }
     return entry;
   }
@@ -341,7 +365,7 @@ export class AiGatewayService {
         const used = await this.usedInPeriod(actor.userId, c, limit.period_days);
         entry.remaining = Math.max(0, limit.count - used.count);
         entry.reset_at = used.resetAt.toISOString();
-        entry.warn_at = limit.warn_at;
+        entry.warn_at = warnAtLeft(limit);
       }
       capabilities[c] = entry;
     }
@@ -502,8 +526,7 @@ export class AiGatewayService {
       runId = await this.db.sql.begin(async (tx) => {
         await tx`SELECT pg_advisory_xact_lock(hashtext(${`ai_active:${actor.userId}`}))`;
         const [active] = await tx<{ n: number }[]>`
-          SELECT count(*)::int AS n FROM ai_runs
-           WHERE user_id = ${actor.userId} AND status IN ('queued', 'running', 'partial')`;
+          SELECT runs AS n FROM tatva_ai_waiting(${actor.userId})`;
         if ((active?.n ?? 0) >= maxActive) {
           throw new ApiError('AI_RUN_IN_PROGRESS', { reason: 'max_active', limit: maxActive });
         }
@@ -523,7 +546,7 @@ export class AiGatewayService {
                              project_id, negative_prompt, mask_file_id, base_version_id, credit_price)
         VALUES (${actor.userId}, ${input.capability}::ai_capability, ${input.parentRunId ?? null}, ${route.primary},
                 ${route.model_id}, ${route.region}, ${promptVersion}, ${hash},
-                ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
+                ${pgArray(input.inputFileIds)}::uuid[], ${pgArray(refIds)}::uuid[], ${JSON.stringify({ ...input.recordParams, ...params, ...(input.specId ? { spec_id: input.specId } : {}), ...(userText ? { user_text: userText } : {}) })}::jsonb,
                 ${JSON.stringify({ stage: 'queued' })}::jsonb, ${consentVersion}, ${dataLeavesIndia(route.region)},
                 ${input.nonce ?? null}, ${input.seed ?? null}, ${input.specId ?? null},
                 ${input.instructionHash ?? null}, ${reserved},
@@ -533,6 +556,7 @@ export class AiGatewayService {
         return row!.id;
       });
     } catch (err) {
+      refusedByFirm(err);
       if ((err as { code?: string }).code === '23505') {
         // RR-9: a double press of the same request (same hash) that lost the race replays the run
         // the first press just made, instead of answering 409.
@@ -657,9 +681,8 @@ export class AiGatewayService {
   ): Promise<number> {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const rows = await runner<{ s: string | null; r: string | null; e: string | null }[]>`
-      SELECT (SELECT sum(cost_paise) FROM ai_runs WHERE created_at >= ${start.toISOString()}::timestamptz)::text AS s,
-             (SELECT sum(reserved_paise) FROM ai_runs
-               WHERE status = ANY (${pgArray([...AI_ACTIVE_STATUSES])}::ai_run_status[]))::text AS r,
+      SELECT (SELECT cost_paise FROM tatva_ai_spend(${start.toISOString()}::timestamptz))::text AS s,
+             (SELECT reserved_paise FROM tatva_ai_spend(${start.toISOString()}::timestamptz))::text AS r,
              (SELECT ceil(sum((n.s->>'cost_paise')::numeric)) FROM (
                 SELECT e.capability, e.provider, jsonb_typeof(e.summary) = 'string' AS was_text,
                        CASE WHEN jsonb_typeof(e.summary) = 'string' AND left(e.summary #>> '{}', 1) = '{'
@@ -799,7 +822,7 @@ export class AiGatewayService {
         limit: limit.count,
         used: Math.min(used.count, limit.count),
         remaining: Math.max(0, limit.count - used.count),
-        warn_at: limit.warn_at,
+        warn_at: warnAtLeft(limit),
         period_days: limit.period_days,
         next_free_at: used.resetAt.toISOString(),
       });

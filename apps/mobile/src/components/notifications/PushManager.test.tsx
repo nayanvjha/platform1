@@ -1,4 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { offerPushPrompt, type A08Trigger } from '@/lib/push';
 import { A08 } from './copy';
@@ -6,8 +8,9 @@ import { PushManager } from './PushManager';
 
 /** What the notification question says depends on what the person has just done. */
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+let mockState: object = { kind: 'signed_out' };
 jest.mock('@/lib/auth', () => ({
-  useAuth: () => ({ state: { kind: 'signed_out' }, setMe: jest.fn() }),
+  useAuth: () => ({ state: mockState, setMe: jest.fn() }),
 }));
 jest.mock('../Overlays', () => ({
   ...jest.requireActual<object>('../Overlays'),
@@ -17,6 +20,7 @@ jest.mock('@/lib/push', () => ({
   ...jest.requireActual<object>('@/lib/push'),
   installHandler: jest.fn(),
   setupChannels: () => Promise.resolve(),
+  registerDevice: () => Promise.resolve(),
   permission: () => Promise.resolve({ status: 'undetermined', canAskAgain: true }),
   a08Memory: () => Promise.resolve({ shown: 0, lastNotNow: null }),
   shouldOfferA08: () => true,
@@ -55,4 +59,45 @@ describe('the question about notifications, to a professional', () => {
       for (const r of A08.reasons.professional) expect(screen.getByText(r)).toBeTruthy();
     },
   );
+});
+
+describe('a tapped alert about a Job', () => {
+  it('opens the Job under the stage, so Back does not land on whatever was open before', async () => {
+    mockState = {
+      kind: 'signed_in',
+      me: { id: 'u1', status: 'active', active_role: 'professional', roles: ['professional'] },
+    };
+    const job = '00000000-0000-4000-8000-0000000000b1';
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <PushManager />
+      </SafeAreaProvider>,
+    );
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const tap = jest
+      .mocked(Notifications.addNotificationResponseReceivedListener)
+      .mock.calls.at(-1)![0];
+    act(() =>
+      tap({
+        notification: {
+          date: Date.now(),
+          request: {
+            content: {
+              data: {
+                v: 1,
+                link: `/record/${job}/milestones/00000000-0000-4000-8000-0000000000c1`,
+              },
+            },
+          },
+        },
+      } as unknown as Notifications.NotificationResponse),
+    );
+    expect(jest.mocked(router.push).mock.calls.map(([p]) => p)).toEqual([
+      `/record/${job}?from=alert`,
+      `/record/${job}/milestones/00000000-0000-4000-8000-0000000000c1`,
+    ]);
+    mockState = { kind: 'signed_out' };
+  });
 });

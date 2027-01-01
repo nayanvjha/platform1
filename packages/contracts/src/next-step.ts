@@ -40,3 +40,21 @@ export type HomeNextStepResponse = z.infer<typeof HomeNextStepResponse>;
 
 export const DismissHomeNextStep = z.object({ step_id: HomeNextStepId }).strict();
 export type DismissHomeNextStep = z.infer<typeof DismissHomeNextStep>;
+
+/**
+ * UX-07 section 6: what a project's card says beside `GET /me/projects` (`GET /me/project-cards`), for
+ * every project the caller can view. `rooms` counts the rooms of the current plan and is null while
+ * there is no plan. `next` is the step of UX-04, for the owner and editors only (they can act on it);
+ * null while its switch is off or every step was put off.
+ */
+export const ProjectCard = z
+  .object({
+    id: z.uuid(),
+    rooms: z.number().int().min(0).nullable(),
+    next: z.object({ id: HomeNextStepId, title: z.string() }).strict().nullable(),
+  })
+  .strict();
+export type ProjectCard = z.infer<typeof ProjectCard>;
+
+export const ProjectCardList = z.object({ data: z.array(ProjectCard) }).strict();
+export type ProjectCardList = z.infer<typeof ProjectCardList>;

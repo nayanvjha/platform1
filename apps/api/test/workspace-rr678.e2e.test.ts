@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  AdminMatchReviews,
   ConceptSimilarProducts,
   ShopTheLook,
   RoomPhotoSet,
@@ -13,6 +14,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
+import { ADMIN_ORIGIN, staffSession } from './staff-session';
 
 /**
  * RR-7 and RR-8 (Room Redesign v2): the room options route (budget band, the wall's direction and
@@ -654,6 +656,87 @@ describe('RR-7 similar products', () => {
       items: [],
     });
     await setting('features.flags', { overrides: {} });
+  });
+
+  // AI-09 (FR-10, AC-5) with AI-11: staff judge the suggestions. No member, project or picture link.
+  it('AI-11 staff review of suggested products: Ops and super admin only, blind to the member, once each', async () => {
+    const c = await concept({ style_slug: 'japandi', materials: ['teak', 'linen'] });
+    await setting('features.flags', { overrides: { mvx_ai_shop_look: true } });
+    const path = `/workspace/projects/${c.projectId}/concepts/${c.outputId}/shop-the-look`;
+    await api('get', path, ho.token).expect(200);
+    await setting('features.flags', { overrides: {} });
+    // Only this concept's suggestions, so the counts below are this test's own.
+    await h.db.sql`DELETE FROM concept_shop_views WHERE output_id <> ${c.outputId}`;
+    const [count] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM concept_shop_views`;
+    const shown = count!.n;
+    expect(shown).toBeGreaterThan(1);
+
+    const url = '/api/v1/admin/ai/match-reviews';
+    const read = (cookie: string) => request(server()).get(url).set('Cookie', cookie);
+    const send = (cookie: string, body: object) =>
+      request(server()).post(url).set('Cookie', cookie).set('Origin', ADMIN_ORIGIN).send(body);
+    const ops = await staffSession(h, 'ops-match@tatva.test', 'ops');
+    const boss = await staffSession(h, 'boss-match@tatva.test', 'super_admin');
+    const support = await staffSession(h, 'support-match@tatva.test', 'support');
+    await read(support).expect(403);
+    await request(server()).get(url).set(bearer(ho.token)).expect(401);
+
+    const res = await read(ops).expect(200);
+    const first = AdminMatchReviews.parse(res.body);
+    expect(first).toMatchObject({
+      left: shown,
+      totals: { shown, reviewed: 0, ratings: 0, similar_rate: null },
+    });
+    expect(first.next!.output_id).toBe(c.outputId);
+    expect(first.next!.concept).toEqual({ style: 'Japandi', materials: ['Teak', 'Linen'] });
+    expect(JSON.stringify(res.body)).not.toContain(ho.userId);
+    expect(JSON.stringify(res.body)).not.toContain(c.projectId);
+    expect(JSON.stringify(res.body)).not.toMatch(/https?:|storage_key/);
+    // The picture is approved, so Ops cannot open it and are not told its file; a super admin can.
+    expect(first.next!.picture_file_id).toBeNull();
+    const seen = AdminMatchReviews.parse((await read(boss).expect(200)).body);
+    expect(seen.next!.picture_file_id).not.toBeNull();
+
+    const body = {
+      output_id: c.outputId,
+      product_id: first.next!.product.id,
+      similar: false,
+    };
+    await send(support, body).expect(403);
+    await send(ops, { ...body, product_id: randomUUID() }).expect(404);
+    await send(ops, body).expect(201);
+    await send(ops, body).expect(409);
+    const after = AdminMatchReviews.parse((await read(ops).expect(200)).body);
+    expect(after.left).toBe(shown - 1);
+    expect(after.next!.product.id).not.toBe(body.product_id);
+    expect(after.totals).toMatchObject({
+      reviewed: 1,
+      raters: 1,
+      ratings: 1,
+      similar: 0,
+      similar_rate: 0,
+    });
+    const [audit] = await h.db.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM audit_log
+       WHERE action = 'ai.match_review' AND entity_id = ${c.outputId}::uuid`;
+    expect(audit!.n).toBe(1);
+
+    // So does a concept the member deleted on its own, with the answers about it.
+    const gone0 = { next: null, left: 0, totals: { shown: 0, ratings: 0 }, by_reason: [] };
+    const removed = (at: string | null) => h.db.sql`
+      UPDATE ai_runs SET deleted_at = ${at}::timestamptz
+       WHERE id = (SELECT run_id FROM ai_run_outputs WHERE id = ${c.outputId}::uuid)`;
+    await removed('2026-12-27T00:00:00Z');
+    expect(AdminMatchReviews.parse((await read(boss).expect(200)).body)).toMatchObject(gone0);
+    await send(boss, body).expect(404);
+    await removed(null);
+
+    // A deleted project leaves the review at once.
+    await h.db.sql`UPDATE design_projects SET deleted_at = now() WHERE id = ${c.projectId}`;
+    const gone = AdminMatchReviews.parse((await read(boss).expect(200)).body);
+    expect(gone).toMatchObject({ next: null, left: 0, totals: { shown: 0, ratings: 0 } });
+    await send(boss, body).expect(404);
   });
 
   it('AI-09 keeps which products were shown, once each, and the notify choice per member', async () => {

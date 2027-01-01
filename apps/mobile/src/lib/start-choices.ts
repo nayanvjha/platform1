@@ -10,7 +10,8 @@ import { localised } from './i18n';
  * the catalogue (004 to 006). "Plan a new house" (15 Dec 2026) needs the viewer too, where the
  * new plan opens.
  */
-export type StartChoiceId = 'redesign' | 'plan' | 'room' | 'ideas' | 'products' | 'professional';
+export type StartChoiceId =
+  'bedroom' | 'redesign' | 'plan' | 'room' | 'ideas' | 'products' | 'professional';
 
 export interface StartChoice {
   id: StartChoiceId;
@@ -25,23 +26,28 @@ export interface StartChoice {
  */
 export const START_CHOICE_WORDS = localised({
   en: {
+    bedroom: { title: 'Plan my bedroom', body: 'Two sizes give a plan, a 3D view and a price.' },
     redesign: { title: 'Redesign a room I have', body: 'Start from a photo of your room.' },
     plan: { title: 'Plan a new house', body: 'Rooms, floors and a layout for your plot.' },
     room: { title: 'Design a room from scratch', body: 'Lay out furniture in a blank room.' },
-    ideas: { title: 'Find ideas', body: 'Photos of real Indian homes, saved to boards.' },
+    ideas: { title: 'Find ideas', body: 'Photos of homes, saved to your boards.' },
     products: { title: 'Find products', body: 'Furniture and finishes from suppliers.' },
     professional: {
       title: 'Find a professional',
-      body: 'Verified designers and contractors near you.',
+      body: 'Designers and contractors near you.',
     },
   } satisfies Record<StartChoiceId, { title: string; body: string }>,
   hi: {
+    bedroom: {
+      title: 'मेरे बेडरूम का प्लान बनाएँ',
+      body: 'दो माप से प्लान, 3D और कीमत देखें।',
+    },
     redesign: { title: 'मेरे कमरे को नया रूप दें', body: 'अपने कमरे की फ़ोटो से शुरू करें।' },
     plan: { title: 'नए घर का नक्शा बनाएँ', body: 'आपके प्लॉट के लिए कमरे, मंज़िलें और लेआउट।' },
     room: { title: 'शुरू से एक कमरा डिज़ाइन करें', body: 'खाली कमरे में फ़र्नीचर लगाएँ।' },
-    ideas: { title: 'आइडिया खोजें', body: 'असली भारतीय घरों की फ़ोटो, बोर्ड में सहेजी गईं।' },
+    ideas: { title: 'आइडिया खोजें', body: 'घरों की फ़ोटो, आपके बोर्ड में सहेजी गईं।' },
     products: { title: 'सामान खोजें', body: 'सप्लायरों से फ़र्नीचर और फ़िनिश।' },
-    professional: { title: 'प्रोफ़ेशनल खोजें', body: 'आपके पास के सत्यापित डिज़ाइनर और ठेकेदार।' },
+    professional: { title: 'प्रोफ़ेशनल खोजें', body: 'आपके पास के डिज़ाइनर और ठेकेदार।' },
   },
 });
 
@@ -53,6 +59,12 @@ const CHOICES: readonly (Omit<StartChoice, 'title' | 'body'> & {
   /** False while the phone has no working flow for it. */
   onPhone: boolean;
 })[] = [
+  {
+    id: 'bedroom',
+    route: '/room',
+    needs: ['lab_room_page'],
+    onPhone: true,
+  },
   {
     id: 'redesign',
     route: '/ai',

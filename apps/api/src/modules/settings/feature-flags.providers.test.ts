@@ -1,4 +1,9 @@
-import { FEATURE_FLAGS, FLAGS_OLD_BUILDS_READ, type FeatureNeed } from '@tatva/contracts';
+import {
+  FEATURE_FLAGS,
+  FLAGS_BUILD_0_4_0_READS,
+  FLAGS_OLD_BUILDS_READ,
+  type FeatureNeed,
+} from '@tatva/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../config/env';
 import { FeatureFlagsService, KEYED_PROVIDERS } from './feature-flags.service';
@@ -58,6 +63,7 @@ describe('provider rows (ARD 03B, D.3)', () => {
   it('keeps the old openai row and adds openai-image and fal', () => {
     expect(KEYED_PROVIDERS.map((p) => p.name)).toEqual([
       'anthropic',
+      'anthropic-testers',
       'gemini',
       'openai',
       'openai-image',
@@ -109,6 +115,7 @@ describe('provider rows (ARD 03B, D.3)', () => {
   it('each key shows only its own adapter as configured', async () => {
     for (const [key, name] of [
       ['ANTHROPIC_API_KEY', 'anthropic'],
+      ['ANTHROPIC_TESTER_API_KEY', 'anthropic-testers'],
       ['GEMINI_API_KEY', 'gemini'],
       ['OPENAI_API_KEY', 'openai-image'],
       ['FAL_KEY', 'fal'],
@@ -178,6 +185,13 @@ describe('what the feature list names to a build that did not say open_flags', (
     const all = Object.keys((await s.forApp(true)).flags);
     expect(all).toHaveLength(FEATURE_FLAGS.length);
     expect(all.filter((id) => !old.includes(id))).toContain('smc_journey');
+  });
+
+  it('names to app 0.4.0 only the switches that build knows (INT-08 FR-2)', async () => {
+    const { flags } = await service({}).forApp(false, FLAGS_BUILD_0_4_0_READS);
+    expect(new Set(Object.keys(flags))).toEqual(new Set(FLAGS_BUILD_0_4_0_READS));
+    // Release A's names are not in it: with them that build refused the whole list.
+    expect(flags).not.toHaveProperty('smc_nav_v3');
   });
 
   it('leaves out a need those builds do not know', async () => {

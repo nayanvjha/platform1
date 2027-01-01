@@ -29,8 +29,10 @@ jest.mock('@/lib/features', () => ({
 }));
 const mockApply = jest.fn();
 const mockReload = jest.fn(() => Promise.resolve());
-let mockDoc: unknown;
-jest.mock('@/lib/canvas/use-canvas-doc', () => ({ useCanvasDoc: () => mockDoc }));
+let mockDoc: object = {};
+jest.mock('@/lib/canvas/use-canvas-doc', () => ({
+  useCanvasDoc: () => ({ onPage: () => () => undefined, settle: () => null, ...mockDoc }),
+}));
 
 const A = '33333333-3333-4333-8333-333333333333';
 const el = (o: Partial<scene.SceneElement> = {}): scene.SceneElement => ({

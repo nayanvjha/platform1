@@ -1,6 +1,8 @@
 import {
   HomeProjectList,
   PlanDetail,
+  PlanExport,
+  PlanExportList,
   PlanList,
   PlanRoomLinkList,
   SpatialIndex,
@@ -52,6 +54,10 @@ export const plansApi = {
   },
   roomLinks: (id: string) =>
     api.request(`/plans/${enc(id)}/room-links`, { schema: PlanRoomLinkList }),
+  // PS-04 (AC-9): the drawing files made from the plan that are still kept, and one with its link.
+  files: (id: string) => api.request(`/plans/${enc(id)}/exports`, { schema: PlanExportList }),
+  file: (id: string, fileId: string) =>
+    api.request(`/plans/${enc(id)}/exports/${enc(fileId)}`, { schema: PlanExport }),
   // SI-002: the server-computed Spatial Intelligence index (with the project's city). 404 when the
   // feature is off; the caller gates on `spatial_index` before fetching.
   spatialIndex: (id: string) =>

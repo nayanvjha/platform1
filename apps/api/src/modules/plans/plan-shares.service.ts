@@ -13,7 +13,7 @@ import {
   PlanShareToken,
 } from '@tatva/contracts';
 import { findingsShown } from '@tatva/design';
-import type { DbHandle } from '@tatva/db';
+import { blockedBetweenSql, type DbHandle } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
@@ -40,7 +40,8 @@ interface MemberRow {
   user_id: string | null;
   role: PlanMemberRole;
   status: PlanMember['status'];
-  invited_phone_last4: string | null;
+  /** Of the number that was invited, whether or not it has an account. */
+  phone_last4: string | null;
   name: string | null;
   created_at: string | Date;
 }
@@ -74,13 +75,15 @@ export class PlanSharesService {
   }
 
   private toMember(r: MemberRow): PlanMember {
+    const waiting = r.status === 'invited';
     return {
       id: r.id,
       role: r.role,
       status: r.status,
-      first_name: r.user_id ? firstName(r.name) : null,
-      phone_last4: r.user_id ? null : r.invited_phone_last4,
-      pending_account: r.user_id === null,
+      // Until they answer, an invitation reads the same for every number: the digits as typed.
+      first_name: waiting ? null : firstName(r.name),
+      phone_last4: waiting ? r.phone_last4 : null,
+      pending_account: waiting,
       created_at: iso(r.created_at),
     };
   }
@@ -107,7 +110,7 @@ export class PlanSharesService {
       created_at: string | Date;
     }[];
     const members = (await this.db.execute(sql`
-      SELECT m.id, m.plan_id, m.user_id, m.role, m.status, m.invited_phone_last4, m.created_at, u.name
+      SELECT m.id, m.plan_id, m.user_id, m.role, m.status, coalesce(m.invited_phone_last4, right(u.phone, 4)) AS phone_last4, m.created_at, u.name
         FROM plan_members m LEFT JOIN users u ON u.id = m.user_id
        WHERE m.plan_id = ${planId} AND m.status IN ('invited', 'active')
        ORDER BY m.created_at`)) as unknown as MemberRow[];
@@ -240,10 +243,8 @@ export class PlanSharesService {
         SELECT id FROM users
          WHERE phone = ${phone} AND deleted_at IS NULL AND status IN ('active', 'suspended')
          LIMIT 1`)) as unknown as { id: string }[];
-      if (found) {
-        // A blocked pair (either way) cannot be invited: the generic not-found answer.
-        if (await blockedBetween(tx, me, found.id)) throw new ApiError('NOT_FOUND');
-      }
+      // A blocked pair waits under the number, as one with no account does, and reaches nobody.
+      const reach = found && !(await blockedBetween(tx, me, found.id)) ? found : null;
       const existing = (await tx.execute(sql`
         SELECT 1 FROM plan_members
          WHERE plan_id = ${planId} AND status IN ('invited', 'active')
@@ -251,20 +252,20 @@ export class PlanSharesService {
          LIMIT 1`)) as unknown as unknown[];
       if (existing.length) throw new ApiError('PLAN_MEMBER_EXISTS');
       const [row] = (await tx.execute(
-        found
+        reach
           ? sql`
             INSERT INTO plan_members (plan_id, user_id, role, invited_by)
-            VALUES (${planId}, ${found.id}, ${body.role}, ${me})
-            RETURNING id, plan_id, user_id, role, status, invited_phone_last4, created_at`
+            VALUES (${planId}, ${reach.id}, ${body.role}, ${me})
+            RETURNING id, plan_id, user_id, role, status, NULL::text AS phone_last4, created_at`
           : sql`
             INSERT INTO plan_members (plan_id, invited_phone_hash, invited_phone_last4, role, invited_by)
             VALUES (${planId}, ${hash}, ${phone.slice(-4)}, ${body.role}, ${me})
-            RETURNING id, plan_id, user_id, role, status, invited_phone_last4, created_at`,
+            RETURNING id, plan_id, user_id, role, status, NULL::text AS phone_last4, created_at`,
       )) as unknown as MemberRow[];
       const member = row!;
-      if (found) {
+      if (reach) {
         await this.notifications.emit(tx, {
-          userId: found.id,
+          userId: reach.id,
           copy: NTF.planShared(firstName(owner?.name) ?? 'Someone', plan.id),
           entity: { type: 'home_plan', id: plan.id },
           dedupeKey: `planinvite:${member.id}`,
@@ -283,11 +284,7 @@ export class PlanSharesService {
         role: body.role,
         pending_account: !found,
       });
-      const [named] = (await tx.execute(sql`
-        SELECT name FROM users WHERE id = ${member.user_id}`)) as unknown as {
-        name: string | null;
-      }[];
-      return this.toMember({ ...member, name: named?.name ?? null });
+      return this.toMember({ ...member, name: null, phone_last4: phone.slice(-4) });
     });
   }
 
@@ -304,7 +301,7 @@ export class PlanSharesService {
       const [row] = (await tx.execute(sql`
         UPDATE plan_members SET role = ${body.role}
          WHERE id = ${memberId} AND plan_id = ${planId} AND status IN ('invited', 'active')
-        RETURNING id, plan_id, user_id, role, status, invited_phone_last4, created_at`)) as unknown as MemberRow[];
+        RETURNING id, plan_id, user_id, role, status, NULL::text AS phone_last4, created_at`)) as unknown as MemberRow[];
       if (!row) throw new ApiError('NOT_FOUND');
       await this.audit.write(tx, {
         actor: { actorType: 'user', actorId: me },
@@ -313,9 +310,11 @@ export class PlanSharesService {
         entityId: planId,
         after: { member_id: memberId, role: body.role },
       });
-      const [named] = (await tx.execute(sql`
-        SELECT name FROM users WHERE id = ${row.user_id}`)) as unknown as { name: string | null }[];
-      return this.toMember({ ...row, name: named?.name ?? null });
+      const [seen] = (await tx.execute(sql`
+        SELECT u.name, coalesce(m.invited_phone_last4, right(u.phone, 4)) AS phone_last4
+          FROM plan_members m LEFT JOIN users u ON u.id = m.user_id
+         WHERE m.id = ${row.id}`)) as unknown as Pick<MemberRow, 'name' | 'phone_last4'>[];
+      return this.toMember({ ...row, ...seen! });
     });
   }
 
@@ -362,6 +361,8 @@ export class PlanSharesService {
       UPDATE plan_members m SET user_id = ${userId}, invited_phone_hash = NULL, invited_phone_last4 = NULL
        WHERE m.invited_phone_hash = ${hash} AND m.user_id IS NULL AND m.status = 'invited'
          AND NOT EXISTS (SELECT 1 FROM home_plans p WHERE p.id = m.plan_id AND p.owner_user_id = ${userId})
+         AND NOT EXISTS (SELECT 1 FROM users me WHERE me.id = ${userId}
+                          AND ${sql.raw(blockedBetweenSql('m.invited_by', 'me.id'))})
          AND NOT EXISTS (SELECT 1 FROM plan_members o
                           WHERE o.plan_id = m.plan_id AND o.user_id = ${userId}
                             AND o.status IN ('invited', 'active'))`);

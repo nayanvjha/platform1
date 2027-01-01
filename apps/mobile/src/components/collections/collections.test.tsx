@@ -8,6 +8,7 @@ import { ApiError } from '@/lib/api';
 import * as lib from '@/lib/collections';
 import type { Features } from '@/lib/features';
 import { flush, wrap } from '../project-record/testing';
+import { CollectionsHomeView } from './CollectionsHome';
 import { DesignScreen } from './DesignScreen';
 
 /** G-08: Collections on the phone, against fixtures (no simulator runs; the founder walks the phone). */
@@ -130,6 +131,16 @@ describe('cards and labels (same as the web)', () => {
   });
 });
 
+describe('Design Library: light pictures', () => {
+  it('takes the light sizes only when they exist, the smaller one when it is sharp enough', () => {
+    const picture = { width: 1200, height: 1600, light: true };
+    expect(lib.tileVariant({ picture }, 360)).toBe('w400');
+    expect(lib.tileVariant({ picture }, 540)).toBe('w800');
+    expect(lib.tileVariant({ picture: { ...picture, light: false } }, 360)).toBe('thumb');
+    expect(lib.tileVariant({}, 360)).toBe('thumb');
+  });
+});
+
 describe('filters to the query and back', () => {
   it('round-trips, drops unknown values, and removes chips one by one', () => {
     const f = {
@@ -151,6 +162,14 @@ describe('filters to the query and back', () => {
     expect(chips.map((c) => c.label)).toEqual(['japandi', 'boho', 'greens', 'No Tatva AI images']);
     expect(lib.removeChip(f, 'style', 'boho')).toMatchObject({ style: ['japandi'] });
     expect(lib.removeChip({ hide_ai: true }, 'hide_ai', 'true')).toEqual({});
+  });
+
+  it('carries typed words as a removable chip, not counted as a filter', () => {
+    const f = { q: 'velvet sofa', style: ['boho'] };
+    expect(lib.toQuery(f)).toBe('style=boho&q=velvet+sofa&limit=24');
+    expect(lib.fromQuery('q=%20velvet%20sofa%20')).toEqual({ q: 'velvet sofa' });
+    expect(lib.filterCount(f)).toBe(1);
+    expect(lib.removeChip(f, 'q', 'velvet sofa')).toEqual({ style: ['boho'] });
   });
 });
 
@@ -257,5 +276,97 @@ describe('design detail', () => {
     wrap(<DesignScreen id={card().id} />);
     await flush();
     expect(screen.getByText('No longer available')).toBeTruthy();
+  });
+});
+
+describe('collections home: covers', () => {
+  const home = {
+    sections: [
+      {
+        key: 'collections',
+        title: 'Collections',
+        items: [],
+        tiles: [
+          { path: 'c/luxury', title: 'Luxury homes', item_count: 14 },
+          { path: 'c/plain', title: 'Plain rooms', item_count: 13 },
+        ],
+        href: null,
+      },
+    ],
+  };
+  const serve = (list: () => Promise<unknown>) =>
+    mockRequest.mockImplementation((path: string) =>
+      path === '/collections/home'
+        ? Promise.resolve(home)
+        : path === '/taxonomy/nodes'
+          ? Promise.resolve({ data: [], retired: [] })
+          : path.startsWith('/collections?')
+            ? list()
+            : Promise.resolve({}),
+    );
+
+  it('shows the cover of a collection that has one, and words only for one that has none', async () => {
+    serve(() =>
+      Promise.resolve({
+        data: [
+          { slug: 'luxury', cover_file_id: '00000000-0000-4000-8000-0000000000f1' },
+          { slug: 'plain', cover_file_id: null },
+        ],
+      }),
+    );
+    wrap(<CollectionsHomeView />);
+    expect(
+      await screen.findByTestId('cover-c/luxury', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('cover-c/plain', { includeHiddenElements: true })).toBeNull();
+    fireEvent.press(screen.getByLabelText('Luxury homes, 14 designs'));
+    expect(router.push).toHaveBeenCalledWith('/collections/c/luxury');
+  });
+
+  it('leads with the whole library and folds a long list of covers', async () => {
+    const tiles = [
+      { path: 'c/all-designs', title: 'All designs', item_count: 1180 },
+      ...Array.from({ length: 12 }, (_, i) => ({
+        path: `c/set-${i}`,
+        title: `Set ${i}`,
+        item_count: 12,
+      })),
+    ];
+    mockRequest.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/collections/home'
+          ? { sections: [{ ...home.sections[0], tiles }] }
+          : path === '/taxonomy/nodes'
+            ? { data: [{ id: 'n1', kind: 'rooms', path: 'rooms/kitchen', title: 'Kitchen' }] }
+            : path.includes('kind=taxonomy')
+              ? {
+                  data: [
+                    {
+                      slug: 'rooms-kitchen',
+                      node_path: 'rooms/kitchen',
+                      cover_file_id: '00000000-0000-4000-8000-0000000000f2',
+                    },
+                  ],
+                  next_cursor: null,
+                }
+              : { data: [], next_cursor: null },
+      ),
+    );
+    wrap(<CollectionsHomeView />);
+    fireEvent.press(await screen.findByText('All designs'));
+    expect(router.push).toHaveBeenCalledWith('/collections/c/all-designs');
+    expect(
+      await screen.findByTestId('cover-rooms/kitchen', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Set 9, 12 designs')).toBeNull();
+    fireEvent.press(screen.getByText('Show all 12'));
+    expect(screen.getByLabelText('Set 9, 12 designs')).toBeTruthy();
+  });
+
+  it('still lists the collections when the covers cannot be read', async () => {
+    serve(() => Promise.reject(new Error('down')));
+    wrap(<CollectionsHomeView />);
+    expect(await screen.findByLabelText('Plain rooms, 13 designs')).toBeTruthy();
+    expect(screen.queryByTestId('cover-c/luxury', { includeHiddenElements: true })).toBeNull();
   });
 });

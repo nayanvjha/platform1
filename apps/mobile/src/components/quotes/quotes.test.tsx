@@ -18,9 +18,11 @@ import type * as ApiModule from '@/lib/api';
 import { ApiError } from '@/lib/api';
 import { EstimateScreen } from '../project-record/EstimateScreen';
 import { estimate, LATER, PID, project } from '../project-record/fixtures';
+import { jobStartHead } from '@/lib/job-start-head';
 import { MilestonesScreen } from '../project-record/MilestonesScreen';
 import { flush, isDisabled, wrap } from '../project-record/testing';
 import { CompareTable, QuoteCompareScreen } from './QuoteCompareScreen';
+import { readJobStartAhead } from './job-start-ahead';
 import { JobStartedScreen } from './JobStartedScreen';
 
 /** INT-05 and INT-06 on the phone. Every name and figure is a TEST FIXTURE. */
@@ -340,6 +342,46 @@ describe('comparing (INT-05 FR-7)', () => {
     expect(screen.queryByText(/best|recommend/i)).toBeNull();
   });
 
+  it('Compare quotes switched off says so, and never that the reader lacks access', async () => {
+    mockOn = [];
+    wrap(<QuoteCompareScreen projectId={HOME} first={A} />);
+    await flush();
+    expect(screen.getByText("This part of Tatva isn't available yet.")).toBeTruthy();
+    expect(screen.queryByText('You do not have access to this project')).toBeNull();
+    fireEvent.press(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
+    expect(router.back).toHaveBeenCalled();
+  });
+  it.each([
+    [404, QUOTE_WORDS.compareNotYours, false],
+    [500, QUOTE_WORDS.loadFailed, true],
+  ])(
+    'answered %i, it says why and offers a retry only when one can help',
+    async (status, words, retry) => {
+      mockRequest.mockImplementation((path) =>
+        path.endsWith('/jobs')
+          ? Promise.resolve({
+              data: [A, B].map((id, i) => ({
+                id,
+                title: 'Kitchen',
+                status: 'proposed',
+                professional_name: `Pro ${i}`,
+                accepted_estimate_version: null,
+                updated_at: LATER,
+              })),
+            })
+          : Promise.reject(
+              new ApiError(status === 404 ? 'NOT_FOUND' : 'INTERNAL_ERROR', status, 'r1'),
+            ),
+      );
+      wrap(<QuoteCompareScreen projectId={HOME} first={A} />);
+      await flush();
+      fireEvent.press(screen.getByRole('checkbox', { name: 'Pro 1' }));
+      await flush();
+      expect(screen.getByText(words)).toBeTruthy();
+      expect(!!screen.queryByText('Try again')).toBe(retry);
+    },
+  );
+
   it('takes three quotes at most', async () => {
     const ids = [A, B, PID, HOME];
     mockRequest.mockImplementation((path) =>
@@ -419,6 +461,50 @@ describe('Job started (INT-06 FR-3)', () => {
     fireEvent.press(screen.getByTestId('start-hide'));
     await flush();
     expect(screen.queryByTestId('start-checklist')).toBeNull();
+  });
+
+  it('is asked for as the quote is accepted, and each answer is used once', async () => {
+    const asked = (end: string) =>
+      mockRequest.mock.calls.filter(([path]) => path.endsWith(end)).length;
+    mockRequest.mockImplementation((path) =>
+      Promise.resolve(path.endsWith('/milestones') ? { data: [] } : checklist([0])),
+    );
+    readJobStartAhead(PID);
+    expect([asked('/start-checklist'), asked('/milestones')]).toEqual([1, 1]);
+    const first = wrap(<JobStartedScreen id={PID} />);
+    await flush();
+    expect(screen.getByText('1 of 4')).toBeTruthy();
+    expect([asked('/start-checklist'), asked('/milestones')]).toEqual([1, 1]);
+    first.unmount();
+    wrap(<JobStartedScreen id={PID} />);
+    await flush();
+    expect([asked('/start-checklist'), asked('/milestones')]).toEqual([2, 2]);
+  });
+
+  it('an early question that failed is asked again by the page', async () => {
+    let tries = 0;
+    mockRequest.mockImplementation((path) => {
+      if (path.endsWith('/milestones')) return Promise.resolve({ data: [] });
+      tries += 1;
+      return tries === 1 ? Promise.reject(new Error('lost')) : Promise.resolve(checklist([0]));
+    });
+    readJobStartAhead(PID);
+    await flush();
+    wrap(<JobStartedScreen id={PID} />);
+    await flush();
+    expect(screen.getByText('1 of 4')).toBeTruthy();
+  });
+
+  it('says what was just agreed while the list is still on its way, for that job only', async () => {
+    jobStartHead.keep(PID, { quoteNumber: null, version: 1, total: '₹1,28,000' });
+    await open(() => new Promise(() => undefined));
+    expect(screen.getByText('₹1,28,000 agreed. Tatva does not handle this money.')).toBeTruthy();
+    expect(screen.queryByTestId('start-checklist')).toBeNull();
+    screen.unmount();
+    jobStartHead.keep(HOME, { quoteNumber: null, version: 1, total: '₹1,28,000' });
+    await open(() => new Promise(() => undefined));
+    expect(screen.queryByTestId('job-started-head')).toBeNull();
+    jobStartHead.clear();
   });
 
   it('a job on no project asks for one, and never picks it (fault 28)', async () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { NotificationList } from '@tatva/contracts';
+import { NotificationList, SENT_DESIGN_COPY, redesignFromPersonPath } from '@tatva/contracts';
 import { buttonClass } from '@tatva/ui-web';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import { ErrorPanel } from '@tatva/ui-web/states/ErrorPanel';
@@ -11,6 +11,9 @@ import { signInFor } from '@/lib/member-shell';
 import styles from './inbox.module.css';
 
 type State = { kind: 'loading' } | { kind: 'ready'; list: NotificationList } | { kind: 'failed' };
+
+/** AI-12 FR-5: a design sent to the member has a page here, at the same path as on the phone. */
+const SENT_TO_ME = redesignFromPersonPath('');
 
 const when = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -82,6 +85,9 @@ export function NotificationsList() {
               <span className={styles.time}>{when(n.created_at)}</span>
             </span>
             {n.body ? <span className={styles.muted}>{n.body}</span> : null}
+            {!n.stale && n.deep_link?.startsWith(SENT_TO_ME) ? (
+              <a href={n.deep_link}>{SENT_DESIGN_COPY.open}</a>
+            ) : null}
             {n.stale ? <span className={styles.muted}>This is no longer available.</span> : null}
           </li>
         ))}

@@ -38,6 +38,7 @@ import { BottomSheet, useToast } from '../Overlays';
 import { Banner, claimOfflineBanner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
 import { firstName } from '../discovery/copy';
+import { WrongSide } from '../WrongSide';
 import { MENU } from '../safety/copy';
 import { OverflowButton, OverflowMenu } from '../safety/OverflowMenu';
 import { useBlockReport } from '../safety/useBlockReport';
@@ -47,6 +48,7 @@ import { Composer, takeComposerFocus, takeComposerText } from './Composer';
 import { ComposerMenu, ComposerMenuButton } from './ComposerMenu';
 import { ConsultationCard } from './ConsultationCard';
 import { ConversationLook } from './EnquiryLook';
+import { SentRoom } from './SentRoom';
 import { ConversationHeader } from './ConversationHeader';
 import { BUBBLE, CARD, COMPOSER, COMPOSER_MENU, DECLINE, DELIVERY, THREAD } from './copy';
 import { DeclineSheet } from './DeclineSheet';
@@ -147,6 +149,20 @@ export function ConversationScreen({ id, from }: { id: string; from: string | nu
                 onPress={() => router.replace('/messages')}
               />
             }
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (thread.status === 'wrong_side' && me) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <AppBar variant="back" onBack={back} />
+        <View style={styles.center}>
+          <WrongSide
+            to={me.active_role === 'professional' ? 'homeowner' : 'professional'}
+            onSwitched={thread.reload}
           />
         </View>
       </SafeAreaView>
@@ -350,6 +366,9 @@ function Loaded({
   const [now, setNow] = useState(() => Date.now());
 
   // The draft for this conversation stays on the phone until it is sent (MVP-D-053, D-P9-26).
+  // Kept per account: read again once a cold start (a notification) knows who is signed in.
+  const { state: session } = useAuth();
+  const account = session.kind === 'signed_in' ? session.me?.id : undefined;
   useEffect(() => {
     let live = true;
     void drafts.read(`conversation-${id}`).then((t) => {
@@ -358,7 +377,7 @@ function Loaded({
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, account]);
   const change = (t: string) => {
     setText(t);
     drafts.write(`conversation-${id}`, t);
@@ -466,6 +485,11 @@ function Loaded({
         pathname: '/messages/shared/[shareId]',
         params: { shareId, conversationId: d.id },
       }),
+    onOpenRedesign: (shareId) =>
+      router.push({
+        pathname: '/messages/design/[shareId]',
+        params: { shareId, conversationId: d.id },
+      }),
   };
 
   // 079 D1: the subtitle names the job these two have open together, which the server supplies with
@@ -478,6 +502,7 @@ function Loaded({
     d.project_name ??
     sharedProject ??
     (cp.kind === 'professional' ? (d.category?.name ?? null) : (d.locality?.name ?? null));
+  const sample = cp.kind === 'professional' && cp.standing === 'sample';
   const banner = bannerFor(d, viewer, first, thread.messages);
   const footer = footerFor(d, viewer, first);
   const notice = offline
@@ -538,9 +563,11 @@ function Loaded({
         {banner}
         {pro ? <EnquiryStrip detail={d} open={newEnquiry} /> : null}
         <ConversationLook conversationId={id} />
+        <SentRoom conversationId={id} />
         <ConsultationCard
           conversationId={id}
           pro={pro}
+          sample={sample}
           canAnswer={!readOnly}
           offline={offline}
           version={`${last?.id ?? ''}:${d.status}`}
@@ -600,7 +627,9 @@ function Loaded({
                 !pro &&
                 m.sender === 'me' &&
                 d.origin === 'enquiry' ? (
-                  <SystemLine text={BUBBLE.enquirySent(first)} />
+                  <SystemLine
+                    text={sample ? BUBBLE.enquirySentSample : BUBBLE.enquirySent(first)}
+                  />
                 ) : null}
               </View>
             ),

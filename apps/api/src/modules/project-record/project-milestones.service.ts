@@ -2,13 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type AddEvidenceBody,
+  CLIENT_FEATURE,
   type ConfirmMilestoneBody,
   type Milestone,
   type MilestoneDetail,
   type MilestoneList,
+  type MilestoneOwnerChoices,
   type MoveMilestoneBody,
   type ProjectEvidence,
   type ProjectSide,
+  type SetMilestoneOwnerBody,
   type SubmitMilestoneBody,
 } from '@tatva/contracts';
 import {
@@ -22,12 +25,14 @@ import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { isoSql } from '../discovery/cards';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
 import { FilesService } from '../files/files.service';
 import { NTF } from '../notifications/catalogue';
 import { ApprovalsService } from '../projects/approvals.service';
+import { milestoneOwners, ownerChoices } from './project-milestone-owners';
 import { TODAY_IST, invalid } from './project-milestones.store';
 import { DAY_S, ProjectRecordService } from './project-record.service';
 import { homeownerNameOf, proNameOf, type ProjectRow } from './project-record.views';
@@ -98,6 +103,9 @@ function toMilestone(r: MilestoneRow): Milestone {
   };
 }
 
+/** Installed builds parse a milestone strictly, so its owner goes only to a client that asked. */
+const readsOwner = () => clientHasFeature(CLIENT_FEATURE.milestoneOwner);
+
 /** Every milestone of a job, live ones in order and withdrawn ones last (staff and either side). */
 export async function loadMilestones(runner: Runner, projectId: string): Promise<Milestone[]> {
   const rows = (await runner.execute(sql`
@@ -148,6 +156,15 @@ export class ProjectMilestonesService {
     if (row.status !== 'active') throw state(row.status);
   }
 
+  /**
+   * A stage sent before handover was asked for can still be confirmed: accepting the handover waits
+   * on it, and nothing else may change it then.
+   */
+  private assertConfirming(row: ProjectRow) {
+    this.records.assertLive(row);
+    if (row.status !== 'active' && row.status !== 'handover') throw state(row.status);
+  }
+
   private async detail(
     runner: Runner,
     projectId: string,
@@ -184,6 +201,9 @@ export class ProjectMilestonesService {
             : null;
     return {
       ...m,
+      ...(readsOwner()
+        ? { owner: (await milestoneOwners(runner, row, me, mid)).get(mid) ?? null }
+        : {}),
       date_changes: await loadDateChanges(runner, mid),
       evidence: await Promise.all(
         ev.map(async (e) => ({
@@ -205,13 +225,56 @@ export class ProjectMilestonesService {
   async list(actor: UserActor, id: string): Promise<MilestoneList> {
     await this.records.assertOn();
     const { row } = await this.records.project(this.db.db, actor, id);
-    return { data: await loadMilestones(this.db.db, row.id) };
+    const data = await loadMilestones(this.db.db, row.id);
+    if (!readsOwner()) return { data };
+    const owners = await milestoneOwners(this.db.db, row, actor.userId);
+    return { data: data.map((m) => ({ ...m, owner: owners.get(m.id) ?? null })) };
   }
 
   async get(actor: UserActor, id: string, mid: string): Promise<MilestoneDetail> {
     await this.records.assertOn();
     const { row } = await this.records.project(this.db.db, actor, id);
     return this.detail(this.db.db, row.id, mid, row, actor.userId);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Either side: who looks after it (QA-05)
+
+  async ownerChoices(actor: UserActor, id: string): Promise<MilestoneOwnerChoices> {
+    await this.records.assertOn();
+    const { row } = await this.records.project(this.db.db, actor, id);
+    return { data: await ownerChoices(this.db.db, row, actor.userId) };
+  }
+
+  /**
+   * Only somebody the caller could be offered (`ownerChoices`) is accepted, so an id from another
+   * project, or a member the professional may not read about, is refused without saying why. Starting,
+   * submitting, moving and a new accepted estimate leave the owner as it is.
+   */
+  async setOwner(
+    actor: UserActor,
+    id: string,
+    mid: string,
+    body: SetMilestoneOwnerBody,
+  ): Promise<MilestoneDetail> {
+    await this.records.assertOn();
+    const me = actor.userId;
+    return this.db.db.transaction(async (tx) => {
+      const { row } = await this.records.project(tx, actor, id, { lock: true });
+      this.assertMoving(row);
+      const m = await this.milestone(tx, row.id, mid, true);
+      if (m.status === 'confirmed' || m.status === 'withdrawn') throw state(m.status);
+      const ref = body.owner;
+      if (ref !== null && !(await ownerChoices(tx, row, me)).some((c) => c.ref === ref)) {
+        throw invalid([{ path: '$.owner', rule: 'not_on_project' }]);
+      }
+      const side = ref === 'homeowner' || ref === 'professional' ? ref : null;
+      await tx.execute(sql`
+        UPDATE project_milestones SET owner_side = ${side}, owner_member_id = ${side ? null : ref}::uuid
+         WHERE id = ${mid}`);
+      await this.records.touch(tx, row.id);
+      return this.detail(tx, row.id, mid, row, me);
+    });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -368,7 +431,7 @@ export class ProjectMilestonesService {
       const { row } = await this.records.project(tx, actor, id, { seat: 'homeowner', lock: true });
       const m = await this.milestone(tx, row.id, mid, true);
       if (m.status === 'confirmed') return this.detail(tx, row.id, mid, row, me);
-      this.assertMoving(row);
+      this.assertConfirming(row);
       if (m.status !== 'submitted') throw state(m.status);
       if (body.wording_version !== MILESTONE_CONFIRM_WORDING_VERSION) {
         throw invalid([{ path: '$.wording_version', rule: 'wording_changed' }]);

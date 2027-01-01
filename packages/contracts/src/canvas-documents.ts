@@ -589,6 +589,8 @@ export const CanvasFileVariant = z.enum(['display', 'thumb']).default('display')
 export type CanvasFileVariant = z.infer<typeof CanvasFileVariant>;
 /** MB-03: words to look for on the saved and product tabs; other tabs ignore them. */
 export const CanvasImportSearch = z.string().trim().max(80).optional();
+/** MB-08: on the saved tab, this room's saves first and the newest first; other tabs ignore it. */
+export const CanvasImportRoom = RoomType.optional();
 export const CanvasImportTab = z.enum([
   'collections',
   'studio',

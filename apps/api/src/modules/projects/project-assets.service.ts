@@ -28,8 +28,10 @@ import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { DB } from '../../infra/infra.module';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { versionSeenNumberSql } from '../ai/version-seen-number';
 import type { Runner } from '../conversations/conversation-views';
+import { NOT_BLOCKED } from '../boards/board-access';
 import { FilesService } from '../files/files.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { planReachable } from '../plans/plan-access';
@@ -206,7 +208,36 @@ export class ProjectAssetsService {
     };
   }
 
+  /**
+   * A board saved to a shared project stays its owner's: someone else on the project can open it only
+   * when they are on the board too (the rule of `BoardAccess.accessible`). For them it reads as not
+   * available, so no page offers a board that answers 404.
+   */
+  private async openable<T extends AssetRow>(me: string, rows: T[]): Promise<T[]> {
+    const ids = rows.flatMap((r) =>
+      r.kind === 'board' && r.available && r.ref_id ? [r.ref_id] : [],
+    );
+    if (ids.length === 0) return rows;
+    const collab = await this.features.isOn('mvx_board_collab');
+    const open = (await this.db.execute(sql`
+      SELECT b.id FROM boards b
+       WHERE b.id IN (${sql.join(
+         ids.map((id) => sql`${id}::uuid`),
+         sql`, `,
+       )})
+         AND (b.owner_user_id = ${me} OR (${collab} AND EXISTS (
+           SELECT 1 FROM board_members m
+            WHERE m.board_id = b.id AND m.user_id = ${me} AND m.status = 'active' AND ${NOT_BLOCKED})))`)) as unknown as {
+      id: string;
+    }[];
+    const can = new Set(open.map((b) => b.id));
+    return rows.map((r) =>
+      r.kind === 'board' && r.ref_id && !can.has(r.ref_id) ? { ...r, available: false } : r,
+    );
+  }
+
   private async page(
+    me: string,
     runner: Runner,
     scope: SQL,
     q: ProjectAssetListQuery,
@@ -237,7 +268,7 @@ export class ProjectAssetsService {
     const data = rows.slice(0, limit);
     const last = data.at(-1);
     return {
-      data: data.map((r) => this.toAsset(r)),
+      data: (await this.openable(me, data)).map((r) => this.toAsset(r)),
       next_cursor: rows.length > limit && last ? encode(iso(last.created_at), last.id) : null,
       counts: Object.fromEntries(counts.map((c) => [c.kind, Number(c.n)])),
       viewer_role: viewerRole,
@@ -251,7 +282,7 @@ export class ProjectAssetsService {
   ): Promise<ProjectAssetList> {
     await this.assertOn();
     const head = await projectAccess(this.db, actor.userId, projectId, 'view');
-    return this.page(this.db, sql`a.project_id = ${projectId}`, q, head.role);
+    return this.page(actor.userId, this.db, sql`a.project_id = ${projectId}`, q, head.role);
   }
 
   /** `GET /me/library`: every live asset across the projects the member can view. */
@@ -262,7 +293,7 @@ export class ProjectAssetsService {
     const scope = project_id
       ? sql`a.project_id = ${project_id}`
       : sql`a.project_id IN (${viewableProjects(actor.userId)})`;
-    return this.page(this.db, scope, rest, null);
+    return this.page(actor.userId, this.db, scope, rest, null);
   }
 
   /** `GET /me/library/search` (039): the same items as the library, by a piece of their title. */
@@ -281,7 +312,10 @@ export class ProjectAssetsService {
       total: number;
     })[];
     return {
-      items: rows.map((r) => ({ asset: this.toAsset(r), project_name: r.project_name })),
+      items: (await this.openable(actor.userId, rows)).map((r) => ({
+        asset: this.toAsset(r),
+        project_name: r.project_name,
+      })),
       total: Number(rows[0]?.total ?? 0),
     };
   }
@@ -402,7 +436,7 @@ export class ProjectAssetsService {
             FROM redesign_versions rv
             JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
             LEFT JOIN ai_runs r ON r.id = rv.run_id
-           WHERE rv.id = ${body.redesign_version_id} AND rv.user_id = ${me}`);
+           WHERE rv.id = ${body.redesign_version_id} AND rv.deleted_at IS NULL AND rv.user_id = ${me}`);
         return {
           kind: 'redesign_version',
           column: sql`redesign_version_id`,
@@ -422,7 +456,8 @@ export class ProjectAssetsService {
         const o = await one<{ id: string; run_id: string; model_id: string | null }>(sql`
           SELECT o.id, o.run_id, r.model_id FROM ai_run_outputs o
             JOIN ai_runs r ON r.id = o.run_id
-           WHERE o.id = ${body.ai_run_output_id} AND r.user_id = ${me} AND o.file_id IS NOT NULL`);
+           WHERE o.id = ${body.ai_run_output_id} AND r.user_id = ${me} AND o.file_id IS NOT NULL
+             AND ${sql.raw(OUTPUT_NOT_DELETED)}`);
         return {
           kind: 'ai_output',
           column: sql`ai_run_output_id`,
@@ -734,8 +769,9 @@ export class ProjectAssetsService {
     projectId: string,
     assetId: string,
     variant: ProjectImageQuery['variant'],
+    of?: ProjectImageQuery['of'],
   ): Promise<string> {
-    return this.sign(actor.userId, await this.pictureOf(actor, projectId, assetId), variant);
+    return this.sign(actor.userId, await this.pictureOf(actor, projectId, assetId, of), variant);
   }
 
   /**
@@ -747,8 +783,9 @@ export class ProjectAssetsService {
     projectId: string,
     assetId: string,
     variant: ProjectImageQuery['variant'],
+    of?: ProjectImageQuery['of'],
   ): Promise<{ url: string; path: string; expires_at: string }> {
-    const fileId = await this.pictureOf(actor, projectId, assetId);
+    const fileId = await this.pictureOf(actor, projectId, assetId, of);
     // `readerLink` signs for five minutes; counted from before the call, so never too long.
     const expires_at = new Date(Date.now() + 300_000).toISOString();
     try {
@@ -760,9 +797,27 @@ export class ProjectAssetsService {
   }
 
   /** The file behind a picture asset the caller may view, or PROJECT_NOT_FOUND. */
-  private async pictureOf(actor: UserActor, projectId: string, assetId: string): Promise<string> {
+  private async pictureOf(
+    actor: UserActor,
+    projectId: string,
+    assetId: string,
+    of: ProjectImageQuery['of'] = 'picture',
+  ): Promise<string> {
     await this.assertOn();
-    await projectAccess(this.db, actor.userId, projectId, 'view');
+    const head = await projectAccess(this.db, actor.userId, projectId, 'view');
+    if (of === 'source') {
+      if (head.role === 'professional') throw new ApiError('PROJECT_NOT_FOUND');
+      const [photo] = (await this.db.execute(sql`
+        SELECT rv.original_file_id AS id FROM project_assets a
+          JOIN redesign_versions rv ON rv.id = a.redesign_version_id AND rv.deleted_at IS NULL
+          JOIN design_projects dp ON dp.id = rv.project_id AND dp.deleted_at IS NULL
+         WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL
+           AND a.kind = 'redesign_version' AND rv.made_with_ai`)) as unknown as {
+        id: string | null;
+      }[];
+      if (!photo?.id) throw new ApiError('PROJECT_NOT_FOUND');
+      return photo.id;
+    }
     const [row] = (await this.db.execute(sql`
       ${SELECT_ASSETS} WHERE a.id = ${assetId} AND a.project_id = ${projectId} AND a.deleted_at IS NULL`)) as unknown as AssetRow[];
     if (!row || !row.available || !row.shown_file_id || !PRIVATE_PICTURE_KINDS.has(row.kind))

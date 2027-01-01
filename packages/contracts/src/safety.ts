@@ -66,6 +66,10 @@ export const ReportTarget = z.enum([
   'photo_answer',
   /** PT-05 (0406): a comment on a shared board the reporter can read. Its author is the subject. */
   'board_comment',
+  /** MB-07 (0409): a comment on a moodboard the reporter can read. Its author is the subject. */
+  'canvas_comment',
+  /** PT-10 (0407): a published board or Tatva AI concept, by its page's id. Its owner is the subject. */
+  'publication',
 ]);
 export type ReportTarget = z.infer<typeof ReportTarget>;
 
@@ -114,6 +118,8 @@ export const CreateBlock = z
     question_id: id.optional(),
     /** PT-05: whoever wrote this comment on a board the caller is on; their id is never sent out. */
     board_comment_id: id.optional(),
+    /** MB-07: whoever wrote this comment on a moodboard the caller can open. */
+    canvas_comment_id: id.optional(),
     source_screen_id: ScreenId.optional(),
   })
   .strict()
@@ -125,10 +131,11 @@ export const CreateBlock = z
         b.conversation_id,
         b.question_id,
         b.board_comment_id,
+        b.canvas_comment_id,
       ),
     {
       message:
-        'Give exactly one of user_id, professional_id, conversation_id, question_id or board_comment_id',
+        'Give exactly one of user_id, professional_id, conversation_id, question_id, board_comment_id or canvas_comment_id',
       path: ['user_id'],
     },
   );
@@ -179,6 +186,14 @@ export const CreateReport = z
     professional_id: id.optional(),
     /** A person named as the other participant of the caller's conversation (D-P10-55). */
     conversation_id: id.optional(),
+    /**
+     * MB-07: the comment link a moodboard comment was read on, for someone with no other way to it.
+     * Only with `canvas_comment`; checked as the link itself is, and never stored with the report.
+     */
+    share_token: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{16,64}$/)
+      .optional(),
     reason: ReportReason,
     note: z.string().trim().min(1).max(REPORT_NOTE_MAX).optional(),
     context: z.object({}).strict().optional(),
@@ -195,6 +210,10 @@ export const CreateReport = z
       r.target_type === 'user',
     { message: 'professional_id and conversation_id name a person', path: ['professional_id'] },
   )
+  .refine((r) => r.share_token === undefined || r.target_type === 'canvas_comment', {
+    message: 'share_token goes with a moodboard comment',
+    path: ['share_token'],
+  })
   .refine((r) => r.reason !== 'other' || r.note !== undefined, {
     message: 'A note is needed when the reason is other',
     path: ['note'],

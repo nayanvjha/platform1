@@ -1,4 +1,3 @@
-import { scene } from '@tatva/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -10,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HonestyLabel } from '@/components/states/StateKit';
 import type { PresentPage } from '@/lib/canvas/moodboard-share';
 import { useKeepAwake } from '@/lib/keep-awake';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -157,10 +157,8 @@ function Pages({
       <View pointerEvents="none" style={[styles.foot, { bottom: insets.bottom + space[12] }]}>
         {/* The label stays whatever the controls do (FR-5). */}
         {page.tatvaAi ? (
-          <View style={styles.chip} testID="present-label">
-            <Text variant="caption" accessible>
-              {scene.TATVA_AI_LABEL}
-            </Text>
+          <View testID="present-label">
+            <HonestyLabel kind="ai_concept" />
           </View>
         ) : null}
         <View style={styles.grow} />

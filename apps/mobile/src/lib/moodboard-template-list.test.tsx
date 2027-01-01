@@ -12,6 +12,11 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 const W = CANVAS_WORDS.gallery;
 
 /** MB-02 on the phone. Every template is a TEST FIXTURE. */
+let mockKeys = 0;
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual<object>('expo-crypto'),
+  randomUUID: () => `key-${(mockKeys += 1)}`,
+}));
 let mockOffline = false;
 jest.mock('@/lib/connection', () => ({
   ...jest.requireActual<object>('@/lib/connection'),
@@ -132,6 +137,11 @@ it('a Use that fails says so and can be tried again', async () => {
   });
   expect(posted()).toHaveLength(2);
   expect(router.replace).toHaveBeenCalledTimes(1);
+  // MB-02 step 7: the first try may have made the copy before its answer was lost. Both tries carry
+  // the same key, so the server gives back that copy and does not make a second one.
+  const keys = posted().map(([, o]) => (o as { idempotencyKey?: string }).idempotencyKey);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
 });
 
 it('a mix with no template starts a blank page with the same brief', async () => {

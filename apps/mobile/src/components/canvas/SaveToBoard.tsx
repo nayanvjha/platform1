@@ -1,11 +1,13 @@
 import { RoomType, type BoardCard as BoardCardData, type BoardLikedAspect } from '@tatva/contracts';
 import { IdempotencyKeys, ROOM_LABEL, uuidV4 } from '@tatva/core';
-import { router } from 'expo-router';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { conceptHintDue, conceptHintShown } from '@/lib/concept-hint';
 import { featureOn, useFeatureSnapshot } from '@/lib/features';
+import { currentProjectId } from '@/lib/latest-project';
+import { pendingSave } from '@/lib/pending-save';
 import { spineApi, spineOn } from '@/lib/project-spine';
 import { useSavedIdeas } from '@/lib/saved-ideas';
 import {
@@ -44,6 +46,8 @@ export interface SaveTarget {
   libraryDesignId?: string;
   /** EC-019 (D-EC-1902): a catalogue product by its id. */
   productId?: string;
+  /** AI-09 (FR-4): the product was found with "Shop the look". */
+  source?: 'shop_the_look';
   roomType: RoomType | null;
   /** The photo's URL, for the sheet's head thumbnail; a save fills it in when absent. */
   imageUrl?: string | null;
@@ -68,9 +72,13 @@ const keyOf = (t: SaveTarget): string =>
   t.productId ?? t.libraryDesignId ?? t.portfolioImageId ?? '';
 
 /** The `POST /boards/{id}/items` body for a target. */
-const itemBody = (t: SaveTarget) =>
+export const itemBody = (t: SaveTarget) =>
   t.productId
-    ? { kind: 'product' as const, product_id: t.productId }
+    ? {
+        kind: 'product' as const,
+        product_id: t.productId,
+        ...(t.source ? { source: t.source } : {}),
+      }
     : t.libraryDesignId
       ? { kind: 'library_design' as const, design_id: t.libraryDesignId }
       : { kind: 'idea' as const, portfolio_image_id: keyOf(t) };
@@ -90,8 +98,14 @@ const without = (s: ReadonlySet<string>, id: string) => {
  * the project's room. On close a Toast says where it went ("Saved to Our bedroom" with "Change",
  * 4,000 ms), or "Removed from Our bedroom" with "Undo" when the last board was unchecked. Offline
  * the sheet does not open: a Toast says "You need to be online to save. Your place is kept." and nothing is queued. A
- * guest is sent to sign-in and comes back to `returnTo`. The screen calls `open(target)`; the
+ * guest is sent to sign-in and comes back to `returnTo`, where the save they asked for is done
+ * (UX-06 FR-8). The screen calls `open(target)`; the
  * sheet is `sheet`; `saved` holds the photos saved somewhere, for the filled bookmark.
+ *
+ * PT-04 (`mvx_save_v2`): a board of the project the member is working on is suggested first (FR-1);
+ * with no boards, "My first board" is made in the same tap (FR-5); the toast offers Undo and "See
+ * board" (FR-6); a photo that was already there can be moved to another board (FR-6); and a full
+ * board says so and opens to remove items (FR-10).
  */
 export function useSaveToBoard(
   returnTo: string,
@@ -112,8 +126,8 @@ export function useSaveToBoard(
   const snapshot = useFeatureSnapshot();
   const spine = spineOn(snapshot) && !guest;
   // PT-04: the room section row, only with both switches on (the section routes 404 otherwise).
-  const saveV2 =
-    !guest && featureOn(snapshot, 'mvx_save_v2') && featureOn(snapshot, 'smc_board_sections');
+  const v2 = !guest && featureOn(snapshot, 'mvx_save_v2');
+  const saveV2 = v2 && featureOn(snapshot, 'smc_board_sections');
   const offline = useOffline();
   const toast = useToast();
   const keys = useRef(new IdempotencyKeys());
@@ -165,6 +179,14 @@ export function useSaveToBoard(
   // PT-04 FR-9: the board just saved to whose "Ready to turn these into a concept?" is due.
   const conceptFor = useRef<string | null>(null);
 
+  // PT-04 FR-6: the boards this visit added it to, and a move made instead; Undo takes these back.
+  const [addedNow, setAddedNow] = useState<ReadonlySet<string>>(new Set());
+  const [moved, setMoved] = useState<{ from: string; to: string } | null>(null);
+  // PT-04 FR-5: "My first board" was made by this save.
+  const [madeFirst, setMadeFirst] = useState(false);
+  // PT-04 FR-10: the board that could not take it.
+  const [fullBoard, setFullBoard] = useState<string | null>(null);
+
   const bump = (boardId: string, by: 1 | -1) =>
     setBoards((bs) =>
       bs.map((b) => (b.id === boardId ? { ...b, item_count: Math.max(0, b.item_count + by) } : b)),
@@ -186,6 +208,7 @@ export function useSaveToBoard(
         boards.find((b) => b.id === boardId)?.item_count ||
         0;
       setFullAt((m) => new Map(m).set(boardId, n));
+      setFullBoard(boardId);
     } else {
       setLastAction(() => retry);
       setResult('error');
@@ -222,6 +245,8 @@ export function useSaveToBoard(
           'C-04',
         );
       }
+      if (!r.already_present) setAddedNow((s) => new Set(s).add(boardId));
+      setFullBoard(null);
       if (!r.already_present && saveV2) {
         const count = (held ?? boards.find((b) => b.id === boardId)?.item_count ?? 0) + 1;
         void conceptHintDue(snapshot, boardId, count).then((due) => {
@@ -357,6 +382,7 @@ export function useSaveToBoard(
         }
       }
       itemIds.current.delete(boardId);
+      setAddedNow((s) => without(s, boardId));
       setSection((s) => (s?.boardId === boardId ? null : s));
       if (itemId && savedInRef.current.has(boardId)) bump(boardId, -1);
       forgetBoard(boardId);
@@ -371,6 +397,91 @@ export function useSaveToBoard(
     } finally {
       busy(boardId, false);
     }
+  }
+
+  /** PT-04 FR-6: a repeat goes to another board instead, with its note and likes. */
+  async function moveTo(t: SaveTarget, from: string, to: string) {
+    busy(to, true);
+    try {
+      const itemId = await itemIdOn(t, from);
+      if (!itemId) {
+        // Gone from that board since (another device): it is simply saved to the other one.
+        setSavedIn(without(savedInRef.current, from));
+        await saveTo(t, to);
+        return;
+      }
+      await boardsApi.updateItem(from, itemId, { move_to_board_id: to });
+      itemIds.current.delete(from);
+      itemIds.current.set(to, itemId);
+      bump(from, -1);
+      bump(to, 1);
+      forgetBoard(from);
+      forgetBoard(to);
+      setSavedIn(new Set(without(savedInRef.current, from)).add(to));
+      setMoved({ from, to });
+      setLastBoard(to);
+      setResult('saved');
+      setChanged(true);
+      setSaveKey((k) => k + 1);
+      if (saveV2 && t.roomType && !t.productId) void proposeSection(to, t.roomType);
+    } catch (err) {
+      fail(err, () => void moveTo(t, from, to), to);
+    } finally {
+      busy(to, false);
+    }
+  }
+
+  /**
+   * PT-04 FR-6: takes back what this visit did, from the toast. It waits for what closing the sheet
+   * still had to write, so a section or a note is never written to an item that has just gone.
+   */
+  async function undo(
+    t: SaveTarget,
+    did: { boards: readonly string[]; move: { from: string; to: string } | null },
+    ids: ReadonlyMap<string, string>,
+    left: boolean,
+    writes: Promise<unknown>,
+  ) {
+    await writes;
+    try {
+      if (did.move) {
+        const itemId = ids.get(did.move.to);
+        if (itemId) {
+          await boardsApi.updateItem(did.move.to, itemId, { move_to_board_id: did.move.from });
+        }
+        forgetBoard(did.move.to);
+        forgetBoard(did.move.from);
+      }
+      for (const boardId of did.boards) {
+        const itemId = ids.get(boardId);
+        if (!itemId) continue;
+        await boardsApi.removeItem(boardId, itemId).catch((err: unknown) => {
+          // Already removed (another device): there is nothing left to undo.
+          if (!(err instanceof ApiError && err.status === 404)) throw err;
+        });
+        forgetBoard(boardId);
+      }
+      if (!left) mark(keyOf(t), false);
+      if (did.move) toast(fmt.movedBack(nameOf(did.move.from)));
+      else toast(fmt.removedFrom(fmt.boardNames(did.boards.map(nameOf).filter(Boolean))));
+    } catch {
+      toast(COPY['C04.undoFailed']);
+    }
+  }
+
+  /** PT-04 FR-5: no boards yet, so one is made for this save. */
+  async function makeFirstBoard(t: SaveTarget): Promise<BoardCardData> {
+    const action = `create:first:${t.roomType ?? ''}`;
+    const board = await boardsApi.create(
+      { name: COPY['C04.firstBoard'], ...(t.roomType ? { room_type: t.roomType } : {}) },
+      keys.current.keyFor(action),
+      'C-04',
+    );
+    keys.current.release(action);
+    setBoards([board]);
+    setCreated({ id: board.id, name: board.name });
+    setMadeFirst(true);
+    return board;
   }
 
   function open(t: SaveTarget, forProject?: { id: string | null }) {
@@ -388,6 +499,10 @@ export function useSaveToBoard(
     setChanged(false);
     setLimit(undefined);
     setFullAt(new Map());
+    setFullBoard(null);
+    setAddedNow(new Set());
+    setMoved(null);
+    setMadeFirst(false);
     setPending(new Set());
     setSavedIn(new Set());
     itemIds.current = new Map();
@@ -404,9 +519,11 @@ export function useSaveToBoard(
     setVisible(true);
     if (guest) return;
     if (spine && forProject?.id) selectProject(forProject.id);
-    if (spine) {
+    const read = projectRead.current;
+    const myProjects = spine ? spineApi.projects() : null;
+    if (myProjects) {
       // Owner or editor, invitation answered: the projects a board can join (MVP-T15's rule).
-      spineApi.projects().then(
+      myProjects.then(
         (r) =>
           setProjects(
             r.data
@@ -416,6 +533,12 @@ export function useSaveToBoard(
         () => setProjects([]),
       );
     }
+    const current: Promise<string | null> =
+      !v2 || !myProjects
+        ? Promise.resolve(null)
+        : forProject
+          ? Promise.resolve(forProject.id)
+          : currentProjectId(snapshot, myProjects);
     setLoading(true);
     void (async () => {
       try {
@@ -429,10 +552,17 @@ export function useSaveToBoard(
             : t.libraryDesignId
               ? boardsApi.savedInLibrary(t.libraryDesignId)
               : boardsApi.savedIn(keyOf(t)),
-          boardsApi.suggestion(t.roomType),
+          // PT-04 FR-1: a board of the project they are working on comes first.
+          current.then((project) => boardsApi.suggestion(t.roomType, project)),
           fetchBoardLimits(),
         ]);
         setBoards(list.value.data);
+        const nowhere = where.board_ids.length === 0;
+        // Only a list read now says there are none: a kept copy may be older than a board.
+        const first =
+          v2 && !forProject && nowhere && !list.fromCache && list.value.data.length === 0
+            ? await makeFirstBoard(t)
+            : null;
         // C-04 "Board limit": at the limit the sheet opens with the banner and "New board" off.
         const known = knownBoardLimits();
         if (limits) {
@@ -447,10 +577,19 @@ export function useSaveToBoard(
         }
         setSuggested(suggestion.board_id);
         setReason(suggestion.reason);
+        if (suggestion.reason === 'project' && read === projectRead.current) {
+          const project = await current;
+          if (project && !forProject) selectProject(project);
+        }
         setLoading(false);
+        if (first) {
+          await saveTo(t, first.id, 0);
+          return;
+        }
         // One tap saves only a photo that is on no board yet; otherwise the sheet shows where.
         const pick = list.value.data.find((b) => b.id === suggestion.board_id);
         const pickFull = !!known.items && !!pick && pick.item_count >= known.items;
+        if (v2 && pickFull && nowhere) setFullBoard(suggestion.board_id);
         if (!forProject && suggestion.board_id && where.board_ids.length === 0 && !pickFull) {
           await saveTo(t, suggestion.board_id, pick?.item_count);
         }
@@ -460,6 +599,22 @@ export function useSaveToBoard(
       }
     })();
   }
+
+  // UX-06 FR-8: back from sign-in on the same screen, the save the visitor asked for is done.
+  const openNow = useRef(open);
+  useEffect(() => {
+    openNow.current = open;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      if (guest) {
+        pendingSave.drop();
+        return;
+      }
+      const asked = pendingSave.take(returnTo);
+      if (asked) openNow.current(asked);
+    }, [guest, returnTo]),
+  );
 
   async function create(name: string, roomType: string | null) {
     if (!target) return;
@@ -497,11 +652,12 @@ export function useSaveToBoard(
   function close() {
     setVisible(false);
     const t = target;
+    const writes: Promise<void>[] = [];
     if (t && likesDirty && !guest && savedInRef.current.size > 0) {
-      void writeLikes(t, [...savedInRef.current]);
+      writes.push(writeLikes(t, [...savedInRef.current]));
     }
     if (t?.roomType && section && sectionOn && savedInRef.current.has(section.boardId)) {
-      void fileSection(t, section.boardId, t.roomType);
+      writes.push(fileSection(t, section.boardId, t.roomType));
     }
     if (!t || !changed || guest) return;
     if (savedIn.size > 0) {
@@ -512,19 +668,29 @@ export function useSaveToBoard(
         .sort((a, b) => Number(b === suggested) - Number(a === suggested));
       if (ordered.length === 0) return;
       const names = fmt.boardNames(ordered.map(nameOf).filter(Boolean));
+      if (v2 && (moved || addedNow.size > 0)) {
+        const to = moved?.to ?? (lastBoard && savedIn.has(lastBoard) ? lastBoard : ordered[0]!);
+        const due = conceptFor.current;
+        const ready = due && savedIn.has(due) ? due : null;
+        if (ready) void conceptHintShown(ready);
+        const words = moved
+          ? fmt.movedTo(nameOf(moved.to))
+          : created && savedIn.has(created.id)
+            ? fmt.createdAndSaved(created.name)
+            : fmt.savedTo(names);
+        const did = { boards: [...addedNow], move: moved };
+        const ids = new Map(itemIds.current);
+        const left = [...savedIn].some((id) => !addedNow.has(id));
+        const written = Promise.all(writes);
+        toast(ready ? fmt.readyForConcept(words) : words, [
+          { label: COPY['C04.undo'], onPress: () => void undo(t, did, ids, left, written) },
+          { label: COPY['C04.seeBoard'], onPress: () => router.push(`/boards/${ready ?? to}`) },
+        ]);
+        return;
+      }
       // C-04 "Created inline": the new board is named even when another board holds it too.
       if (created && savedIn.has(created.id)) {
         toast(fmt.createdAndSaved(created.name));
-        return;
-      }
-      const ready = conceptFor.current;
-      if (ready && savedIn.has(ready)) {
-        // The board itself holds the step: its Tatva AI moodboard row starts from these items.
-        void conceptHintShown(ready);
-        toast(fmt.readyForConcept(fmt.savedTo(names)), {
-          label: COPY['C04.seeBoard'],
-          onPress: () => router.push(`/boards/${ready}`),
-        });
         return;
       }
       const first = ordered[0]!;
@@ -569,6 +735,10 @@ export function useSaveToBoard(
     [boards, savedIn, pending, fullAt, itemLimit],
   );
   const byId = (id: string | null | undefined) => boardOptions.find((o) => o.id === id) ?? null;
+  // PT-04 FR-6: on one board before this visit, and nothing added since: it can be moved instead.
+  const repeatOn =
+    v2 && !loading && !moved && addedNow.size === 0 && savedIn.size === 1 ? [...savedIn][0]! : null;
+  const fullOption = byId(fullBoard);
   const room = target?.roomType
     ? { value: target.roomType, label: ROOM_LABEL[target.roomType] }
     : undefined;
@@ -626,8 +796,29 @@ export function useSaveToBoard(
       }
       shared={
         target && !guest && featureOn(snapshot, 'mvx_board_collab') ? (
-          <SharedBoardRows key={keyOf(target)} item={itemBody(target)} offline={offline} />
+          <SharedBoardRows
+            key={keyOf(target)}
+            item={itemBody(target)}
+            offline={offline}
+            room={saveV2 && !target.productId ? target.roomType : null}
+          />
         ) : undefined
+      }
+      firstBoardLine={madeFirst}
+      onMoveTo={target && repeatOn ? (to: string) => void moveTo(target, repeatOn, to) : undefined}
+      fullBoard={
+        v2 && fullOption?.full !== undefined
+          ? { id: fullOption.id, name: fullOption.name, limit: fullOption.full }
+          : null
+      }
+      onOpenBoard={
+        v2
+          ? (id: string) => {
+              // As Done: what was saved, liked or noted before leaving is kept.
+              close();
+              router.push(`/boards/${id}`);
+            }
+          : undefined
       }
       onSave={(id) => target && void saveTo(target, id)}
       onUnsave={(id) => target && void unsaveFrom(target, id)}
@@ -636,6 +827,7 @@ export function useSaveToBoard(
       onSignIn={() => {
         setVisible(false);
         signInFlow.startGated(COPY['C04.guest'], returnTo);
+        if (target) pendingSave.keep(returnTo, target);
         router.push('/sign-in');
       }}
       onOpenBoards={() => {

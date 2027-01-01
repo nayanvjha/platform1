@@ -1,11 +1,18 @@
 import { Module } from '@nestjs/common';
 import { createAiRegistry } from '@tatva/ai';
+import { firmOfScope, creditDesk, readFirmAiState, type DbHandle } from '@tatva/db';
+import { currentFirmScope } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
+import { DB } from '../../infra/infra.module';
 import { MeModule } from '../me/me.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { SafetyModule } from '../safety/safety.module';
 import { AdminAiController } from './admin-ai.controller';
 import { AdminAiEvalController } from './admin-ai-eval.controller';
+import { AdminAiEvalImagesService } from './admin-ai-eval-images.service';
 import { AdminAiEvalService } from './admin-ai-eval.service';
+import { AdminAiMatchReviewController } from './admin-ai-match-review.controller';
+import { AdminAiMatchReviewService } from './admin-ai-match-review.service';
 import { ScorecardController } from './scorecard.controller';
 import { ScorecardService } from './scorecard.service';
 import { AdminAiReadService } from './admin-ai-read.service';
@@ -43,11 +50,19 @@ import { RoomPhotosService } from './rooms.service';
  * runs through the gateway. Fake only (D-MB8-01), and only in local and test (D-EC-02).
  */
 @Module({
-  imports: [MeModule, SafetyModule, BoardsModule, ConversationsModule, CatalogueModule],
+  imports: [
+    MeModule,
+    SafetyModule,
+    BoardsModule,
+    ConversationsModule,
+    CatalogueModule,
+    NotificationsModule,
+  ],
   controllers: [
     AiController,
     AdminAiController,
     AdminAiEvalController,
+    AdminAiMatchReviewController,
     ScorecardController,
     RoomsController,
     RoomRedesignController,
@@ -58,6 +73,8 @@ import { RoomPhotosService } from './rooms.service';
   providers: [
     AiGatewayService,
     AdminAiEvalService,
+    AdminAiEvalImagesService,
+    AdminAiMatchReviewService,
     ScorecardService,
     AdminAiReadService,
     AiMetricsService,
@@ -80,8 +97,20 @@ import { RoomPhotosService } from './rooms.service';
     // production a route naming it answers "not set up", never a made-up result.
     {
       provide: AI_REGISTRY,
-      useFactory: (env: Env) => createAiRegistry(env.APP_ENV, env),
-      inject: [ENV],
+      // For a firm, permission, provider terms and names are checked before every call.
+      useFactory: (env: Env, db: DbHandle) =>
+        createAiRegistry(
+          env.APP_ENV,
+          env,
+          undefined,
+          {
+            firm: () => firmOfScope(currentFirmScope()),
+            state: (firmId) => readFirmAiState(db.sql, firmId),
+          },
+          // Every account that has a credit is held to it before each call, here and in the worker.
+          creditDesk(db.sql),
+        ),
+      inject: [ENV, DB],
     },
   ],
   // AI_REGISTRY: the design assistant runs its turns inline through the same registry (TB-9, D-TB-70).

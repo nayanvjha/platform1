@@ -29,8 +29,8 @@ type Step = 'start' | 'project' | 'board' | 'brief' | 'template';
 /**
  * MB-01 SCR-20, "New moodboard": where it will be saved (one of the member's projects they may edit,
  * W0.03: every moodboard belongs to a home project), then Blank or From a board. "From a template"
- * (MB-02) and "With Tatva AI" (MB-08) join here when they ship; until then they are absent, never
- * greyed. Offline, nothing can be started.
+ * (MB-02) and "With Tatva AI" (MB-08) are here while their own switches are on; otherwise they are
+ * absent, never greyed. Offline, nothing can be started.
  */
 export function MoodboardStartSheet({
   visible,
@@ -56,10 +56,15 @@ export function MoodboardStartSheet({
   const briefOn = featureOn(features, 'mvx_moodboard_brief');
   const templatesOn =
     featureOn(features, 'smc_templates') && featureOn(features, 'smc_phone_boards');
+  // MB-08: the suggestions are placed by the interior tools, so the row needs both, as the page does.
+  const assistOn =
+    featureOn(features, 'mvx_moodboard_assist') && featureOn(features, 'canvas_interior_tools');
   const mine = (projects.data?.data ?? []).filter(
     (p) => !p.invite_id && (p.role === 'owner' || p.role === 'editor'),
   );
-  const [picked, setPicked] = useState<string | null>(projectId);
+  // A choice made in this sheet holds for the project the page is on: when that changes, it leads.
+  const [choice, setChoice] = useState<{ on: string | null; id: string } | null>(null);
+  const picked = choice?.on === projectId ? choice.id : projectId;
   const [step, setStep] = useState<Step>('start');
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -83,15 +88,15 @@ export function MoodboardStartSheet({
 
   const project: { id: string; name: string } | null =
     mine.find((p) => p.id === picked) ?? made ?? mine[0] ?? null;
-  const open = (id: string, fresh = false) => {
+  const open = (id: string, first?: 'name' | 'assist') => {
     close();
-    // A blank one opens on its name (MB-01 interaction 2).
-    router.push({ pathname: '/canvases/[id]', params: { id, ...(fresh ? { name: '1' } : {}) } });
+    // A blank one opens on its name (MB-01 interaction 2), one with Tatva AI on its brief (MB-08).
+    router.push({ pathname: '/canvases/[id]', params: { id, ...(first ? { [first]: '1' } : {}) } });
   };
 
-  const blank = async (brief?: CanvasStartBrief) => {
+  const blank = async (brief?: CanvasStartBrief, first: 'name' | 'assist' = 'name') => {
     if (!project || busy) return;
-    setBusy('blank');
+    setBusy(first === 'assist' ? 'assist' : 'blank');
     setProblem(null);
     try {
       const body = JSON.stringify([project.id, brief ?? null]);
@@ -103,7 +108,7 @@ export function MoodboardStartSheet({
         brief,
       );
       key.current = null;
-      open(d.id, true);
+      open(d.id, first);
     } catch (e) {
       setProblem(messageFor(e));
     } finally {
@@ -190,7 +195,7 @@ export function MoodboardStartSheet({
                 label={p.name}
                 selected={p.id === project?.id}
                 onSelect={() => {
-                  setPicked(p.id);
+                  setChoice({ on: projectId, id: p.id });
                   setStep('start');
                 }}
               />
@@ -210,7 +215,7 @@ export function MoodboardStartSheet({
                 offline={offline}
                 onMade={(p) => {
                   setMade(p);
-                  setPicked(p.id);
+                  setChoice({ on: projectId, id: p.id });
                   projects.reload();
                 }}
               />
@@ -262,6 +267,14 @@ export function MoodboardStartSheet({
                   line={MOODBOARD.fromBoardLine}
                   onPress={() => setStep('board')}
                 />
+                {assistOn ? (
+                  <CreateTile
+                    icon="ai"
+                    label={busy === 'assist' ? MOODBOARD.making : MOODBOARD.withAi}
+                    line={MOODBOARD.withAiLine}
+                    onPress={() => void blank(undefined, 'assist')}
+                  />
+                ) : null}
               </View>
             </View>
             <Text variant="caption" tone="secondary">

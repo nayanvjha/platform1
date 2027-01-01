@@ -100,6 +100,12 @@ function Body({
   const [looks, setLooks] = useState(0);
   // One key for one ask: a second tap or a retry after a dropped answer makes no second run.
   const key = useRef<string | null>(null);
+  /** The person chose for themselves: from then on the room no longer changes what is chosen. */
+  const touched = useRef(false);
+  const choose = (ids: string[]) => {
+    touched.current = true;
+    setChosen(ids);
+  };
 
   useEffect(() => {
     let live = true;
@@ -114,18 +120,28 @@ function Body({
       },
       () => live && setLoading(false),
     );
-    void importsApi.candidates(docId, 'boards').then(
-      (r) => {
-        if (!live) return;
-        setSaves(r.data);
-        setChosen(r.data.slice(0, FIRST_SAVES).map((c) => c.id));
-      },
-      () => live && setSaves('failed'),
-    );
     return () => {
       live = false;
     };
   }, [docId, setBrief]);
+
+  // FR-1: the newest saves of the project's room are chosen first, so another room asks again.
+  const { room } = brief;
+  useEffect(() => {
+    if (loading || touched.current) return;
+    let live = true;
+    void importsApi.candidates(docId, 'boards', '', room).then(
+      (r) => {
+        if (!live || touched.current) return;
+        setSaves(r.data);
+        setChosen(r.data.slice(0, FIRST_SAVES).map((c) => c.id));
+      },
+      () => live && setSaves((s) => s ?? 'failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [docId, room, loading]);
 
   const working = run?.status === 'working';
   const runId = run?.run_id;
@@ -265,7 +281,7 @@ function Body({
       ) : (
         <>
           {brokenRun ? <Banner tone="danger" title={run.message} /> : null}
-          <Form {...{ brief, setBrief, saves, chosen, setChosen }} />
+          <Form {...{ brief, setBrief, saves, chosen }} setChosen={choose} />
           {needsConsent ? (
             <>
               <Banner tone="neutral" title={W.consentTitle} message={W.consentBody} />

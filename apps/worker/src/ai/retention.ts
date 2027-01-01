@@ -6,6 +6,8 @@ export interface RetentionResult {
   outputs: number;
   deletedRunFiles: number;
   historyTrimmed: number;
+  /** A firm's AI requests whose words and answers were emptied. */
+  firmTextEmptied?: number;
   /** RR-9: AI eval pictures (`eval/` objects, no `files` row) removed from storage. */
   evalImages?: number;
   /** RR-9: the eval sweep failed (storage list or delete); the database part still ran. */
@@ -85,6 +87,15 @@ export async function runAiRetention(
           OR (purpose = 'ai_input' AND id IN (SELECT unnest(input_file_ids) FROM ai_runs WHERE id = ${data.runId})
               AND NOT EXISTS (SELECT 1 FROM ai_runs o
                                WHERE o.id <> ${data.runId} AND o.deleted_at IS NULL AND files.id = ANY (o.input_file_ids)))
+          -- A picture held back from the member hangs on the run's own drawing.
+          OR (purpose = 'ai_master'
+              AND source_file_id IN (SELECT unnest(input_file_ids) FROM ai_runs
+                                      WHERE id = ${data.runId} AND params->>'kind' = 'room_visual')
+              AND NOT EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.master_file_id = files.id))
+          -- AI-02: designs held back because they changed the room, named by the run's gate events.
+          OR (purpose = 'ai_master' AND id::text IN (
+                SELECT detail->>'held_file_id' FROM ai_run_events
+                 WHERE run_id = ${data.runId} AND step LIKE 'gate:%'))
           -- G-11: the run's mask goes with it (the guard keeps it while a live run or edit uses it).
           OR (purpose = 'ai_mask' AND id = (SELECT mask_file_id FROM ai_runs WHERE id = ${data.runId})))
       RETURNING purpose::text AS purpose`;
@@ -113,7 +124,11 @@ export async function runAiRetention(
       JOIN files d ON d.id = o.file_id
      WHERE d.deleted_at IS NULL AND NOT o.kept
        AND o.created_at < now() - make_interval(days => ${retention.unkept_output_days})
-       AND NOT EXISTS (SELECT 1 FROM redesign_versions v WHERE v.file_id = o.file_id)
+       AND NOT EXISTS (SELECT 1 FROM redesign_versions v
+                        WHERE v.file_id = o.file_id
+                          -- AI-12 FR-10: a deleted version gives its picture the same grace.
+                          AND (v.deleted_at IS NULL
+                               OR v.deleted_at > now() - make_interval(days => ${retention.unkept_output_days})))
        AND NOT EXISTS (SELECT 1 FROM room_redesigns r WHERE r.source_file_id = o.file_id)
        AND NOT ai_file_is_owned_by_project(o.file_id)`;
   const outputs = await sql`
@@ -133,6 +148,25 @@ export async function runAiRetention(
        AND (f.id IN (SELECT file_id FROM d) OR f.id IN (SELECT master_file_id FROM d WHERE master_file_id IS NOT NULL))
        AND NOT ai_file_is_owned_by_project(f.id)
     RETURNING f.purpose::text AS purpose`;
+  // Pictures of plan rooms held back from the member (an `ai_master` with no output row) go
+  // with their run, or with the drawing they were made from.
+  await sql`
+    UPDATE files f SET deleted_at = now()
+      FROM ai_runs r
+     WHERE f.purpose = 'ai_master' AND f.deleted_at IS NULL AND f.source_file_id = ANY (r.input_file_ids)
+       AND r.capability = 'plan_render' AND r.status = 'failed'
+       AND (r.deleted_at IS NOT NULL
+            OR f.created_at < now() - make_interval(days => ${retention.input_days}))
+       AND NOT EXISTS (SELECT 1 FROM ai_run_outputs o WHERE o.master_file_id = f.id)`;
+  // AI-02: a design held back because it changed the room goes with its run, or after the days an
+  // unkept picture is kept. It has no output row, so nothing can keep it.
+  await sql`
+    UPDATE files f SET deleted_at = now()
+      FROM ai_run_events e JOIN ai_runs r ON r.id = e.run_id
+     WHERE e.step LIKE 'gate:%' AND e.detail ? 'held_file_id' AND f.id::text = e.detail->>'held_file_id'
+       AND f.purpose = 'ai_master' AND f.deleted_at IS NULL
+       AND (r.deleted_at IS NOT NULL
+            OR f.created_at < now() - make_interval(days => ${retention.unkept_output_days}))`;
   // G-11: masks of deleted runs (a live run or edit that uses one keeps it through the guard).
   await sql`
     UPDATE files f SET deleted_at = now()
@@ -143,13 +177,34 @@ export async function runAiRetention(
     UPDATE ai_runs SET output = NULL, params = '{}'::jsonb
      WHERE created_at < now() - make_interval(days => ${historyDays})
        AND (output IS NOT NULL OR params <> '{}'::jsonb)`;
+  const firmTextEmptied = await emptyFirmText(sql);
   return {
     inputs: inputs.count,
     outputs: notMasters(outputs),
     deletedRunFiles: notMasters(deletedRunFiles),
     historyTrimmed: history.count,
+    firmTextEmptied,
     ...(store ? await evalSweep(sql, store) : {}),
   };
+}
+
+/**
+ * What a firm wrote to an AI provider and what came back as text is emptied after
+ * `ai.firm_text_days`. Purpose, provider, permission, cost and times stay, and so does the kind of
+ * request, which the file sweeps above read. A run that has not ended is left alone.
+ */
+async function emptyFirmText(sql: Sql): Promise<number> {
+  const days = await aiSettings.firmTextDays(sql);
+  const old = sql`firm_id IS NOT NULL AND status NOT IN ('queued', 'running', 'partial')
+                  AND created_at < now() - make_interval(days => ${days})`;
+  await sql`
+    UPDATE ai_run_outputs SET feedback_text = NULL
+     WHERE feedback_text IS NOT NULL AND run_id IN (SELECT id FROM ai_runs WHERE ${old})`;
+  const runs = await sql`
+    UPDATE ai_runs SET output = NULL, negative_prompt = NULL,
+           params = CASE WHEN params ? 'kind' THEN jsonb_build_object('kind', params->'kind') ELSE '{}'::jsonb END
+     WHERE ${old} AND (output IS NOT NULL OR negative_prompt IS NOT NULL OR params - 'kind' <> '{}'::jsonb)`;
+  return runs.count;
 }
 
 /** The eval sweep never fails the database sweep: a storage error is reported in the result. */

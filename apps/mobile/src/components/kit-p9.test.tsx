@@ -41,6 +41,19 @@ const ctx: RenderContext = {
 };
 
 describe('ConversationRow (51.1)', () => {
+  it('names a sample as a sample, never as verified', () => {
+    const counterpart = {
+      ...KIT_ROW.counterpart,
+      standing: 'sample',
+    } as typeof KIT_ROW.counterpart;
+    wrap(
+      <ConversationRow conversation={{ ...KIT_ROW, counterpart }} onPress={jest.fn()} now={NOW} />,
+    );
+    expect(screen.getByText('Sample')).toBeTruthy();
+    expect(screen.queryByText('Verified')).toBeNull();
+    expect(screen.getByRole('button', { name: /, sample, / })).toBeTruthy();
+  });
+
   it('names the row for screen readers and shows unread, time and the verified mark', () => {
     const onPress = jest.fn();
     wrap(<ConversationRow conversation={KIT_ROW} onPress={onPress} now={NOW} />);
@@ -193,6 +206,8 @@ describe('the renderer registry (P9.10-5)', () => {
       'plan',
       'project_event',
       'project_share',
+      // AI-12 FR-5: a sent room design draws its own card.
+      'redesign',
       'system',
       'text',
     ]);

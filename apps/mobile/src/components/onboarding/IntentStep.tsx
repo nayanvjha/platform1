@@ -24,6 +24,7 @@ import { useAuth } from '@/lib/auth';
 import { featureOn, useFeatures } from '@/lib/features';
 import { useLocale } from '@/lib/i18n';
 import {
+  dropAnswers,
   EMPTY_ANSWERS,
   heldAnswers,
   holdAnswers,
@@ -38,9 +39,17 @@ import { BUDGET_UNSET, INTENT_COPY, intentTitle } from '../onboarding-intent-cop
 /**
  * UX-05 SCR-04: one choice, with room, city, pincode and budget folded away. A new member goes on
  * to the taste step and then "Setting up your project". `changing` is Account's "Change my interests
- * and goals": prefilled from the server, saved to the same project.
+ * and goals": prefilled from the server, saved to the same project. `fromHome` is a member with no
+ * project who chose "Start a project" on Home (UX-04 FR-3): Back is Home, and the answers are let go,
+ * so the next opening of the app does not bring them back here.
  */
-export function IntentStep({ changing }: { changing: boolean }) {
+export function IntentStep({
+  changing,
+  fromHome = false,
+}: {
+  changing: boolean;
+  fromHome?: boolean;
+}) {
   const { state } = useAuth();
   const userId = state.kind === 'signed_in' ? state.me.id : null;
   const features = useFeatures();
@@ -64,7 +73,12 @@ export function IntentStep({ changing }: { changing: boolean }) {
           room: s.answers.room,
           budget_band: s.answers.budget_band,
         }))
-      : heldAnswers(userId).then((a) => a ?? EMPTY_ANSWERS);
+      : heldAnswers(userId).then(
+          // "Start a project" was already the choice on Home, so it is not asked a second time.
+          (a) =>
+            a ??
+            (fromHome ? { ...EMPTY_ANSWERS, intent: 'start_project' as const } : EMPTY_ANSWERS),
+        );
     void load.then(
       (a) => {
         if (!live) return;
@@ -78,12 +92,16 @@ export function IntentStep({ changing }: { changing: boolean }) {
     return () => {
       live = false;
     };
-  }, [userId, changing, attempt]);
+  }, [userId, changing, fromHome, attempt]);
 
   const back = useCallback(() => {
-    if (changing && router.canGoBack()) router.back();
+    if (fromHome) {
+      void dropAnswers();
+      if (router.canGoBack()) router.back();
+      else router.replace('/home');
+    } else if (changing && router.canGoBack()) router.back();
     else router.replace('/onboarding/role');
-  }, [changing]);
+  }, [changing, fromHome]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       back();
@@ -112,7 +130,8 @@ export function IntentStep({ changing }: { changing: boolean }) {
     }
     if (!changing) {
       await holdAnswers(userId, answers);
-      router.push(taste ? '/onboarding/homeowner/interests' : '/onboarding/homeowner/setting-up');
+      const next = taste ? '/onboarding/homeowner/interests' : '/onboarding/homeowner/setting-up';
+      router.push(fromHome ? `${next}?from=home` : next);
       return;
     }
     setSaving(true);
@@ -130,9 +149,9 @@ export function IntentStep({ changing }: { changing: boolean }) {
   return (
     <TaskScreen
       title={INTENT_COPY.title}
-      lead={changing ? undefined : <ProgressSteps step={4} total={5} />}
+      lead={changing || fromHome ? undefined : <ProgressSteps step={4} total={5} />}
       onBack={back}
-      banner={offline ? <ScreenOfflineBanner message="Your answers are kept." /> : null}
+      banner={offline ? <ScreenOfflineBanner message={INTENT_COPY.kept} /> : null}
       footerEdge
       footer={
         <>
@@ -141,7 +160,7 @@ export function IntentStep({ changing }: { changing: boolean }) {
             label={changing ? INTENT_COPY.save : INTENT_COPY.continue}
             onPress={() => void next()}
             loading={saving}
-            loadingLabel="Saving"
+            loadingLabel={INTENT_COPY.saving}
             disabled={!answers?.intent || offline}
             reason={
               offline ? INTENT_COPY.offline : !answers?.intent ? INTENT_COPY.choose : undefined

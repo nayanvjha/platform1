@@ -8,8 +8,6 @@ import {
   OnboardingRoom,
   ProBudgetBand,
   type OnboardingHomeownerRequest,
-  READING_ROOM_LABELS,
-  TASTE_MAX_PICKS,
   TASTE_MIN_PICKS,
   TasteView,
   type PutTaste,
@@ -20,6 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import styles from '@/components/site/site.module.css';
 import { WELCOME_COPY } from '@/content/site/welcome';
 import { memberFetch } from '@/lib/member-api';
+import { InterestPicker } from './InterestPicker';
 
 const C = WELCOME_COPY.intent;
 
@@ -50,8 +49,6 @@ export function landingHref(
   }
 }
 
-const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
-
 /** What the two screens hold, kept by the caller so Back loses nothing. */
 export interface IntentDraft {
   intent: OnboardingIntent | null;
@@ -78,6 +75,10 @@ export const EMPTY_DRAFT: IntentDraft = {
  * server. Interests are PT-01's taste (`/studio/preferences/taste`), asked on one screen with Skip
  * always there; while taste is off (404) the screen is left out. A failure or a lost connection
  * keeps the answers on the page, and sending again keeps one project.
+ *
+ * `changing` is Account's "Change my interests and goals" (FR-8): the same choices, already filled,
+ * saved to the same project; an answer emptied here is cleared there. Interests have a page of
+ * their own by then (Your taste), so Save is the last press.
  */
 export function IntentStep({
   doneHref,
@@ -85,12 +86,14 @@ export function IntentStep({
   onDraft,
   onBack,
   onScreen,
+  changing = false,
 }: {
   doneHref: string;
   initial?: IntentDraft;
   onDraft?: (d: IntentDraft) => void;
   onBack?: () => void;
   onScreen?: (s: 'intent' | 'interests') => void;
+  changing?: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
   const [screen, setScreenState] = useState<'intent' | 'interests'>('intent');
@@ -121,20 +124,24 @@ export function IntentStep({
   async function finish() {
     const pin = draft.pincode.trim();
     const city = draft.city.trim();
+    // A first answer leaves out what was not given; a change says it was emptied.
+    const none = changing ? null : undefined;
     const body: OnboardingHomeownerRequest = {
       intent: draft.intent!,
-      ...(city ? { city } : {}),
-      ...(pin ? { pincode: pin } : {}),
-      ...(draft.room ? { room: OnboardingRoom.parse(draft.room) } : {}),
-      ...(draft.budget ? { budget_band: ProBudgetBand.parse(draft.budget) } : {}),
+      city: city || none,
+      pincode: pin || none,
+      room: draft.room ? OnboardingRoom.parse(draft.room) : none,
+      budget_band: draft.budget ? ProBudgetBand.parse(draft.budget) : none,
     };
     const r = await memberFetch('/me/onboarding/homeowner', OnboardingHomeownerResult, {
       method: 'POST',
       body,
     });
     if (r.ok)
-      return window.location.assign(landingHref(r.data.landing, r.data.project_id, doneHref));
-    setError(r.status === 0 ? C.offline : C.failed);
+      return window.location.assign(
+        changing ? doneHref : landingHref(r.data.landing, r.data.project_id, doneHref),
+      );
+    setError(r.status === 0 ? C.offline : changing ? C.changeFailed : C.failed);
     setBusy(false);
   }
 
@@ -161,7 +168,10 @@ export function IntentStep({
     const pin = draft.pincode.trim();
     if (pin && !ONBOARDING_PINCODE.test(pin)) return setError(C.pincodeBad);
     setError(null);
-    void loadInterests();
+    if (changing) {
+      setBusy(true);
+      void finish();
+    } else void loadInterests();
   }
 
   async function save() {
@@ -199,7 +209,7 @@ export function IntentStep({
       {error}
     </p>
   ) : null;
-  const status = busy ? <p role="status">{C.setting}</p> : null;
+  const status = busy ? <p role="status">{changing ? WELCOME_COPY.saving : C.setting}</p> : null;
   const back = (to: () => void) => (
     <button type="button" className={buttonClass('tertiary', 'lg')} onClick={to} disabled={busy}>
       {C.back}
@@ -208,15 +218,6 @@ export function IntentStep({
 
   if (screen === 'interests') {
     const picks = draft.rooms.length + draft.styles.length;
-    const full = picks >= TASTE_MAX_PICKS;
-    const toggle = <T extends string>(list: T[], v: T) =>
-      list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
-    const row = (value: string, label: string, on: boolean, flip: () => void) => (
-      <label key={value} className={styles.pickRow}>
-        <input type="checkbox" name={value} checked={on} disabled={!on && full} onChange={flip} />
-        <span className="t-title-3">{label}</span>
-      </label>
-    );
     return (
       <div className={styles.hero} data-screen="interests">
         <h1 ref={heading} tabIndex={-1} className={styles.headline}>
@@ -239,27 +240,12 @@ export function IntentStep({
           </>
         ) : null}
         {view ? (
-          <>
-            <fieldset className={`${styles.hero} ${styles.group}`}>
-              <legend className="t-title-2">{C.interests.rooms}</legend>
-              {view.options.rooms.map((r) =>
-                row(r, sentence(READING_ROOM_LABELS[r]), draft.rooms.includes(r), () =>
-                  change({ rooms: toggle(draft.rooms, r) }),
-                ),
-              )}
-            </fieldset>
-            {view.options.styles.length > 0 ? (
-              <fieldset className={`${styles.hero} ${styles.group}`}>
-                <legend className="t-title-2">{C.interests.styles}</legend>
-                {view.options.styles.map((s) =>
-                  row(s.slug, s.name, draft.styles.includes(s.slug), () =>
-                    change({ styles: toggle(draft.styles, s.slug) }),
-                  ),
-                )}
-              </fieldset>
-            ) : null}
-            <p aria-live="polite">{C.interests.count(picks, TASTE_MIN_PICKS)}</p>
-          </>
+          <InterestPicker
+            options={view.options}
+            rooms={draft.rooms}
+            styles={draft.styles}
+            onChange={change}
+          />
         ) : null}
         {alert}
         {status}
@@ -298,7 +284,7 @@ export function IntentStep({
       }}
     >
       <fieldset className={`${styles.hero} ${styles.group}`}>
-        <legend className={styles.headline}>{C.title}</legend>
+        <legend className={changing ? 't-title-2' : styles.headline}>{C.title}</legend>
         {OnboardingIntent.options.map((i) => (
           <label key={i} className={styles.pickRow}>
             <input
@@ -312,7 +298,12 @@ export function IntentStep({
           </label>
         ))}
       </fieldset>
-      <details className={styles.pickMore}>
+      <details
+        className={styles.pickMore}
+        open={
+          changing && Boolean(initial.city || initial.pincode || initial.room || initial.budget)
+        }
+      >
         <summary>{C.details}</summary>
         <div className={styles.hero}>
           <label htmlFor="welcome-room">{C.room}</label>
@@ -372,7 +363,7 @@ export function IntentStep({
           className={buttonClass('primary', 'lg')}
           disabled={busy || !draft.intent}
         >
-          {error && !busy ? C.retry : WELCOME_COPY.continue}
+          {error && !busy ? C.retry : changing ? C.save : WELCOME_COPY.continue}
         </button>
         {onBack ? back(onBack) : null}
       </div>

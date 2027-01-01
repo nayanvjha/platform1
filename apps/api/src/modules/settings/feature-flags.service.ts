@@ -23,7 +23,7 @@ import {
   type FeatureNeed,
   type ResolvedFlag,
 } from '@tatva/contracts';
-import type { DbHandle } from '@tatva/db';
+import { skipsRowRules, type DbHandle } from '@tatva/db';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { SETTINGS_DB } from '../../infra/infra.module';
@@ -39,6 +39,8 @@ type SourceNeed = Exclude<FeatureNeed, 'ai_key'>;
  * see rupee bands (`features.plan_estimates` and `features.plan_estimates_display`, the second
  * waiting for the source's written permission) and staff have published at least one rate card
  * (EC-016, D-EC-1605). Until then "Cost estimate" stays "not set up yet", honestly.
+ * `row_rules` is met when the API's database login is held by the row rules: a superuser
+ * skips them, so with one the firm features stay off on staging and production.
  */
 const SWITCH_ON = (v: unknown): boolean => (v as { enabled?: unknown } | null)?.enabled === true;
 
@@ -52,9 +54,15 @@ const SWITCH_ON = (v: unknown): boolean => (v as { enabled?: unknown } | null)?.
  */
 export const KEYED_PROVIDERS: readonly {
   name: string;
-  key: 'GEMINI_API_KEY' | 'OPENAI_API_KEY' | 'ANTHROPIC_API_KEY' | 'FAL_KEY';
+  key:
+    | 'GEMINI_API_KEY'
+    | 'OPENAI_API_KEY'
+    | 'ANTHROPIC_API_KEY'
+    | 'ANTHROPIC_TESTER_API_KEY'
+    | 'FAL_KEY';
 }[] = [
   { name: 'anthropic', key: 'ANTHROPIC_API_KEY' },
+  { name: 'anthropic-testers', key: 'ANTHROPIC_TESTER_API_KEY' },
   { name: 'gemini', key: 'GEMINI_API_KEY' },
   { name: 'openai', key: 'OPENAI_API_KEY' },
   { name: 'openai-image', key: 'OPENAI_API_KEY' },
@@ -135,7 +143,16 @@ export class FeatureFlagsService {
         SELECT count(*)::int AS n FROM rate_cards WHERE status = 'published'`;
       rate = (row?.n ?? 0) > 0;
     }
-    return { rate_source: rate, vastu_source: true };
+    return { rate_source: rate, vastu_source: true, row_rules: await this.rowRules() };
+  }
+
+  private heldByRowRules: boolean | null = null;
+
+  /** Asked of the database once: a login does not change while the API runs. */
+  private async rowRules(): Promise<boolean> {
+    if (this.env.APP_ENV !== 'staging' && this.env.APP_ENV !== 'production') return true;
+    this.heldByRowRules ??= !(await skipsRowRules(this.db.sql));
+    return this.heldByRowRules;
   }
 
   /** Every flag resolved for this environment. */
@@ -192,16 +209,24 @@ export class FeatureFlagsService {
     if (!(await this.isOn(id))) throw error();
   }
 
+  /** The firm features also wait for `row_rules`, so "on but not set up" is off for them. */
+  async assertFirms(): Promise<void> {
+    if ((await this.resolve()).lab_firms.state !== 'on') throw new ApiError('NOT_FOUND');
+  }
+
   /**
    * `GET /app/features`: state and missing needs per flag; nothing staff-only. Unless the caller said
-   * it can read names it does not know (`openFlags`), only the names and needs builds before release
-   * B read: one more would make them refuse the whole list.
+   * it can read names it does not know (`openFlags`), only the names its build knows (`names`) and
+   * the needs builds before release B read: one more would make them refuse the whole list.
    */
-  async forApp(openFlags: boolean): Promise<AppFeatures> {
+  async forApp(
+    openFlags: boolean,
+    names: ReadonlySet<string> = FLAGS_OLD_BUILDS_READ,
+  ): Promise<AppFeatures> {
     const all = await this.resolve();
     return {
       flags: Object.fromEntries(
-        FEATURE_FLAGS.filter((f) => openFlags || FLAGS_OLD_BUILDS_READ.has(f.id)).map((f) => [
+        FEATURE_FLAGS.filter((f) => openFlags || names.has(f.id)).map((f) => [
           f.id,
           {
             state: all[f.id].state,

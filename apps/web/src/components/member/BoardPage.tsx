@@ -7,23 +7,40 @@ import {
   BoardMembers,
   BoardPrivacyState,
   boardRoleAtLeast,
+  BoardSections,
+  CLIENT_FEATURE,
+  HEADER,
   InvitationSent,
   Me,
+  type AddBoardItem,
   type BoardItem,
   type BoardMemberRole,
   type BoardPrivacy,
 } from '@tatva/contracts';
+import { tokens } from '@tatva/tokens';
 import { buttonClass } from '@tatva/ui-web';
+import { ActionToast } from '@tatva/ui-web/kit/ActionToast';
+import { Sheet } from '@tatva/ui-web/kit/Sheet';
 import { EmptyState } from '@tatva/ui-web/states/EmptyState';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { SiteImage } from '@/components/images/SiteImage';
-import { activityLine, PRIVACY_WORDS, ROLE_WORDS, roleLine } from '@/lib/board-collab';
+import {
+  activityLine,
+  groupBySection,
+  MANAGE_WORDS,
+  PRIVACY_WORDS,
+  ROLE_WORDS,
+  roleLine,
+  SECTION_WORDS as S,
+} from '@/lib/board-collab';
 import { memberFetch } from '@/lib/member-api';
 import { signInFor } from '@/lib/member-shell';
 import extra from './board-collab.module.css';
 import { BoardComments, boardItemName } from './BoardComments';
+import { BoardProject } from './BoardProject';
+import { ManageSections } from './ManageSections';
 import styles from './spine.module.css';
 
 type Tab = 'board' | 'comments' | 'recent' | 'people';
@@ -36,7 +53,11 @@ type Load =
       board: BoardDetail;
       members: BoardMembers;
       added: Map<string, BoardAddedBy['items'][number]>;
+      /** Null: sections are off, or this member cannot read them; the items are one grid. */
+      sections: BoardSections | null;
     };
+/** A move that can be undone: where the item stood before. */
+type Moved = { itemId: string; from: string | null; before: string | undefined; name: string };
 
 const SIZES = '(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw';
 /** A professional is asked for their view, so theirs starts at `commenter` (the server's rule). */
@@ -52,12 +73,29 @@ const key = () => crypto.randomUUID();
 
 /**
  * PT-05 FR-9 (`mvx_board_collab`): one board on the web, for the owner and for collaborators.
- * Items with "Added by", Recent, People. An editor adds a note and removes what they added; the
- * owner also changes roles, removes people, invites by phone number and sets who can see the
+ * Items under their sections with "Added by", Recent, People. An editor adds a note or a colour (and
+ * an idea from Ideas), and moves and removes what they added; the owner does so with any item, and
+ * also changes roles, removes people, invites by phone number and sets who can see the
  * board (a view-only link is made in the Tatva app). A member below the needed role sees no
- * control. A removed member reads a neutral line with no board name. TODO(UX-03).
+ * control. The owner and an editor add, rename, order and remove
+ * sections (FR-7). A removed member reads a neutral line with no board name. TODO(UX-03).
  */
-export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn?: boolean }) {
+export function BoardPage({
+  boardId,
+  lookOn = false,
+  sectionsOn = false,
+  ideasOn = false,
+  projectOn = false,
+}: {
+  boardId: string;
+  lookOn?: boolean;
+  /** `smc_board_sections`: the items stand under their sections. */
+  sectionsOn?: boolean;
+  /** Ideas are on the web and can be saved to a board from there. */
+  ideasOn?: boolean;
+  /** `mvx_project_context` and the project record are on: the board names its project. */
+  projectOn?: boolean;
+}) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [tab, setTab] = useState<Tab>('board');
   /** The item the next comment is about; null for the whole board. */
@@ -65,14 +103,18 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
   const [said, setSaid] = useState('');
   const [tick, setTick] = useState(0);
   const reload = () => setTick((t) => t + 1);
+  const [managing, setManaging] = useState(false);
+  const [moving, setMoving] = useState<BoardItem | null>(null);
+  const [moved, setMoved] = useState<{ name: string; key: number; undo: Moved } | null>(null);
 
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [board, members, by] = await Promise.all([
+      const [board, members, by, sections] = await Promise.all([
         memberFetch(`/boards/${boardId}/as-member`, BoardDetail),
         memberFetch(`/boards/${boardId}/members`, BoardMembers),
         memberFetch(`/boards/${boardId}/added-by`, BoardAddedBy),
+        sectionsOn ? memberFetch(`/boards/${boardId}/sections`, BoardSections) : null,
       ]);
       if (!active) return;
       if (board.status === 401) return window.location.assign(signInFor(`/boards/${boardId}`));
@@ -84,12 +126,19 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
         board: board.data,
         members: members.data,
         added: new Map((by.ok ? by.data.items : []).map((i) => [i.item_id, i])),
+        sections: sections?.ok ? sections.data : null,
       });
     })();
     return () => {
       active = false;
     };
-  }, [boardId, tick]);
+  }, [boardId, sectionsOn, tick]);
+
+  // A moved item is drawn again under its new section, so its own button takes the focus back.
+  const movedItem = moved?.undo.itemId;
+  useEffect(() => {
+    if (movedItem) document.querySelector<HTMLElement>(`[data-move="${movedItem}"]`)?.focus();
+  }, [movedItem]);
 
   if (load.kind === 'loading') return <p className={styles.muted}>Loading the board.</p>;
   if (load.kind === 'gone') {
@@ -111,13 +160,81 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
     );
   }
 
-  const { board, members, added } = load;
+  const { board, members, added, sections } = load;
   const role = members.viewer_role;
   const owner = members.members.find((m) => m.role === 'owner')?.name ?? 'The owner';
   const isOwner = role === 'owner';
   const canEdit = boardRoleAtLeast(role, 'editor');
   const canComment = boardRoleAtLeast(role, 'commenter');
   const items = board.items.filter((i) => i.state === 'ok');
+  const groups = groupBySection(items, sections);
+  const mayChange = (item: BoardItem) => isOwner || (canEdit && added.get(item.id)?.mine === true);
+
+  /** Puts an item in a section; the server answers the whole list, which is what is then shown. */
+  async function place(itemId: string, to: string | null, before?: string) {
+    const r = await memberFetch(`/boards/${boardId}/items/move`, BoardSections, {
+      method: 'POST',
+      body: { item_ids: [itemId], section_id: to, ...(before ? { before_item_id: before } : {}) },
+    });
+    if (r.ok) {
+      setLoad((cur) => (cur.kind === 'ready' ? { ...cur, sections: r.data } : cur));
+      return 'moved' as const;
+    }
+    if (r.status === 401) window.location.assign(signInFor(`/boards/${boardId}`));
+    // The item, the section or the role went away meanwhile: show the board as it is now.
+    if (r.status === 403 || r.status === 404) {
+      setSaid(S.changed);
+      reload();
+      return 'changed' as const;
+    }
+    return 'failed' as const;
+  }
+  async function undoMove(m: Moved) {
+    const r = await place(m.itemId, m.from, m.before);
+    if (r === 'moved') setSaid(S.moved(m.name));
+    if (r === 'failed') setSaid(S.failed);
+  }
+  const placeOf = (itemId: string): Pick<Moved, 'from' | 'before' | 'name'> => {
+    const at = sections?.sections.find((s) => s.item_ids.includes(itemId));
+    const ids = at?.item_ids ?? sections?.unsorted_item_ids ?? [];
+    return {
+      from: at?.id ?? null,
+      before: ids[ids.indexOf(itemId) + 1],
+      name: at?.name ?? S.unsorted,
+    };
+  };
+  const grid = (list: readonly BoardItem[]) => (
+    <ul className={styles.grid}>
+      {list.map((item) => (
+        <ItemCard
+          key={item.id}
+          item={item}
+          by={added.get(item.id)}
+          onComment={
+            canComment
+              ? () => {
+                  setAbout(item.id);
+                  setTab('comments');
+                }
+              : undefined
+          }
+          onMove={groups && mayChange(item) ? () => setMoving(item) : undefined}
+          canRemove={mayChange(item)}
+          onRemove={async () => {
+            const r = await memberFetch(
+              isOwner
+                ? `/boards/${boardId}/items/${item.id}`
+                : `/boards/${boardId}/member-items/${item.id}`,
+              null,
+              { method: 'DELETE' },
+            );
+            setSaid(r.ok ? 'Removed from the board.' : "Couldn't remove it. Try again.");
+            if (r.ok) reload();
+          }}
+        />
+      ))}
+    </ul>
+  );
 
   return (
     <section className={styles.page} aria-labelledby="board-title">
@@ -130,6 +247,7 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
           <p className={styles.muted} data-testid="board-role-line">
             {roleLine(owner, role)}
           </p>
+          {projectOn ? <BoardProject boardId={boardId} owner={isOwner} onSaid={setSaid} /> : null}
         </div>
         {lookOn ? (
           <Link href={`/professionals/look?board=${boardId}`} className={buttonClass('tertiary')}>
@@ -143,7 +261,7 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
       <p role="status" className={styles.muted}>
         {said}
       </p>
-      <ul className={styles.chips} aria-label="Board sections">
+      <ul className={styles.chips} aria-label="Parts of this board">
         {(['board', 'comments', 'recent', 'people'] as const).map((t) => (
           <li key={t}>
             <button
@@ -162,13 +280,25 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
       </ul>
       {tab === 'board' ? (
         <>
+          {canEdit && sections ? (
+            <div>
+              <button
+                type="button"
+                className={buttonClass('tertiary')}
+                onClick={() => setManaging(true)}
+              >
+                {MANAGE_WORDS.manage}
+              </button>
+            </div>
+          ) : null}
           {canEdit ? (
-            <AddNote
+            <AddToBoard
               boardId={boardId}
               isOwner={isOwner}
-              onDone={(m) => {
+              ideasOn={ideasOn}
+              onDone={(m, read) => {
                 setSaid(m);
-                reload();
+                if (read) reload();
               }}
             />
           ) : canComment ? null : (
@@ -176,36 +306,25 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
           )}
           {items.length === 0 ? (
             <p className={styles.muted}>Nothing on this board yet.</p>
+          ) : groups ? (
+            groups.map((g) => (
+              <section
+                key={g.id ?? 'unsorted'}
+                className={styles.section}
+                aria-labelledby={`section-${g.id ?? 'unsorted'}`}
+              >
+                <h2
+                  id={`section-${g.id ?? 'unsorted'}`}
+                  className={`t-title-2 ${extra.sectionHead}`}
+                >
+                  {g.name}{' '}
+                  <span className={`t-small ${styles.muted}`}>{S.count(g.items.length)}</span>
+                </h2>
+                {grid(g.items)}
+              </section>
+            ))
           ) : (
-            <ul className={styles.grid}>
-              {items.map((item) => (
-                <ItemCard
-                  key={item.id}
-                  item={item}
-                  by={added.get(item.id)}
-                  onComment={
-                    canComment
-                      ? () => {
-                          setAbout(item.id);
-                          setTab('comments');
-                        }
-                      : undefined
-                  }
-                  canRemove={isOwner || (canEdit && added.get(item.id)?.mine === true)}
-                  onRemove={async () => {
-                    const r = await memberFetch(
-                      isOwner
-                        ? `/boards/${boardId}/items/${item.id}`
-                        : `/boards/${boardId}/member-items/${item.id}`,
-                      null,
-                      { method: 'DELETE' },
-                    );
-                    setSaid(r.ok ? 'Removed from the board.' : "Couldn't remove it. Try again.");
-                    if (r.ok) reload();
-                  }}
-                />
-              ))}
-            </ul>
+            grid(items)
           )}
         </>
       ) : tab === 'comments' ? (
@@ -229,6 +348,49 @@ export function BoardPage({ boardId, lookOn = false }: { boardId: string; lookOn
           }}
         />
       )}
+      <div className={extra.toastSlot}>
+        <ActionToast
+          message={moved ? S.moved(moved.name) : null}
+          messageKey={moved?.key ?? null}
+          actionLabel={S.undo}
+          onAction={() => moved && void undoMove(moved.undo)}
+          onDone={() => setMoved(null)}
+          testId="board-move-toast"
+        />
+      </div>
+      {managing && canEdit && sections ? (
+        <ManageSections
+          boardId={boardId}
+          sections={sections}
+          onChange={(next) =>
+            setLoad((cur) => (cur.kind === 'ready' ? { ...cur, sections: next } : cur))
+          }
+          onStale={() => {
+            setManaging(false);
+            setSaid(S.changed);
+            reload();
+          }}
+          onClose={() => setManaging(false)}
+        />
+      ) : null}
+      {moving && sections ? (
+        <MoveSheet
+          sections={sections}
+          at={placeOf(moving.id).from}
+          onClose={() => setMoving(null)}
+          onMove={async (to, name) => {
+            const before = placeOf(moving.id);
+            const r = await place(moving.id, to);
+            if (r === 'failed') return S.failed;
+            setMoving(null);
+            if (r === 'moved') {
+              setSaid('');
+              setMoved({ name, key: Date.now(), undo: { itemId: moving.id, ...before } });
+            }
+            return null;
+          }}
+        />
+      ) : null}
       {!isOwner ? (
         <div>
           <LeaveButton boardId={boardId} />
@@ -244,12 +406,14 @@ function ItemCard({
   canRemove,
   onRemove,
   onComment,
+  onMove,
 }: {
   item: BoardItem;
   by: BoardAddedBy['items'][number] | undefined;
   canRemove: boolean;
   onRemove: () => Promise<void>;
   onComment: (() => void) | undefined;
+  onMove: (() => void) | undefined;
 }) {
   return (
     <li className={styles.card}>
@@ -284,6 +448,17 @@ function ItemCard({
           Comment
         </button>
       ) : null}
+      {onMove ? (
+        <button
+          type="button"
+          className={buttonClass('tertiary')}
+          aria-label={S.moveItem(boardItemName(item))}
+          data-move={item.id}
+          onClick={onMove}
+        >
+          {S.move}
+        </button>
+      ) : null}
       {canRemove ? (
         <button type="button" className={buttonClass('tertiary')} onClick={() => void onRemove()}>
           {by?.mine ? 'Remove your item' : 'Remove'}
@@ -293,62 +468,169 @@ function ItemCard({
   );
 }
 
-function AddNote({
+/** PT-04 FR-4: "Move to a section" for one item; where it is now cannot be picked. */
+function MoveSheet({
+  sections,
+  at,
+  onClose,
+  onMove,
+}: {
+  sections: BoardSections;
+  at: string | null;
+  onClose: () => void;
+  /** Answers what went wrong, or null when the sheet is done. */
+  onMove: (to: string | null, name: string) => Promise<string | null>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const places: { id: string | null; name: string }[] = [
+    ...sections.sections.map((s) => ({ id: s.id, name: s.name })),
+    { id: null, name: S.unsorted },
+  ];
+  return (
+    <Sheet open title={S.title} onClose={onClose}>
+      <p className={styles.muted}>{S.body}</p>
+      {error ? <p role="alert">{error}</p> : null}
+      <ul className={styles.people}>
+        {places.map((p) => (
+          <li key={p.id ?? 'unsorted'}>
+            <button
+              type="button"
+              className={extra.place}
+              disabled={busy || p.id === at}
+              aria-current={p.id === at ? 'true' : undefined}
+              onClick={() => {
+                setBusy(true);
+                setError(null);
+                void onMove(p.id, p.name).then((problem) => {
+                  setBusy(false);
+                  setError(problem);
+                });
+              }}
+            >
+              {p.name}
+              {p.id === at ? <span className={styles.muted}>{S.here}</span> : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+/** What an editor or the owner can put on the board here; an idea is saved from Ideas. */
+function AddToBoard({
   boardId,
   isOwner,
+  ideasOn,
   onDone,
 }: {
   boardId: string;
   isOwner: boolean;
-  onDone: (said: string) => void;
+  ideasOn: boolean;
+  /** `read`: the board changed, so it is read again. */
+  onDone: (said: string, read: boolean) => void;
 }) {
   const [text, setText] = useState('');
+  const [hex, setHex] = useState<string>(tokens.color.brand);
+  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  async function add() {
-    const note = text.trim();
-    if (!note) return;
+  async function add(item: AddBoardItem, done: string, failed: string) {
     setBusy(true);
     const r = await memberFetch(
       isOwner ? `/boards/${boardId}/items` : `/boards/${boardId}/member-items`,
       null,
-      {
-        method: 'POST',
-        body: { kind: 'note', note_text: note },
-        headers: { 'Idempotency-Key': key() },
-      },
+      { method: 'POST', body: item, headers: { 'Idempotency-Key': key() } },
     );
     setBusy(false);
-    if (r.ok) setText('');
     onDone(
       r.ok
-        ? 'Note added to the board.'
+        ? done
         : r.status === 403
           ? 'You can view this board.'
-          : "Couldn't add the note. Try again.",
+          : r.code === 'BOARD_ITEM_LIMIT_REACHED' || r.code === 'BOARD_NOTE_LIMIT_REACHED'
+            ? 'This board is full. Remove some items first.'
+            : failed,
+      // A failed add leaves the page alone: reading again offline would take away what was typed.
+      r.ok || r.status === 403 || r.status === 404,
     );
+    return r.ok;
   }
   return (
-    <form
-      className={extra.form}
-      onSubmit={(e) => {
-        e.preventDefault();
-        void add();
-      }}
-    >
-      <label className={extra.field}>
-        Add a note for the family
-        <textarea
-          value={text}
-          maxLength={500}
-          rows={2}
-          onChange={(e) => setText(e.target.value)}
-          disabled={busy}
-        />
-      </label>
-      <button type="submit" className={buttonClass('secondary')} disabled={busy || !text.trim()}>
-        Add note
-      </button>
-    </form>
+    <div className={extra.add}>
+      <form
+        className={extra.form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const note = text.trim();
+          if (!note) return;
+          void add(
+            { kind: 'note', note_text: note },
+            'Note added to the board.',
+            "Couldn't add the note. Try again.",
+          ).then((ok) => ok && setText(''));
+        }}
+      >
+        <label className={extra.field}>
+          Add a note for the family
+          <textarea
+            value={text}
+            maxLength={500}
+            rows={2}
+            onChange={(e) => setText(e.target.value)}
+            disabled={busy}
+          />
+        </label>
+        <button type="submit" className={buttonClass('secondary')} disabled={busy || !text.trim()}>
+          Add note
+        </button>
+      </form>
+      <details>
+        <summary className={extra.summary}>Add a colour</summary>
+        <form
+          className={extra.form}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add(
+              {
+                kind: 'colour_swatch',
+                swatch: { hex: hex.toLowerCase(), name: name.trim() || hex.toUpperCase() },
+              },
+              'Colour added to the board.',
+              "Couldn't add the colour. Try again.",
+            ).then((ok) => ok && setName(''));
+          }}
+        >
+          <label className={extra.field}>
+            Colour
+            <input
+              type="color"
+              value={hex.toLowerCase()}
+              onChange={(e) => setHex(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <label className={extra.field}>
+            Its name, if you like
+            <input
+              type="text"
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <button type="submit" className={buttonClass('secondary')} disabled={busy}>
+            Add colour
+          </button>
+        </form>
+      </details>
+      {ideasOn ? (
+        <p className={styles.muted}>
+          To add an idea, <Link href="/ideas">open Ideas</Link>, save one and pick this board.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -356,7 +638,10 @@ function Recent({ boardId }: { boardId: string }) {
   const [data, setData] = useState<BoardActivity | 'failed' | null>(null);
   useEffect(() => {
     let active = true;
-    void memberFetch(`/boards/${boardId}/activity`, BoardActivity).then((r) => {
+    // FR-8: the server names the section only for a page that says it can read it.
+    void memberFetch(`/boards/${boardId}/activity`, BoardActivity, {
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.boardActivity },
+    }).then((r) => {
       if (active) setData(r.ok ? r.data : 'failed');
     });
     return () => {

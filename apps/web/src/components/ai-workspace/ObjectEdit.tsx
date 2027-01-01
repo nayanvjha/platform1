@@ -34,6 +34,7 @@ import {
   type RedesignVersionList,
   type WorkspaceProject,
 } from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { useReducer, useRef, useState } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import {
@@ -50,6 +51,7 @@ import {
 } from './mask-model';
 import { MaskEditor, segmentsFor } from './MaskEditor';
 import { RadioGroup } from './RadioGroup';
+import { ReplaceProducts } from './ReplaceProducts';
 import type { SurfaceEditNodes } from './SurfaceEdit';
 import type { WorkspaceProjectHook } from './useWorkspaceProject';
 import { t } from './workspace-copy';
@@ -64,16 +66,22 @@ export function useObjectEdit({
   withConsent,
   reloadAi,
   onCompare,
+  products = false,
+  productSearch = false,
   onMore,
 }: {
   ws: Pick<
     WorkspaceProjectHook,
-    'startEdit' | 'startSegments' | 'select' | 'restore' | 'duplicate'
+    'startEdit' | 'startSegments' | 'select' | 'restore' | 'removeVersion' | 'duplicate'
   >;
   online: boolean;
   withConsent: (run: () => void) => void;
   reloadAi: () => void;
   onCompare: (on: boolean) => void;
+  /** The product catalogue is on, so "Replace with" can name a listed product. */
+  products?: boolean;
+  /** Product search is on too, so the list has a search box. */
+  productSearch?: boolean;
   /** The full editor (add something, the light, keep parts), for what this screen does not do. */
   onMore: (version: RedesignVersion) => void;
 }): {
@@ -256,6 +264,16 @@ export function useObjectEdit({
           setSaid(C.applied);
         },
       );
+    /** AI-05 FR-3: Discard takes the preview away, so it does not stand among the versions. */
+    const discard = () =>
+      made &&
+      void move(
+        () => ws.removeVersion(made),
+        () => {
+          showOn(version.id);
+          clearDraft();
+        },
+      );
     const step = (to: number, line: string) => {
       const id = trail[to];
       if (id)
@@ -318,6 +336,16 @@ export function useObjectEdit({
               onChange={(e) => choose(() => setWords(e.target.value))}
             />
           </label>
+        ) : null}
+        {verb === 'replace' && products ? (
+          <ReplaceProducts
+            key={only ?? NONE}
+            object={only}
+            words={words}
+            online={online}
+            search={productSearch}
+            onPick={(line) => choose(() => setWords(line))}
+          />
         ) : null}
         {verb === 'replace' && refs.length > 0 ? (
           <>
@@ -450,12 +478,11 @@ export function useObjectEdit({
         {made && watched ? (
           <div className={styles.section} data-object-result="">
             <p role="status">{objectEditDone(watched.draft)}</p>
-            <p className={styles.help}>{C.label}</p>
+            <p>
+              <HonestyLabel kind="ai_concept" />
+            </p>
             <div className={styles.row}>
-              {button('discard', C.discard, () => {
-                showOn(version.id);
-                clearDraft();
-              })}
+              {button('discard', C.discard, () => void discard(), moving || !online)}
               {button('again', C.tryAgain, () => {
                 showOn(version.id);
                 setWatched(null);

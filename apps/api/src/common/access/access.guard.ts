@@ -160,6 +160,7 @@ export class AccessGuard implements CanActivate {
       throw new ApiError('SESSION_EXPIRED');
     }
 
+    this.sessions.markSeen(session.userId);
     const actor: Actor = {
       kind: 'user',
       userId: session.userId,
@@ -313,7 +314,7 @@ export function cookieValue(req: Request, name: string): string | null {
   return null;
 }
 
-function bearerToken(req: Request): string | null {
+export function bearerToken(req: Request): string | null {
   const header = req.get('authorization');
   if (!header) return null;
   const match = /^Bearer\s+(\S+)$/i.exec(header.trim());

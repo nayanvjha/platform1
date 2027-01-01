@@ -1,3 +1,5 @@
+import { wrongSideTitle, FIXED_LINE } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import {
   HANDOVER_NOTE_MAX,
   type CloseBlockedItem,
@@ -40,7 +42,6 @@ import {
   outstandingHref,
   withLine,
 } from './handover-api';
-import { FIXED_LINE } from './copy';
 import { HANDOVER } from './handover-copy';
 import { CheckLineSheet, HandoverLineCard, PackPanel } from './HandoverParts';
 import { issueApi } from './issue-api';
@@ -165,7 +166,13 @@ export function HandoverScreen({ id, pollMs = PACK_POLL_MS }: { id: string; poll
           </>
         ) : (
           <View style={styles.center}>
-            {load.problem.kind === 'not_found' ? (
+            {load.problem.kind === 'wrong_side' ? (
+              <WrongSide
+                to={load.problem.to}
+                title={wrongSideTitle(load.problem.to)}
+                onSwitched={reload}
+              />
+            ) : load.problem.kind === 'not_found' ? (
               <ErrorState
                 variant="not-available"
                 title={HANDOVER.notFoundTitle}

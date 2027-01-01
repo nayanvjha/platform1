@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { CLIENT_FEATURE, HEADER } from '@tatva/contracts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,8 @@ vi.mock('@/app/site/professionals/actions', () => ({
   forgetPincode: (q: string) => forget(q),
 }));
 import { AddToShortlist } from './AddToShortlist';
+import { LookRequest } from './LookRequest';
+import { LookView } from './LookView';
 import { MemberDirectory } from './MemberDirectory';
 import { MemberLook } from './MemberLook';
 import { MemberShortlist } from './MemberShortlist';
@@ -121,6 +124,8 @@ describe('MemberDirectory', () => {
     match_saved: false,
     capabilities: [],
   });
+  const some = (relax: object[]) => () =>
+    ok({ data: [card], next_cursor: null, meta: { ...meta(relax), result_count: 1 } });
   const empty = (relax: object[]) => () => ok({ data: [], next_cursor: null, meta: meta(relax) });
   const props = { savedOn: false, shortlistOn: false };
 
@@ -147,6 +152,56 @@ describe('MemberDirectory', () => {
     expect(forget).toHaveBeenCalledWith('lang=hi');
     expect(push).not.toHaveBeenCalled();
     expect(mockFetch.mock.calls.some((c) => String(c[0]).includes('560034'))).toBe(false);
+  });
+
+  it('offers what each filter hides while some still match, counting only the ones not shown', async () => {
+    window.history.replaceState(null, '', '/professionals?budget=5_to_15l');
+    answer({ '/professionals/directory': some([{ filter: 'budget_band', count: 6 }]) });
+    await show(<MemberDirectory {...props} request={{ limit: 24, budget_band: '5_to_15l' }} />);
+    expect(box.textContent).toContain('Rohit Bansal');
+    await click('Remove budget to see 5 more');
+    expect(push).toHaveBeenCalledWith('/professionals?');
+  });
+
+  it("saves a search for one of the member's own projects and says which", async () => {
+    let saved: object[] = [];
+    answer({
+      '/me/projects': () =>
+        ok({ data: [home('owner'), { ...home('editor'), id: PRO, name: 'Shared' }] }),
+      '/me/saved-searches': (init) => {
+        if (init?.method === 'POST')
+          saved = [
+            {
+              id: PRO,
+              name: 'Kitchens',
+              query: {},
+              created_at: '2026-12-27T00:00:00.000Z',
+              home_project: { id: HOME, name: 'Our flat' },
+            },
+          ];
+        return ok({ limit: 10, searches: saved });
+      },
+      '/professionals/directory': some([]),
+    });
+    await show(<MemberDirectory {...props} savedOn request={{ limit: 24 }} />);
+    const pick = box.querySelector('select')!;
+    expect([...pick.options].map((o) => o.text)).toEqual(['No project', 'Our flat']);
+    const type = (el: HTMLInputElement | HTMLSelectElement, value: string, event: string) =>
+      settle(() => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value);
+        el.dispatchEvent(new Event(event, { bubbles: true }));
+      });
+    await type(pick, HOME, 'change');
+    await type(box.querySelector('input:not([type=checkbox])')!, 'Kitchens', 'input');
+    await click('Save search');
+    const post = mockFetch.mock.calls.find(
+      (c) => c[2]?.method === 'POST' && c[0] === '/me/saved-searches',
+    )!;
+    expect(post[2]!.body).toMatchObject({ name: 'Kitchens', home_project_id: HOME });
+    expect(button('Kitchens (for Our flat)')).toBeTruthy();
+    expect(mockFetch.mock.calls.some((c) => c[0] === '/me/saved-searches?include=project')).toBe(
+      true,
+    );
   });
 
   it('drops a filter of a saved search from the list only', async () => {
@@ -194,6 +249,7 @@ describe('MemberLook', () => {
             budget_band: null,
           },
           unmatched: [],
+          widened: { cities: [{ slug: 'dewas', name: 'Dewas' }] },
           sorted_by: 'Sorted by: style match.',
           ranking_version: 1,
         }),
@@ -207,6 +263,14 @@ describe('MemberLook', () => {
       />,
     );
     expect(box.textContent).toContain('Works in Indore');
+    // The server names nearby cities only to a page that says it reads them.
+    expect(mockFetch.mock.calls[0]![2]).toMatchObject({
+      headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.lookNearby },
+    });
+    // FR-8: the exact line, and only together with the cities that were added.
+    expect(box.textContent).toContain(
+      'Few professionals match yet. We widened the search to nearby cities. Added: Dewas.',
+    );
     expect(button('Add to shortlist')).toBeUndefined();
     const consult = [...box.querySelectorAll('a')].find(
       (a) => a.textContent === 'Request a consultation',
@@ -219,6 +283,132 @@ describe('MemberLook', () => {
       portfolio_image_id: PRO,
       city: 'indore',
     });
+  });
+});
+
+describe('Tell us what you need (INT-03 FR-8)', () => {
+  const none = {
+    results: [],
+    total: 0,
+    next_offset: null,
+    cities: [],
+    look_image: null,
+    applied: {
+      trade: { slug: 'interior-designers', name: 'Interior designers' },
+      city: { slug: 'indore', name: 'Indore' },
+      styles: [{ id: HOME, name: 'Warm' }],
+      budget_band: '5_to_15l' as const,
+    },
+    unmatched: [],
+    sorted_by: 'Sorted by: style match.',
+    ranking_version: 1 as const,
+  };
+  const sends = () => mockFetch.mock.calls.filter((c) => c[0] === '/discovery/look-requests');
+  const type = (words: string) =>
+    settle(() => {
+      const area = box.querySelector('textarea')!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        area,
+        words,
+      );
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+    };
+  });
+
+  it('shows what is sent, keeps the note when refused, retries with one key, then thanks', async () => {
+    let answers: unknown[] = [refused('BLOCKED_TEXT', 422), refused('X', 500), ok({ id: PRO })];
+    answer({
+      '/professionals/for-look': () => ok(none),
+      '/discovery/look-requests': () => {
+        const [next, ...rest] = answers;
+        answers = rest;
+        return next;
+      },
+    });
+    await show(
+      <MemberLook
+        query={{ portfolio_image_id: PRO }}
+        source="idea"
+        shortlistOn={false}
+        consultationOn={false}
+      />,
+    );
+    await click('Tell us what you need');
+    expect(box.querySelector('dialog')!.open).toBe(true);
+    for (const words of [
+      'No professional is contacted',
+      'Looks: Warm',
+      'Budget: 5 to 15 lakh rupees',
+      'City: Indore',
+    ])
+      expect(box.textContent).toContain(words);
+    await type('Call 98100 12345');
+    await click('Send');
+    expect(box.textContent).toContain('Remove phone numbers, emails and links from your note.');
+    await type('A calm bedroom');
+    await click('Send');
+    expect(box.textContent).toContain('We could not send this. Try again.');
+    expect(box.querySelector('textarea')!.value).toBe('A calm bedroom');
+    await click('Send');
+    const keys = sends().map(
+      (c) => (c[2] as unknown as { headers: Record<string, string> }).headers['idempotency-key'],
+    );
+    expect(keys).toHaveLength(3);
+    // The same words are the same request; changed words are a new one.
+    expect(keys[1]).toBe(keys[2]);
+    expect(keys[0]).not.toBe(keys[1]);
+    expect(sends().at(-1)![2]!.body).toEqual({
+      style_ids: [HOME],
+      trade: 'interior-designers',
+      budget_band: '5_to_15l',
+      city: 'indore',
+      note: 'A calm bedroom',
+    });
+    expect(box.querySelector('[role="status"]')!.textContent).toBe(
+      'Sent. Tatva staff will look for someone who fits. This is not a booking.',
+    );
+    expect(button('Tell us what you need')).toBeUndefined();
+  });
+
+  it('sends nothing offline, or when there is nothing to say', async () => {
+    answer({});
+    const applied = { ...none.applied, city: null, styles: [], budget_band: null };
+    await show(<LookRequest applied={applied} />);
+    await click('Tell us what you need');
+    // The note is the whole request here, so it is not called optional.
+    expect(box.textContent).not.toContain('optional');
+    await click('Send');
+    expect(box.textContent).toContain('Write a short note first');
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await settle(() => window.dispatchEvent(new Event('offline')));
+    expect(box.textContent).toContain('You are offline. Connect to send this.');
+    await type('A calm bedroom');
+    await click('Send');
+    expect(sends()).toHaveLength(0);
+    online.mockRestore();
+  });
+
+  it('is offered only when nobody fits', async () => {
+    const view = (results: object[]) => (
+      <LookView
+        data={{ ...none, total: results.length }}
+        results={results as never}
+        cityPicker={null}
+        more={null}
+        need={<p>NEED</p>}
+      />
+    );
+    await show(view([{ card, reasons: ['Works in Indore'], photos: [] }]));
+    expect(box.textContent).not.toContain('NEED');
+    await settle(() => root!.render(view([])));
+    expect(box.textContent).toContain('NEED');
   });
 });
 

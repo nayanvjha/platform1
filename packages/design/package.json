@@ -5,6 +5,7 @@
   "description": "Deterministic room design engine: scene graph edits, geometry, clearance validation and rule-based layout (no framework, no I/O)",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "files": [
     "dist"
   ],

@@ -1,6 +1,7 @@
 import type { PlanScene } from '@tatva/contracts';
 import {
   analysePlan,
+  areaText,
   feetInches,
   furnitureFootprint,
   metres,
@@ -16,10 +17,10 @@ import {
   type SimpleUnits,
   isUnscaled,
 } from '@tatva/design';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useLayoutEffect, useMemo, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector, type PanGesture } from 'react-native-gesture-handler';
-import Svg, { G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { color, FONT, radius, size, space } from '@/theme';
@@ -45,6 +46,7 @@ import {
   SIZE_LETTER_EM,
   sizeLines,
 } from '@/lib/plan-label';
+import type { PlanMarks } from '@/lib/plan-marks';
 import { planUnits, type RoomRow } from '@/lib/plan-view-model';
 import { PLAN_EDIT } from '../plan-edit/copy';
 import { PLAN_APP } from './copy';
@@ -114,6 +116,8 @@ export interface PlanPin {
 export interface PlanPinsView {
   pins: readonly PlanPin[];
   selectedId: string | null;
+  /** PS-02: more than one at once (the two ends of a measured length). */
+  selectedIds?: readonly string[];
   onSelect: (id: string) => void;
   onPlace?: (at: Point) => void;
 }
@@ -183,6 +187,10 @@ const ROOM_FILL_SELECTED = color.surfaceSelected;
 const WALL = color.textPrimary;
 const WINDOW = color.infoText;
 const SELECTED = color.actionPrimary;
+/** What a check is about: not the ink of a selection, which a wall already has. */
+const MARKED = color.borderError;
+/** The ring round a small marked part, on screen at zoom 1. */
+const MARK_PT = 14;
 const PIECE_FILL = color.surfaceCard;
 const PIECE_LINE = color.textSecondary;
 const PAD_MM = 600;
@@ -204,6 +212,40 @@ export function keepInView(v: View2, width: number, height: number): View2 {
   return { s: v.s, tx: Math.min(x, Math.max(-x, v.tx)), ty: Math.min(y, Math.max(-y, v.ty)) };
 }
 
+/**
+ * The view while fingers are moving, kept outside React: each move slides and scales the picture
+ * already drawn, and the plan is drawn afresh once the fingers lift. Redrawing it on every move
+ * ran at about 22 frames a second on the low-end Android phone.
+ */
+function liveView() {
+  let at = FIT;
+  // One start each: a finger that lands during a pinch must not move the pinch's own start.
+  let pinchFrom = FIT;
+  let panFrom = FIT;
+  const s = new Animated.Value(1);
+  const tx = new Animated.Value(0);
+  const ty = new Animated.Value(0);
+  const move = (v: View2) => {
+    at = v;
+    s.setValue(v.s);
+    tx.setValue(v.tx);
+    ty.setValue(v.ty);
+  };
+  return {
+    transform: [{ translateX: tx }, { translateY: ty }, { scale: s }],
+    now: () => at,
+    beginPinch: () => {
+      pinchFrom = at;
+    },
+    beginPan: () => {
+      panFrom = at;
+    },
+    pinchFrom: () => pinchFrom,
+    panFrom: () => panFrom,
+    move,
+  };
+}
+
 export function PlanView2D({
   plan,
   levelId,
@@ -213,6 +255,7 @@ export function PlanView2D({
   edit,
   furniture,
   pins,
+  marks,
   caption,
 }: {
   plan: PlanScene;
@@ -223,12 +266,16 @@ export function PlanView2D({
   edit?: PlanEditing;
   furniture?: PlanFurnitureView;
   pins?: PlanPinsView;
+  /** PS-05: the parts a check is about, drawn in the marked colour. */
+  marks?: PlanMarks | null;
   /** One quiet line under the drawing: which version it is (006). */
   caption?: string;
 }) {
   const [width, setWidth] = useState(0);
   const [view, setView] = useState<View2>(FIT);
-  const [start, setStart] = useState<View2>(FIT);
+  const [moving] = useState(liveView);
+  // Before paint, so a view set by "Fit" or by lifting the fingers never shows the old place first.
+  useLayoutEffect(() => moving.move(view), [moving, view]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const an = useMemo(() => analysePlan(plan, levelId), [plan, levelId]);
   const outer = useMemo(() => outerExtentsOf(an, plan), [an, plan]);
@@ -276,33 +323,40 @@ export function PlanView2D({
   const say = planUnits(plan) === 'metric' ? metres : feetInches;
   const north = planNorth(plan);
 
+  // Handles and pins sit over the plan and are placed by React, so with them each move redraws.
+  const follows = edit !== undefined || pins !== undefined;
+  const moveTo = (next: View2) => {
+    const v = keepInView(next, width, height);
+    moving.move(v);
+    if (follows) setView(v);
+  };
+  const settle = () => setView(moving.now());
   const pinch = Gesture.Pinch()
     .runOnJS(true)
-    .onStart(() => setStart(view))
+    .withTestId('plan-2d-pinch')
+    .onStart(moving.beginPinch)
     .onUpdate((e) =>
-      setView(
-        keepInView(
-          { ...start, s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, start.s * e.scale)) },
-          width,
-          height,
-        ),
-      ),
-    );
+      moveTo({
+        ...moving.now(),
+        s: Math.min(MAX_SCALE, Math.max(MIN_SCALE, moving.pinchFrom().s * e.scale)),
+      }),
+    )
+    .onFinalize(settle);
   // Whole plan on screen: there is nowhere to pan to, so one finger scrolls the page past it.
   const pan = Gesture.Pan()
     .runOnJS(true)
+    .withTestId('plan-2d-pan')
     .enabled(view.s > 1)
     .minDistance(8)
-    .onStart(() => setStart(view))
+    .onStart(moving.beginPan)
     .onUpdate((e) =>
-      setView((v) =>
-        keepInView(
-          { ...v, tx: start.tx + e.translationX, ty: start.ty + e.translationY },
-          width,
-          height,
-        ),
-      ),
-    );
+      moveTo({
+        ...moving.now(),
+        tx: moving.panFrom().tx + e.translationX,
+        ty: moving.panFrom().ty + e.translationY,
+      }),
+    )
+    .onFinalize(settle);
   // Plan millimetres to screen points: the SVG's "meet" fit, then the zoom and pan transform
   // (React Native scales about the view's centre).
   const k = 1 / mmPerPx;
@@ -458,6 +512,18 @@ export function PlanView2D({
     outer && !unscaled
       ? [outer.width_mm, outer.depth_mm].map((mm) => `${say(mm)}${unmeasured ? ' est.' : ''}`)
       : null;
+  // PS-04: said only when every room is closed by walls, so a part is never given as the whole.
+  const closed = an.rooms.length > 0 && an.rooms.every((g) => g.polygon);
+  const total =
+    closed && !unscaled
+      ? PLAN_APP.roomsTotal(
+          areaText(
+            an.rooms.reduce((sum, g) => sum + g.net_area_mm2, 0),
+            planUnits(plan),
+          ),
+          unmeasured,
+        )
+      : null;
   const label = [
     `Plan of ${plan.name}, ${rows.length} ${rows.length === 1 ? 'room' : 'rooms'}.`,
     overall ? PLAN_APP.overall(overall[0]!, overall[1]!) : null,
@@ -478,11 +544,7 @@ export function PlanView2D({
           testID="plan-2d"
         >
           {box && width ? (
-            <View
-              style={{
-                transform: [{ translateX: view.tx }, { translateY: view.ty }, { scale: view.s }],
-              }}
-            >
+            <Animated.View testID="plan-2d-stage" style={{ transform: moving.transform }}>
               <Svg
                 width={width}
                 height={height}
@@ -493,9 +555,23 @@ export function PlanView2D({
                     <Polygon
                       key={g.room.id}
                       points={pts(g.polygon)}
-                      fill={g.room.id === selectedRoomId ? ROOM_FILL_SELECTED : ROOM_FILL}
-                      stroke={edit && g.room.id === selectedRoomId ? SELECTED : undefined}
-                      strokeWidth={edit && g.room.id === selectedRoomId ? mmPerPx * 3 : undefined}
+                      fill={
+                        g.room.id === selectedRoomId || marks?.ids.has(g.room.id)
+                          ? ROOM_FILL_SELECTED
+                          : ROOM_FILL
+                      }
+                      stroke={
+                        marks?.ids.has(g.room.id)
+                          ? MARKED
+                          : edit && g.room.id === selectedRoomId
+                            ? SELECTED
+                            : undefined
+                      }
+                      strokeWidth={
+                        marks?.ids.has(g.room.id) || (edit && g.room.id === selectedRoomId)
+                          ? mmPerPx * 3
+                          : undefined
+                      }
                       onPress={() => onSelectRoom(g.room.id === selectedRoomId ? null : g.room.id)}
                       testID={`plan-room-${g.room.id}`}
                     />
@@ -508,7 +584,13 @@ export function PlanView2D({
                     y1={g.a.y}
                     x2={g.b.x}
                     y2={g.b.y}
-                    stroke={edit?.selectedWallId === g.wall.id ? SELECTED : WALL}
+                    stroke={
+                      marks?.ids.has(g.wall.id)
+                        ? MARKED
+                        : edit?.selectedWallId === g.wall.id
+                          ? SELECTED
+                          : WALL
+                    }
                     strokeWidth={g.wall.thickness_mm}
                     strokeLinecap="square"
                   />
@@ -660,6 +742,19 @@ export function PlanView2D({
                     </G>
                   );
                 })}
+                {marks?.points.map((p, i) => (
+                  <Circle
+                    key={`mark-${i}`}
+                    cx={p.x}
+                    cy={p.y}
+                    r={MARK_PT * mmPerPx}
+                    stroke={MARKED}
+                    strokeWidth={mmPerPx * 3}
+                    fill="none"
+                    pointerEvents="none"
+                    testID="plan-mark"
+                  />
+                ))}
                 {outer && overall ? (
                   <Overall
                     outer={outer}
@@ -672,7 +767,7 @@ export function PlanView2D({
                   />
                 ) : null}
               </Svg>
-            </View>
+            </Animated.View>
           ) : null}
           {box && width
             ? handles.map((h) => {
@@ -709,7 +804,8 @@ export function PlanView2D({
           {geo && pins
             ? pins.pins.map((pin) => {
                 const p = toScreen(pin.at);
-                const on = pin.id === pins.selectedId;
+                const on =
+                  pin.id === pins.selectedId || (pins.selectedIds?.includes(pin.id) ?? false);
                 return (
                   <Pressable
                     key={`pin-${pin.id}`}
@@ -770,6 +866,11 @@ export function PlanView2D({
             </Svg>
             <Text variant="label">{PLAN_APP.north}</Text>
           </View>
+        ) : null}
+        {total ? (
+          <Text variant="small" tone="secondary" testID="plan-area">
+            {total}
+          </Text>
         ) : null}
         {scaleGate && !unscaled ? (
           <Text variant="caption" tone="tertiary" testID="plan-size-basis">

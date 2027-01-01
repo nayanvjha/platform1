@@ -43,11 +43,12 @@ export function ResultActionRow({
   plan3d,
   project,
   findPros,
-  problem,
+  report,
   photo,
   tools,
   shop,
   saveShare,
+  filedIn,
   useInProject,
 }: {
   /** AHS-P08.5: the photo tools row; `onContinue` null when there is no picture to edit. */
@@ -89,13 +90,15 @@ export function ResultActionRow({
   project?: { note: string | null; onAdd: () => void };
   /** INT-03: professionals for a kept Tatva AI concept. */
   findPros?: () => void;
-  /** 052: "What is wrong?" on this picture (a Tatva AI one only); `sent` once it was told. */
-  problem?: { sent: boolean; onOpen: () => void };
+  /** PT-10 FR-1: Report on this Tatva AI picture, to our team. */
+  report?: { onOpen: () => void };
   /** AI-09: "Shop the look" (a Tatva AI picture, while `mvx_ai_shop_look` is on). */
   shop?: { onOpen: () => void };
   /** AI-12: "Save and share" (a Tatva AI picture, while `mvx_ai_save_share` is on). */
   saveShare?: { onOpen: () => void };
   /** INT-02: "Use in my project" on a kept Tatva AI picture (while `mvx_ai_project_records` is on). */
+  /** INT-01: the home project the design is filed in. */
+  filedIn?: ReactNode;
   useInProject?: ReactNode;
   /** Make it wider, Adjust light and Enlarge, for a Tatva AI picture whose tools are on. */
   tools?: ReactNode;
@@ -124,7 +127,7 @@ export function ResultActionRow({
     (plan3d ? 1 : 0) +
     (project ? 1 : 0) +
     (findPros ? 1 : 0) +
-    (problem ? 1 : 0) +
+    (report ? 1 : 0) +
     (shop ? 1 : 0) +
     (saveShare ? 1 : 0) +
     (tools ? 1 : 0);
@@ -233,6 +236,7 @@ export function ResultActionRow({
           />
         ) : null}
       </View>
+      {filedIn}
       {useInProject}
       {menuCount > 0 ? (
         <WsMenu>
@@ -417,14 +421,14 @@ export function ResultActionRow({
               onPress={onDownload}
             />
           ) : null}
-          {problem ? (
+          {report ? (
             <WsButton
-              testID="ws-problem"
-              label={problem.sent ? t('ws.result.problem_sent') : t('ws.result.problem')}
+              testID="ws-report"
+              label={t('ws.result.report')}
               variant="secondary"
               small
               disabled={readOnly}
-              onPress={problem.onOpen}
+              onPress={report.onOpen}
             />
           ) : null}
           {onAll ? (

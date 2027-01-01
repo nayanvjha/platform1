@@ -10,10 +10,12 @@ export default function CanvasRoute() {
   const {
     id = '',
     name,
+    assist,
     thread,
   } = useLocalSearchParams<{
     id: string;
     name?: string;
+    assist?: string;
     thread?: string;
   }>();
   const features = useFeatures();
@@ -33,6 +35,7 @@ export default function CanvasRoute() {
       id={id}
       openPlan={link.action === 'plan'}
       nameFirst={name === '1'}
+      assistFirst={assist === '1'}
       thread={thread}
     />
   );

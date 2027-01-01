@@ -3,8 +3,9 @@
 import { NotificationList } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/web';
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { csrfToken, memberFetch } from '@/lib/member-api';
+import { useEffect, useState } from 'react';
+import { memberFetch } from '@/lib/member-api';
+import { useSignedIn } from '@/lib/use-signed-in';
 import styles from './site-nav.module.css';
 
 /** UX-02 FR-2 and FR-7: "Inbox, 3 unread". Over 9 the name says "more than 9", matching "9+". */
@@ -15,9 +16,6 @@ export function inboxLabel(unread: number): string {
 
 export const INBOX_PATH = '/notifications';
 
-const noSubscribe = () => () => undefined;
-const hasSession = () => csrfToken() !== null;
-
 /**
  * UX-02 FR-7: the signed-in public header's one Inbox bell (navigation V3 only). Signed in is read
  * from the CSRF cookie, as `AiNavLink` does, so signed-out pages make no request. The unread count
@@ -25,7 +23,7 @@ const hasSession = () => csrfToken() !== null;
  * no count, never a guessed one. The count is in the link's name, never only in the badge.
  */
 export function HeaderInboxBell() {
-  const signedIn = useSyncExternalStore(noSubscribe, hasSession, () => false);
+  const signedIn = useSignedIn();
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     if (!signedIn) return;

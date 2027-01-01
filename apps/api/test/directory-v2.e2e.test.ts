@@ -1,6 +1,6 @@
 import { DirectoryList, ProfessionalList } from '@tatva/contracts';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
 import { bearer, memberFactory } from './member';
 
@@ -61,6 +61,11 @@ beforeAll(async () => {
       .sql`INSERT INTO professional_styles (professional_id, style_id) VALUES (${pros.a.id}, ${style.id})`;
   await h.db.sql`INSERT INTO professional_rates (professional_id, basis, amount_min_paise)
                  VALUES (${pros.a.id}, 'per_sqft', 150000), (${pros.a.id}, 'per_project', 9000000)`;
+});
+
+// The searches of this file share one address: one test's never use up another's limit.
+beforeEach(async () => {
+  await h.valkey.flushdb();
 });
 
 afterAll(async () => {
@@ -196,6 +201,92 @@ describe('HZ-06 directory v2', () => {
     await h.db.sql`DELETE FROM professional_metrics WHERE professional_id = ${pros.a.id}`;
   });
 
+  it('INT-01: a city keeps only who works there, says so, and counts what it hides', async () => {
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const [far] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (slug, name, city_slug, sort_order)
+      VALUES ('test-directory-far', 'TEST Far Area', 'test-indore', 900) RETURNING id`;
+    await h.db.sql`INSERT INTO professional_localities (professional_id, locality_id)
+                   VALUES (${pros.b.id}, ${far!.id})`;
+    const all = { category: 'carpenters', limit: 50 };
+    const res = (await dir({ ...all, city: 'test-indore' }).expect(200)).body;
+    expect(slugs(res)).toEqual([pros.b.slug]);
+    const list = DirectoryList.parse(res);
+    expect(list.data[0]!.why).toContain('Works in Test Indore');
+    expect(list.meta!.filter_lines).toContain('City: Test Indore');
+    expect(list.meta!.relax.find((r) => r.filter === 'city')!.count).toBeGreaterThan(1);
+    const count = await dir({ ...all, city: 'test-indore', count_only: true }).expect(200);
+    expect(count.body.count).toBe(1);
+    // A cursor belongs to the city it was made with.
+    const first = (await dir({ category: 'carpenters', limit: 1 }).expect(200)).body as {
+      next_cursor: string;
+    };
+    await dir({
+      category: 'carpenters',
+      limit: 1,
+      city: 'test-indore',
+      cursor: first.next_cursor,
+    }).expect(400);
+    // An older app never sends a city, and is never answered with that filter.
+    const old = DirectoryList.parse((await dir(all).expect(200)).body);
+    expect(old.meta!.relax.map((r) => r.filter)).not.toContain('city');
+    await dir({ ...all, city: 'Not A Slug' }).expect(400);
+    await h.db.sql`DELETE FROM professional_localities WHERE locality_id = ${far!.id}`;
+    await h.db.sql`DELETE FROM localities WHERE id = ${far!.id}`;
+  });
+
+  it('a city typed in the search is a place to work, when somebody works there', async () => {
+    await setting('features.mvx_directory_v2', { enabled: true });
+    const [area] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO localities (slug, name, city_slug, sort_order)
+      VALUES ('test-directory-ranchi', 'TEST Ranchi Area', 'ranchi', 901) RETURNING id`;
+    await h.db.sql`INSERT INTO professional_localities (professional_id, locality_id)
+                   VALUES (${pros.b.id}, ${area!.id})`;
+    const found = DirectoryList.parse(
+      (await dir({ q: 'carpenter in Ranchi', limit: 50 }).expect(200)).body,
+    );
+    expect(found.data.map((c) => c.slug)).toEqual([pros.b.slug]);
+    expect(found.meta!.filter_lines).toContain('City: Ranchi');
+    expect(found.meta!.relax.map((r) => r.filter)).not.toContain('city');
+    const count = await dir({ q: 'carpenter in Ranchi', count_only: true }).expect(200);
+    expect(count.body.count).toBe(1);
+    // Nobody works there: the trade is still answered, and no city is claimed.
+    const none = DirectoryList.parse(
+      (await dir({ q: 'carpenter in Bhopal', limit: 50 }).expect(200)).body,
+    );
+    expect(none.data.length).toBeGreaterThan(1);
+    expect(none.meta!.filter_lines).toEqual([
+      'Nobody here lists Bhopal as a place they work, so these are from other places.',
+    ]);
+    // The phone sends the trade as a filter and leaves only the city in the words.
+    const split = DirectoryList.parse(
+      (await dir({ q: 'bhopal', category: 'carpenters', limit: 50 }).expect(200)).body,
+    );
+    expect(split.data.length).toBeGreaterThan(1);
+    expect(split.meta!.filter_lines[0]).toBe(
+      'Nobody here lists Bhopal as a place they work, so these are from other places.',
+    );
+    expect(split.meta!.result_count).toBe(split.data.length);
+    // A person's or firm's name beside the city is still found.
+    await h.db
+      .sql`UPDATE professionals SET business_name = 'Rawat Interiors' WHERE id = ${pros.c.id}`;
+    const named = DirectoryList.parse((await dir({ q: 'rawat bhopal' }).expect(200)).body);
+    expect(named.data.map((c) => c.slug)).toEqual([pros.c.slug]);
+    expect(named.meta!.filter_lines[0]).toMatch(/^Nobody here lists Bhopal/);
+    await h.db.sql`UPDATE professionals SET business_name = NULL WHERE id = ${pros.c.id}`;
+    // With no trade there is nothing to answer from elsewhere.
+    expect((await dir({ q: 'bhopal' }).expect(200)).body.data).toEqual([]);
+    // The city alone.
+    expect(slugs((await dir({ q: 'ranchi' }).expect(200)).body)).toEqual([pros.b.slug]);
+    // A business named after the city, working elsewhere, is still found by its name.
+    await h.db
+      .sql`UPDATE professionals SET business_name = 'Ranchi Woodcraft' WHERE id = ${pros.c.id}`;
+    expect(slugs((await dir({ q: 'Ranchi Woodcraft' }).expect(200)).body)).toContain(pros.c.slug);
+    await h.db.sql`UPDATE professionals SET business_name = NULL WHERE id = ${pros.c.id}`;
+    await h.db.sql`DELETE FROM professional_localities WHERE locality_id = ${area!.id}`;
+    await h.db.sql`DELETE FROM localities WHERE id = ${area!.id}`;
+  });
+
   it('refuses a bad pincode or an unknown key (400)', async () => {
     await setting('features.mvx_directory_v2', { enabled: true });
     await dir({ pincode: '012345' }).expect(400);
@@ -258,6 +349,22 @@ describe('HZ-06 directory v2', () => {
         { filter: 'pincode', count: 1 },
       ]),
     );
+  });
+
+  it('counts what each filter hides while something still matches, on the first page only', async () => {
+    const all = DirectoryList.parse((await dir(base).expect(200)).body).meta!.result_count;
+    const some = DirectoryList.parse(
+      (await dir({ ...base, pincode: '560034' }).expect(200)).body,
+    ).meta!;
+    expect(some.result_count).toBeGreaterThan(0);
+    expect(some.result_count).toBeLessThan(all);
+    // The count is everyone shown without that filter, so always more than are shown now.
+    expect(some.relax).toContainEqual({ filter: 'pincode', count: all });
+    expect(some.relax.every((r) => r.count > some.result_count)).toBe(true);
+    // A filter that hides no one is not offered.
+    await h.db.sql`UPDATE professionals SET years_experience = 12`;
+    const loose = DirectoryList.parse((await dir({ ...base, years_min: 10 }).expect(200)).body);
+    expect(loose.meta).toMatchObject({ result_count: all, relax: [] });
   });
 
   it('never lists a blocked pair, or anyone suspended, deleted or short of the published minimum', async () => {

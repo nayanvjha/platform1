@@ -484,7 +484,8 @@ export function fakeReferenceAnalysis(req: StructuredRequest): Record<string, un
     const STYLES = ['japandi', 'modern-indian', 'scandinavian', 'minimal', 'biophilic'];
     const pick = <T>(xs: readonly T[], i: number) => xs[h[i]! % xs.length]!;
     const analysis = {
-      palette: warm ? ['#c8a27a', '#8b5a2b', '#efe6d8'] : [hex(0), hex(3), hex(6)],
+      // As the real model answers: the prompt asks for empty lists on a refused picture.
+      palette: refusal ? [] : warm ? ['#c8a27a', '#8b5a2b', '#efe6d8'] : [hex(0), hex(3), hex(6)],
       materials: refusal
         ? []
         : warm

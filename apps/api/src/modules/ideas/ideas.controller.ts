@@ -14,9 +14,11 @@ import {
 import {
   IdeasQuery,
   IdeasSearchBody,
+  IdeasSearchCountsBody,
   type IdeaDetail,
   type IdeaList,
   type IdeasSearchResult,
+  type SearchCounts,
   type RecentIdeas,
   type RelatedIdeas,
   type TrendingIdeas,
@@ -134,6 +136,21 @@ export class IdeasController {
       await this.guestBucket(req, 'L-IDEAS-SG', 'ideas_search_guest_per_min');
     }
     return this.search.search(req.actor, body);
+  }
+
+  /** PT-06 FR-5: how many ideas each looser search would find. The text stays in the body. */
+  @Post('search/counts')
+  @HttpCode(200)
+  @Access(OPTIONAL)
+  @RateLimit(L_IDEAS_SEARCH)
+  async searchCounts(
+    @Body(new ZodPipe(IdeasSearchCountsBody)) body: IdeasSearchCountsBody,
+    @Req() req: ActorRequest,
+  ): Promise<SearchCounts> {
+    if (req.actor?.kind !== 'user') {
+      await this.guestBucket(req, 'L-IDEAS-SG', 'ideas_search_guest_per_min');
+    }
+    return { counts: await this.search.counts(req.actor, body.searches) };
   }
 
   /** EC-007 "Recently viewed": the signed-in member's own Ideas, newest first. */

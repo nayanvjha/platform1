@@ -1,4 +1,8 @@
-import { ProfessionalPreview, ProfessionalProfile } from '@tatva/contracts';
+import {
+  ProfessionalPreview,
+  ProfessionalPreviewFacts,
+  ProfessionalProfile,
+} from '@tatva/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './harness';
@@ -55,6 +59,31 @@ describe('HZ-02 profile preview', () => {
     const body = ProfessionalPreview.parse((await preview(pro.token).expect(200)).body);
     expect(body).toMatchObject({ preview_of: 'draft', banner: 'Only you can see this preview' });
     expect(body.profile.slug).toBe(slug);
+  });
+
+  it('FR-4: gives the owner the facts of the page clients see, listed or not', async () => {
+    const facts = (token: string) =>
+      request(server()).get('/api/v1/professionals/me/preview/facts').set(bearer(token));
+    await setting('features.mvx_profile_v2', { enabled: true });
+    await h.db.sql`UPDATE professionals SET budget_bands = '{5_to_15l}', languages = '{en}'
+                    WHERE id = ${proId}`;
+    await h.db.sql`
+      INSERT INTO professional_rates (professional_id, basis, amount_min_paise, sort_order)
+      VALUES (${proId}, 'per_day', 250000, 0)`;
+    await request(server()).get(`/api/v1/professionals/${slug}/page`).expect(404);
+    const mine = ProfessionalPreviewFacts.parse((await facts(pro.token).expect(200)).body);
+    expect(mine.page).toMatchObject({ budget_bands: ['5_to_15l'], languages: ['en'] });
+    expect(mine.extras.rates).toMatchObject([{ basis: 'per_day', amount_min_paise: 250000 }]);
+
+    // Page v2 off: the page is left out, as it is for clients.
+    await setting('features.mvx_profile_v2', { enabled: false });
+    expect(
+      ProfessionalPreviewFacts.parse((await facts(pro.token).expect(200)).body).page,
+    ).toBeNull();
+    await setting('features.mvx_profile_v2', { enabled: true });
+    await setting('features.mvx_pro_completeness', { enabled: false });
+    await facts(pro.token).expect(404);
+    await setting('features.mvx_pro_completeness', { enabled: true });
   });
 
   it('once listed, the preview equals the public profile field for field (AC-3) and holds no private field (AC-6)', async () => {

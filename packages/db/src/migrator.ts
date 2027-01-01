@@ -60,6 +60,8 @@ export async function migrate(sql: Sql, dir = MIGRATIONS_DIR): Promise<Migration
   const reserved = await sql.reserve();
   try {
     await reserved`SELECT pg_advisory_lock(${LOCK_KEY})`;
+    // A migration works on every firm's rows; anyone else on the owner login sees none (0464).
+    await reserved`SELECT set_config('app.owner_task', 'on', false)`;
     await ensureLedger(reserved);
     const rows = await reserved<{ version: string; checksum: string }[]>`
       SELECT version, checksum FROM schema_migrations`;
@@ -94,6 +96,7 @@ export async function migrate(sql: Sql, dir = MIGRATIONS_DIR): Promise<Migration
     }
     return result;
   } finally {
+    await reserved`SELECT set_config('app.owner_task', '', false)`.catch(() => undefined);
     await reserved`SELECT pg_advisory_unlock(${LOCK_KEY})`.catch(() => undefined);
     reserved.release();
   }
@@ -107,6 +110,7 @@ export async function seed(sql: Sql, dir = SEEDS_DIR): Promise<string[]> {
   for (const file of files) {
     const body = readFileSync(join(dir, file), 'utf8');
     await sql.begin(async (tx) => {
+      await tx`SELECT set_config('app.owner_task', 'on', true)`;
       await tx.unsafe(body);
     });
   }

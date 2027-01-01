@@ -83,4 +83,10 @@ describe('error report scrubbing', () => {
     );
     expect(pathOnly('/a/b?c=1#d')).toBe('/a/b');
   });
+
+  it('cuts the values out of a failed query', () => {
+    expect(scrubReportText('Failed query: SELECT $1\nparams: Canary Client,8424')).toBe(
+      'Failed query: SELECT $1\nparams: [left out]',
+    );
+  });
 });

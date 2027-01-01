@@ -119,6 +119,33 @@ describe('the look sent with the request (INT-03)', () => {
   });
 });
 
+describe('AI-12 FR-5: a room design sent in the thread', () => {
+  it('is a card with who sent it and the label, and no link once it was stopped', async () => {
+    const redesign = {
+      share_id: 's1',
+      title: 'Main bedroom',
+      version_number: 2,
+      made_with_ai: true,
+      made_at: '2026-12-19T10:00:00.000Z' as string | null,
+      shared: true,
+    };
+    const row = { kind: 'redesign', sender: 'counterpart', body: null, created_at: '2' };
+    list = [
+      { ...row, id: 'm2', redesign },
+      { ...row, id: 'm3', redesign: { ...redesign, shared: false, made_at: null } },
+    ] as never;
+    await open();
+    const [live, stopped] = [...host.querySelectorAll('[data-testid="card-redesign"]')];
+    expect(live!.textContent).toContain('From Asha, a Tatva AI concept');
+    expect(live!.textContent).toContain(
+      'Tatva AI concept, not measured. Not to scale. 19 Dec 2026',
+    );
+    expect(live!.querySelector('a')!.getAttribute('href')).toBe('/rooms/received/c1/s1');
+    expect(stopped!.textContent).toContain('This design is no longer shared.');
+    expect(stopped!.querySelector('a')).toBeNull();
+  });
+});
+
 describe('the thread refresh', () => {
   it('AC-6: a reply shows within 15 seconds of being posted, however long the talk has been still', async () => {
     await open();
@@ -130,8 +157,18 @@ describe('the thread refresh', () => {
       list.push({ id: `r${i}`, kind: 'text', sender: 'counterpart', body, created_at: `2${i}` });
       await pass(14_999);
       expect(host.textContent).toContain(body);
-      // Six reads with nothing new, then on the edge of the next one.
-      await pass(6 * 12_000 + 9_000);
+      // More than two quiet minutes, so the next wait is the 12 second one.
+      await pass(3 * 60_000);
+    }
+  });
+
+  it('UX-08 AC-2, INT-08 AC-4: while the thread is in use a reply shows within 5 seconds, 5 of 5', async () => {
+    await open();
+    for (let i = 0; i < 5; i += 1) {
+      const body = `Quick ${i}`;
+      list.push({ id: `q${i}`, kind: 'text', sender: 'counterpart', body, created_at: `3${i}` });
+      await pass(4_500);
+      expect(host.textContent).toContain(body);
     }
   });
 
@@ -146,7 +183,7 @@ describe('the thread refresh', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(reads()).toBe(before + 1);
-    await pass(12_000);
+    await pass(4_000);
     expect(reads()).toBe(before + 2);
   });
 
@@ -234,6 +271,20 @@ describe('the professional answers', () => {
       request_id: 'r2',
       window_index: 0,
     });
+  });
+
+  it('says a sample professional will not answer', async () => {
+    detail = {
+      counterpart: { kind: 'professional', display_name: 'Kavya', standing: 'sample' },
+      can_send: true,
+    };
+    await open();
+    expect(host.querySelector('[data-testid=thread-sample]')?.textContent).toBe(
+      CONSULT_COPY.sampleNote,
+    );
+    expect(host.querySelector('[data-testid=consult-status]')?.textContent).toBe(
+      'Sent to a sample profile. Nobody will answer.',
+    );
   });
 
   it('offers no answer to the homeowner or in a read-only conversation', async () => {

@@ -1,5 +1,6 @@
 import {
   ConsentResult,
+  GoogleSignInStatus,
   LegalNoticeList,
   Me,
   MemberSessionList,
@@ -8,6 +9,7 @@ import {
   WebSignInStatus,
 } from '@tatva/contracts';
 import { forgetAccessibility } from '@/lib/accessibility';
+import { forgetProjectContext } from '@/lib/project-context';
 import { memberFetch, type MemberResult } from '@/lib/member-api';
 
 /**
@@ -31,6 +33,16 @@ export async function readMember(fetcher?: Fetcher): Promise<MemberState> {
   if (me.ok) return { kind: 'signed_in', me: me.data };
   return me.status === 401 ? { kind: 'signed_out' } : { kind: 'unavailable' };
 }
+
+/** Whether "Continue with Google" can be offered. Any failure reads as no: the phone code stays. */
+export const googleSignInOn = (fetcher?: Fetcher): Promise<boolean> =>
+  memberFetch('/auth/google/status', GoogleSignInStatus, {}, fetcher).then(
+    (r) => r.ok && r.data.enabled,
+  );
+
+/** A page load, not a fetch: Tatva's server sends the browser on to Google and takes it back. */
+export const googleStartHref = (next: string) =>
+  `/api/v1/auth/google/start?next=${encodeURIComponent(next)}`;
 
 /** "+91" is shown beside the field; the server reads ten digits starting 6 to 9. */
 export function phoneFromInput(raw: string): string | null {
@@ -85,10 +97,20 @@ export const listSessions = (fetcher?: Fetcher) =>
 export const revokeSession = (id: string, fetcher?: Fetcher) =>
   memberFetch(`/auth/sessions/${id}`, null, { method: 'DELETE' }, fetcher);
 
-/** SMC-29: one member's settings must not greet the next person in this browser. */
+/** SMC-29: one member's settings and projects must not greet the next person in this browser. */
 const forgetOnOk = <T>(r: MemberResult<T>): MemberResult<T> => {
-  if (r.ok) forgetAccessibility();
+  if (r.ok) {
+    forgetAccessibility();
+    forgetProjectContext();
+  }
   return r;
+};
+
+/** The same forgetting for a sign-in that ended with a page load from Google. */
+export const readMemberAfterGoogle = (fetcher?: Fetcher): Promise<MemberState> => {
+  forgetAccessibility();
+  forgetProjectContext();
+  return readMember(fetcher);
 };
 
 export const signOut = (fetcher?: Fetcher) =>

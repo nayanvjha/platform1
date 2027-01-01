@@ -1,6 +1,7 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   blankDraftLine,
+  CONFIRMED_STAGE_MISSING,
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
   type Money,
@@ -144,6 +145,38 @@ it('keeps what was typed on the phone until Tatva has it, and says which is true
   expect(calls('PUT')[1]![0]).toMatch(/fee-options$/);
   expect(screen.getByTestId('save-state')).toHaveTextContent(B.saved);
   expect(await quoteDraftStore.read(JOB)).toBeNull();
+});
+
+it('the total and the item follow a changed rate before Tatva has it (FR-3)', async () => {
+  served = draft({ gst_registered: false });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(/^Loft/));
+  fireEvent.changeText(screen.getByTestId('line-rate'), '1250');
+  expect(calls('PUT')).toHaveLength(0);
+  expect(screen.getByTestId('save-state')).toHaveTextContent(new RegExp(B.notSaved));
+  // The item, the page's total, and the sheet's own: the page's is hidden while the sheet is up.
+  expect(screen.getAllByText('Rs 1,250.00')).toHaveLength(3);
+  expect(within(screen.getByTestId('sheet-total')).getByText('Rs 1,250.00')).toBeTruthy();
+  await later(1_000);
+  expect(within(screen.getByTestId('sheet-total')).getByText('₹590')).toBeTruthy();
+  fireEvent.press(screen.getByText('Done'));
+  expect(screen.queryByTestId('sheet-total')).toBeNull();
+  expect(screen.getByText('₹590')).toBeTruthy();
+});
+
+it('a refused save says why once, in the line that stays in view', async () => {
+  const why = /come to more than the total/;
+  saving = () =>
+    Promise.reject(
+      new ApiError('VALIDATION_FAILED', 422, 'r', { issues: [{ rule: 'sum_over_payable' }] }),
+    );
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  typeName('Wardrobe');
+  await later(1_000);
+  expect(screen.getByTestId('save-state')).toHaveTextContent(why);
+  expect(screen.getAllByText(why)).toHaveLength(1);
 });
 
 it('opens the kept work without a connection, and never says it is saved', async () => {
@@ -307,6 +340,22 @@ it('stores a revision nobody has changed before it asks, so the total is there',
   expect(screen.getByText(/version 2 with a total of ₹590/)).toBeTruthy();
 });
 
+it('shows what each item and the whole come to when a new version is opened', async () => {
+  served = draft({ document: null, saved: false, version: 2, gst_registered: false });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  expect(calls('PUT')).toEqual([]);
+  expect(screen.queryByText(/The total shows once/)).toBeNull();
+  expect(screen.getAllByText('Rs 500.00').length).toBeGreaterThan(1);
+});
+
+it('waits for the stored figures when GST needs the state the business is registered in', async () => {
+  served = draft({ document: null, saved: false, version: 2 });
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  expect(screen.getByText(/The total shows once/)).toBeTruthy();
+});
+
 it('names the options its milestones do not fit when the quote is not sent', async () => {
   const answer = mockRequest.getMockImplementation()!;
   mockRequest.mockImplementation((path, o) =>
@@ -328,6 +377,44 @@ it('names the options its milestones do not fit when the quote is not sent', asy
   expect(router.replace).not.toHaveBeenCalled();
 });
 
+it('a confirmed stage cannot be changed or removed, and a refused send names it', async () => {
+  const done = {
+    milestone_key: K,
+    title: 'Shelf fitted',
+    planned_date: '2026-01-01',
+    amount: { basis: 'fixed' as const, amount_paise: 600_000 },
+  };
+  const other = { ...done, milestone_key: JOB, title: 'Doors', planned_date: '2099-01-01' };
+  served = draft({ confirmed_stages: [K] });
+  served = { ...served, body: { ...served.body, milestones: [done, other] } };
+  const answer = mockRequest.getMockImplementation()!;
+  mockRequest.mockImplementation((path, o) =>
+    path.endsWith('/draft/send')
+      ? Promise.reject(
+          new ApiError('VALIDATION_FAILED', 400, 'r', {
+            issues: [
+              { path: '$.milestones', rule: CONFIRMED_STAGE_MISSING, stage: 'Shelf fitted' },
+            ],
+          }),
+        )
+      : answer(path, o),
+  );
+  wrap(<QuoteBuilderScreen id={JOB} />);
+  await flush();
+  fireEvent.press(screen.getByLabelText(/^Shelf fitted/));
+  expect(screen.getByText(B.stageConfirmed)).toBeTruthy();
+  expect(screen.queryByLabelText('Amount in rupees')).toBeNull();
+  expect(screen.queryByLabelText(B.removeLine('Shelf fitted'))).toBeNull();
+  fireEvent.press(screen.getByLabelText(/^Doors/));
+  expect(screen.queryByText(B.stageConfirmed)).toBeNull();
+  expect(screen.getByLabelText(B.removeLine('Doors'))).toBeTruthy();
+  // Its date has passed, which is no reason to hold the send back.
+  fireEvent.press(screen.getByLabelText(B.send));
+  await flush();
+  await confirmSend();
+  expect(screen.getByText(B.stageMissing(['Shelf fitted']))).toBeTruthy();
+});
+
 it('lists quotes with what happened, and an indication is never an acceptance', async () => {
   mockRequest.mockResolvedValue({
     items: [
@@ -345,12 +432,28 @@ it('lists quotes with what happened, and an indication is never an acceptance', 
         indicated_option: 'Design only',
         decline_reason: null,
       },
+      {
+        job_id: K,
+        job_title: 'Wardrobes',
+        client_name: 'Meera',
+        version: 1,
+        quote_number: 'QT/2',
+        status: 'sent',
+        total: m(300),
+        valid_until: null,
+        view_count: 1,
+        last_viewed_at: '2026-12-26T10:35:00.000Z',
+        indicated_option: null,
+        decline_reason: null,
+      },
     ],
     to_start: [{ job_id: K, job_title: 'Bath', client_name: 'Ravi' }],
   });
   wrap(<ProQuotesScreen />);
   await flush();
   expect(screen.getByText(B.viewed(3))).toBeTruthy();
+  // INT-05 FR-5: when it was last opened, in India's time.
+  expect(screen.getByText('Link opened 1 time, last on Sat 26 Dec 2026, 4:05 pm')).toBeTruthy();
   expect(screen.getByText(/This is not an acceptance/)).toBeTruthy();
   fireEvent.press(screen.getByText('Ravi, Bath'));
   expect(router.push).toHaveBeenCalledWith(`/record/${K}/edit`);
@@ -373,4 +476,7 @@ it('shows nothing of the studio while its switch is off', async () => {
   wrap(<RateLibraryScreen />);
   await flush();
   expect(screen.queryByText(B.ratesHelp)).toBeNull();
+  // Switched off is not "ask the owner to invite you": there is no owner to ask.
+  expect(screen.getByText("This part of Tatva isn't available yet.")).toBeTruthy();
+  expect(screen.queryByText('You do not have access to this project')).toBeNull();
 });

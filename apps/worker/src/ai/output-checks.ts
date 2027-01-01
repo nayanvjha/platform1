@@ -140,7 +140,172 @@ export async function checkOutput(
 export const DEFAULT_REFERENCE_COPY_HAMMING = 12;
 
 /**
+ * AI-07 (FR-6): the slight crops a copy may hide behind, as the share cut from each side (left, top,
+ * right, bottom): a little off all round, one side, or one corner.
+ */
+const COPY_CROPS: readonly (readonly [number, number, number, number])[] = [
+  [0.05, 0.05, 0.05, 0.05],
+  [0.1, 0, 0, 0],
+  [0, 0.1, 0, 0],
+  [0, 0, 0.1, 0],
+  [0, 0, 0, 0.1],
+  [0.07, 0.07, 0, 0],
+  [0.07, 0, 0, 0.07],
+  [0, 0.07, 0.07, 0],
+  [0, 0, 0.07, 0.07],
+];
+
+/**
+ * AI-07 (FR-6): every perceptual hash one reference picture is recognised by: itself first, then its
+ * mirror image, then both slightly cropped. A copy that was flipped or trimmed is as close to one of
+ * these as a plain copy is to the picture, so `reference_copy_hamming` keeps its meaning (fewer bits
+ * than the limit from any of them is a copy). A reference with a flat bar or border of its own is
+ * also recognised without it.
+ */
+export async function referenceHashes(bytes: Uint8Array): Promise<bigint[]> {
+  const hashes = [await perceptualHash(bytes)];
+  // The hash reads 32 by 32 pixels, so the variants are cut from a small grey copy.
+  // Turned upright first, as `perceptualHash` does with a phone photo's own orientation.
+  const small = await sharp(Buffer.from(bytes))
+    .rotate()
+    .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+    .greyscale()
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height } = small.info;
+  const mirror = await sharp(small.data).flop().png().toBuffer();
+  hashes.push(await perceptualHash(mirror));
+  for (const picture of [small.data, mirror]) {
+    for (const [l, t, r, b] of COPY_CROPS) {
+      const left = Math.round(width * l);
+      const top = Math.round(height * t);
+      const box = {
+        left,
+        top,
+        width: Math.max(1, width - left - Math.round(width * r)),
+        height: Math.max(1, height - top - Math.round(height * b)),
+      };
+      hashes.push(await perceptualHash(await sharp(picture).extract(box).png().toBuffer()));
+    }
+  }
+  const bare = await withoutFlatBars(bytes);
+  if (bare) hashes.push(await perceptualHash(bare));
+  return hashes;
+}
+
+/** A line of pixels this even (standard deviation and step from the edge, 0 to 255) is flat. */
+const FLAT_LINE = 4;
+
+/**
+ * AI-07: the picture without the flat bars or borders along its edges, or null when it has none.
+ * A copy with a caption bar or a frame added hashes like a different picture until it is trimmed.
+ */
+async function withoutFlatBars(bytes: Uint8Array): Promise<Buffer | null> {
+  const { data, info } = await sharp(Buffer.from(bytes))
+    .rotate()
+    .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  /** How many lines in from one edge are flat and of one shade; at most 30% of that side. */
+  const depth = (lines: number, length: number, at: (line: number, i: number) => number) => {
+    let first: number | null = null;
+    let n = 0;
+    for (; n < Math.floor(lines * 0.3); n += 1) {
+      let sum = 0;
+      let squares = 0;
+      for (let i = 0; i < length; i += 1) {
+        const v = data[at(n, i) * channels]!;
+        sum += v;
+        squares += v * v;
+      }
+      const mean = sum / length;
+      first ??= mean;
+      const spread = Math.sqrt(Math.max(0, squares / length - mean * mean));
+      if (spread > FLAT_LINE || Math.abs(mean - first) > FLAT_LINE) break;
+    }
+    // A line or two is an edge of the picture, not a bar.
+    return n >= lines * 0.02 ? n : 0;
+  };
+  const top = depth(height, width, (y, x) => y * width + x);
+  const bottom = depth(height, width, (y, x) => (height - 1 - y) * width + x);
+  const left = depth(width, height, (x, y) => y * width + x);
+  const right = depth(width, height, (x, y) => y * width + (width - 1 - x));
+  if (top + bottom + left + right === 0) return null;
+  return sharp(data, { raw: { width, height, channels } })
+    .extract({ left, top, width: width - left - right, height: height - top - bottom })
+    .png()
+    .toBuffer();
+}
+
+/** The side of the small grey copy two pictures are laid over each other at. */
+const LOOK = 64;
+/** Correlation (1 is the same picture) from which two small grey copies are one picture. */
+const SAME_PIXELS = 0.99;
+
+/** A picture's small grey copy, shifted and scaled so that brightness and contrast do not count. */
+async function look(bytes: Uint8Array): Promise<number[] | null> {
+  const raw = await sharp(Buffer.from(bytes))
+    .rotate()
+    .resize(LOOK, LOOK, { fit: 'fill' })
+    .greyscale()
+    .raw()
+    .toBuffer();
+  const values = [...raw];
+  const mean = values.reduce((a, v) => a + v, 0) / values.length;
+  const spread = Math.sqrt(values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length);
+  // Nearly one shade: nothing to compare (the blank check is the one that refuses it).
+  return spread < 1 ? null : values.map((v) => (v - mean) / spread);
+}
+
+/** What one reference picture is recognised by. */
+export interface ReferencePrint {
+  hashes: bigint[];
+  /** Its small grey copy, and that copy mirrored. */
+  looks: number[][];
+}
+
+export async function referencePrint(bytes: Uint8Array): Promise<ReferencePrint> {
+  const hashes = await referenceHashes(bytes);
+  const plain = await look(bytes);
+  const mirrored = plain?.map((_, i) => plain[i - (i % LOOK) + LOOK - 1 - (i % LOOK)]!);
+  return { hashes, looks: plain && mirrored ? [plain, mirrored] : [] };
+}
+
+/**
+ * AI-07 AC-2: true when a made picture is a copy of one of the reference pictures: its hash, whole
+ * or without flat bars, is within the limit (`copiedReference`), or it lies over the reference
+ * pixel for pixel. The second is for plain pictures, whose hash turns on noise: a flat shape saved
+ * again moved up to 30 bits. Only for references, never for the photo a design was made from.
+ * An unreadable output is not a copy.
+ */
+export async function copiesReference(
+  output: Uint8Array,
+  references: readonly ReferencePrint[],
+  minHamming: number,
+): Promise<boolean> {
+  if (references.length === 0 || minHamming <= 0) return false;
+  try {
+    const hashes = references.flatMap((r) => r.hashes);
+    if (copiedReference(await perceptualHash(output), hashes, minHamming)) return true;
+    const bare = await withoutFlatBars(output);
+    if (bare && copiedReference(await perceptualHash(bare), hashes, minHamming)) return true;
+    const seen = await look(output);
+    if (!seen) return false;
+    return references.some((r) =>
+      r.looks.some(
+        (l) => l.reduce((sum, v, i) => sum + v * seen[i]!, 0) / seen.length >= SAME_PIXELS,
+      ),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
  * ARD 08 (task 16): an output closer than `minHamming` bits to any reference picture is a copy of it.
+ * `references` are the hashes of `referenceHashes`, so a mirrored or slightly cropped copy counts too.
  * Catches whole and near copies only; a copied sofa in a new room is not caught (known limit).
  */
 export function copiedReference(

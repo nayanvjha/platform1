@@ -13,9 +13,10 @@ import { readSetting } from './settings';
 /**
  * AHS-P06.7: the structure preservation checks (I-01, I-02, I-03; doc 20 section 5) of a photo
  * result, written to `ai_run_outputs.checks.preservation`. They run only while BOTH
- * `ai.checks.preservation.mode` is `report` and `features.ahs_photo_tools` is on; otherwise nothing
- * is computed or written (rollback: set the mode to `off` or the switch off). `report` never
- * refuses, hides or retries a result. The checks run here on private rasters; no picture leaves
+ * `ai.checks.preservation.mode` is not `off` and `features.ahs_photo_tools` is on; otherwise nothing
+ * is computed or written (rollback: set the mode to `off` or the switch off). Nothing here refuses,
+ * hides or retries a result, `block` included: AI-02's gate (output-gate.ts) does, for a new design
+ * only, never for an edit. The checks run here on private rasters; no picture leaves
  * the worker for them. A failure inside them is logged and the result is stored as before.
  */
 
@@ -24,7 +25,7 @@ export async function preservationSetting(sql: Sql): Promise<PreservationSetting
   try {
     const checks = await readSetting(sql, 'ai.checks', AiChecksSetting);
     const p = checks?.preservation;
-    if (!p || p.mode !== 'report') return null;
+    if (!p || p.mode === 'off') return null;
     const [row] = await sql<{ value: unknown }[]>`
       SELECT value FROM settings WHERE key = 'features.ahs_photo_tools'`;
     const raw: unknown = typeof row?.value === 'string' ? JSON.parse(row.value) : row?.value;

@@ -1,6 +1,9 @@
+import { wallWords } from '@tatva/design';
 import {
   differenceOf,
   differenceWords,
+  olderDifferences,
+  olderReading,
   parseDraft,
   progressWords,
   readLength,
@@ -9,6 +12,7 @@ import {
   toMeasurements,
   visitWithCorrections,
 } from './site-visit';
+import { homePlan } from './plan-test-fixtures';
 
 jest.mock('expo-file-system', () => ({ File: class {}, Paths: { document: '' } }));
 jest.mock('./api', () => ({ api: { request: jest.fn() } }));
@@ -137,4 +141,73 @@ describe('PS-03 the owner is offered the newest visit with corrections', () => {
       visitWithCorrections([visit('c', 'submitted', '2026-12-12T00:00:00.000Z', false)]),
     ).toBeNull();
   });
+});
+
+describe('PS-03 FR-2: readings an older app took centre to centre', () => {
+  const wall = {
+    wall_id: 'w1',
+    level_id: 'l1',
+    level_name: 'Ground floor',
+    rooms: ['Bedroom'],
+    drawn_mm: 4000,
+    room_options: [{ room_id: 'r1', name: 'Bedroom', inside_mm: 3770 }],
+    open_wall: false,
+  };
+  const entry = { element_id: 'w1', measured_mm: 3960, note: '', photo_file_ids: [], pending: [] };
+
+  it('are told from an inside reading, an open wall and a wall not measured', () => {
+    expect(olderReading(wall, entry)).toBe(true);
+    expect(olderReading(wall, { ...entry, room_id: 'r1' })).toBe(false);
+    expect(olderReading(wall, { ...entry, measured_mm: null })).toBe(false);
+    expect(olderReading({ ...wall, room_options: [], open_wall: true }, entry)).toBe(false);
+  });
+
+  it('say so in the difference line', () => {
+    expect(differenceWords(4000, 3960, 20, false, true)).toBe(
+      '40 mm shorter than the plan, centre to centre (older app), outside the tolerance',
+    );
+  });
+
+  it('are listed for the owner only when outside the tolerance, with the rooms of the wall', () => {
+    const d = (wall_id: string, basis: string, within_tolerance: boolean) => ({
+      wall_id,
+      basis,
+      within_tolerance,
+    });
+    const visit = {
+      differences: [
+        d('a', 'centre_line_legacy', false),
+        d('b', 'centre_line_legacy', true),
+        d('c', 'inside_face', false),
+      ],
+    } as never;
+    expect(olderDifferences(visit).map((x) => x.wall_id)).toEqual(['a']);
+    const plan = homePlan('user');
+    const words = plan.walls.map((w) => wallWords(plan, w.id));
+    expect(words).toContain('The wall of Bedroom 1 and Kitchen');
+    expect(wallWords(plan, 'gone')).toBe('A wall');
+  });
+});
+
+it('keeps what is being typed and the size of a waiting photo in the saved draft', () => {
+  const draft = {
+    w1: {
+      element_id: 'w1',
+      measured_mm: null,
+      note: '',
+      photo_file_ids: [],
+      pending: ['file://a'],
+      typing: { text: "10' 6", feet: true },
+      sizes: { 'file://a': { width: 4000, height: 3000 } },
+    },
+  };
+  expect(parseDraft(JSON.stringify(draft))).toEqual(draft);
+});
+
+it('counts a photo on the phone only while the send waits for a connection', () => {
+  const draft = {
+    w1: { element_id: 'w1', measured_mm: 3000, note: '', photo_file_ids: [], pending: ['a'] },
+  };
+  expect(sendBlocker(draft, 1)).toMatch(/waiting to upload/);
+  expect(sendBlocker(draft, 1, true)).toBeNull();
 });

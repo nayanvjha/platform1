@@ -6,10 +6,14 @@ import {
   PRICING_ISSUE_TEXT,
   priceFeeOption,
   priceQuotation,
+  pricingInput,
   quoteDifference,
   stateCodeFromGstin,
   type AddLibraryItemsBody,
   type FeeOptionsPut,
+  type FirmFilled,
+  type FirmFinalise,
+  type FirmRepriced,
   type LineTax,
   type PricedDraftBody,
   type PricedDraftLine,
@@ -27,6 +31,8 @@ import {
   ESTIMATE_EXPORT_JOB,
   type EstimateExport,
   type EstimateExportData,
+  type EstimateExportKind,
+  type FirmFile,
 } from '@tatva/contracts';
 import { isVerifiedNow, screenText } from '@tatva/core';
 import { blockedBetweenSql, type DbHandle } from '@tatva/db';
@@ -35,17 +41,27 @@ import type { Queue } from 'bullmq';
 import { sql, type SQL } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { enterScope } from '../../common/firm-scope';
 import { clientHasFeature } from '../../common/request-context';
+import type { Runner as DbRunner } from '../conversations/conversation-views';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import {
   confirmedAmounts,
+  confirmedStages,
+  withConfirmed,
   resolveDraftMilestones,
   stageAmounts,
   writePricedMilestones,
 } from '../project-record/project-milestones.store';
 import { DAY_S, ProjectRecordService } from '../project-record/project-record.service';
-import { homeownerNameOf } from '../project-record/project-record.views';
+import {
+  AGREED_TOTAL,
+  homeownerNameOf,
+  type ProjectRow,
+} from '../project-record/project-record.views';
+import { assertJobOpen, firmJobAccess, type FirmJobRef } from '../firms/firm-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { firmRatesNow, percentOf, quotedRate, type FirmRowRow } from './firm-rates';
 import { money } from './library.service';
 import {
   addDays,
@@ -53,11 +69,12 @@ import {
   gstOf,
   loadProfileRow,
   priceStored,
-  pricingInput,
   storedHeader,
+  stampPricedSend,
   storedLines,
   todayIst,
   type Runner,
+  type QuoteOwner,
   type StoredLine,
 } from './priced';
 
@@ -87,10 +104,28 @@ interface Snapshot {
   payment_instructions: string;
 }
 
-interface VersionRow {
+/** A marketplace job by its id, or a firm's outside job by its firm and id. */
+export type QuoteJobRef = string | FirmJobRef;
+
+/** The type and the name of each kind of file. */
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const EXPORT_FILE: Record<EstimateExportKind, [mime: string, name: (version: number) => string]> = {
+  pdf: ['application/pdf', (v) => `estimate-v${v}.pdf`],
+  client_pdf: ['application/pdf', (v) => `quote-v${v}.pdf`],
+  client_xlsx: [XLSX, (v) => `quote-v${v}.xlsx`],
+  internal_xlsx: [XLSX, (v) => `quote-v${v}-internal.xlsx`],
+};
+
+/** What the quote routes need to know of a job, whichever kind it is. */
+interface QuoteJob extends QuoteOwner {
+  id: string;
+  title: string;
+  client_name: string;
+}
+
+interface VersionRow extends QuoteOwner {
   version: number;
   status: QuoteDocument['status'];
-  professional_id: string;
   payment_terms: string;
   subtotal_paise: string;
   gst_paise: string | null;
@@ -106,6 +141,10 @@ interface VersionRow {
   professional_removed: boolean | null;
   verification_status: string | null;
 }
+
+/** The versions of a job that were proposed for one room. */
+const proposalsOf = (jobId: string, room: string) => sql`
+  SELECT version FROM firm_proposals WHERE project_id = ${jobId} AND design_id = ${room}`;
 
 /**
  * INT-04: priced drafts, fee alternatives, the quote document, share links and comparison, all on
@@ -126,42 +165,108 @@ export class QuoteService {
     await this.flags.assertOn('quotation_studio');
   }
 
+  /**
+   * Nothing of a firm's quote is made for a client before a named person has checked that
+   * version and found it right. The newest check counts.
+   */
+  private async assertChecked(run: Runner, ref: QuoteJobRef, projectId: string, version: number) {
+    if (typeof ref === 'string' || !(await this.flags.isOn('lab_actuals'))) return;
+    const [last] = await this.rows<{ right: boolean }>(
+      run,
+      sql`SELECT faults = '[]'::jsonb AS "right" FROM firm_quote_checks
+           WHERE project_id = ${projectId} AND version = ${version} ORDER BY seq DESC LIMIT 1`,
+    );
+    if (!last?.right) throw new ApiError('PROJECT_STATE', { reason: 'not_checked' });
+  }
+
   private async rows<T>(run: Runner, query: SQL): Promise<T[]> {
     return (await run.execute(query)) as T[];
   }
 
-  private async writableJob(tx: Tx, actor: UserActor, id: string) {
-    const { row } = await this.projects.project(tx, actor, id, {
-      seat: 'professional',
-      lock: true,
+  /**
+   * The one place a quote route finds its job, whichever kind it is. An id alone is a marketplace
+   * job for one of its two people; with a firm it is that firm's outside job, by staff role. Neither
+   * is ever read as the other.
+   */
+  private async job(
+    run: DbRunner,
+    actor: UserActor,
+    ref: QuoteJobRef,
+    need: 'read' | 'manage' | 'write',
+  ): Promise<QuoteJob & { homeowner: boolean; market: ProjectRow | null }> {
+    if (typeof ref !== 'string') {
+      const job = await firmJobAccess(
+        run,
+        actor.userId,
+        ref,
+        need === 'read' ? 'price.read' : 'price.write',
+        need === 'write',
+      );
+      if (need === 'write') assertJobOpen(job);
+      return {
+        id: job.id,
+        title: job.title,
+        client_name: job.client_name,
+        professional_id: null,
+        firm_id: job.firm_id,
+        homeowner: false,
+        market: null,
+      };
+    }
+    const { row, side } = await this.projects.project(run, actor, ref, {
+      ...(need === 'read' ? {} : { seat: 'professional' as const }),
+      lock: need === 'write',
     });
-    this.projects.assertWritable(row);
-    return row;
+    if (need === 'write') this.projects.assertWritable(row);
+    return {
+      id: row.id,
+      title: row.title,
+      client_name: homeownerNameOf(row).name.trim().split(/\s+/)[0] || 'Client',
+      professional_id: row.professional_id,
+      homeowner: side === 'homeowner',
+      market: row,
+    };
   }
 
   // -- the priced draft -----------------------------------------------------------------------
 
   async putPricedDraft(
     actor: UserActor,
-    id: string,
+    id: QuoteJobRef,
     body: PricedDraftBody,
   ): Promise<QuoteDocument> {
     await this.assertOn();
     return this.db.db.transaction(async (tx) => {
-      const row = await this.writableJob(tx, actor, id);
+      const row = await this.job(tx, actor, id, 'write');
       const version = await this.projects.ensureDraft(tx, row.id);
-      await this.writePriced(tx, row, version, body);
+      // The builder does not send where a rate came from: it stays while the rate itself does.
+      const had = new Map(
+        (await this.draftBody(tx, row.id, version)).lines.map((l) => [l.line_key, l]),
+      );
+      const lines = body.lines.map((l) => {
+        const was = l.line_key ? had.get(l.line_key) : undefined;
+        const same =
+          was &&
+          was.rate_paise === l.rate_paise &&
+          was.unit === l.unit &&
+          was.tax_treatment === l.tax_treatment &&
+          was.tax_rate_percent === l.tax_rate_percent;
+        return { ...l, rate_item_id: same ? was.rate_item_id : null };
+      });
+      if (row.firm_id) await this.nameFirmRates(tx, row.firm_id, body.gst_mode, lines);
+      await this.writePriced(tx, row, version, { ...body, lines });
       return this.document(tx, row.id, version);
     });
   }
 
   private async writePriced(
     tx: Tx,
-    row: { id: string; professional_id: string },
+    row: QuoteJob,
     version: number,
     body: PricedDraftBody,
   ): Promise<void> {
     screen(body.payment_terms);
+    if (row.firm_id) await this.assertOwnPlans(tx, row, body.lines);
     for (const l of body.lines)
       screen(l.label, l.room, l.description, l.spec?.note, l.spec?.finish);
     const today = todayIst();
@@ -169,7 +274,7 @@ export class QuoteService {
       if (body.valid_until < today || body.valid_until > addDays(today, 90))
         throw issue('$.valid_until', 'out_of_range');
     }
-    const profile = await loadProfileRow(tx, row.professional_id);
+    const profile = await loadProfileRow(tx, row);
     const lines = body.lines.map((l) => ({ ...l, line_key: l.line_key ?? randomUUID() }));
     const gst = {
       mode: body.gst_mode,
@@ -318,10 +423,10 @@ export class QuoteService {
    * INT-05 FR-3: what the builder opens with: the stored draft, or the newest version ready to be
    * revised, or a blank one. A read: no draft is made until the professional saves.
    */
-  async readDraft(actor: UserActor, id: string): Promise<QuoteDraft> {
+  async readDraft(actor: UserActor, id: QuoteJobRef): Promise<QuoteDraft> {
     await this.assertOn();
     return this.db.db.transaction(async (tx) => {
-      const { row } = await this.projects.project(tx, actor, id, { seat: 'professional' });
+      const row = await this.job(tx, actor, id, 'manage');
       const versions = await this.rows<{ version: number; status: string }>(
         tx,
         sql`SELECT version, status FROM project_estimates WHERE project_id = ${row.id}
@@ -330,7 +435,7 @@ export class QuoteService {
       const draft = versions.find((v) => v.status === 'draft');
       const base =
         draft ?? versions.find((v) => ['sent', 'accepted', 'declined'].includes(v.status));
-      const profile = await loadProfileRow(tx, row.professional_id);
+      const profile = await loadProfileRow(tx, row);
       const version = draft?.version ?? (versions[0]?.version ?? 0) + 1;
       const stored = base ? await this.draftBody(tx, row.id, base.version) : null;
       const stages = base
@@ -352,6 +457,7 @@ export class QuoteService {
         : [];
       // A confirmed stage opens at its agreed amount, never as a share of the new total.
       const confirmed = await confirmedAmounts(tx, row.id);
+      const fixed = await confirmedStages(tx, row.id);
       const fees = base
         ? await this.rows<QuoteDraft['fee_options'][number]>(
             tx,
@@ -363,7 +469,7 @@ export class QuoteService {
       return {
         job_id: row.id,
         job_title: row.title,
-        client_name: homeownerNameOf(row).name.trim().split(/\s+/)[0] || 'Client',
+        client_name: row.client_name,
         version,
         saved: draft !== undefined,
         needs_reason: version >= 2,
@@ -381,7 +487,11 @@ export class QuoteService {
             ...l,
             quantity: l.pricing_method === 'unit' ? l.quantity : null,
           })),
-          milestones: stages.map((m) => ({
+          milestones: withConfirmed(stages, fixed, (c) => ({
+            ...c,
+            basis: 'fixed',
+            percent: null,
+          })).map((m) => ({
             milestone_key: m.milestone_key,
             title: m.title,
             planned_date: m.planned_date,
@@ -396,7 +506,15 @@ export class QuoteService {
           })),
         },
         fee_options: fees,
-        document: draft ? await this.document(tx, row.id, draft.version) : null,
+        ...(clientHasFeature(CLIENT_FEATURE.confirmedStages)
+          ? { confirmed_stages: fixed.map((c) => c.milestone_key) }
+          : {}),
+        // A stored draft without a confirmed stage is not what is shown here: with no document the
+        // builder stores what it shows before it sends, so the stage is really back.
+        document:
+          draft && fixed.every((c) => stages.some((m) => m.milestone_key === c.milestone_key))
+            ? await this.document(tx, row.id, draft.version)
+            : null,
       };
     });
   }
@@ -404,18 +522,18 @@ export class QuoteService {
   /** FR-4: rate, unit, method and tax copied from the professional's own items. */
   async addLibraryItems(
     actor: UserActor,
-    id: string,
+    id: QuoteJobRef,
     body: AddLibraryItemsBody,
   ): Promise<QuoteDocument> {
     await this.assertOn();
     return this.db.db.transaction(async (tx) => {
-      const row = await this.writableJob(tx, actor, id);
+      const row = await this.job(tx, actor, id, 'write');
       const version = await this.projects.ensureDraft(tx, row.id);
       const items = await this.rows<{
         id: string;
         name: string;
         description: string;
-        room: string;
+        room: string | null;
         pricing_method: PricedDraftLine['pricing_method'];
         unit: PricedDraftLine['unit'];
         rate_paise: string;
@@ -426,11 +544,32 @@ export class QuoteService {
         sql`SELECT i.id, i.name, i.description, r.name AS room, i.pricing_method, i.unit,
                    i.rate_paise, i.tax_treatment, i.tax_rate_percent
               FROM pro_rate_items i JOIN pro_rate_rooms r ON r.id = i.room_id
-             WHERE i.professional_id = ${row.professional_id} AND i.archived_at IS NULL
+             WHERE i.professional_id = ${
+               row.firm_id
+                 ? sql`(SELECT professional_id FROM firms WHERE id = ${row.firm_id})`
+                 : row.professional_id
+             }
+               AND i.archived_at IS NULL
                AND i.id = ANY (string_to_array(${body.items.map((i) => i.item_id).join(',')}, ',')::uuid[])`,
       );
-      const byId = new Map(items.map((i) => [i.id, i]));
       const draft = await this.draftBody(tx, row.id, version);
+      // A first quotation of a firm opens with prices before GST, as its rates are kept.
+      const gstMode =
+        row.firm_id && draft.lines.length === 0 ? (draft.gst_mode ?? 'exclusive') : draft.gst_mode;
+      const own = row.firm_id ? await this.firmRates(tx, row.firm_id) : null;
+      for (const r of own && !own.ended ? own.rows : [])
+        items.push({
+          id: r.id,
+          name: r.name,
+          description: r.spec && screenText(r.spec) === null ? r.spec : '',
+          room: null,
+          pricing_method: 'unit',
+          unit: r.unit,
+          rate_paise: String(quotedRate(r, gstMode)),
+          tax_treatment: r.tax_treatment,
+          tax_rate_percent: r.tax_rate_percent === null ? null : String(r.tax_rate_percent),
+        });
+      const byId = new Map(items.map((i) => [i.id, i]));
       const added = body.items.map((chosen, n) => {
         const item = byId.get(chosen.item_id);
         if (!item) throw new ApiError('NOT_FOUND');
@@ -457,17 +596,286 @@ export class QuoteService {
           rate_item_id: item.id,
         };
       });
-      await this.writePriced(tx, row, version, { ...draft, lines: [...draft.lines, ...added] });
+      await this.writePriced(tx, row, version, {
+        ...draft,
+        gst_mode: gstMode,
+        lines: [...draft.lines, ...added],
+      });
       return this.document(tx, row.id, version);
     });
   }
 
-  // -- fee alternatives -----------------------------------------------------------------------
+  /**
+   * A line picked from the firm's rates in the builder comes without its source. It is named
+   * as that rate only when its item, unit, rate and tax are all the same as in the version used now,
+   * and no second rate could be meant.
+   */
+  private async nameFirmRates(
+    tx: Tx,
+    firmId: string,
+    gstMode: string | null,
+    lines: (PricedDraftLine & { rate_item_id: string | null })[],
+  ): Promise<void> {
+    if (lines.every((l) => l.rate_item_id !== null || l.rate_paise === 0)) return;
+    const now = await this.firmRates(tx, firmId);
+    if (!now || now.ended) return;
+    for (const l of lines) {
+      if (l.rate_item_id !== null) continue;
+      const same = now.rows.filter(
+        (r) =>
+          r.name === l.label &&
+          r.unit === l.unit &&
+          quotedRate(r, gstMode) === l.rate_paise &&
+          r.tax_treatment === l.tax_treatment &&
+          percentOf(r) === l.tax_rate_percent,
+      );
+      const one = same.length > 1 ? same.filter((r) => r.spec === (l.description ?? '')) : same;
+      if (one.length === 1) l.rate_item_id = one[0]!.id;
+    }
+  }
 
-  async putFeeOptions(actor: UserActor, id: string, body: FeeOptionsPut): Promise<QuoteDocument> {
+  /** The firm's rate version in use, or null while its switch is off or it has none. */
+  private async firmRates(tx: Tx, firmId: string) {
+    return (await this.flags.isOn('lab_firm_rates')) ? firmRatesNow(tx, firmId) : null;
+  }
+
+  /**
+   * The only way a newer rate version reaches lines that are already in a draft: a person
+   * asks for it. Lines from a rate file take the rate of the same item in the version used now; an
+   * item that is not in it keeps its rate and is named.
+   */
+  async repriceFirmDraft(actor: UserActor, ref: FirmJobRef): Promise<FirmRepriced> {
+    await this.assertOn();
+    await this.flags.assertOn('lab_firm_rates');
+    return this.db.db.transaction(async (tx) => {
+      const row = await this.job(tx, actor, ref, 'write');
+      const stored = await this.projects.draftOf(tx, row.id);
+      if (!stored) throw new ApiError('PROJECT_STATE', { reason: 'no_draft' });
+      const now = await firmRatesNow(tx, ref.firm_id);
+      if (!now || now.ended)
+        throw new ApiError('PROJECT_STATE', { reason: now ? 'rates_ended' : 'no_rates' });
+      const draft = await this.draftBody(tx, row.id, stored.version);
+      const ids = draft.lines.flatMap((l) => l.rate_item_id ?? []);
+      const from = new Map(
+        (
+          await this.rows<Pick<FirmRowRow, 'id' | 'item_key'>>(
+            tx,
+            sql`SELECT id, item_key FROM firm_rate_rows
+                 WHERE firm_id = ${ref.firm_id}
+                   AND id = ANY (string_to_array(${ids.join(',')}, ',')::uuid[])`,
+          )
+        ).map((r) => [r.id, r.item_key]),
+      );
+      const byKey = new Map(now.rows.map((r) => [r.item_key, r]));
+      const out: FirmRepriced = {
+        version: Number(stored.version),
+        book_version: Number(now.book.version),
+        changed: [],
+        same: 0,
+        kept: [],
+      };
+      const lines = draft.lines.map((l) => {
+        const key = from.get(l.rate_item_id ?? '');
+        if (key === undefined) return l;
+        const to = byKey.get(key);
+        if (!to) {
+          out.kept.push(l.label);
+          return l;
+        }
+        const rate = quotedRate(to, draft.gst_mode);
+        const percent = percentOf(to);
+        if (
+          rate === l.rate_paise &&
+          percent === l.tax_rate_percent &&
+          to.tax_treatment === l.tax_treatment
+        )
+          out.same += 1;
+        else out.changed.push({ label: l.label, was_paise: l.rate_paise, now_paise: rate });
+        return {
+          ...l,
+          rate_paise: rate,
+          tax_treatment: to.tax_treatment,
+          tax_rate_percent: percent,
+          rate_item_id: to.id,
+        };
+      });
+      await this.writePriced(tx, row, stored.version, { ...draft, lines });
+      return out;
+    });
+  }
+
+  // -- a firm's outside job ------------------------------------------------------------
+
+  /** A line's plan is one of the job's own, so a quote never names a plan of someone else. */
+  private async assertOwnPlans(tx: Tx, job: QuoteJob, lines: readonly PricedDraftLine[]) {
+    const named = [
+      ...new Set(lines.flatMap((l) => (l.source?.kind === 'plan' ? [l.source.plan_id] : []))),
+    ];
+    if (lines.some((l) => l.source && l.source.kind !== 'plan'))
+      throw issue('$.lines', 'unknown_source');
+    if (named.length === 0) return;
+    const [own] = await this.rows<{ n: number }>(
+      tx,
+      sql`SELECT count(*)::int AS n FROM home_plans
+           WHERE firm_job_id = ${job.id}
+             AND id = ANY (string_to_array(${named.join(',')}, ',')::uuid[])`,
+    );
+    if (Number(own!.n) !== named.length) throw issue('$.lines', 'unknown_plan');
+  }
+
+  /**
+   * Takes the quantities of one of the job's plans into the draft. Lines already taken from it
+   * follow its newest version and keep their rate, tax, discount and words; new ones have no rate
+   * until the firm gives one. A draft follows one plan at a time.
+   */
+  async fillFirmDraft(actor: UserActor, ref: FirmJobRef, planId: string): Promise<FirmFilled> {
     await this.assertOn();
     return this.db.db.transaction(async (tx) => {
-      const row = await this.writableJob(tx, actor, id);
+      const row = await this.job(tx, actor, ref, 'write');
+      const [plan] = await this.rows<{ id: string; current_version: number }>(
+        tx,
+        sql`SELECT id, current_version FROM home_plans
+             WHERE id = ${planId} AND firm_job_id = ${row.id} AND deleted_at IS NULL`,
+      );
+      if (!plan) throw new ApiError('NOT_FOUND');
+      const version = await this.projects.ensureDraft(tx, row.id);
+      const before = await this.draftBody(tx, row.id, version);
+      const taken = before.lines.flatMap((l) => (l.source?.kind === 'plan' ? [l.source] : []));
+      if (taken.some((s) => s.plan_id !== plan.id))
+        throw new ApiError('PROJECT_STATE', { reason: 'other_plan' });
+      if (taken.some((s) => s.plan_version !== Number(plan.current_version)))
+        await this.projects.recalculateDraft(tx, actor, row.id);
+      const filled = await this.projects.fillDraftFromPlan(tx, actor, row.id, plan, {});
+      // The fill writes plain lines: what the firm had set on each is put back, and all is priced.
+      const kept = new Map(before.lines.map((l) => [l.line_key, l]));
+      const after = await this.draftBody(tx, row.id, version);
+      const lines = after.lines.map((l) => {
+        const was = kept.get(l.line_key);
+        if (!was) return l;
+        const sameSize = was.quantity === l.quantity && was.unit === l.unit;
+        return {
+          ...l,
+          description: was.description,
+          discount: was.discount,
+          tax_treatment: was.tax_treatment,
+          tax_rate_percent: was.tax_rate_percent,
+          rate_item_id: was.rate_item_id,
+          // A length and width typed for the old size do not hold for a new one.
+          ...(was.pricing_method === 'area' && !sameSize
+            ? {}
+            : { pricing_method: was.pricing_method, length: was.length, width: was.width }),
+        };
+      });
+      const fresh = before.lines.length === 0 && before.gst_mode === null;
+      await this.writePriced(tx, row, version, {
+        ...before,
+        ...(fresh ? { gst_mode: 'exclusive' as const, round_to_rupee: true } : {}),
+        lines,
+      });
+      return {
+        plan_version: filled.plan_version,
+        added: filled.added,
+        skipped: filled.skipped.filter((s) => s.reason !== 'already_filled').length,
+      };
+    });
+  }
+
+  /**
+   * The draft becomes a final, numbered version. Nothing is sent to anyone: the firm shares the PDF
+   * or a link itself. The version before it can no longer be recorded as agreed.
+   */
+  async finaliseFirmDraft(
+    actor: UserActor,
+    ref: FirmJobRef,
+    body: FirmFinalise,
+  ): Promise<QuoteDocument> {
+    await this.assertOn();
+    return this.db.db.transaction(async (tx) => {
+      const row = await this.job(tx, actor, ref, 'write');
+      return this.finaliseIn(tx, actor, row, body);
+    });
+  }
+
+  private async finaliseIn(
+    tx: Tx,
+    actor: UserActor,
+    row: QuoteJob,
+    body: FirmFinalise,
+    room?: string,
+  ): Promise<QuoteDocument> {
+    const draft = await this.projects.draftOf(tx, row.id);
+    if (!draft) throw new ApiError('PROJECT_STATE', { reason: 'no_draft' });
+    const { reason } = await this.projects.assertComplete(tx, row.id, draft, body.change_reason);
+    const header = await storedHeader(tx, row.id, draft.version);
+    if (header?.pricing_version === null)
+      throw new ApiError('PROJECT_STATE', { reason: 'not_priced' });
+    await stampPricedSend(tx, row, row.id, draft.version);
+    await tx.execute(sql`
+        UPDATE project_estimates SET status = 'withdrawn'
+         WHERE project_id = ${row.id} AND status = 'sent'
+           ${room ? sql`AND version IN (${proposalsOf(row.id, room)})` : sql``}`);
+    await tx.execute(sql`
+        UPDATE project_estimates SET status = 'sent', sent_at = now(), change_reason = ${reason || null}
+         WHERE project_id = ${row.id} AND version = ${draft.version} AND status = 'draft'`);
+    await this.projects.touch(tx, row.id);
+    await this.projects.history(tx, row.id, 'project_updated', actor.userId, {
+      change: 'quote_made_final',
+      version: draft.version,
+    });
+    return this.document(tx, row.id, draft.version);
+  }
+
+  /**
+   * A proposal is written and made final in one step, inside the caller's transaction, so no
+   * draft of it can be edited in between. It takes the place of the last one of the same room (`room`
+   * is the design), and a line keeps its key from that one.
+   */
+  async makeFinalIn(
+    tx: Tx,
+    actor: UserActor,
+    ref: FirmJobRef,
+    body: PricedDraftBody,
+    change_reason: string | undefined,
+    room: string,
+  ): Promise<QuoteDocument> {
+    await this.assertOn();
+    const row = await this.job(tx, actor, ref, 'write');
+    const version = await this.projects.ensureDraft(tx, row.id);
+    const keys = await this.rows<{ label: string; line_key: string }>(
+      tx,
+      sql`SELECT label, line_key FROM project_estimate_lines
+           WHERE project_id = ${row.id}
+             AND version = (SELECT max(v.version) FROM (${proposalsOf(row.id, room)}) v)`,
+    );
+    const lines = body.lines.map((l) => {
+      const key = keys.find((k) => k.label === l.label)?.line_key;
+      return key ? { ...l, line_key: key } : l;
+    });
+    await this.writePriced(tx, row, version, { ...body, lines });
+    return this.finaliseIn(tx, actor, row, change_reason ? { change_reason } : {}, room);
+  }
+
+  /** The quote itself, for a caller who has already checked who may read it. */
+  documentIn(run: Runner, projectId: string, version: number): Promise<QuoteDocument> {
+    return this.document(run, projectId, version);
+  }
+
+  /** The job and version a private link opens, or NOT_FOUND. */
+  async linkIn(run: Runner, token: string) {
+    await this.assertOn();
+    return this.linked(run, token);
+  }
+
+  // -- fee alternatives -----------------------------------------------------------------------
+
+  async putFeeOptions(
+    actor: UserActor,
+    id: QuoteJobRef,
+    body: FeeOptionsPut,
+  ): Promise<QuoteDocument> {
+    await this.assertOn();
+    return this.db.db.transaction(async (tx) => {
+      const row = await this.job(tx, actor, id, 'write');
       const version = await this.projects.ensureDraft(tx, row.id);
       for (const o of body.options) screen(o.title, o.scope, o.deliverables, o.exclusions);
       await tx.execute(sql`
@@ -509,29 +917,32 @@ export class QuoteService {
 
   // -- the document ---------------------------------------------------------------------------
 
-  async read(actor: UserActor, id: string, version: number): Promise<QuoteDocument> {
+  async read(actor: UserActor, id: QuoteJobRef, version: number): Promise<QuoteDocument> {
     await this.assertOn();
-    const { row, side } = await this.projects.project(this.db.db, actor, id);
+    const row = await this.job(this.db.db, actor, id, 'read');
     const doc = await this.document(this.db.db, row.id, version);
-    if (side === 'homeowner' && doc.status === 'draft') throw new ApiError('NOT_FOUND');
-    if (side === 'homeowner' && doc.status === 'sent') await this.projects.tellViewed(row, version);
-    return side === 'homeowner' ? { ...doc, issues: [] } : doc;
+    if (!row.homeowner) return doc;
+    if (doc.status === 'draft') throw new ApiError('NOT_FOUND');
+    if (doc.status === 'sent' && row.market) await this.projects.tellViewed(row.market, version);
+    return { ...doc, issues: [] };
   }
 
   private async document(run: Runner, projectId: string, version: number): Promise<QuoteDocument> {
     const [v] = await this.rows<VersionRow>(
       run,
-      sql`SELECT e.version, e.status, p.professional_id, e.payment_terms, e.subtotal_paise,
+      sql`SELECT e.version, e.status, p.professional_id, p.firm_id, e.payment_terms, e.subtotal_paise,
                  e.gst_paise, e.total_paise, e.discount_paise, e.round_off_paise,
                  e.pricing_version, e.quote_number,
                  (e.sent_at AT TIME ZONE 'Asia/Kolkata')::date::text AS sent_on,
                  e.valid_until::text AS valid_until, e.business_snapshot,
-                 coalesce(p.professional_name, pr.display_name, '') AS professional_name,
+                 coalesce(p.professional_name, pr.display_name, f.business_name, '')
+                   AS professional_name,
                  pr.deleted_at IS NOT NULL AS professional_removed,
                  pr.verification_status::text AS verification_status
             FROM project_estimates e
             JOIN projects p ON p.id = e.project_id
             LEFT JOIN professionals pr ON pr.id = p.professional_id
+            LEFT JOIN firms f ON f.id = p.firm_id
            WHERE e.project_id = ${projectId} AND e.version = ${version}`,
     );
     if (!v) throw new ApiError('NOT_FOUND');
@@ -540,7 +951,7 @@ export class QuoteService {
     const pricing = v.pricing_version === null ? null : priceStored(header, lines);
     let business = v.business_snapshot;
     if (!business && v.status === 'draft') {
-      const p = await loadProfileRow(run, v.professional_id);
+      const p = await loadProfileRow(run, v);
       business = p ? { ...p, terms: p.default_terms } : null;
     }
     const share = new Map(pricing?.lines.map((l) => [l.key, l]) ?? []);
@@ -606,7 +1017,12 @@ export class QuoteService {
         !business && v.status !== 'draft' && v.pricing_version !== null && v.professional_removed
           ? 'Business details removed'
           : null,
-      professional_verified: !v.professional_removed && isVerifiedNow(v.verification_status),
+      // A firm is not a verified professional, so its quote says nothing about it.
+      ...(v.firm_id
+        ? { outside_client: true as const }
+        : {
+            professional_verified: !v.professional_removed && isVerifiedNow(v.verification_status),
+          }),
       rooms: roomNames.map((room) => {
         const own = lines.filter((l) => l.room === room);
         return {
@@ -687,17 +1103,34 @@ export class QuoteService {
   // -- the PDF --------------------------------------------------------------------------------
 
   /** FR-10: either of the two people, for a sent version. A request in progress is returned as is. */
-  async createExport(actor: UserActor, id: string, version: number): Promise<EstimateExport> {
+  async createExport(actor: UserActor, id: QuoteJobRef, version: number): Promise<EstimateExport> {
     const doc = await this.read(actor, id, version);
     if (doc.status === 'draft') throw new ApiError('PROJECT_STATE', { reason: 'not_sent' });
+    return this.requestExport(actor, id, version, 'pdf', doc);
+  }
+
+  /**
+   * Asks for one file of a version, drawn from `doc` as it is now. A firm's files come
+   * through here too, each kind with its own request in progress and one daily limit for all.
+   */
+  async requestExport(
+    actor: UserActor,
+    id: QuoteJobRef,
+    version: number,
+    kind: EstimateExportKind,
+    doc: QuoteDocument | FirmFile,
+  ): Promise<EstimateExport> {
     // Settings are read before the transaction, which holds one pool connection.
     const limit = await this.projects.limit('project_export_per_day');
     const made = await this.db.db.transaction(async (tx) => {
-      const { row } = await this.projects.project(tx, actor, id, { lock: true });
+      const row = await this.job(tx, actor, id, 'read');
+      if (kind !== 'internal_xlsx') await this.assertChecked(tx, id, row.id, version);
+      // One request at a time for a job, whoever asks.
+      await tx.execute(sql`SELECT 1 FROM projects WHERE id = ${row.id} FOR UPDATE`);
       const [active] = await this.rows<{ id: string }>(
         tx,
         sql`SELECT id FROM project_estimate_exports
-             WHERE project_id = ${row.id} AND version = ${version}
+             WHERE project_id = ${row.id} AND version = ${version} AND kind = ${kind}
                AND status IN ('queued', 'rendering')`,
       );
       if (active) return { id: active.id, fresh: false };
@@ -710,8 +1143,8 @@ export class QuoteService {
       const [created] = await this.rows<{ id: string }>(
         tx,
         sql`INSERT INTO project_estimate_exports
-              (project_id, version, requested_by_user_id, document)
-            VALUES (${row.id}, ${version}, ${actor.userId}, ${JSON.stringify(doc)}::jsonb)
+              (project_id, version, kind, requested_by_user_id, document)
+            VALUES (${row.id}, ${version}, ${kind}, ${actor.userId}, ${JSON.stringify(doc)}::jsonb)
             RETURNING id`,
       );
       return { id: created!.id, fresh: true };
@@ -724,18 +1157,32 @@ export class QuoteService {
         backoff: { type: 'exponential', delay: 5_000 },
       });
     }
-    return this.getExport(actor, id, version, made.id);
+    const { kind: _, ...file } = await this.readExport(actor, id, version, made.id, [kind]);
+    return file;
   }
 
   async getExport(
     actor: UserActor,
-    id: string,
+    id: QuoteJobRef,
     version: number,
     exportId: string,
   ): Promise<EstimateExport> {
+    // Only the plain PDF: a firm's internal file is never found here.
+    const { kind: _, ...file } = await this.readExport(actor, id, version, exportId, ['pdf']);
+    return file;
+  }
+
+  async readExport(
+    actor: UserActor,
+    id: QuoteJobRef,
+    version: number,
+    exportId: string,
+    kinds: readonly EstimateExportKind[],
+  ): Promise<EstimateExport & { kind: EstimateExportKind }> {
     await this.assertOn();
-    const { row } = await this.projects.project(this.db.db, actor, id);
+    const row = await this.job(this.db.db, actor, id, 'read');
     const [r] = await this.rows<{
+      kind: EstimateExportKind;
       status: EstimateExport['status'];
       page_count: number | null;
       byte_size: number | null;
@@ -743,14 +1190,22 @@ export class QuoteService {
       storage_key: string | null;
     }>(
       this.db.db,
-      sql`SELECT x.status, x.page_count, x.byte_size, x.error_code, f.storage_key
+      sql`SELECT x.kind, x.status, x.page_count, x.byte_size, x.error_code, f.storage_key
             FROM project_estimate_exports x
             LEFT JOIN files f ON f.id = x.file_id AND f.deleted_at IS NULL
            WHERE x.id = ${exportId} AND x.project_id = ${row.id} AND x.version = ${version}`,
     );
-    if (!r) throw new ApiError('NOT_FOUND');
+    if (!r || !kinds.includes(r.kind)) throw new ApiError('NOT_FOUND');
+    if (r.kind !== 'internal_xlsx') await this.assertChecked(this.db.db, id, row.id, version);
+    const [mime, name] = EXPORT_FILE[r.kind];
+    // A firm's file is saved under its own name, so an internal one is known by it.
     const signed = r.storage_key
-      ? await this.storage.signedRead(r.storage_key, 'application/pdf', 300)
+      ? await this.storage.signedRead(
+          r.storage_key,
+          mime,
+          300,
+          r.kind === 'pdf' ? {} : { attachment: name(version) },
+        )
       : null;
     return {
       id: exportId,
@@ -759,7 +1214,8 @@ export class QuoteService {
       page_count: r.page_count,
       byte_size: r.byte_size,
       error_code: r.error_code,
-      file_name: `estimate-v${version}.pdf`,
+      kind: r.kind,
+      file_name: name(version),
       url: signed?.url ?? null,
       url_expires_at: signed?.expiresAt.toISOString() ?? null,
     };
@@ -786,17 +1242,18 @@ export class QuoteService {
   /** FR-9: the token is returned once; only its hash is kept. */
   async createShare(
     actor: UserActor,
-    id: string,
+    id: QuoteJobRef,
     version: number,
     body: QuoteShareCreate,
   ): Promise<QuoteShareCreated> {
     await this.assertOn();
     return this.db.db.transaction(async (tx) => {
-      const row = await this.writableJob(tx, actor, id);
+      const row = await this.job(tx, actor, id, 'write');
       const header = await storedHeader(tx, row.id, version);
       if (!header) throw new ApiError('NOT_FOUND');
       if (header.status !== 'sent' && header.status !== 'accepted')
         throw new ApiError('PROJECT_STATE', { reason: 'not_sent' });
+      await this.assertChecked(tx, id, row.id, version);
       const [live] = await this.rows<{ n: number }>(
         tx,
         sql`SELECT count(*)::int AS n FROM project_estimate_shares
@@ -818,9 +1275,9 @@ export class QuoteService {
     });
   }
 
-  async listShares(actor: UserActor, id: string, version: number): Promise<QuoteShareList> {
+  async listShares(actor: UserActor, id: QuoteJobRef, version: number): Promise<QuoteShareList> {
     await this.assertOn();
-    const { row } = await this.projects.project(this.db.db, actor, id, { seat: 'professional' });
+    const row = await this.job(this.db.db, actor, id, 'manage');
     const shares = await this.rows<Parameters<QuoteService['shareOut']>[0]>(
       this.db.db,
       sql`SELECT id, version, expires_at, revoked_at, view_count FROM project_estimate_shares
@@ -830,9 +1287,14 @@ export class QuoteService {
   }
 
   /** Allowed even on a closed or blocked job: taking a link away must always work. */
-  async revokeShare(actor: UserActor, id: string, version: number, shareId: string): Promise<void> {
+  async revokeShare(
+    actor: UserActor,
+    id: QuoteJobRef,
+    version: number,
+    shareId: string,
+  ): Promise<void> {
     await this.assertOn();
-    const { row } = await this.projects.project(this.db.db, actor, id, { seat: 'professional' });
+    const row = await this.job(this.db.db, actor, id, 'manage');
     const done = await this.rows(
       this.db.db,
       sql`UPDATE project_estimate_shares SET revoked_at = coalesce(revoked_at, now())
@@ -845,6 +1307,7 @@ export class QuoteService {
   /** A link that is unknown, expired, revoked or whose job or professional is gone: one answer. */
   private async linked(run: Runner, token: string) {
     if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) throw new ApiError('NOT_FOUND');
+    await enterScope(run, { linkHash: hash(token) });
     const [link] = await this.rows<{
       id: string;
       project_id: string;
@@ -854,9 +1317,9 @@ export class QuoteService {
       sql`SELECT s.id, s.project_id, s.version
             FROM project_estimate_shares s
             JOIN projects p ON p.id = s.project_id
-            JOIN professionals pr ON pr.id = p.professional_id AND pr.deleted_at IS NULL
-            JOIN users u ON u.id = pr.user_id AND u.status = 'active'
-           WHERE s.token_hash = ${hash(token)} AND s.revoked_at IS NULL AND s.expires_at > now()
+            LEFT JOIN professionals pr ON pr.id = p.professional_id AND pr.deleted_at IS NULL
+            LEFT JOIN users u ON u.id = pr.user_id
+           WHERE (p.kind = 'external' OR u.status = 'active') AND s.token_hash = ${hash(token)} AND s.revoked_at IS NULL AND s.expires_at > now()
              AND p.status <> 'cancelled'`,
     );
     if (!link) throw new ApiError('NOT_FOUND');
@@ -883,10 +1346,11 @@ export class QuoteService {
       const [open] = await this.rows<{ ok: boolean }>(
         tx,
         sql`SELECT e.status = 'sent' AND (e.valid_until IS NULL OR e.valid_until >= ${todayIst()}::date)
-                   AND NOT ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))} AS ok
+                   AND (p.kind = 'external' OR (pr.id IS NOT NULL
+                     AND NOT ${sql.raw(blockedBetweenSql('p.homeowner_user_id', 'pr.user_id'))})) AS ok
               FROM project_estimates e
               JOIN projects p ON p.id = e.project_id
-              JOIN professionals pr ON pr.id = p.professional_id
+              LEFT JOIN professionals pr ON pr.id = p.professional_id
              WHERE e.project_id = ${link.project_id} AND e.version = ${link.version} FOR UPDATE OF e`,
       );
       if (!open?.ok) throw new ApiError('NOT_FOUND');
@@ -924,6 +1388,7 @@ export class QuoteService {
       quote_number: string | null;
       status: QuoteDocument['status'];
       total_paise: string;
+      agreed_paise: string | null;
       valid_until: string | null;
       view_count: number;
       last_viewed_at: string | Date | null;
@@ -937,6 +1402,8 @@ export class QuoteService {
                    THEN coalesce(split_part(nullif(btrim(hu.name), ''), ' ', 1), 'Client')
                    ELSE 'Former member' END AS client_name,
                  e.version, e.quote_number, e.status, e.total_paise,
+                 CASE WHEN e.status = 'accepted' AND e.version = p.accepted_estimate_version
+                   THEN ${AGREED_TOTAL} END AS agreed_paise,
                  e.valid_until::text AS valid_until, e.decline_reason,
                  (SELECT count(*)::int FROM project_estimate_fee_options fo
                    WHERE fo.project_id = p.id AND fo.version = e.version) AS fee_options,
@@ -984,13 +1451,16 @@ export class QuoteService {
             : r.status === 'withdrawn'
               ? 'superseded'
               : r.status,
-        total: money(r.total_paise),
+        // Once accepted, what was agreed: the chosen fee option is in it, so none is left to choose.
+        total: money(r.agreed_paise ?? r.total_paise),
         valid_until: r.valid_until,
         view_count: r.view_count,
         last_viewed_at: r.last_viewed_at === null ? null : iso(r.last_viewed_at),
         indicated_option: r.indicated_option,
         decline_reason: r.decline_reason,
-        ...(r.fee_options > 0 && clientHasFeature(CLIENT_FEATURE.quoteFees)
+        ...(r.fee_options > 0 &&
+        r.status !== 'accepted' &&
+        clientHasFeature(CLIENT_FEATURE.quoteFees)
           ? { fee_options: r.fee_options }
           : {}),
       })),

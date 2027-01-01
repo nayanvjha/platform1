@@ -48,6 +48,7 @@ const samples: PushInput[] = [
     'NTF-54',
     'NTF-55',
     'NTF-69',
+    'NTF-67',
     'NTF-70',
     'NTF-71',
     'NTF-72',
@@ -70,6 +71,7 @@ const samples: PushInput[] = [
     'NTF-61',
     'NTF-62',
     'NTF-65',
+    'NTF-63',
   ].map((code) => ({ code })),
 ];
 
@@ -92,7 +94,7 @@ describe('push catalogue (P11)', () => {
     );
     expect(pushCopy({ code: 'NTF-10' })).toEqual({
       title: 'You are verified',
-      body: 'Your profile is now visible to homeowners in Gurugram.',
+      body: 'Open Tatva to see what homeowners see.',
     });
     expect(pushCopy({ code: 'NTF-14' })).toBeNull();
     expect(pushCopy({ code: 'NTF-37' })).toBeNull();
@@ -187,6 +189,7 @@ describe('push deep links (D-P11-14)', () => {
       ['NTF-70', '/app/update'],
       ['NTF-71', `/record/${id}`],
       ['NTF-65', '/boards/invitations'],
+      ['NTF-63', `/rooms/sent-to-me/${id}`],
     ];
     for (const [code, link] of links) {
       expect(m.isPushCode(code), code).toBe(true);
@@ -271,6 +274,34 @@ describe('quiet hours for job notices (INT-08 FR-7)', () => {
     for (const code of JOURNEY_PUSH_CODES) expect(PUSH_CODES[code]?.group, code).toBe('messages');
     for (const code of ['NTF-16', 'NTF-17', 'NTF-18', 'NTF-10', 'NTF-33', 'NTF-35', 'NTF-70'])
       expect(JOURNEY_PUSH_CODES.has(code), code).toBe(false);
+  });
+
+  it('NTF-56 stays in the app; NTF-67 says which run is ready in words only', () => {
+    expect(m.isPushCode('NTF-56')).toBe(false);
+    expect(m.ntf56JobStarted('Meera Shah', 'Kitchen', 'p')).toMatchObject({
+      title: 'Kitchen has started',
+      deepLink: '/record/p',
+    });
+    expect(m.isPushCode('NTF-67') && m.JOURNEY_PUSH_CODES.has('NTF-67')).toBe(true);
+    expect(m.phonePathForLink(m.ntf67AiRunReady({ title: 'a', body: 'b' }).deepLink)).toBe(
+      '/ai/history',
+    );
+  });
+
+  it('overnight, a design among the updates is not called a job', () => {
+    expect(m.heldPushSummary(2).title).toBe('2 updates on your jobs');
+    expect(m.heldPushSummary(2, false).title).toBe('2 updates in Tatva');
+  });
+
+  it('a member is away after 15 seconds without a request, and never once they saw the result', () => {
+    const done = 1_000_000;
+    const check = done + m.AI_READY_CHECK_MS;
+    expect(m.awayWhenReady(null, done, check)).toBe(true);
+    expect(m.awayWhenReady(done - 1, done, check)).toBe(true);
+    // They asked again after it finished: the open screen has it.
+    expect(m.awayWhenReady(done + 1, done, check)).toBe(false);
+    // Checked early: still inside the 15 seconds.
+    expect(m.awayWhenReady(done - 1, done, done + 14_000)).toBe(false);
   });
 
   it('NTF-26 stays in the app; NTF-27 names no amount', () => {

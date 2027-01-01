@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { preload } from 'react-dom';
 import { AddToShortlist } from '@/components/directory/AddToShortlist';
-import { firstName, monogram } from '@/components/public/copy';
+import { firstName, monogram, PROFILE } from '@/components/public/copy';
 import { ActionBar, ActionCard } from '@/components/public/OpenInApp';
 import { ProfessionalExtras } from '@/components/public/ProfessionalExtras';
 import { TrustBadges } from '@/components/public/TrustBadges';
@@ -155,6 +155,16 @@ export default async function ProfilePage({ params }: Params) {
 
   return (
     <article className={styles.page}>
+      {/* HZ-07 section 6: past the shell's "Skip to content", the actions are the next stop. The app
+          card is drawn from 768 px; a phone has the fixed bar instead (profile.module.css). */}
+      <a className={`skip-link ${styles.skipWide}`} href="#profile-actions">
+        {PROFILE.skipActions}
+      </a>
+      {desktop ? null : (
+        <a className={`skip-link ${styles.skipNarrow}`} href="#open-in-app">
+          {PROFILE.skipActions}
+        </a>
+      )}
       <script
         type="application/ld+json"
         nonce={nonce}
@@ -179,8 +189,20 @@ export default async function ProfilePage({ params }: Params) {
           {/* One verified mark: HZ-11's badge takes it over when it is shown. */}
           <ProfileHeader profile={p} mark={!badges.some((b) => b.code === 'verified')} />
           <TrustBadges badges={badges} />
-          {v2 ? <HeaderFacts summary={reviews?.summary ?? null} page={page} /> : null}
-          <div className={styles.sideCard}>
+          {v2 ? (
+            <HeaderFacts
+              summary={reviews?.summary ?? null}
+              page={page}
+              firstReplyMedianS={p.first_reply_median_s}
+            />
+          ) : null}
+          <div
+            id="profile-actions"
+            role="group"
+            aria-label={PROFILE.actions}
+            tabIndex={-1}
+            className={`${styles.sideCard} ${consultation || shortlist ? styles.sideWeb : ''}`}
+          >
             {consultation ? (
               <a
                 className={buttonClass('primary', 'md', true)}
@@ -190,17 +212,19 @@ export default async function ProfilePage({ params }: Params) {
               </a>
             ) : null}
             {shortlist ? <AddToShortlist professionalId={p.id} name={p.display_name} /> : null}
-            <ActionCard
-              href={open}
-              firstName={first}
-              shareUrl={share}
-              stores={stores}
-              desktop={desktop}
-            />
+            <div className={styles.sideApp}>
+              <ActionCard
+                href={open}
+                firstName={first}
+                shareUrl={share}
+                stores={stores}
+                desktop={desktop}
+              />
+            </div>
           </div>
         </div>
         <div className={styles.main}>
-          {v2 ? <VerificationSection verification={p.verification} /> : null}
+          {v2 && !p.is_sample ? <VerificationSection verification={p.verification} /> : null}
           {v2 ? <ClaimsSection claims={claims} /> : null}
           {about}
           {services}
@@ -213,7 +237,7 @@ export default async function ProfilePage({ params }: Params) {
           />
           {/* HZ-05: reviews show whenever their own switch is on (the route answers). */}
           <ReviewsSection reviews={reviews} canReport={member} />
-          {v2 ? null : <VerificationSection verification={p.verification} />}
+          {v2 || p.is_sample ? null : <VerificationSection verification={p.verification} />}
           <ActionCard
             href={open}
             firstName={first}

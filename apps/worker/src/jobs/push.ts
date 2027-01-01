@@ -16,7 +16,13 @@ import {
   quietUntil,
 } from '@tatva/core';
 import { SERVER_EVENT_PROPS } from '@tatva/contracts';
-import { conversationRead, pushFacts, leadsToNudge, pipelineSwitchOn } from '@tatva/db';
+import {
+  conversationRead,
+  leadsToNudge,
+  pipelineSwitchOn,
+  pushFacts,
+  unreadNoticeCount,
+} from '@tatva/db';
 import { UnrecoverableError, type Queue } from 'bullmq';
 import type { Sql, TransactionSql } from 'postgres';
 import { runnerOf } from '../media/portfolio-hook';
@@ -241,7 +247,9 @@ export async function runPushDelivery(
       body = pushCopy({ code: 'NTF-17', senderLabel: d.push_title, unread: u?.n ?? 1 })!.body;
     }
     const others = heldToMorning(d) ? await heldWith(tx, d) : [];
-    const summary = others.length > 0 ? heldPushSummary(others.length + 1) : null;
+    // A Tatva AI result (NTF-67) is no job, so a morning with one of them does not say so.
+    const jobsOnly = ![d, ...others].some((x) => x.event_code === 'NTF-67');
+    const summary = others.length > 0 ? heldPushSummary(others.length + 1, jobsOnly) : null;
     const message = buildPushMessage({
       token: d.push_token!,
       platform: d.platform!,
@@ -251,6 +259,8 @@ export async function runPushDelivery(
       body: summary?.body ?? body,
       link: summary ? HELD_SUMMARY_LINK : d.deep_link,
       priority: d.priority,
+      // Counted when it goes, so an alert held to the morning carries that morning's number.
+      unread: await unreadNoticeCount(run, d.user_id),
     });
     let ticket: PushTicket;
     try {

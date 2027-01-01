@@ -1,5 +1,6 @@
 import { Redirect, Stack, useSegments } from 'expo-router';
 import { useAuth } from '@/lib/auth';
+import { usePageMotion } from '@/lib/page-motion';
 import { usePlanViewerEnabled } from '@/lib/plans';
 import { plansRouteDecision } from '@/lib/plans-route';
 import { color } from '@/theme';
@@ -13,6 +14,7 @@ import { color } from '@/theme';
  * signed-in member (`plansRouteDecision`).
  */
 export default function PlansLayout() {
+  const page = usePageMotion();
   const { state } = useAuth();
   const enabled = usePlanViewerEnabled();
   const segments = useSegments();
@@ -21,7 +23,11 @@ export default function PlansLayout() {
   if (decision === 'home') return <Redirect href="/" />;
   return (
     <Stack
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bgPage } }}
+      screenOptions={{
+        headerShown: false,
+        animation: page(),
+        contentStyle: { backgroundColor: color.bgPage },
+      }}
     />
   );
 }

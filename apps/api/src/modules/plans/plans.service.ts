@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   CLIENT_FEATURE,
   type CreatePlan,
+  type FirmJobPlanCreate,
   type GeneratePlanResult,
   type PlanBrief,
   type PlanGeneratorEngine,
@@ -626,7 +627,12 @@ export class PlansService {
     return `${safe}-v${version}-boq.csv`;
   }
 
-  async create(actor: UserActor, body: CreatePlan): Promise<PlanDetail> {
+  /** `alongside` writes what belongs to the new plan, in the same transaction. */
+  async create(
+    actor: UserActor,
+    body: CreatePlan,
+    alongside?: (tx: Runner, plan: PlanDetail) => Promise<void>,
+  ): Promise<PlanDetail> {
     await this.assertOn();
     const me = actor.userId;
     const limits = await this.settings.get(SETTING.planLimits.key, SETTING.planLimits.schema);
@@ -663,8 +669,47 @@ export class PlansService {
         me,
         imported ? { kind: 'import', note: 'Uploaded plan' } : {},
       );
-      return this.toDetail((await this.access(tx, me, row!.id, 'owner')).plan);
+      const made = this.toDetail((await this.access(tx, me, row!.id, 'owner')).plan);
+      await alongside?.(tx, made);
+      return made;
     });
+  }
+
+  /**
+   * A plan of a firm's outside job, in the caller's transaction and after the caller's own
+   * check of the job. It belongs to the firm: no person owns it. A copy is taken only from a plan the
+   * person owns, as it is now, without its reviews.
+   */
+  async createForFirmJob(
+    tx: Runner,
+    actor: UserActor,
+    job: { id: string; firm_id: string },
+    body: FirmJobPlanCreate,
+  ): Promise<string> {
+    const me = actor.userId;
+    const copied = 'copy_plan_id' in body;
+    let ready: ReturnType<typeof preparePlan>;
+    if (copied) {
+      const { plan } = await this.access(tx, me, body.copy_plan_id, 'owner');
+      ready = PlansService.prepare(PlansService.readStored(plan.id, plan.scene), 1, []);
+    } else {
+      const scene = carryPartSpecs(null, upgradePlan(body.scene));
+      ready = PlansService.prepare(scene, 1, [], await this.verified(body.scene));
+    }
+    const [row] = (await tx.execute(sql`
+      INSERT INTO home_plans (firm_id, firm_job_id, title, current_version)
+      VALUES (${job.firm_id}, ${job.id}, ${ready.scene.name}, 1) RETURNING id`)) as unknown as {
+      id: string;
+    }[];
+    await PlansService.insertVersionRow(
+      tx,
+      row!.id,
+      1,
+      ready,
+      me,
+      copied ? { kind: 'duplicate' } : {},
+    );
+    return row!.id;
   }
 
   static insertVersionRow = insertVersionRow;
@@ -783,7 +828,11 @@ export class PlansService {
       const problems = res.problems.slice(0, 3).map((p) => p.slice(0, 300));
       return {
         variants: [],
-        refused: `${res.reason} ${res.suggestion}`.trim(),
+        // The suggestions are listed under this text, so one of them is not said here as well.
+        refused: (res.cannot_fit.relax_suggestions.some((r) => r.label === res.suggestion)
+          ? res.reason
+          : `${res.reason} ${res.suggestion}`
+        ).trim(),
         ...(problems.length ? { problems } : {}),
         cannot_fit: res.cannot_fit,
       };

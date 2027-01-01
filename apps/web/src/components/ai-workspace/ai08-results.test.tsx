@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stripGroups } from './ConceptStrip';
 import { ANOTHER_LOOK_COUNT, AnotherLook, EXTRAS_COPY, ResultFeedback } from './ResultExtras';
 import { VersionList, type VersionActions } from './VersionList';
+import { feedbackTarget } from './workspace-model';
 
 // AI-08 on the web: looks by letter, Another look (a paid press), feedback and the history words.
 
@@ -132,6 +133,49 @@ describe('AI-08 feedback on the web', () => {
     expect(q('[role="status"]')!.textContent).toBe(EXTRAS_COPY.thanks);
     await press('[data-feedback="up"]');
     expect(calls[2]!.body).toEqual({ feedback: 'liked' });
+  });
+});
+
+describe('AI-08 reasons and where feedback shows', () => {
+  it('offers the four reasons, in order', async () => {
+    await step(() =>
+      root.render(<ResultFeedback runId={ID(4)} outputId={ID(5)} disabled={false} />),
+    );
+    await press('[data-feedback="down"]');
+    const group = q(`[aria-label="${EXTRAS_COPY.why}"]`)!;
+    expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Layout changed',
+      'Style not right',
+      'Looks fake',
+      'Other',
+    ]);
+  });
+
+  it('is about a look or the version made from it, never the photo, an edit or a held picture', () => {
+    const made = (n: number, over: object = {}) => ({
+      output_id: ID(n),
+      file_id: ID(n + 100),
+      version_id: ID(n + 200),
+      ...over,
+    });
+    const p = {
+      runs: [
+        {
+          run_id: ID(4),
+          concepts: [made(5), made(6, { review: 'held' }), made(7, { file_id: null })],
+        },
+      ],
+    } as unknown as WorkspaceProject;
+    const version = (n: number, kind: RedesignVersion['kind']) => ({ id: ID(n), kind });
+    const said = { runId: ID(4), outputId: ID(5) };
+    expect(feedbackTarget(p, { outputId: ID(5) })).toEqual(said);
+    expect(feedbackTarget(p, { version: version(205, 'ai_redesign') })).toEqual(said);
+    expect(feedbackTarget(p, { version: version(205, 'ai_edit') })).toBeNull();
+    expect(feedbackTarget(p, { version: version(205, 'original') })).toBeNull();
+    expect(feedbackTarget(p, { version: version(999, 'ai_redesign') })).toBeNull();
+    expect(feedbackTarget(p, { outputId: ID(6) })).toBeNull();
+    expect(feedbackTarget(p, { outputId: ID(7) })).toBeNull();
+    expect(feedbackTarget(p, {})).toBeNull();
   });
 });
 

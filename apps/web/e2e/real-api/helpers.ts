@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { REAL_API, TEST_CODE, TEST_PHONES } from './stack-config';
 
 /**
@@ -10,7 +10,10 @@ import { REAL_API, TEST_CODE, TEST_PHONES } from './stack-config';
 export const WEB = 'http://localhost:3000';
 export const API = `${REAL_API}/api/v1`;
 
-/** The test number for one flow at one width (see TEST_PHONES; at most ten). */
+/**
+ * The test number for one flow at one width (see TEST_PHONES; at most ten). A person may start five
+ * firms, so the walks that start one are spread over four numbers, at most three on each.
+ */
 export const PHONES = {
   signIn: TEST_PHONES[0]!,
   signInPhone: TEST_PHONES[1]!,
@@ -38,7 +41,11 @@ export async function routeToRealApi(page: Page) {
   await page.route(`${WEB}/api/v1/**`, async (route) => {
     const u = new URL(route.request().url());
     try {
-      const res = await route.fetch({ url: `${REAL_API}${u.pathname}${u.search}` });
+      // A kept-alive connection the server has just closed is reset; a browser asks again, so does this.
+      const res = await route.fetch({
+        url: `${REAL_API}${u.pathname}${u.search}`,
+        maxRetries: 2,
+      });
       await route.fulfill({ response: res });
     } catch (e) {
       // A call still in flight when the test ends has nobody left to answer (CI, 18 Dec 2026:
@@ -121,6 +128,19 @@ async function consent(page: Page) {
   });
 }
 
+/** Asks for a code. A number that asked a moment ago waits out the server's own pause, once. */
+async function askForCode(page: Page, phone: string) {
+  const asked = await browserApi<{
+    error?: { code: string; details: { retry_after_s?: number } };
+  }>(page, 'POST', '/auth/otp/request', { phone });
+  if (asked.status === 202) return;
+  expect(asked.body.error?.code, JSON.stringify(asked.body)).toBe('OTP_COOLDOWN');
+  const pause = ((asked.body.error?.details.retry_after_s ?? 30) + 1) * 1000;
+  test.setTimeout(test.info().timeout + pause);
+  await page.waitForTimeout(pause);
+  await must(page, 202, 'POST', '/auth/otp/request', { phone });
+}
+
 /**
  * Signs the browser in through the web sign-in routes (the calls the sign-in page makes), agrees
  * to the notices and takes the homeowner role. For flows whose subject is not sign-in itself.
@@ -128,10 +148,13 @@ async function consent(page: Page) {
 export async function signInBrowser(page: Page, phone: string, name: string) {
   await routeToRealApi(page);
   await page.goto(`${WEB}/healthz`);
-  await must(page, 202, 'POST', '/auth/otp/request', { phone });
+  await askForCode(page, phone);
   await must(page, 200, 'POST', '/auth/web/verify', { phone, code: TEST_CODE });
   await consent(page);
   await must(page, 200, 'PATCH', '/me', { name });
+  const me = await must<{ id: string; roles: string[] }>(page, 200, 'GET', '/me');
+  // A member who has been here before (a retry, a second browser) already has the role.
+  if (me.roles.includes('homeowner')) return me;
   await must(page, 200, 'PATCH', '/me/roles', { add: 'homeowner' });
   return must<{ id: string }>(page, 200, 'GET', '/me');
 }
@@ -181,8 +204,10 @@ export async function bearerMember(
     consents: notices.data.map((n) => ({ notice_id: n.id, purposes: n.purposes })),
   });
   await ok(200, 'PATCH', '/me', v.session.token, { name });
-  const added = await ok<Signed>(200, 'PATCH', '/me/roles', v.session.token, { add: role });
-  const token = added.session.token;
+  // A member who already has the role (they joined on the website) keeps the session they have.
+  const added = await call('PATCH', '/me/roles', v.session.token, { add: role });
+  if (added.status !== 409) expect(added.status, JSON.stringify(added.body)).toBe(200);
+  const token = added.status === 409 ? v.session.token : (added.body as Signed).session.token;
   return {
     userId: v.user.id,
     token,

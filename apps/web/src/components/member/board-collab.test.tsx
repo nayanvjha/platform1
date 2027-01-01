@@ -19,6 +19,7 @@ vi.mock('@/components/images/SiteImage', () => ({ SiteImage: () => null }));
 
 const { BoardPage } = await import('./BoardPage');
 const { BoardsHome } = await import('./BoardsHome');
+const { forgetProjectContext } = await import('@/lib/project-context');
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const BOARD = ID(1);
@@ -75,6 +76,7 @@ const serve = (viewer: string) =>
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
+  forgetProjectContext();
   memberFetch.mockReset();
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -98,7 +100,7 @@ describe('BoardPage (PT-05 web)', () => {
   it('an editor sees Added by, the add form, and removes only their own item', async () => {
     serve('editor');
     await render(<BoardPage boardId={BOARD} />);
-    expect(text()).toContain("Asha Iyer's board. You can add notes and comments.");
+    expect(text()).toContain("Asha Iyer's board. You can add ideas, notes and comments.");
     expect(text()).toContain('Added by Ravi Iyer');
     expect(host.querySelector('textarea')).not.toBeNull();
     const removes = [...host.querySelectorAll('button')].filter((b) =>
@@ -155,6 +157,219 @@ describe('BoardPage (PT-05 web)', () => {
       ['Can view', 'Can comment', 'Can edit'],
     ]);
     expect(text()).not.toMatch(/Anyone with the link\b(?!.*app)/);
+  });
+});
+
+describe('the project of a board (INT-01 FR-5)', () => {
+  const HOME = ID(70);
+  const withProjects = (viewer: string, linked: boolean) => {
+    serve(viewer);
+    const base = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, ...rest) => {
+      if (path === '/me/projects')
+        return Promise.resolve(
+          ok({ data: [{ id: HOME, name: 'My home', role: 'owner', invite_id: null }] }),
+        );
+      if (path.startsWith('/me/library?'))
+        return Promise.resolve(
+          ok({
+            data: linked ? [{ id: ID(71), project_id: HOME, ref_id: BOARD }] : [],
+            next_cursor: null,
+          }),
+        );
+      if (path.includes('/context'))
+        return Promise.resolve(
+          ok({ context_version: 1, project: { id: HOME, name: 'My home', kind: 'project' } }),
+        );
+      if (path === '/home-projects/from-boards')
+        return Promise.resolve(ok({ project_id: HOME, linked: 1, skipped: 0 }));
+      return base(path, ...rest);
+    });
+  };
+  const chip = () => host.querySelector('[data-testid="project-context-chip"]');
+  const choose = () => host.querySelector<HTMLElement>('[data-testid="project-context-choose"]');
+
+  it('names the project the board is in', async () => {
+    withProjects('owner', true);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    expect(chip()?.textContent).toBe('Open My home');
+    expect(choose()).toBeNull();
+  });
+
+  it('lets the owner choose one, and links the board there without leaving', async () => {
+    withProjects('owner', false);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    act(() => choose()!.click());
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    const mine = [...host.querySelectorAll('button')].find((b) => b.textContent === 'My home')!;
+    act(() => mine.click());
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    const call = memberFetch.mock.calls.find(([p]) => p === '/home-projects/from-boards')!;
+    expect((call[2] as { body: unknown }).body).toEqual({ board_ids: [BOARD], project_id: HOME });
+    expect(text()).toContain('Added 1 board to My home.');
+    expect(chip()?.textContent).toBe('Open My home');
+  });
+
+  it('offers nothing to someone else, and reads nothing while off', async () => {
+    withProjects('editor', false);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    await render(<BoardPage boardId={BOARD} projectOn />);
+    expect(choose()).toBeNull();
+    memberFetch.mockClear();
+    await render(<BoardPage key="off" boardId={BOARD} />);
+    expect(memberFetch.mock.calls.some(([p]) => p === '/me/projects')).toBe(false);
+  });
+});
+
+describe('BoardPage sections and adding (PT-04 FR-4, PT-05 FR-9)', () => {
+  const KITCHEN = ID(71);
+  const LIGHTS = ID(72);
+  const section = (id: string, name: string, item_ids: string[]) => ({
+    id,
+    name,
+    room_type: null,
+    item_ids,
+  });
+  const listed = (kitchen: string[], lights: string[], unsorted: string[]) => ({
+    board_id: BOARD,
+    sections: [section(KITCHEN, 'Kitchen', kitchen), section(LIGHTS, 'Lights', lights)],
+    unsorted_item_ids: unsorted,
+    rooms_to_add: 0,
+    collage: [],
+  });
+  type Answer = Reply | { ok: false; status: number };
+  const withSections = (viewer: string, sections: Answer, ...moves: Answer[]) => {
+    serve(viewer);
+    const base = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, schema, init) => {
+      if (path.endsWith('/items/move')) return Promise.resolve(moves.shift()!);
+      if (path.endsWith('/sections')) return Promise.resolve(sections);
+      return base(path, schema, init);
+    });
+  };
+  const named = (label: string) =>
+    [...document.querySelectorAll<HTMLElement>('button')].find(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent) === label,
+    );
+  const press = async (label: string) => {
+    await act(async () => {
+      named(label)!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  };
+  const heads = () => [...host.querySelectorAll('h2')].map((h) => h.textContent);
+  const moves = () =>
+    memberFetch.mock.calls.filter(([p]) => p.endsWith('/items/move')).map(([, , i]) => i!.body);
+
+  it('groups the items under their sections, Unsorted last, empty ones left out', async () => {
+    withSections('viewer', ok(listed([ID(102)], [], [ID(101)])));
+    await render(<BoardPage boardId={BOARD} sectionsOn />);
+    expect(heads()).toEqual(['Kitchen 1 item', 'Unsorted 1 item']);
+    const first = host.querySelector('section section')!;
+    expect(first.textContent).toContain('Brass taps');
+    // Someone who may only look has nothing to move with.
+    expect(host.querySelector('[data-move]')).toBeNull();
+  });
+
+  it.each([
+    ['cannot be read', { ok: false, status: 404 } as const],
+    ['do not exist', ok({ ...listed([], [], [ID(101), ID(102)]), sections: [] })],
+  ])('is one plain grid when sections %s', async (_why, answer) => {
+    withSections('editor', answer);
+    await render(<BoardPage boardId={BOARD} sectionsOn />);
+    expect(heads()).toEqual([]);
+    expect(text()).toContain('Warm lamp');
+    expect(text()).toContain('Brass taps');
+    expect(host.querySelector('[data-move]')).toBeNull();
+  });
+
+  it('asks for no section while they are switched off', async () => {
+    withSections('owner', ok(listed([ID(101)], [], [])));
+    await render(<BoardPage boardId={BOARD} />);
+    expect(memberFetch.mock.calls.some(([p]) => p.endsWith('/sections'))).toBe(false);
+    expect(heads()).toEqual([]);
+  });
+
+  it('the owner moves an item, and Undo puts it back where it stood', async () => {
+    withSections(
+      'owner',
+      ok(listed([ID(101), ID(102)], [], [])),
+      ok(listed([ID(102)], [ID(101)], [])),
+      ok(listed([ID(101), ID(102)], [], [])),
+    );
+    await render(<BoardPage boardId={BOARD} sectionsOn />);
+    await press('Move Warm lamp to a section');
+    const places = [...document.querySelectorAll('[role="dialog"] li button')];
+    expect(places.map((b) => b.textContent)).toEqual([
+      'KitchenIt is here now',
+      'Lights',
+      'Unsorted',
+    ]);
+    expect(places[0]!.hasAttribute('disabled')).toBe(true);
+    await press('Lights');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(heads()).toEqual(['Kitchen 1 item', 'Lights 1 item']);
+    expect(text()).toContain('Moved to Lights');
+    expect(document.activeElement).toBe(named('Move Warm lamp to a section'));
+    await press('Undo');
+    expect(heads()).toEqual(['Kitchen 2 items']);
+    expect(moves()).toEqual([
+      { item_ids: [ID(101)], section_id: LIGHTS },
+      { item_ids: [ID(101)], section_id: KITCHEN, before_item_id: ID(102) },
+    ]);
+  });
+
+  it('an editor moves only what they added', async () => {
+    withSections('editor', ok(listed([ID(101)], [], [ID(102)])));
+    await render(<BoardPage boardId={BOARD} sectionsOn />);
+    expect(named('Move Warm lamp to a section')).toBeDefined();
+    expect(named('Move Brass taps to a section')).toBeUndefined();
+  });
+
+  it('a move that failed is said in the sheet; a board that changed is read again', async () => {
+    withSections(
+      'owner',
+      ok(listed([ID(101)], [], [ID(102)])),
+      { ok: false, status: 0 },
+      { ok: false, status: 404 },
+    );
+    await render(<BoardPage boardId={BOARD} sectionsOn />);
+    await press('Move Warm lamp to a section');
+    await press('Lights');
+    expect(document.querySelector('[role="dialog"] [role="alert"]')!.textContent).toContain(
+      "Couldn't move it",
+    );
+    const reads = () => memberFetch.mock.calls.filter(([p]) => p.endsWith('/as-member')).length;
+    expect(reads()).toBe(1);
+    await press('Lights');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(text()).toContain('This board has changed. Here it is now.');
+    expect(reads()).toBe(2);
+  });
+
+  it('an editor adds a colour, and is shown the way to add an idea', async () => {
+    serve('editor');
+    await render(<BoardPage boardId={BOARD} ideasOn />);
+    expect(host.querySelector('a[href="/ideas"]')).not.toBeNull();
+    const type = (el: HTMLInputElement, value: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    type(host.querySelector('input[type="color"]')!, '#6f7358');
+    type(host.querySelector('input[type="text"]')!, 'Olive');
+    await press('Add colour');
+    expect(memberFetch).toHaveBeenCalledWith(
+      `/boards/${BOARD}/member-items`,
+      null,
+      expect.objectContaining({
+        method: 'POST',
+        body: { kind: 'colour_swatch', swatch: { hex: '#6f7358', name: 'Olive' } },
+      }),
+    );
+    expect(text()).toContain('Colour added to the board.');
   });
 });
 

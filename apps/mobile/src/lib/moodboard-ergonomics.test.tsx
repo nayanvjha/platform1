@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { StyleSheet, type ViewStyle } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -184,7 +185,39 @@ describe('Share, Products and Colours', () => {
   });
 });
 
+describe('a product on the page (MB-06 FR-2)', () => {
+  const sofa = inPage(2, {
+    type: 'product',
+    props: { product_id: id(50), name: 'TEST sofa', file_id: id(51) },
+  });
+
+  it('a tap opens its sheet and keeps it chosen', async () => {
+    mockOn.push('mvx_moodboard_products');
+    await open([PAGE, sofa]);
+    await tap(50, 50);
+    expect(screen.getByTestId('products-board')).toBeTruthy();
+    expect(chosen()).toBe('TEST sofa, selected');
+  });
+
+  it('a tap on anything else, or with the switch off, opens none', async () => {
+    const view = await open([PAGE, sofa]);
+    await tap(50, 50);
+    expect(screen.queryByTestId('products-board')).toBeNull();
+    view.unmount();
+    mockOn.push('mvx_moodboard_products');
+    await open([PAGE, inPage(3)]);
+    await tap(50, 50);
+    expect(screen.queryByTestId('products-board')).toBeNull();
+  });
+});
+
 describe('fingers', () => {
+  it('one finger is not kept waiting for the two-finger tap', async () => {
+    await open([PAGE, inPage(2)]);
+    const fit = getByGestureTestId('canvas-fit') as unknown as { config: { maxDelayMs?: number } };
+    expect(fit.config.maxDelayMs).toBe(0);
+  });
+
   it('a second tap on the same spot chooses what lies beneath', async () => {
     await open([PAGE, inPage(2), inPage(3)]);
     await tap(50, 50);
@@ -193,6 +226,19 @@ describe('fingers', () => {
     expect(chosen()).toBe('Item 2, selected');
     await tap(50, 50);
     expect(chosen()).toBe('Living room, selected');
+  });
+
+  it('and still does when the page moved under the finger between the two taps', async () => {
+    const wide = { w: 342, h: 342 };
+    await open([PAGE, inPage(2, wide), inPage(3, wide)]);
+    await tap(50, 50);
+    expect(chosen()).toBe('Item 3, selected');
+    fireEvent(screen.getByTestId('canvas-area'), 'layout', {
+      nativeEvent: { layout: { width: 390, height: 300, x: 0, y: 0 } },
+    });
+    await settled();
+    await tap(50, 50);
+    expect(chosen()).toBe('Item 2, selected');
   });
 
   it('a screen reader stops once at each item, and its double-tap chooses that item', async () => {
@@ -241,6 +287,49 @@ describe('fingers', () => {
     expect(screen.getByLabelText('Redo').props.accessibilityValue).toEqual({
       text: 'Moved Item 2',
     });
+  });
+
+  it('undo is drawn on the page first, and the editor round it follows (AC-2)', async () => {
+    await open([PAGE, inPage(2)]);
+    await drag([50, 50], [57, 63]);
+    await drag([110, 120], [40, 0]);
+    const at = () => {
+      const { left, top } = StyleSheet.flatten<ViewStyle>(
+        screen.getByTestId(`el-${id(2)}`).props.style as ViewStyle[],
+      );
+      return [left, top];
+    };
+    const redoOff = () =>
+      (screen.getByLabelText('Redo').props.accessibilityState as { disabled: boolean }).disabled;
+    expect(at()).toEqual([97, 63]);
+
+    const later: (() => void)[] = [];
+    const spy = jest
+      .spyOn(
+        jest.requireActual<{ startTransition: (f: () => void) => void }>('react'),
+        'startTransition',
+      )
+      .mockImplementation((f) => void later.push(f));
+    try {
+      fireEvent.press(screen.getByLabelText('Undo'));
+      expect([at(), redoOff()]).toEqual([[57, 63], true]);
+      // A second one before the editor caught up goes on from what the page shows.
+      fireEvent.press(screen.getByLabelText('Undo'));
+      expect([at(), redoOff()]).toEqual([[0, 0], true]);
+      expect(later).toHaveLength(2);
+      // The editor arrives at the first undo: the page does not go back to it.
+      act(() => later[0]!());
+      expect([at(), redoOff()]).toEqual([[0, 0], false]);
+      act(() => later[1]!());
+      expect(at()).toEqual([0, 0]);
+      fireEvent.press(screen.getByLabelText('Redo'));
+      expect(at()).toEqual([57, 63]);
+      // A finger that starts to move something works from the last undo or redo, not from before it.
+      await drag([110, 120], [30, 0]);
+      expect(at()).toEqual([87, 63]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('a touch at the edge of the screen is left to the back gesture', async () => {
@@ -305,6 +394,31 @@ describe('panels', () => {
     expect(await ops()).toEqual([{ op: 'update', id: id(2), fields: { w: 120 } }]);
   });
 
+  // The page hears a press on the bar as well, once the wait for a second tap is over.
+  it('a press on the small bar never reaches the page beneath it', async () => {
+    await open([PAGE, inPage(2, { x: 120, y: 200 })]);
+    await tap(130, 210);
+    const bar = StyleSheet.flatten(screen.getByTestId('canvas-mini').props.style as object) as {
+      left: number;
+      top: number;
+    };
+    const at = { x: bar.left + 60, y: bar.top + 20 };
+    for (const g of ['canvas-tap', 'canvas-long'] as const)
+      act(() =>
+        fireGestureHandler(getByGestureTestId(g), [
+          { state: State.BEGAN, ...at },
+          { state: State.ACTIVE, ...at },
+          { state: State.END, ...at },
+        ]),
+      );
+    await settled();
+    fireEvent.press(screen.getByLabelText('Arrange'));
+    expect(screen.getByTestId('arrange-w')).toBeTruthy();
+    expect(screen.queryByText(W.arrangeSheet.none)).toBeNull();
+    // Anywhere else still chooses, and an empty spot still lets go.
+    await tap(-15, -15);
+    expect(await screen.findByText(W.arrangeSheet.none)).toBeTruthy();
+  });
   it('Layers: top first; a swipe deletes and Undo brings it back; the handle reorders', async () => {
     await open([PAGE, inPage(2), inPage(3)]);
     fireEvent.press(screen.getByLabelText('Layers'));

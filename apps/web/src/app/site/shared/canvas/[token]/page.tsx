@@ -4,6 +4,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { OutputLevelBadge } from '@tatva/ui-web';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
+import { commentSpots } from '@/components/canvas/comment-spots';
 import { SharedCanvasComments } from '@/components/canvas/SharedCanvasComments';
 import {
   SHARED_CANVAS_PALETTE,
@@ -64,6 +66,23 @@ export default async function SharedCanvasRoute({
     scene.canvasSvg(c.elements, page!.rect, { scale: 1, images, palette });
   const svg = c.elements.length ? draw(SHARED_CANVAS_PALETTE) : null;
   const svgDark = c.elements.length ? draw(SHARED_CANVAS_PALETTE_DARK) : null;
+  const empty = <p className={styles.meta}>This moodboard is empty.</p>;
+  const drawing =
+    svg && svgDark ? (
+      <div role="img" aria-label={`The moodboard ${c.title}`}>
+        {/* The SVG is built from escaped text by the shared renderer (no markup from the canvas passes through). */}
+        <div
+          className={`${styles.canvasView} ${canvasStyles.sharedLight}`}
+          data-theme-drawing="light"
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+        <div
+          className={`${styles.canvasView} ${canvasStyles.sharedDark}`}
+          data-theme-drawing="dark"
+          dangerouslySetInnerHTML={{ __html: svgDark }}
+        />
+      </div>
+    ) : null;
   return (
     <article
       className={styles.page}
@@ -83,30 +102,24 @@ export default async function SharedCanvasRoute({
         <>
           <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
           {shareOn ? (
-            <p className={styles.note} data-testid="shared-ai-label">
-              {scene.TATVA_AI_LABEL}
+            <p data-testid="shared-ai-label">
+              <HonestyLabel kind="ai_concept" />
             </p>
           ) : null}
         </>
       ) : null}
-      {svg && svgDark ? (
-        <div role="img" aria-label={`The moodboard ${c.title}`}>
-          {/* The SVG is built from escaped text by the shared renderer (no markup from the canvas passes through). */}
-          <div
-            className={`${styles.canvasView} ${canvasStyles.sharedLight}`}
-            data-theme-drawing="light"
-            dangerouslySetInnerHTML={{ __html: svg }}
-          />
-          <div
-            className={`${styles.canvasView} ${canvasStyles.sharedDark}`}
-            data-theme-drawing="dark"
-            dangerouslySetInnerHTML={{ __html: svgDark }}
-          />
-        </div>
+      {c.threads && !present ? (
+        <SharedCanvasComments
+          token={token}
+          threads={c.threads}
+          spots={drawing ? commentSpots(c.elements, page!.rect) : []}
+          rect={drawing ? page!.rect : undefined}
+        >
+          {drawing ?? empty}
+        </SharedCanvasComments>
       ) : (
-        <p className={styles.meta}>This moodboard is empty.</p>
+        (drawing ?? empty)
       )}
-      {c.threads && !present ? <SharedCanvasComments token={token} threads={c.threads} /> : null}
       <p className={styles.note}>
         Pictures marked Made with Tatva AI were made with Tatva AI and are Level 1: Visual idea
         only. Product cards show how close a product is to the design; prices are not shown.

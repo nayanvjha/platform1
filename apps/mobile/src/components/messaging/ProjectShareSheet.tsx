@@ -20,6 +20,7 @@ import { BottomSheet } from '../Overlays';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { PROJECT_SHARE } from './copy';
+import { BoardPreview, ConceptPreview, PlanPreview, useBoardCards } from './SharePreview';
 
 type Load<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; value: T };
 
@@ -105,6 +106,7 @@ export function ProjectShareSheet({
 
   const ready = options.status === 'ready' && choice ? options.value : null;
   const count = ready && choice ? choiceCount(choice) : 0;
+  const boardCards = useBoardCards(visible && !!ready?.boards.length);
 
   let body;
   if (step === 'project') {
@@ -167,6 +169,7 @@ export function ProjectShareSheet({
       <ErrorState
         title={PROJECT_SHARE.loadFailed}
         message={PROJECT_SHARE.loadFailedBody}
+        autoRetry={false}
         onRetry={() => {
           setProjects({ status: 'loading' });
           setStep('project');
@@ -197,7 +200,7 @@ export function ProjectShareSheet({
             checked={choice.needs}
             onChange={(on) => set(() => ({ needs: on }))}
           />
-        ) : (
+        ) : !tickedFirst && !ready.brief ? null : ( // The request carries its own answers, so "no brief yet" would contradict the project page.
           <Checkbox
             label={PROJECT_SHARE.brief}
             checked={choice.brief}
@@ -211,6 +214,7 @@ export function ProjectShareSheet({
             key={b.id}
             label={b.title}
             description={PROJECT_SHARE.board}
+            picture={<BoardPreview id={b.id} card={boardCards?.get(b.id)} />}
             checked={choice.boardIds.includes(b.id)}
             onChange={(on) => set((c) => ({ boardIds: toggle(c.boardIds, b.id, on) }))}
           />
@@ -220,6 +224,7 @@ export function ProjectShareSheet({
             key={p.id}
             label={PROJECT_SHARE.planLine(p.title, p.version)}
             description={PROJECT_SHARE.plan}
+            picture={<PlanPreview plan={p} />}
             checked={choice.planIds.includes(p.id)}
             onChange={(on) => set((c) => ({ planIds: toggle(c.planIds, p.id, on) }))}
           />
@@ -229,6 +234,7 @@ export function ProjectShareSheet({
             key={x.id}
             label={x.title}
             description={PROJECT_SHARE.concept}
+            picture={<ConceptPreview projectId={ready.projectId} concept={x} />}
             checked={choice.conceptIds.includes(x.id)}
             disabled={choice.conceptIds.length >= maxConcepts && !choice.conceptIds.includes(x.id)}
             reason={PROJECT_SHARE.conceptMost(maxConcepts)}
@@ -286,8 +292,9 @@ export function WillSeeBox({ first, lines }: { first: string; lines: string[] })
         <Icon name="show" size={size.iconMd} color={color.textSecondary} />
         <Text variant="label">{PROJECT_SHARE.willSee(first)}</Text>
       </View>
-      {lines.map((l) => (
-        <Text key={l} variant="body">
+      {lines.map((l, i) => (
+        // Two boards may have the same name, so the place in the list is part of the key.
+        <Text key={`${i}:${l}`} variant="body">
           {`• ${l}`}
         </Text>
       ))}

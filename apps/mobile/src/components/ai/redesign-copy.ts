@@ -1,4 +1,5 @@
 import type { RedesignArea, RedesignBudget, RedesignKeep } from '@tatva/contracts';
+import { t } from '@/lib/t';
 
 /** EC-009 copy (spec EC-R-05 setup, EC-R-06 generating, EC-R-07 results). No price, size or brand. */
 export const REDESIGN = {
@@ -24,6 +25,9 @@ export const REDESIGN = {
   startFailed: "Couldn't start the redesign. Check your connection and try again.",
   readFailedTitle: 'We could not open this design',
   readFailedBody: 'Check your connection, then try again. Your design is safe.',
+  roleTitle: 'This design is on your homeowner side',
+  roleBody: 'Switch to homeowner, then open it from My Tatva AI designs.',
+  roleSwitch: 'Switch to homeowner',
   goneTitle: 'We could not find this design',
   goneBody: 'It may have been deleted, or the project it was in was deleted.',
   allDesigns: 'All designs',
@@ -102,7 +106,7 @@ export const VERSIONS = {
   showBefore: 'Show before',
   showAfter: 'Show after',
   divider: 'Before and after divider',
-  dividerValue: (pos: number) => `${pos} percent of the design shown`,
+  dividerValue: (pos: number) => t('home.divider_value', { n: pos }),
   title: 'Your versions',
   open: 'See all versions',
   version: (n: number) => `Version ${n}`,
@@ -158,6 +162,9 @@ export const EXPORT = {
   size: (w: number, h: number, bytes: number) =>
     `${w} by ${h} pixels, ${(bytes / 1_000_000).toFixed(1)} MB`,
   share: 'Share or save',
+  save: 'Save to this phone',
+  saved: 'Saved to the folder you chose',
+  notSaved: "Couldn't save the picture there. Try again, or choose another folder.",
   done: 'Done',
   stop: 'Stop',
   failed: "Couldn't make the picture. Try again.",
@@ -211,7 +218,7 @@ export const SHARE = {
   heading: 'Share and approve',
   open: 'Share this version',
   title: 'Share this version',
-  lede: 'People you share with see only this version and its "before" photo, marked "Made with Tatva AI". They never see your phone number, your name or your note.',
+  lede: 'People you share with see only this version and its "before" photo, marked "Made with Tatva AI". They never see your phone number, and someone with a link never sees your name.',
   linkHeading: 'View-only link',
   linkHelp: 'Anyone with the link can look. They cannot change anything.',
   life: 'How long the link works',
@@ -224,10 +231,11 @@ export const SHARE = {
   until: (d: string) => `Works until ${d}`,
   stop: 'Stop sharing',
   stopped: 'The link no longer works.',
+  stoppedSend: 'They can no longer open this design.',
   noOrigin: 'The link is made, but this build has no website address to share it with.',
   limit: 'This design has the most links it can have. Stop one to make another.',
   sendHeading: 'Send to a professional',
-  sendHelp: 'They see this version on the Tatva website. You can stop it at any time.',
+  sendHelp: 'They see this version in your conversation. You can stop it at any time.',
   sendNone: 'You have no open conversations with professionals yet.',
   note: 'A note for them (optional)',
   send: 'Send',
@@ -251,6 +259,17 @@ export const SHARE = {
   loadFailed: "Couldn't load what is shared. Try again.",
   retry: 'Try again',
   done: 'Done',
+} as const;
+
+/** AI-12 FR-5: the screen that opens a design somebody sent. */
+export const RECEIVED = {
+  title: 'Design sent to you',
+  failed: "We couldn't open this design",
+  tryAgain: 'Try again in a moment.',
+  offline: "You're offline. Connect to the internet to see it.",
+  askAgain: 'Ask the person who sent it to send it again.',
+  style: (name: string) => `Style: ${name}`,
+  viewOnly: 'You can look at this version. Only the person who sent it can change it.',
 } as const;
 
 /** Wall Studio: the AI hub card that goes from a photo straight to the redesign setup. */

@@ -72,7 +72,8 @@ export const IMPORT_COPY = {
   pickPhotosTitle: 'Choose photos',
   pickPhotosIntro:
     'Pick the photos to show. Nothing is chosen for you, and your client sees exactly these.',
-  noPhotos: 'This job has no photos that can be shown. Add photos to the job first.',
+  noPhotos:
+    'This job has no photos that can be shown, and a finished job takes no new ones. Choose "Add new" to show this work with your own photos.',
   counter: (n: number, of: number) => `${n} of ${of}`,
   titleLabel: 'Project title',
   importButton: (n: number) => (n === 1 ? 'Import 1 photo' : `Import ${n} photos`),

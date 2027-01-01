@@ -671,6 +671,19 @@ describe('AI-08: confirm before spend', () => {
     expect(decide.mock.calls[1]![2]).toBe(decide.mock.calls[0]![2]);
   });
 
+  it('Try again after a lost answer sends the answer, not a message', async () => {
+    decide.mockResolvedValueOnce(no(0, 'NETWORK'));
+    show(project({ turns: [proposal()] }));
+    click(makeIt());
+    await flush();
+    expect(text()).toContain('Your answer did not get through.');
+    click(host.querySelector('[data-chat-state="send_failed"] button'));
+    await flush();
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(decide.mock.calls[1]!.slice(0, 3)).toEqual(decide.mock.calls[0]!.slice(0, 3));
+    expect(text()).not.toContain('Your answer did not get through.');
+  });
+
   it('Not now cancels and starts nothing', async () => {
     show(project({ turns: [proposal()] }));
     click(notNow());

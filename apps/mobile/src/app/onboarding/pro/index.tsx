@@ -1,7 +1,7 @@
 import { ProfessionalSelf } from '@tatva/contracts';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { Icon } from '@tatva/icons/native';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Divider, ListRow } from '@/components/Display';
@@ -14,16 +14,17 @@ import { Text } from '@/components/Text';
 import { api, ApiError } from '@/lib/api';
 import { messageFor } from '@/lib/errors';
 import { useFailedPhoto } from '@/lib/failed-photo';
-import {
-  STEP_NAME,
-  isNetworkError,
-  useProfessionalRole,
-  useRequirements,
-} from '@/lib/pro-onboarding';
-import { routeForStep, useProfessional } from '@/lib/professional';
+import { isNetworkError, useProfessionalRole, useRequirements } from '@/lib/pro-onboarding';
+import { useFeatures } from '@/lib/features';
+import { RESUME_NAME, resumeRoute } from '@/lib/pro-registration';
+import { useProfessional } from '@/lib/professional';
 import { trackProStep } from '@/lib/onboarding-events';
 import { color, radius, size, space } from '@/theme';
 import heroPhoto from '../../../../assets/pro-intro.jpg';
+
+const FIRST_STEP: Href = '/onboarding/pro/category';
+/** How long the place read when this page opened is good for (HZ-01: a step opens in 300 ms). */
+const FRESH_MS = 60_000;
 
 /**
  * P-01 Professional intro (pro-onboarding sheet): photograph, headline, what verification needs
@@ -36,8 +37,9 @@ export default function ProfessionalIntro() {
   const toast = useToast();
   const offline = useOffline();
   const role = useProfessionalRole();
-  const { pro, loading, errorCode, reload } = useProfessional();
+  const { pro, loading, error, errorCode, reload, refresh } = useProfessional();
   const requirements = useRequirements();
+  const features = useFeatures();
   const [photoFailed, setPhotoFailed] = useFailedPhoto<boolean>(false);
   const [starting, setStarting] = useState(false);
 
@@ -48,12 +50,45 @@ export default function ProfessionalIntro() {
   }, []);
 
   const returning = !!pro;
-  const stoppedAt = pro?.onboarding_step ? STEP_NAME[pro.onboarding_step] : undefined;
+  // Named only where the saved step says it: a draft begun on the website never moves that step.
+  const [next, setNext] = useState<{ to: Href; at: number } | null>(null);
+  const read = !loading && !error;
+  useEffect(() => {
+    if (!read) return;
+    let live = true;
+    (pro ? resumeRoute(pro.onboarding_step, features) : Promise.resolve(FIRST_STEP)).then(
+      (to) => live && setNext({ to, at: Date.now() }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [read, pro, features]);
+  // Back from a step: what was read before it is old.
+  const seen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (seen.current) {
+        setNext(null);
+        refresh();
+      }
+      seen.current = true;
+    }, [refresh]),
+  );
+  const stoppedAt = pro && typeof next?.to === 'string' ? RESUME_NAME[next.to] : undefined;
   const mismatch = role.mismatch || errorCode === 'ROLE_REQUIRED';
   const busy = loading || requirements.rows === null;
 
-  /** Start re-reads the profile so the flow resumes where it really stands (another device). */
+  /**
+   * Opens the step at once when this page has just read where the person stands; otherwise Start
+   * reads it again, so the flow resumes where it really is (another device).
+   */
   async function start() {
+    if (next && Date.now() - next.at < FRESH_MS) {
+      trackProStep('intro');
+      router.push(next.to);
+      return;
+    }
     setStarting(true);
     try {
       let current: ProfessionalSelf | null = null;
@@ -63,7 +98,7 @@ export default function ProfessionalIntro() {
         if (!(err instanceof ApiError && err.status === 404)) throw err;
       }
       trackProStep('intro');
-      router.push(current ? routeForStep(current.onboarding_step) : '/onboarding/pro/category');
+      router.push(current ? await resumeRoute(current.onboarding_step, features) : FIRST_STEP);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'ROLE_REQUIRED') role.markRefused();
       else if (isNetworkError(err))

@@ -86,13 +86,25 @@ function evidenceOf(req: HomeRequirements | null, field: RequirementField): Brai
   return req.sources[field]?.kind === 'assumed' ? 'inferred' : 'project_provided';
 }
 
-const dayOf = (at: string) =>
+export const dayOf = (at: string) =>
   new Date(at).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     timeZone: 'Asia/Kolkata',
   });
+
+/**
+ * INT-02 FR-6: one line for the picture chosen for each room. The picture is generated, so the line
+ * says so, and it is never called approved.
+ */
+export const chosenFacts = (chosen: readonly ChosenRoom[] | null | undefined): BrainFact[] =>
+  (chosen ?? []).slice(0, 30).map((c) => ({
+    key: `ai_selection:${c.id}`,
+    text: cap(`${c.room_name}: Tatva AI concept chosen, ${dayOf(c.at)}`),
+    detail: cap(`${c.title}. ${HONESTY_LABELS.ai_concept.text}`),
+    evidence: 'generated',
+  }));
 
 /** "Budget and constraints": the brief values that bound the design, then accepted estimates. */
 export function constraintsOf(
@@ -290,14 +302,7 @@ export function buildBrain(input: BrainInput): ProjectBrain {
 
   // INT-02: the picture chosen for a room, beside the finishes and before them. The picture is
   // generated, so the fact says so; no new evidence or source name, which older apps would refuse.
-  finishes.unshift(
-    ...(input.chosen ?? []).slice(0, 30).map((c): BrainFact => ({
-      key: `ai_selection:${c.id}`,
-      text: cap(`${c.room_name}: Tatva AI concept chosen, ${dayOf(c.at)}`),
-      detail: cap(`${c.title}. ${HONESTY_LABELS.ai_concept.text}`),
-      evidence: 'generated',
-    })),
-  );
+  finishes.unshift(...chosenFacts(input.chosen));
 
   const sources: BrainSource[] = [];
   if (input.brief) sources.push('brief');

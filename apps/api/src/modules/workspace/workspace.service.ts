@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
+import { gateConcept, gateErrorCode, gateWorkspaceRun } from '../ai/gate-answer';
 import { aiOutputReview } from '../ai/output-review';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
@@ -313,6 +315,7 @@ export function workspaceCompiler(activePrompt: string | null): {
     : { promptVersion: WORKSPACE_PROMPT_VERSION, compilerVersion: WORKSPACE_COMPILER_VERSION };
 }
 import {
+  filedIn,
   firstSetRedesign,
   listProjects,
   mainPhoto,
@@ -763,7 +766,7 @@ export class WorkspaceService {
     projectId: string,
     rawBody: unknown,
     /** RR-5 (chat only, server side): what the member asked to keep unchanged in the chat. */
-    opts: { keepList?: string[]; locked?: boolean; key?: string } = {},
+    opts: { keepList?: string[]; locked?: boolean; key?: string; proposal?: string } = {},
   ): Promise<{ run: WorkspaceRun; replayed: boolean }> {
     await this.assertWorkspaceOn();
     const project = await this.own(actor, projectId);
@@ -850,7 +853,7 @@ export class WorkspaceService {
     // AHS-P06.6: the first pass empties or cleans up the room and sends no extra picture.
     const refs =
       photoPass === 'clear'
-        ? { references: [], images: [], asWords: 0 }
+        ? { references: [], images: [], asWords: 0, moodboards: [] }
         : await this.references.forGeneration(projectId, resolved.preservation);
     // ARD 07: the stored preferences are frozen into the spec (the draft never carries them in).
     const content = {
@@ -897,6 +900,8 @@ export class WorkspaceService {
       : flowBase
         ? { base_version_id: flowBase.versionId }
         : {};
+    // AI-08: a chat proposal is its own request. The same change asked for again, after a failure or
+    // after it was made, is a new proposal and a new run; one proposal never makes two.
     // One press is one run: a press sent again with its own key is answered with the run it started.
     const nonce = body.regenerate
       ? opts.key
@@ -909,6 +914,7 @@ export class WorkspaceService {
                 ...content,
                 ...(keepList.length ? { keep_list: keepList } : {}),
                 ...lockKey,
+                ...(opts.proposal ? { proposal: opts.proposal } : {}),
               }),
             ),
           )
@@ -936,6 +942,7 @@ export class WorkspaceService {
     // AHS-P06.5 part 2: only compiler 14 states the tool and the base kind (the switch is on here,
     // or `photoToolSettings` dropped both).
     checkRedesignTools(content, compiler.compilerVersion);
+    const palettes = await this.references.moodboardPalettes(actor, refs.moodboards);
     const started = await this.redesigns.startForWorkspace(actor, {
       projectId,
       setId: project.source_photo_set_id,
@@ -950,6 +957,9 @@ export class WorkspaceService {
         reading_run_id: readingRunId,
         style_name: styleName,
         references_as_words: refs.asWords,
+        // QA-03 FR-2: which moodboards the references came from. A record only: the worker does not
+        // read it, and the references above already tell one request from another.
+        ...(refs.moodboards.length ? { moodboard_document_ids: refs.moodboards } : {}),
         ...(keepList.length ? { keep_list: keepList } : {}),
         ...(lockBase ? { locks: lockBase.elements, base_version_id: lockBase.versionId } : {}),
         // AHS-P06.6: recorded for the history; the worker's locked-run check needs locks too.
@@ -959,6 +969,8 @@ export class WorkspaceService {
           ? { regenerate: true }
           : {}),
       },
+      // QA-03 FR-2: the colours those moodboards showed when Go was pressed.
+      ...(palettes.length ? { recordParams: { moodboard_palettes: palettes } } : {}),
       ...(refs.images.length ? { memberReferences: refs.images } : {}),
       promptVersion: compiler.promptVersion,
       choices: {
@@ -1221,7 +1233,8 @@ export class WorkspaceService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
-       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}`;
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}`;
     if (!row) throw new ApiError('NOT_FOUND');
     const parsed = GenerationSpec.safeParse(json(row.spec));
     const spec = parsed.success ? parsed.data : null;
@@ -1468,7 +1481,7 @@ export class WorkspaceService {
       const stage = AiStage.safeParse(progress.stage);
       const seed = r.seed === null ? null : Number(r.seed);
       const notes = Array.isArray(output.notes) ? (output.notes as unknown[]) : [];
-      const code = AiRunErrorCode.safeParse(r.error_code);
+      const code = AiRunErrorCode.safeParse(gateErrorCode(r.error_code));
       const whole = (v: unknown) => (Number.isInteger(v) && Number(v) >= 1 ? Number(v) : null);
       // ARD 06: the spec's directions give each concept its "why" lines and palette.
       const params = json<Record<string, unknown>>(r.params) ?? {};
@@ -1492,7 +1505,8 @@ export class WorkspaceService {
         use_returned: progress.use_returned === true,
         concepts: mine.map((o) => {
           const d = directions[Number(o.variant_index)];
-          const checks = ConceptChecks.safeParse(withoutQuality(json(o.checks)));
+          const stored = json(o.checks);
+          const checks = ConceptChecks.safeParse(withoutQuality(stored));
           // ARD 13 (D-ARD-20): checking shows the image with "being checked"; held hides it.
           const review = aiOutputReview(o.file_purpose, o.file_moderation);
           return {
@@ -1506,7 +1520,7 @@ export class WorkspaceService {
             style_slug: d?.style_slug ?? (spec.success ? (spec.data.style_slug ?? null) : null),
             palette: (d?.palette ?? []).slice(0, 6),
             preservation: spec.success ? spec.data.preservation : null,
-            checks: checks.success ? checks.data : null,
+            checks: checks.success ? { ...checks.data, ...gateConcept(stored) } : null,
             ...(review ? { review } : {}),
           };
         }),
@@ -1529,6 +1543,7 @@ export class WorkspaceService {
         ...(saysCopied && notes.includes('copied_reference')
           ? { copied_reference: true as const }
           : {}),
+        ...gateWorkspaceRun(progress, output),
         created_at: iso(r.created_at),
       };
     });
@@ -1641,6 +1656,9 @@ export class WorkspaceService {
       chat_state: chatState,
       scene_state: sceneState,
       scene_projects: sceneProjects,
+      ...(clientHasFeature(CLIENT_FEATURE.designProject)
+        ? { home_project_id: await filedIn(this.db.sql, row) }
+        : {}),
     };
   }
 
@@ -1816,7 +1834,7 @@ export class WorkspaceService {
       SELECT v.id, v.file_id, v.made_with_ai,
              coalesce(f.moderation_status::text IN ('flagged', 'removed'), false) AS held
         FROM redesign_versions v JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.id = ${versionId} AND v.project_id = ${projectId}`;
+       WHERE v.id = ${versionId} AND v.project_id = ${projectId} AND v.deleted_at IS NULL`;
     if (!v) throw new ApiError('NOT_FOUND');
     if (!v.made_with_ai || v.held)
       throw new ApiError('VALIDATION_FAILED', {
@@ -1923,7 +1941,8 @@ export class WorkspaceService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
-       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}`;
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${actor.userId}
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}`;
     if (!o) throw new ApiError('NOT_FOUND');
     const parsed = GenerationSpec.safeParse(json(o.spec));
     const spec = parsed.success ? parsed.data : null;

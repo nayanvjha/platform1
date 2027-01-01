@@ -611,6 +611,32 @@ function ReportedItem({
       </Region>
     );
   }
+  if (t.type === 'publication') {
+    // PT-10: what anyone with the link saw. Hiding the page leaves the board or design untouched.
+    return (
+      <Region title="Reported item">
+        <KeyValues
+          rows={[
+            ['Type', t.page === 'board' ? 'Published board' : 'Published Tatva AI concept'],
+            ['Title', t.title],
+            ['Published by', t.display_name],
+            [
+              'State',
+              t.withdrawn
+                ? 'Withdrawn by its owner'
+                : t.held
+                  ? 'Held after reports'
+                  : 'Anyone can see it',
+            ],
+            ...(t.items.length > 0 ? [['Shows', t.items.join('; ')] as [string, string]] : []),
+          ]}
+        />
+        {t.file_id ? (
+          <InPlaceImage fileId={t.file_id} reason={reason} label="Published picture" />
+        ) : null}
+      </Region>
+    );
+  }
   if (t.type === 'review') {
     // HZ-05: a review reported by a member. It is decided in Reviews, never from this case.
     return (
@@ -652,13 +678,14 @@ function ReportedItem({
       </Region>
     );
   }
-  if (t.type === 'plan_comment' || t.type === 'board_comment') {
+  if (t.type === 'plan_comment' || t.type === 'board_comment' || t.type === 'canvas_comment') {
     // BF-140 / DS-060: a comment on a shared plan (staff decisions on it are DS-066). PT-05: on a board.
+    // MB-07: on a moodboard.
     return (
       <Region title="Reported item">
         <KeyValues
           rows={[
-            ['Type', t.type === 'plan_comment' ? 'Plan comment' : 'Board comment'],
+            ['Type', TARGET_WORD[t.type]],
             [
               'State',
               t.removed ? 'Removed by its author' : t.held ? 'Held after reports' : 'Visible',

@@ -142,8 +142,9 @@ export const ApproveRedesignVersion = z.object({ confirm: z.literal(true) }).str
 export type ApproveRedesignVersion = z.infer<typeof ApproveRedesignVersion>;
 
 /**
- * The stored snapshot of a `redesign` message (D-EC-1804). No client draws it yet: every app shows
- * the plain line with the web link; the card is kept for the phone card (Prompt 019).
+ * The stored snapshot of a `redesign` message (D-EC-1804). A client that lists `redesign` in
+ * `x-tatva-message-kinds` reads it as `RedesignMessageCard` (AI-12 FR-5); every other app reads the
+ * plain line with the web link.
  */
 export const RedesignCardPayload = z
   .object({
@@ -157,6 +158,32 @@ export const RedesignCardPayload = z
   })
   .strict();
 export type RedesignCardPayload = z.infer<typeof RedesignCardPayload>;
+
+/** AI-12 FR-5: a room design inside a conversation, as the reader sees it now. */
+export const RedesignMessageCard = z
+  .object({
+    share_id: id,
+    title: z.string().min(1).max(200),
+    version_number: z.number().int().min(1),
+    made_with_ai: z.boolean(),
+    /** When the picture was made, for its label; null once the picture is gone. */
+    made_at: isoInstant.nullable(),
+    /** False once the sender stopped it, or the picture is gone: the card then opens nothing. */
+    shared: z.boolean(),
+  })
+  .strict();
+export type RedesignMessageCard = z.infer<typeof RedesignMessageCard>;
+
+/** The words around a sent design, one place for phone and web. */
+export const SENT_DESIGN_COPY = {
+  from: (name: string, madeWithAi: boolean) =>
+    madeWithAi ? `From ${name}, a Tatva AI concept` : `From ${name}, a room photo`,
+  mine: (madeWithAi: boolean) => (madeWithAi ? 'You sent a Tatva AI concept' : 'You sent a photo'),
+  version: (n: number) => `Version ${n}`,
+  open: 'See the design',
+  stopped: 'This design is no longer shared.',
+  someone: 'Someone',
+} as const;
 
 /**
  * `GET /rooms/shared/{token}` (anyone with the link) and, with `homeowner_first_name`, `GET
@@ -182,6 +209,11 @@ export const SharedRedesign = z
      */
     output_level: OutputLevel.nullable(),
     output_level_reason: z.string().max(120).nullable(),
+    /**
+     * AI-12 FR-4: the style's name ("Japandi"), null when none is known; only for a client that lists
+     * `concept_style`. Never the settings, the member's words, the references or other versions.
+     */
+    style: z.string().min(1).max(120).nullable().optional(),
   })
   .strict();
 export type SharedRedesign = z.infer<typeof SharedRedesign>;

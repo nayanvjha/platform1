@@ -26,9 +26,11 @@ import {
   ConfirmMilestoneBody,
   MilestoneDetail,
   MilestoneList,
+  MilestoneOwnerChoices,
   MoveMilestoneBody,
   NudgeProjectBody,
   ProjectEvidence,
+  SetMilestoneOwnerBody,
   StartMilestoneBody,
   SubmitMilestoneBody,
   AdminOverdueIssueList,
@@ -387,6 +389,39 @@ export function registerProjectRecord(
       },
     });
   }
+  registry.registerPath({
+    method: 'get',
+    path: '/projects/{id}/milestone-owners',
+    operationId: 'listMilestoneOwners',
+    summary:
+      'Either side reads who can look after a milestone: the two people of the job, and the members of its home project for a reader who is on that project',
+    tags,
+    security,
+    request: { params: pid },
+    responses: {
+      200: ok(
+        'Who can be chosen',
+        registry.register('MilestoneOwnerChoices', MilestoneOwnerChoices),
+      ),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/projects/{id}/milestones/{mid}/owner',
+    operationId: 'setMilestoneOwner',
+    summary:
+      'Either side says who looks after a milestone, or nobody. Not part of what was agreed, and not allowed once it is confirmed',
+    tags,
+    security,
+    request: { params: pm, body: json(SetMilestoneOwnerBody) },
+    responses: {
+      200: ok('The milestone', milestoneDetail),
+      ...common,
+      ...writes,
+      400: error('VALIDATION_FAILED (owner: not_on_project)'),
+    },
+  });
   registry.registerPath({
     method: 'post',
     path: '/projects/{id}/evidence',

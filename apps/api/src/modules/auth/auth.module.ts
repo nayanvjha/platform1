@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { ENV, type Env } from '../../config/env';
 import { MeModule } from '../me/me.module';
 import { AuthController } from './auth.controller';
+import { AppPageController } from './app-page.controller';
 import { WebAuthController } from './web-auth.controller';
+import { GoogleAuthController } from './google-auth.controller';
 import { AuthService } from './auth.service';
 import { OtpService } from './otp.service';
 import { DevLogSmsSender } from './sms/dev-log.sender';
@@ -12,7 +14,7 @@ import { SMS_SENDER } from './sms/sms-sender';
 
 @Module({
   imports: [MeModule],
-  controllers: [AuthController, WebAuthController],
+  controllers: [AuthController, WebAuthController, GoogleAuthController, AppPageController],
   exports: [OtpService],
   providers: [
     OtpService,

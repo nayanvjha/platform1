@@ -1,8 +1,10 @@
 import {
+  CitySlug,
   DIRECTORY_BUDGET_LABEL,
   DIRECTORY_LANGUAGE_LABEL,
   DirectoryPincode,
   ProBudgetBand,
+  REVIEW_RATING_MIN_COUNT,
   WorkLanguage,
   type DirectoryCard,
   type DirectoryFilterKey,
@@ -38,6 +40,13 @@ export interface DirectoryParams {
   styles: string[];
   rating: 3 | 4 | 4.5 | null;
   includeNew: boolean;
+  /**
+   * INT-01 FR-6: the project the search was opened from, the city it is limited to, and whether the
+   * person took that city away (`city=any`), so the project's own city is not chosen again.
+   */
+  project: string | null;
+  city: string | null;
+  anyCity: boolean;
 }
 
 const SLUG = /^[a-z0-9-]{1,80}$/;
@@ -61,6 +70,9 @@ export function directoryParams(
   const replies = one(raw.replies);
   const pincode = DirectoryPincode.safeParse(heldPincode ?? undefined);
   const cursor = one(raw.cursor);
+  const city = CitySlug.safeParse(one(raw.city));
+  const anyCity = one(raw.city) === 'any';
+  const project = one(raw.project);
   return {
     budget: budget.success ? budget.data : null,
     languages: [...new Set(languages)],
@@ -72,6 +84,9 @@ export function directoryParams(
     styles: [...new Set(many(raw.style).filter((s) => UUID.test(s)))].slice(0, 3),
     rating: RATING[one(raw.rating) ?? ''] ?? null,
     includeNew: one(raw.new) === '1',
+    project: project && UUID.test(project) ? project : null,
+    city: city.success && !anyCity ? city.data : null,
+    anyCity,
   };
 }
 
@@ -85,6 +100,7 @@ export function directoryRequest(p: DirectoryParams, limit: number): Record<stri
     ...(p.pincode ? { pincode: p.pincode } : {}),
     ...(p.trade ? { category: p.trade } : {}),
     ...(p.area ? { locality: [p.area] } : {}),
+    ...(p.city ? { city: p.city } : {}),
     ...(p.styles.length ? { style_ids: p.styles } : {}),
     ...(p.rating ? { min_rating: p.rating } : {}),
     ...(p.rating && p.includeNew ? { include_new: true } : {}),
@@ -103,6 +119,9 @@ export function directoryQuery(p: DirectoryParams, cursor: string | null): strin
   for (const s of p.styles) q.append('style', s);
   if (p.rating) q.set('rating', String(p.rating));
   if (p.rating && p.includeNew) q.set('new', '1');
+  if (p.project) q.set('project', p.project);
+  if (p.city) q.set('city', p.city);
+  else if (p.anyCity) q.set('city', 'any');
   if (cursor) q.set('cursor', cursor);
   return q.toString();
 }
@@ -114,6 +133,7 @@ export const activeFilterCount = (p: DirectoryParams) =>
   (p.pincode ? 1 : 0) +
   (p.trade ? 1 : 0) +
   (p.area ? 1 : 0) +
+  (p.city ? 1 : 0) +
   (p.styles.length ? 1 : 0) +
   (p.rating ? 1 : 0);
 
@@ -127,11 +147,16 @@ const WITHOUT: Record<DirectoryFilterKey, Partial<DirectoryParams>> = {
   min_rating: { rating: null, includeNew: false },
   responds_within: { replies: null },
   pincode: { pincode: null },
+  city: { city: null, anyCity: true },
 };
 
 /** The link that removes one filter, offered when nothing matches. */
 export const withoutQuery = (p: DirectoryParams, key: DirectoryFilterKey) =>
   directoryQuery({ ...p, ...WITHOUT[key] }, null);
+
+/** "Clear filters": every filter goes, the project the search was opened from stays. */
+export const clearedQuery = (p: DirectoryParams) =>
+  directoryQuery({ ...directoryParams({}), project: p.project, anyCity: p.project !== null }, null);
 
 export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
   category: 'trade',
@@ -143,14 +168,19 @@ export const FILTER_WORDS: Record<DirectoryFilterKey, string> = {
   min_rating: 'rating',
   responds_within: 'reply time',
   pincode: 'pincode',
+  city: 'city',
 };
 
-/** "Rated 4.3 from 4 reviews"; nothing while reviews are off or there are none. */
+/**
+ * HZ-05 FR-6: "4.6 (12 reviews)" from 3 reviews, "New on Tatva" below that; nothing while reviews
+ * are off (the count is then null) or on an answer that carries no count.
+ */
 export function ratingLine(
   c: Partial<Pick<DirectoryCard, 'rating_avg' | 'review_count'>>,
 ): string | null {
-  if (c.rating_avg == null || !c.review_count) return null;
-  return `Rated ${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`;
+  if (c.review_count == null) return null;
+  if (c.rating_avg == null || c.review_count < REVIEW_RATING_MIN_COUNT) return 'New on Tatva';
+  return `${c.rating_avg.toFixed(1)} (${c.review_count} reviews)`;
 }
 
 export const BUDGET_OPTIONS = Object.entries(DIRECTORY_BUDGET_LABEL) as [ProBudgetBand, string][];

@@ -22,9 +22,11 @@ import {
   CreateBoard,
   CreateShare,
   SavedInQuery,
+  SavedItemsQuery,
   SaveSuggestionQuery,
   UpdateBoard,
   UpdateBoardItem,
+  type SavedItems,
   type AddBoardItemResult,
   type BoardCanvasView,
   type BoardDetail,
@@ -91,7 +93,7 @@ const L32 = {
 
 /**
  * MB-3 boards (Batch A19 MVP subset, 21/08 C.2). Every route answers 404 while `features.boards`
- * is off. The fixed paths `suggestion`, `saved-in`, `saved-ideas` and `limits` are declared before `:id`.
+ * is off. The fixed paths `suggestion`, `saved-in`, `saved-ideas`, `saved` and `limits` are declared before `:id`.
  */
 @Controller('boards')
 @WebSession()
@@ -119,7 +121,7 @@ export class BoardsController {
     @CurrentUser() actor: UserActor,
     @Query(new ZodPipe(SaveSuggestionQuery)) query: SaveSuggestionQuery,
   ): Promise<SaveSuggestion> {
-    return this.boards.suggestion(actor, query.room_type);
+    return this.boards.suggestion(actor, query.room_type, query.project_id);
   }
 
   @Get('saved-in')
@@ -135,6 +137,16 @@ export class BoardsController {
   @Access(READ)
   savedIdeas(@CurrentUser() actor: UserActor): Promise<SavedIdeas> {
     return this.boards.savedIdeas(actor);
+  }
+
+  /** UX-06 FR-1: the Ideas and Products parts of Saved, read from what is on the caller's boards. */
+  @Get('saved')
+  @Access(READ)
+  saved(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(SavedItemsQuery)) query: SavedItemsQuery,
+  ): Promise<SavedItems> {
+    return this.boards.saved(actor, query);
   }
 
   @Get('limits')

@@ -2,6 +2,7 @@
 
 import {
   CATALOGUE_CATEGORY_LABEL,
+  DESIGNER_SENTENCE_MAX,
   MATCH_LABEL_TEXT,
   type RedesignProducts,
   type RoomRedesign,
@@ -12,7 +13,8 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import type { AiContext } from '@/components/ai-helpers/AiFrame';
 import { featureState } from '@/components/ai-helpers/ai-model';
 import { AiTag } from '@/components/ai-helpers/parts';
-import { workspacePath } from '@/components/ai-workspace/paths';
+import { readDesignerDraft, writeDesignerDraft } from '@/components/ai-workspace/designer-draft';
+import { DESIGNER_RESUME_PATH, workspacePath } from '@/components/ai-workspace/paths';
 import { createProject } from '@/components/ai-workspace/workspace-client';
 import { itemPath } from '@/components/products/paths';
 import { ProductImage } from '@/components/products/ProductCard';
@@ -23,6 +25,7 @@ import { CONTINUE_WORKSPACE, RESULT, STAGES } from './copy';
 import { WALL_START_PATH, fileSrc, wallDesignPath, wallResultPath } from './paths';
 import { WallFrame } from './WallFrame';
 import { readRedesign, readRedesignProducts, reviseRedesign, saveRedesign } from './wall-client';
+import { SaveWallToProject, useWallHref, wallProjectsOn } from './WallProject';
 import {
   WALL_POLL_MS,
   WALL_TEXT_MAX,
@@ -38,7 +41,7 @@ import styles from './wall.module.css';
 
 export function WallResultPage({ runId }: { runId: string }) {
   return (
-    <WallFrame title={RESULT.title} here={wallResultPath(runId)}>
+    <WallFrame title={RESULT.title} here={wallResultPath(runId)} choose={false}>
       {(ctx) => <WallResult ctx={ctx} runId={runId} />}
     </WallFrame>
   );
@@ -79,6 +82,7 @@ export function useRedesign(runId: string) {
  */
 export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
   const { load, reload, setRedesign } = useRedesign(runId);
+  const href = useWallHref();
 
   if (load.k === 'loading') return <p role="status">{RESULT.loading}</p>;
   if (load.k === 'failed')
@@ -88,7 +92,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
         title={load.gone ? RESULT.gone : RESULT.loadFailed}
         action={
           load.gone ? (
-            <Link href={WALL_START_PATH}>{RESULT.another}</Link>
+            <Link href={href(WALL_START_PATH)}>{RESULT.another}</Link>
           ) : (
             <div className={styles.actions}>
               <Button variant="secondary" size="sm" onClick={reload}>
@@ -102,7 +106,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
 
   const r = load.redesign;
   const outcome = wallOutcome(r);
-  const again = r.set_id ? wallDesignPath(r.set_id) : WALL_START_PATH;
+  const again = href(r.set_id ? wallDesignPath(r.set_id) : WALL_START_PATH);
   if (outcome === 'working') return <Waiting redesign={r} />;
   if (outcome === 'blocked')
     return (
@@ -110,7 +114,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
         tone="neutral"
         title={RESULT.blockedTitle}
         message={RESULT.blockedBody}
-        action={<Link href={WALL_START_PATH}>{RESULT.another}</Link>}
+        action={<Link href={href(WALL_START_PATH)}>{RESULT.another}</Link>}
       />
     );
   if (outcome === 'failed' || outcome === 'empty')
@@ -134,7 +138,7 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
         action={
           <div className={styles.actions}>
             <Link href={again}>{RESULT.tryAgain}</Link>
-            <Link href={WALL_START_PATH}>{RESULT.another}</Link>
+            <Link href={href(WALL_START_PATH)}>{RESULT.another}</Link>
           </div>
         }
       />
@@ -142,18 +146,28 @@ export function WallResult({ ctx, runId }: { ctx: AiContext; runId: string }) {
   return (
     <>
       {featureState(ctx.features, 'ai_workspace') === 'on' ? (
-        <ContinueInWorkspace runId={r.run.id} />
+        <ContinueInWorkspace
+          runId={r.run.id}
+          guided={featureState(ctx.features, 'mvx_ai_designer_entry') === 'on'}
+        />
       ) : null}
-      <Done redesign={r} onSaved={setRedesign} />
+      <Done redesign={r} onSaved={setRedesign} projects={wallProjectsOn(ctx)} />
     </>
   );
 }
 
 /**
  * ARD 04A: "Continue in Tatva AI Redesign" makes (or, the second time, reopens) a workspace project from
- * this run (`POST /workspace/projects { from_redesign_run_id }`) and opens it.
+ * this run (`POST /workspace/projects { from_redesign_run_id }`) and opens it. AI-06 FR-7: while the
+ * guided flow is on (`guided`) it opens there at step 4, with the photo, look and words of the run.
  */
-export function ContinueInWorkspace({ runId }: { runId: string }) {
+export function ContinueInWorkspace({
+  runId,
+  guided = false,
+}: {
+  runId: string;
+  guided?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -161,7 +175,16 @@ export function ContinueInWorkspace({ runId }: { runId: string }) {
     setBusy(true);
     setFailed(false);
     const r = await createProject({ from_redesign_run_id: runId });
-    if (r.ok) return router.push(workspacePath(r.data.id));
+    if (r.ok) {
+      const { id, settings } = r.data;
+      // Words longer than the flow's one sentence are kept whole in the workspace instead.
+      if (guided && (settings.prompt?.length ?? 0) <= DESIGNER_SENTENCE_MAX) {
+        writeDesignerDraft({ project_id: id, step: 'look' });
+        // A browser that keeps nothing cannot resume a step, so it goes to the design itself.
+        if (readDesignerDraft()?.project_id === id) return router.push(DESIGNER_RESUME_PATH);
+      }
+      return router.push(workspacePath(id));
+    }
     setBusy(false);
     setFailed(true);
   }
@@ -207,11 +230,14 @@ function Waiting({ redesign }: { redesign: RoomRedesign }) {
 function Done({
   redesign,
   onSaved,
+  projects,
 }: {
   redesign: RoomRedesign;
   onSaved: (r: RoomRedesign) => void;
+  projects: boolean;
 }) {
   const router = useRouter();
+  const href = useWallHref();
   const ids = useId();
   const files = variationFiles(redesign);
   const runId = redesign.run.id;
@@ -222,11 +248,15 @@ function Done({
   const [text, setText] = useState('');
   const [refining, setRefining] = useState(false);
   const [refineError, setRefineError] = useState<string | null>(null);
-  const [products, setProducts] = useState<RedesignProducts | 'failed' | null>(null);
+  const [products, setProducts] = useState<PiecesState>(null);
 
   useEffect(() => {
     let live = true;
-    void readRedesignProducts(runId).then((p) => live && setProducts(p.ok ? p.data : 'failed'));
+    void readRedesignProducts(runId).then((p) => {
+      if (!live) return;
+      // 404: matching to real products is off, so there are none. That is not a failure.
+      setProducts(p.ok ? p.data : p.status === 404 ? 'none' : 'failed');
+    });
     return () => {
       live = false;
     };
@@ -253,7 +283,7 @@ function Done({
       setRefining(false);
       return setRefineError(wallError(r));
     }
-    router.push(wallResultPath(r.data.run.id));
+    router.push(href(wallResultPath(r.data.run.id)));
   }
 
   return (
@@ -306,6 +336,7 @@ function Done({
         </Button>
       )}
       {keepError ? <Banner tone="danger" urgent title={keepError} /> : null}
+      {projects ? <SaveWallToProject fileId={current} /> : null}
 
       <section className={styles.card} aria-labelledby={`${ids}-refine`}>
         <h2 id={`${ids}-refine`} className="t-title-3">
@@ -358,7 +389,9 @@ function Done({
   );
 }
 
-function Pieces({ products }: { products: RedesignProducts | 'failed' | null }) {
+type PiecesState = RedesignProducts | 'none' | 'failed' | null;
+
+function Pieces({ products }: { products: PiecesState }) {
   const ids = useId();
   return (
     <section className={styles.section} aria-labelledby={`${ids}-pieces`}>
@@ -367,7 +400,8 @@ function Pieces({ products }: { products: RedesignProducts | 'failed' | null }) 
       </h2>
       {products === null ? <p role="status">{RESULT.loading}</p> : null}
       {products === 'failed' ? <p className={styles.meta}>{RESULT.piecesFailed}</p> : null}
-      {products && products !== 'failed' ? (
+      {products === 'none' ? <p className={styles.meta}>{RESULT.piecesEmpty}</p> : null}
+      {products && products !== 'failed' && products !== 'none' ? (
         products.lines.length === 0 ? (
           <p className={styles.meta}>{RESULT.piecesEmpty}</p>
         ) : (

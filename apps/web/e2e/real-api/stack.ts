@@ -10,11 +10,14 @@
 // stub: if a service cannot be reached it exits at once, naming the address it tried (AC-05).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { connect } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { RoomDesigns } from '@tatva/contracts';
+import type { recordedService as Recorded } from '../../../../packages/core/testing/recorded-service';
 
 interface TempDb {
   url: string;
@@ -97,14 +100,104 @@ for (const key of [
   'features.project_spine',
   'features.canvas_web',
   'features.canvas_sharing',
+  // MB-07: a comment on an item from a comment link (share-link.spec.ts).
+  'features.canvas_comments',
   // SMC-29: the settings page lives in the member shell.
   'features.web_member_shell',
   'features.smc_accessibility_settings',
+  // firm.spec.ts; the other firm specs turn on what they need.
+  'features.quotation_studio',
+  'features.lab_firms',
 ]) {
   await db.sql`INSERT INTO settings (key, value, description)
                VALUES (${key}, '{"enabled":true}'::jsonb, 'W0.07 real-api run')
                ON CONFLICT (key) DO UPDATE SET value = settings.value || '{"enabled":true}'::jsonb`;
 }
+
+// Tatva's room service answers with what it was recorded saying (recorded-service.ts).
+// Imported by its address: Node wants the .ts ending, which the type check does not allow.
+const { recordedService } = (await import(
+  pathToFileURL(join(root, 'packages/core/testing/recorded-service.ts')).href
+)) as { recordedService: typeof Recorded };
+const rooms = recordedService(join(root, 'apps/web/e2e/real-api/rooms.json.gz'));
+interface Sheet {
+  png(): { toBuffer(): Promise<Buffer> };
+}
+const sharp = requireFrom('apps/worker')('sharp') as (o: object) => Sheet;
+const sheet = async (width: number, height: number) =>
+  (
+    await sharp({ create: { width, height, channels: 3, background: 'white' } })
+      .png()
+      .toBuffer()
+  ).toString('base64');
+const picture = JSON.stringify({
+  picture: {
+    drawing: await sheet(1536, 1024),
+    above: await sheet(640, 960),
+    instruction: 'Make this drawing look real.',
+    note: 'For the look only. Not in your plan and not in the price:',
+    added: ['curtains', 'a rug'],
+  },
+});
+/** Three made-up designs, as the service would give them. */
+const made = JSON.parse(
+  readFileSync(join(root, 'packages/core/testing/room-designs.json'), 'utf8'),
+) as RoomDesigns;
+const designed = JSON.stringify({
+  designs: made.designs.map(({ reasons, colours, ...d }) => ({
+    ...d,
+    colours: colours.map((c) => ({ ...c, where: c.where === 'Walls' ? 'wall' : 'cushion' })),
+    decisions: reasons,
+    open: made.open,
+  })),
+  previews: made.designs.map((d) => d.drawing),
+});
+/** The same designs when furniture, walls and ceiling were asked for too. Made up as well. */
+const furnished = JSON.stringify({
+  ...(JSON.parse(designed) as object),
+  furnished: {
+    memory: { inside: 'words' },
+    designs: made.designs.map((d) => ({
+      pieces: [
+        {
+          what: `a made-up table for ${d.title}`,
+          size_mm: { width: 1200, depth: 600, height: 740 },
+          use: ['room for the knees'],
+        },
+      ],
+    })),
+    directions: made.designs.map(() => ({
+      points: [
+        { topic: 'Walls', says: ['Behind the bed: a made-up panel'] },
+        { topic: 'Ceiling', says: ['Plain, as it is'] },
+      ],
+    })),
+  },
+});
+const roomServer = createServer((req, res) => {
+  const parts: Buffer[] = [];
+  req.on('data', (d: Buffer) => parts.push(d));
+  req.on('end', () => {
+    // A picture is drawn on a plain sheet: what the service would really say is not recorded.
+    if (req.url === '/v1/picture') return void res.end(picture);
+    const asked = Buffer.concat(parts).toString('utf8');
+    if (req.url === '/v1/design')
+      return void res.end(asked.includes('"furnish":{') ? furnished : designed);
+    void rooms.ask(req.url!, asked).then((a) => {
+      res.writeHead(a.status, { 'content-type': 'application/json' });
+      res.end(a.body);
+    });
+  });
+});
+await new Promise<void>((done) => roomServer.listen(0, '127.0.0.1', done));
+
+// Every flow signs in from this one address, and some numbers sign in twice, so the hourly and
+// quarter-hourly code limits are raised in this database only. The API's own tests cover them.
+await db.sql`UPDATE settings SET value = value || '{"per_ip_hour":200,"per_phone_15min":30}'::jsonb
+              WHERE key = 'auth.otp'`;
+await db.sql`UPDATE settings
+                SET value = value || '{"otp_per_phone_24h":100,"web_verify_per_ip_hour":200}'::jsonb
+              WHERE key = 'limits.rate'`;
 
 const b64 = () => randomBytes(32).toString('base64');
 const env: NodeJS.ProcessEnv = {
@@ -140,6 +233,8 @@ const env: NodeJS.ProcessEnv = {
   // Worker: images are approved without a provider, push is recorded in memory.
   MODERATION_PROVIDER: 'dev_approve',
   PUSH_PROVIDER: 'fake',
+  ROOM_ENGINE_URL: `http://127.0.0.1:${(roomServer.address() as AddressInfo).port}`,
+  ROOM_ENGINE_KEY: randomBytes(32).toString('hex'),
 };
 // No provider key reaches the stack, whatever the shell holds: the fake adapter only.
 for (const k of ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'FAL_KEY', 'SENTRY_DSN'])
@@ -160,6 +255,7 @@ let stopping = false;
 async function stop(code: number): Promise<void> {
   if (stopping) return;
   stopping = true;
+  rooms.keep(true);
   for (const c of children) c.kill('SIGTERM');
   await Promise.all(
     children.map(

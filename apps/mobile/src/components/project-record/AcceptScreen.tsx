@@ -5,6 +5,7 @@ import { AppBar } from '@/components/AppBar';
 import { ApprovalFacts } from '@/components/ApprovalFacts';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
+import { useLocale } from '@/lib/i18n';
 import { color, size, space } from '@/theme';
 import { ESTIMATE } from './copy';
 import { FixedLine } from './parts';
@@ -65,6 +66,7 @@ export function AcceptScreen({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  useLocale();
   return (
     <TurnModal
       visible={visible}

@@ -8,6 +8,7 @@ import ConversationRoute from '@/app/messages/[id]';
 import { ToastProvider } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from '@/lib/boards';
+import { setCacheScope } from './offline-cache';
 import { resetInbox } from '@/lib/inbox';
 import { mergeMessages } from '@/lib/thread';
 
@@ -85,9 +86,11 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const CID = id(500);
 const HOMEOWNER = { id: id(1), roles: ['homeowner'], active_role: 'homeowner' } as unknown as Me;
 const PRO = { id: id(2), roles: ['professional'], active_role: 'professional' } as unknown as Me;
+const mockSetMe = jest.fn();
+let mockSwitch: () => Promise<unknown> = () => Promise.resolve(null);
 const mockAuth = { state: { kind: 'signed_in', me: HOMEOWNER } as { kind: string; me?: Me } };
 jest.mock('@/lib/auth', () => ({
-  useAuth: () => mockAuth,
+  useAuth: () => ({ ...mockAuth, setMe: mockSetMe }),
   // 079 V3: the sender name above a group of the viewer's own messages.
   useSignedInName: () => 'Ananya Rao',
 }));
@@ -210,6 +213,7 @@ beforeEach(() => {
     const share = /^\/boards\/([^/]+)\/shares$/.exec(path);
     if (share && opts?.method === 'POST') return answer(onShare(share[1]!, opts.body));
     const base = `/conversations/${CID}`;
+    if (path === '/me/active-role') return mockSwitch();
     if (path === base) return answer(onDetail());
     if (path === `${base}/messages` && opts?.method === 'POST')
       return answer(onSend(opts.body as Record<string, unknown>));
@@ -300,6 +304,27 @@ describe('M-02 homeowner', () => {
     expect(presented).toHaveBeenCalledTimes(2);
   });
 
+  it('a sample professional is called a sample, and nobody is said to have been told', async () => {
+    onDetail = () => detail({ counterpart: { ...PRO_CP, standing: 'sample' } as typeof PRO_CP });
+    await open();
+    expect(screen.getByText('Sample')).toBeTruthy();
+    expect(screen.queryByText('Verified')).toBeNull();
+    expect(screen.getByText('Sample profile. Nobody will answer.')).toBeTruthy();
+    expect(screen.getByText('Sent. This is a sample profile. Nobody will answer.')).toBeTruthy();
+    expect(screen.queryByText(/has been notified/)).toBeNull();
+  });
+
+  it('shows the verified mark only while the server says so', async () => {
+    onDetail = () => detail({ counterpart: { ...PRO_CP, standing: 'verified' } as typeof PRO_CP });
+    await open();
+    expect(screen.getByText('Verified')).toBeTruthy();
+    screen.unmount();
+    onDetail = () => detail({ counterpart: { ...PRO_CP, standing: 'none' } as typeof PRO_CP });
+    await open();
+    expect(screen.queryByText('Verified')).toBeNull();
+    expect(screen.queryByText('Sample')).toBeNull();
+  });
+
   it('default: header, thread, the enquiry-sent line, the read marker and conversation_opened', async () => {
     await open();
     expect(screen.getAllByText('Ananya Sethi').length).toBeGreaterThan(0);
@@ -351,6 +376,22 @@ describe('M-02 homeowner', () => {
     ).toBeTruthy();
     await press('Back to messages');
     expect(mockReplace).toHaveBeenCalledWith('/messages');
+  });
+
+  it('of the other role: offers the switch, not a lost connection, and opens after it', async () => {
+    onDetail = () =>
+      Promise.reject(apiError('ROLE_REQUIRED', 403, { required_role: 'professional' }));
+    await open();
+    expect(screen.getByText('This conversation is on your Professional side')).toBeTruthy();
+    expect(screen.queryByText('Check your connection and try again.')).toBeNull();
+    mockSwitch = () => Promise.reject(new NetworkError('req-1', false));
+    await press('Switch to Professional');
+    expect(screen.getByText("We couldn't switch roles. Try again.")).toBeTruthy();
+    mockSwitch = () => Promise.resolve(PRO);
+    onDetail = () => detail();
+    await press('Switch to Professional');
+    expect(mockSetMe).toHaveBeenCalledWith(PRO);
+    expect(screen.getByText('Message 1')).toBeTruthy();
   });
 
   it('could not load: Try again reads again', async () => {
@@ -636,6 +677,30 @@ describe('M-02 homeowner', () => {
     screen.unmount();
     await open();
     expect(screen.getByLabelText('Write a message').props.value).toBe('Half a thought');
+  });
+
+  it('the draft comes back when the thread is the first page after a cold start', async () => {
+    setCacheScope('u-1');
+    await open();
+    type('Write a message', 'Half a thought');
+    screen.unmount();
+    // The app has just been started: it does not know yet who is signed in.
+    setCacheScope(null);
+    mockAuth.state = { kind: 'loading' };
+    await open();
+    expect(screen.queryByDisplayValue('Half a thought')).toBeNull();
+    setCacheScope('u-1');
+    mockAuth.state = { kind: 'signed_in', me: HOMEOWNER };
+    screen.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ConversationRoute />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    await flush();
+    expect(screen.getByLabelText('Write a message').props.value).toBe('Half a thought');
+    setCacheScope(null);
   });
 
   it('the phone notice once, then "Send anyway" sends as typed', async () => {
@@ -1157,8 +1222,8 @@ describe('M-02 composer menus (Amendment A, D-NG-21 to D-NG-24)', () => {
       await press('More actions');
       await press(/^Share a board/);
       expect(screen.getByText('You have no boards yet.')).toBeTruthy();
-      expect(screen.getByText('Make one in Canvas, then share it here.')).toBeTruthy();
-      await press('Go to Canvas');
+      expect(screen.getByText('Save a few ideas to a board, then share it here.')).toBeTruthy();
+      await press('Go to Ideas');
       expect(mockNavigate).toHaveBeenCalledWith('/canvas');
       expect(screen.queryByText('Choose a board')).toBeNull();
     });

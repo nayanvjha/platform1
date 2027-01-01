@@ -1,6 +1,7 @@
 import { PROFESSIONAL_RATE_BASIS_LABEL } from '@tatva/core';
 import {
   ShortlistCompare,
+  ShortlistFaces,
   ShortlistList,
   SHORTLIST_COMPARE_MAX,
   SHORTLIST_COMPARE_MIN,
@@ -12,6 +13,7 @@ import { NoContent } from '@/lib/auth';
 import { featureOn, type Features } from '@/lib/features';
 import { BUDGET_BANDS, LANGUAGES } from '@/lib/pro-registration';
 import { inr } from '@/lib/project-record';
+import { catalogued, t } from './t';
 
 /**
  * HZ-08 on the phone: a project's shortlist of professionals and a facts-only compare, behind
@@ -35,6 +37,11 @@ export const shortlistApi = {
       method: 'DELETE',
       schema: NoContent,
     }),
+  /** The photos and ratings beside the list; '' for the saved list. */
+  faces: (projectId: string) =>
+    projectId
+      ? api.request(`/home-projects/${enc(projectId)}/shortlist/faces`, { schema: ShortlistFaces })
+      : api.request('/me/saved-professionals/faces', { schema: ShortlistFaces }),
   saved: () => api.request('/me/saved-professionals', { schema: ShortlistList }),
   save: (professionalId: string) =>
     api.request(`/me/saved-professionals/${enc(professionalId)}`, {
@@ -57,7 +64,9 @@ export const shortlistApi = {
 };
 
 export const SHORTLIST_COPY = {
-  title: 'Shortlist',
+  get title() {
+    return t('journey.shortlist.title');
+  },
   add: 'Add to shortlist',
   added: 'On your shortlist',
   addedTo: (project: string) => `Added to the shortlist for ${project}`,
@@ -66,7 +75,9 @@ export const SHORTLIST_COPY = {
   viewList: 'View shortlist',
   view: 'View',
   undo: 'Undo',
-  removed: 'Removed from your shortlist',
+  get removed() {
+    return t('journey.compare.removed');
+  },
   full: 'Remove one to add another',
   noProject: 'Saved. Start a project to build a shortlist.',
   savedTitle: 'Saved professionals',
@@ -74,43 +85,70 @@ export const SHORTLIST_COPY = {
     'Saved professionals move into your next project. People you invite to it can see them; only those who can edit it see the notes.',
   savedEmpty:
     'Nobody saved outside a project. People you shortlist for a project are on that project.',
+  byProject: 'Shortlisted for a project',
   addSaved: 'Add to this shortlist',
   savedRemoved: 'Removed from saved',
   undoAdd: 'Added. Undo',
-  empty: 'Nothing shortlisted yet. Add professionals from search or a profile.',
-  unavailable: 'No longer available',
+  get empty() {
+    return t('journey.shortlist.empty');
+  },
+  get unavailable() {
+    return t('journey.compare.unavailable');
+  },
   compare: (n: number) => `Compare ${n}`,
   pickToCompare: `Tick two or three to compare`,
-  remove: 'Remove',
+  get remove() {
+    return t('journey.compare.remove');
+  },
   note: 'Your note',
   noteHint: 'Only people who can edit this project see it. Up to 200 characters.',
   saveNote: 'Save note',
   addNote: 'Add a note',
-  noNote: 'No note yet',
-  viewOnly: 'You can see this shortlist. Only people who can edit the project change it.',
-  offline: 'You are offline. The shortlist is read only for now.',
-  same: 'Same for all',
-  noWinner: 'Tatva shows facts side by side. It does not pick a winner for you.',
-  consult: 'Request a consultation',
-  openProfile: 'Open profile',
-  rows: {
-    trade: 'Trade',
-    areas: 'Areas served',
-    budget: 'Budgets they take on',
-    languages: 'Languages',
-    experience: 'Experience',
-    reply: 'Usually replies',
-    checked: 'Checked by Tatva',
-    projects: 'Portfolio work',
-    price: 'Typical price from',
-    rating: 'Rating',
-    done: 'Jobs done on Tatva',
-    note: 'Your note',
+  get noNote() {
+    return t('journey.compare.no_note');
   },
-  notStated: 'Not stated',
-  noReviews: 'No reviews yet',
-  noneYet: 'None yet',
-  nothingChecked: 'Nothing checked yet',
+  viewOnly: 'You can see this shortlist. Only people who can edit the project change it.',
+  get offline() {
+    return t('journey.compare.offline');
+  },
+  get same() {
+    return t('journey.compare.same');
+  },
+  get noWinner() {
+    return t('journey.compare.no_winner');
+  },
+  get consult() {
+    return t('journey.compare.consult');
+  },
+  get openProfile() {
+    return t('journey.compare.open_profile');
+  },
+  rows: catalogued({
+    trade: 'journey.compare.trade',
+    areas: 'journey.compare.areas',
+    budget: 'journey.compare.budget',
+    languages: 'journey.compare.languages',
+    experience: 'journey.compare.experience',
+    reply: 'journey.compare.reply',
+    checked: 'journey.compare.checked',
+    projects: 'journey.compare.projects',
+    price: 'journey.compare.price',
+    rating: 'journey.compare.rating',
+    done: 'journey.compare.done',
+    note: 'journey.compare.note',
+  }),
+  get notStated() {
+    return t('journey.compare.not_stated');
+  },
+  get noReviews() {
+    return t('journey.compare.no_reviews');
+  },
+  get noneYet() {
+    return t('journey.compare.none_yet');
+  },
+  get nothingChecked() {
+    return t('journey.compare.nothing_checked');
+  },
 } as const;
 
 const BAND = new Map<string, string>(BUDGET_BANDS.map((b) => [b.id, b.label]));
@@ -165,8 +203,8 @@ function valuesOf(c: ShortlistCompareColumn) {
       c.years_experience === null
         ? SHORTLIST_COPY.notStated
         : c.years_experience === 1
-          ? '1 year'
-          : `${c.years_experience} years`,
+          ? t('journey.compare.year_one')
+          : t('journey.compare.year_many', { n: c.years_experience }),
     reply: reply ?? SHORTLIST_COPY.notStated,
     checked:
       c.verified_claims.length > 0 ? c.verified_claims.join(', ') : SHORTLIST_COPY.nothingChecked,
@@ -175,8 +213,13 @@ function valuesOf(c: ShortlistCompareColumn) {
     rating: !c.review_count
       ? SHORTLIST_COPY.noReviews
       : c.rating_avg === null
-        ? `${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}, no rating yet`
-        : `${c.rating_avg.toFixed(1)} from ${c.review_count} ${c.review_count === 1 ? 'review' : 'reviews'}`,
+        ? t(`journey.compare.unrated_${c.review_count === 1 ? 'one' : 'many'}`, {
+            n: c.review_count,
+          })
+        : t(`journey.compare.rated_${c.review_count === 1 ? 'one' : 'many'}`, {
+            rating: c.rating_avg.toFixed(1),
+            n: c.review_count,
+          }),
     done: c.completed_jobs > 0 ? String(c.completed_jobs) : SHORTLIST_COPY.noneYet,
     note: c.note ?? SHORTLIST_COPY.noNote,
   } satisfies Record<keyof typeof SHORTLIST_COPY.rows, string>;

@@ -31,6 +31,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { runnerOf, type Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB, STORAGE } from '../../infra/infra.module';
+import { rightsHoldStandsSql } from '../safety/removal-sql';
 import { declaredAiOf, declaredAiOn } from '../files/declared-ai';
 import { NotificationService } from '../notifications/notification.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
@@ -97,7 +98,9 @@ export class AdminFilesService {
       .where(and(eq(schema.files.id, id), isNull(schema.files.deletedAt)));
     // Outside the entitlement, blocked and missing all answer the same 404.
     const underReview =
-      file !== undefined && staff.role === 'ops' && (await this.ownerHasCase(file));
+      file !== undefined &&
+      staff.role === 'ops' &&
+      ((await this.ownerHasCase(file)) || (await this.reportedPublication(file)));
     if (!file || !entitled(staff, file, underReview) || file.scanStatus === 'blocked') {
       throw new ApiError('NOT_FOUND');
     }
@@ -122,6 +125,16 @@ export class AdminFilesService {
       width: file.width,
       height: file.height,
     };
+  }
+
+  /** PT-10: the Tatva AI picture on a published page that someone reported (it is public, or was). */
+  private async reportedPublication(file: FileRow): Promise<boolean> {
+    if (file.purpose !== 'ai_output') return false;
+    const rows = (await this.db.db.execute(sql`
+      SELECT 1 FROM publication_items i
+        JOIN reports r ON r.target_type = 'publication'::report_target AND r.target_id = i.publication_id
+       WHERE i.item_ref = ${file.id} LIMIT 1`)) as unknown as unknown[];
+    return rows.length > 0;
   }
 
   /** A cover or portfolio image whose owner has a verification case (D-P7-29). */
@@ -322,6 +335,13 @@ export class AdminFilesService {
         !(WAITING as readonly string[]).includes(current.moderationStatus)
       ) {
         throw new ApiError('INVALID_STATE');
+      }
+      // PT-10 FR-6: a photo held by an open rights case comes back with the case, not from here.
+      if (body.decision === 'approve') {
+        const [held] = (await tx.execute(
+          sql`SELECT ${rightsHoldStandsSql('file', sql`${id}::uuid`)} AS held`,
+        )) as unknown as { held: boolean }[];
+        if (held?.held) throw new ApiError('INVALID_STATE', { rights_case: true });
       }
       // Support removes held (flagged) images only (D-P14-09); approving is Ops work.
       if (

@@ -181,7 +181,18 @@ export function ProfessionalExtras({
       }),
     Extras,
   );
-  if (!data) return null;
+  return data ? <ExtrasSection pro={pro} data={data} /> : null;
+}
+
+/** The same section from extras already read (the owner's preview). */
+export function ExtrasSection({
+  pro,
+  data,
+}: {
+  pro: Pick<ProfessionalProfile, 'display_name' | 'business_name'>;
+  data: Extras;
+}) {
+  useLocale();
   const { logo, qualifications, rates } = data;
   const facts = qualifications.length > 0 || rates.length > 0;
   if (!logo && !facts) return null;

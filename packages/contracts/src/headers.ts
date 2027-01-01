@@ -51,11 +51,16 @@ export const CLIENT_FEATURE = {
   /**
    * `GET /app/features` may name switches this build does not know. Builds before release B (17 Dec
    * 2026) refuse the whole list for one unknown name, so without this word the server names only
-   * `FLAGS_OLD_BUILDS_READ`.
+   * `FLAGS_OLD_BUILDS_READ`, or `FLAGS_BUILD_0_4_0_READS` without this header.
    */
   openFlags: 'open_flags',
   /** PT-03: ideas may carry `source` and `place`, related ideas `relaxed`. Same reason. */
   ideaSource: 'idea_source',
+  /**
+   * Design Library: a collections card may carry `picture` (its shape and light sizes). Older
+   * builds parse a card strictly, so one unknown key would fail the whole listing.
+   */
+  cardPicture: 'card_picture',
   /**
    * HZ-04: a portfolio consent request may carry `area_sqft`, `budget_band` and `scope`. Older
    * builds parse the request strictly, so they read the same facts as a line of the description.
@@ -93,6 +98,11 @@ export const CLIENT_FEATURE = {
    * and `open_wall`, and `measurement_basis_supported`. Older builds parse those objects strictly.
    */
   siteBasis: 'site_basis',
+  /**
+   * PS-03: a wall of a site visit may carry `line`, where it stands on its floor, so the visitor sees
+   * which wall to measure. Builds that already list `site_basis` parse a wall strictly without it.
+   */
+  siteSketch: 'site_sketch',
   /** INT-06: the answer to an acceptance may carry `job_started`. Older builds parse a job strictly. */
   jobStarted: 'job_started',
   /** INT-06: activity may carry the Monday line in `summary`. Older builds parse a row strictly. */
@@ -104,6 +114,11 @@ export const CLIENT_FEATURE = {
    * `fee_options`, how many options wait beside the total. Older builds parse all three strictly.
    */
   quoteFees: 'quote_fees',
+  /**
+   * INT-06: the quote builder's draft may carry `confirmed_stages`, the stages that stay as agreed.
+   * Older builds parse the draft strictly.
+   */
+  confirmedStages: 'confirmed_stages',
   /** INT-05: a compared quote may carry `accepted`. Older builds parse the comparison strictly. */
   compareAccepted: 'compare_accepted',
   /**
@@ -111,6 +126,52 @@ export const CLIENT_FEATURE = {
    * Installed builds parse a reference strictly, and do not know the one-per-part rule.
    */
   aiReferences: 'ai_references',
+  /** AI-12: a chosen Tatva AI picture may carry `facts`. Installed builds parse one strictly. */
+  selectionFacts: 'selection_facts',
+  /**
+   * INT-02: a chosen Tatva AI picture may carry `source`, the design it came from. Installed builds
+   * parse one strictly.
+   */
+  selectionSource: 'selection_source',
+  /** AI-12: a shared or received room design may carry `style`. Pages from before it parse strictly. */
+  conceptStyle: 'concept_style',
+  /**
+   * PT-04 FR-2: a board item's likes may say `lighting`, `storage` and `whole_look`. Older builds
+   * parse the reasons as a closed list, so they are sent only the first five.
+   */
+  likeAspects: 'like_aspects',
+  /** PT-05 FR-8: a board's activity line may carry `section_name` and `ideas`. Same reason. */
+  boardActivity: 'board_activity',
+  /** A shortlist face may say `is_sample`. Older builds parse a face strictly. Same reason. */
+  shortlistSample: 'shortlist_sample',
+  /** A Tatva AI run in a list may carry `cover_file_id`. Older builds parse a run strictly. */
+  aiRunCover: 'ai_run_cover',
+  /** A chat's professional may carry `standing`. Older builds parse the counterpart strictly. */
+  chatStanding: 'chat_standing',
+  /**
+   * INT-03 FR-8: a look with too few professionals in the chosen city may also show nearby cities,
+   * named in `widened`. Older builds parse the answer strictly, so for them it stays in the city.
+   */
+  lookNearby: 'look_nearby',
+  /** QA-05: a milestone may carry `owner`. Installed builds parse a milestone strictly. */
+  milestoneOwner: 'milestone_owner',
+  /**
+   * INT-01: a room design may carry `home_project_id`, the home project it is filed in. Installed
+   * builds parse a design strictly.
+   */
+  designProject: 'design_project',
+  /**
+   * UX-05: `GET /home-projects/:id` may carry `onboarding_answers`. Installed builds parse a project
+   * strictly.
+   */
+  onboardingAnswers: 'onboarding_answers',
+  /** PT-10: an open rights case may carry `held`. Installed builds parse a case strictly. */
+  rightsHeld: 'rights_held',
+  /**
+   * AI-02: a design may say whether it kept the room, and a run how many it held back, that it is
+   * drawing again, and `IMAGE_GATE_HELD`. Installed builds parse all of them strictly.
+   */
+  aiGate: 'ai_gate',
 } as const;
 
 export const API_PREFIX = '/api/v1';

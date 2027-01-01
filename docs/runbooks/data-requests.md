@@ -49,4 +49,5 @@ What a member's answer must cover, beyond the tables support already lists (PT-0
 and boards they follow (`follows`, by `follower_user_id`), the questions they asked about photos with
 the answers they received (`photo_questions`, by `asker_user_id`), and, for a professional, the
 questions they received and answered (`photo_questions`, by `professional_id`, without the asker's
-identity). Who follows a professional is private to the follower: never include it, and never a count.
+identity), and what they asked our team to look for (`look_requests`, by `user_id`: the looks, budget,
+city, note and date; leave out which staff member handled it). Who follows a professional is private to the follower: never include it, and never a count.

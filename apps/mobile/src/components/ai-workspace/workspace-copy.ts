@@ -352,6 +352,8 @@ export const WS = {
   'ws.refs.role_lighting': 'Lighting',
   'ws.refs.role_layout': 'Layout',
   'ws.refs.remove': 'Remove reference',
+  /** On the button under its picture; the full words are its name. */
+  'ws.refs.remove_short': 'Remove',
   'ws.refs.uploading': 'Uploading {percent}%',
   'ws.refs.reading': 'Reading this picture',
   'ws.refs.ready': 'Ready',
@@ -448,8 +450,9 @@ export const WS = {
   'ws.edit.box': 'Box',
   'ws.edit.tap': 'Tap to select',
   'ws.edit.tap_help': 'Tap an object to select it.',
+  'ws.edit.tap_chosen': 'Chosen: {names}',
   'ws.edit.size': 'Brush size',
-  'ws.edit.undo': 'Undo',
+  'ws.edit.undo': 'Undo the last mark',
   'ws.edit.redo': 'Redo',
   'ws.edit.clear': 'Clear selection',
   'ws.edit.instruction': 'What should change here?',
@@ -495,6 +498,7 @@ export const WS = {
   'ws.edit.stage.checking': 'Checking the result',
   'ws.edit.stage.saving': 'Saving the new version',
   'ws.edit.done': 'Your change is ready. Compare it with the version before.',
+  'ws.edit.ready_in_versions': 'Your change is ready. It is in Versions.',
   'ws.edit.ready_not_current': 'Your edit is ready.',
   // AHS-P06.7 on the phone (AHS-P08.5): the outside-the-mark line, the web's words.
   'ws.edit.outside_unchanged': 'Outside your mark: unchanged.',
@@ -682,6 +686,8 @@ export const WS = {
   'ws.chat.offline': "You're offline. Your message stays here until you are back online.",
   'ws.chat.consent': 'To chat about this photo, allow Tatva AI to work on it first.',
   'ws.chat.send_failed': 'Your message was not sent. Try again.',
+  'ws.chat.answer_failed':
+    'Your answer did not get through. Try again. The change is never made twice.',
   'ws.chat.retry': 'Try again',
   'ws.chat.earlier': 'Show earlier messages',
   'ws.chat.option_hint': 'Choose one, or type your own answer',
@@ -717,8 +723,11 @@ export const WS = {
   'ws.versions.all': 'All versions',
   'ws.result.add_to_project': 'Add to a home project',
   'ws.result.find_pros': 'Find professionals for this look',
-  'ws.result.problem': 'What is wrong?',
-  'ws.result.problem_sent': 'Feedback sent. Change it',
+  'ws.result.good': 'This is good',
+  'ws.result.wrong': 'Something is wrong',
+  'ws.result.feedback_sent': 'Feedback sent',
+  'ws.result.report': 'Report this design',
+  'ws.result.report_failed': 'Report could not open. Try again.',
   'ws.versions.version_n': 'Version {number}',
   'ws.versions.kind_original': 'Photo',
   'ws.versions.branch': 'Branch',
@@ -836,6 +845,8 @@ export const WS = {
     'This design changed somewhere else. We have loaded the latest version.',
   'ws.err.not_found': 'We could not find this design.',
   'ws.err.rate_limited': 'Too many tries in a short time. Please wait a minute.',
+  'ws.err.rate_limited_hours':
+    'You have started as many new designs as one day allows. You can start another in about {wait}. The ones you made still work.',
   'ws.err.network': 'We could not reach Tatva. Check your connection and try again.',
   'ws.err.needs_homeowner':
     'Room redesign is for your homeowner side. Switch to homeowner from your account to use it.',
@@ -1100,7 +1111,7 @@ export const WS = {
     'Puts this picture on your home project as a concept picture, not a plan, not a quote.',
   'ws.saveshare.share': 'Share a link or send it',
   'ws.saveshare.share_says':
-    'A private link to this picture only, or a message to a professional. They see this picture, not your settings or other versions. You can stop a link any time.',
+    'A private link to this picture and the photo it was made from, or a message to a professional. They see those two, not your settings or other versions. You can stop a link any time.',
   'ws.saveshare.download': 'Download',
   'ws.saveshare.download_says':
     'A picture file with the Tatva AI mark drawn in the corner. It is free.',
@@ -1167,6 +1178,7 @@ export const WS = {
   'ws.need.keep_sentence': 'Keep unchanged from the photo: {items}.',
   'ws.need.budget_q': 'A rough budget?',
   // T2 lock elements: keep parts of a generated design and redesign the rest.
+  'ws.lock.where': 'It is under More, "Keep parts and redesign the rest".',
   'ws.lock.open': 'Keep parts and redesign the rest',
   'ws.lock.title': 'Keep parts, redesign the rest',
   'ws.lock.help':

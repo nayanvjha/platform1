@@ -85,6 +85,12 @@ export const AiCapability = z.enum([
    * every seed (seed 223). Inline only, never listed to the member, never in `AiCapabilityLive`.
    */
   'search_parse',
+  /**
+   * A message about a person's own room. The model proposes steps and words; the
+   * engine draws, checks and prices, and refuses a figure nothing gave. One run a message, which
+   * keeps its cost and never its words. No seed writes its name; its money is the credit in `ai.credits`.
+   */
+  'room_talk',
 ]);
 export type AiCapability = z.infer<typeof AiCapability>;
 
@@ -138,6 +144,19 @@ export const AiFeedback = z.enum([
   'other',
 ]);
 export type AiFeedback = z.infer<typeof AiFeedback>;
+
+/**
+ * AI-08 (FR-8), AI-11 (FR-7): the four reasons after a thumbs down, in order, with their words on the
+ * phone and the web. They are stored under the values every installed build already reads (a run's
+ * answer carries this value and older builds parse it strictly), so "Looks fake" is `low_quality`.
+ * `wrong_room` is no longer offered and stays readable where an older build sent it.
+ */
+export const AI_DOWN_REASONS = [
+  { value: 'changed_structure', label: 'Layout changed' },
+  { value: 'wrong_style', label: 'Style not right' },
+  { value: 'low_quality', label: 'Looks fake' },
+  { value: 'other', label: 'Other' },
+] as const satisfies readonly { value: Exclude<AiFeedback, 'liked'>; label: string }[];
 
 /** Named progress stages only; never a percentage (prompt 68.5). */
 export const AiStage = z.enum([
@@ -194,6 +213,11 @@ export const AiRunErrorCode = z.enum([
    * or the same as the photo). That concept is discarded; 08, 09 and 12 reuse the code.
    */
   'CHECK_FAILED',
+  /**
+   * AI-02 FR-4: every picture that came back had changed the room, so none was shown. Sent only to a
+   * client that says `ai_gate`; the others read `CHECK_FAILED`.
+   */
+  'IMAGE_GATE_HELD',
 ]);
 export type AiRunErrorCode = z.infer<typeof AiRunErrorCode>;
 
@@ -229,6 +253,8 @@ export const AiProgress = z
      * with nothing stored, and its use was given back (or was never counted).
      */
     use_returned: z.boolean().optional(),
+    /** AI-02 FR-5: this picture is being drawn once more (only for a client that says `ai_gate`). */
+    again: z.literal(true).optional(),
   })
   .strict();
 export type AiProgress = z.infer<typeof AiProgress>;
@@ -269,6 +295,11 @@ export const AiRunSummary = z
      * client that lists `ai_run_project` in `x-tatva-client-features`.
      */
     project_name: z.string().max(80).nullable().optional(),
+    /**
+     * The picture `cover_output_id` stands for, for the run's own maker to show beside it; null when
+     * there is none left. Sent only to a client that lists `ai_run_cover`.
+     */
+    cover_file_id: id.nullable().optional(),
   })
   .strict();
 export type AiRunSummary = z.infer<typeof AiRunSummary>;
@@ -379,6 +410,7 @@ export const AiAllowanceEntry = z
     limit: z.number().int().min(0),
     used: z.number().int().min(0),
     remaining: z.number().int().min(0),
+    /** The warning shows at this many left, or fewer. */
     warn_at: z.number().int().min(0),
     period_days: z.number().int().min(1),
     next_free_at: isoInstant,
@@ -808,6 +840,68 @@ export const AdminAiEnvelope = z
   .strict();
 export type AdminAiEnvelope = z.infer<typeof AdminAiEnvelope>;
 
+/** `GET /admin/ai/credits`: each credit, and what it went on, counted call by call. */
+export const AdminAiCredits = z
+  .object({
+    computed_at: isoInstant,
+    testers: z.number().int().min(0),
+    accounts: z.array(
+      z
+        .object({
+          account: z.string(),
+          credit_paise: z.number().int().min(0),
+          used_paise: z.number().int().min(0),
+          /** Held for calls that are not finished, or whose cost never came back. */
+          held_paise: z.number().int().min(0),
+          left_paise: z.number().int().min(0),
+          used_pct: z.number().min(0),
+          from: isoInstant,
+          until: isoInstant,
+          who: z.enum(['testers', 'everyone']),
+          state: z.enum(['open', 'low', 'spent', 'ended', 'not_started']),
+          calls: z.number().int().min(0),
+          pictures: z.number().int().min(0),
+        })
+        .strict(),
+    ),
+    by_model: z.array(
+      z
+        .object({
+          account: z.string(),
+          capability: AiCapability,
+          model_id: z.string(),
+          calls: z.number().int().min(0),
+          pictures: z.number().int().min(0),
+          cost_paise: z.number().int().min(0),
+        })
+        .strict(),
+    ),
+    by_person: z.array(
+      z
+        .object({
+          user_id: id.nullable(),
+          name: z.string().nullable(),
+          calls: z.number().int().min(0),
+          pictures: z.number().int().min(0),
+          cost_paise: z.number().int().min(0),
+        })
+        .strict(),
+    ),
+    by_project: z.array(
+      z
+        .object({
+          project: z.string().nullable(),
+          name: z.string().nullable(),
+          calls: z.number().int().min(0),
+          pictures: z.number().int().min(0),
+          cost_paise: z.number().int().min(0),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type AdminAiCredits = z.infer<typeof AdminAiCredits>;
+
 // ---------------------------------------------------------------------------------------------
 // Provider port (21/04 section 6.3). Serialisable parts are zod; the adapter interface is TS.
 // ---------------------------------------------------------------------------------------------
@@ -836,6 +930,8 @@ export const StructuredRequest = z
     /** JSON schema the output must match (from `ai_prompts.schema`). */
     schema: z.record(z.string(), z.unknown()),
     max_output_tokens: z.number().int().min(1).max(8192),
+    /** The same `system` is sent again within minutes, so the provider may keep it at a lower price. */
+    reuse_system: z.boolean().optional(),
     /** Test mode only (the fake adapter): injected failure and latency. Ignored by real adapters. */
     test: z
       .object({
@@ -1231,6 +1327,7 @@ export const AiLimitsSetting = z.partialRecord(
     .object({
       count: z.number().int().min(0),
       period_days: z.number().int().min(1).max(366),
+      /** Uses made when the warning starts (18 of 20). The API answers it as uses left (2). */
       warn_at: z.number().int().min(0).default(2),
       /**
        * AHS-P02.8 (`ai.limits.part_model.repairs`): automatic repairs per person turn. Read for
@@ -1248,9 +1345,11 @@ export type AiLimitsSetting = z.infer<typeof AiLimitsSetting>;
  * it. Release A refuses the whole row for a name it does not know (seed 223), and a capability
  * without an entry has no limit, so a new one has its limit here until staff store another.
  * `search_parse` (SMC-10): 100 sentences in 7 days, an ESTIMATE and not a budget.
+ * `room_talk`: 200 messages in 7 days, an ESTIMATE; its money is held by `ai.credits`.
  */
 export const AI_LIMITS_NOT_SEEDED: AiLimitsSetting = {
   search_parse: { count: 100, period_days: 7, warn_at: 80 },
+  room_talk: { count: 200, period_days: 7, warn_at: 160 },
 };
 export const AiLimitsInForce = AiLimitsSetting.transform((stored) => ({
   ...AI_LIMITS_NOT_SEEDED,
@@ -1273,6 +1372,89 @@ export const AiKillSwitchSetting = z.boolean();
 export const AiPausedCapabilitiesSetting = z.array(AiPauseTarget);
 export const AiProvidersSetting = z.record(z.string(), z.object({ enabled: z.boolean() }).strict());
 export type AiProvidersSetting = z.infer<typeof AiProvidersSetting>;
+
+/**
+ * `ai.credits` (seed 535): what may be spent on each provider account, in all, between two dates. It
+ * is one pot and never a monthly sum: nothing here renews by itself. An account that is named is held
+ * to its credit before every call, whatever feature asks. One that is not named works as before,
+ * except for the capabilities in `CREDIT_ONLY`, which then make no call at all.
+ */
+export const AiCredit = z
+  .object({
+    /** The credit in paise, at the rate of `ai.fx.inr_per_usd`. */
+    paise: z.number().int().min(0),
+    /** Counted from here: the moment at which the balance was read. */
+    from: isoInstant,
+    /** The credit is worth nothing from here on. */
+    until: isoInstant,
+    /** `testers`: only the people in `testers`, and no work without a person. */
+    who: z.enum(['testers', 'everyone']),
+    /** The most one person may use of it; null for no limit of their own. */
+    person_paise: z.number().int().min(0).nullable(),
+    /** Tax the provider takes from the balance on top of its price. */
+    tax_pct: z.number().min(0).max(50).default(0),
+  })
+  .strict();
+export type AiCredit = z.infer<typeof AiCredit>;
+export const AiCreditsSetting = z
+  .object({
+    testers: z.array(z.uuid()).max(200),
+    accounts: z.record(z.string().regex(AI_PROVIDER_NAME_PATTERN), AiCredit),
+  })
+  .strict();
+export type AiCreditsSetting = z.infer<typeof AiCreditsSetting>;
+export const CREDIT_ONLY: ReadonlySet<AiCapability> = new Set<AiCapability>(['room_talk']);
+/** Why a call was not made. Nothing was sent, so nothing was spent. */
+export type AiCreditRefusal =
+  | 'credit_off'
+  | 'credit_not_started'
+  | 'credit_ended'
+  | 'credit_tester'
+  | 'credit_spent'
+  | 'credit_person';
+/** Staff are told once at each of these shares of a credit, and when it is used up. */
+export const AI_CREDIT_ALERTS = [50, 75, 90, 100] as const;
+
+/**
+ * `ai.models` (seed 535): how well each model did a task in our own tests, and what that cost. The
+ * choice of a model is read from here and is never written in code. A model with no result here is
+ * not chosen; without any result that passes, the route in `ai.routes` answers.
+ */
+export const AiModelResult = z
+  .object({
+    task: z.string().min(1).max(60),
+    provider: z.string().regex(AI_PROVIDER_NAME_PATTERN),
+    model_id: z.string().min(1).max(120),
+    region: z.string().min(1).max(40),
+    size: z.string().min(1).max(20).optional(),
+    tried: z.number().int().min(1),
+    passed: z.number().int().min(0),
+    /** The mean cost of one case, whether it passed or not. */
+    cost_paise: z.number().min(0),
+    /** The test set, so that results of different sets are never set beside each other. */
+    set: z.string().min(1).max(80),
+    on: z.iso.date(),
+  })
+  .strict()
+  .refine((r) => r.passed <= r.tried, 'passed_above_tried');
+export type AiModelResult = z.infer<typeof AiModelResult>;
+export const AiModelsSetting = z
+  .object({
+    /** The mark a task needs: at least `tried` cases, and this share of them right. */
+    marks: z.record(
+      z.string(),
+      z
+        .object({
+          set: z.string().min(1).max(80),
+          tried: z.number().int().min(1),
+          share: z.number().min(0).max(1),
+        })
+        .strict(),
+    ),
+    results: z.array(AiModelResult).max(500),
+  })
+  .strict();
+export type AiModelsSetting = z.infer<typeof AiModelsSetting>;
 
 export const AiRetentionSetting = z
   .object({
@@ -1436,6 +1618,8 @@ export const AiCapabilitiesSetting = z
     part_model: z.boolean().optional(),
     /** SMC-10 (seed 223): reading a search sentence, optional as above; missing reads as off. */
     search_parse: z.boolean().optional(),
+    /** A message about a person's own room, optional as above; missing reads as off. */
+    room_talk: z.boolean().optional(),
   })
   .strict();
 export type AiCapabilitiesSetting = z.infer<typeof AiCapabilitiesSetting>;

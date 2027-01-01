@@ -8,6 +8,7 @@ import {
 
 import { uuidV4 } from '@tatva/core';
 import type { ZodType } from 'zod';
+import { steadyPhotos } from '../steady-photos';
 import type { KeptReads } from './kept-reads';
 
 /**
@@ -31,6 +32,7 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.jobPhoto,
   CLIENT_FEATURE.personTrade,
   CLIENT_FEATURE.ideaSource,
+  CLIENT_FEATURE.cardPicture,
   CLIENT_FEATURE.consentFacts,
   CLIENT_FEATURE.aiJobs,
   CLIENT_FEATURE.sourceRemoved,
@@ -39,12 +41,28 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.aiResults,
   CLIENT_FEATURE.planLabel,
   CLIENT_FEATURE.siteBasis,
+  CLIENT_FEATURE.siteSketch,
   CLIENT_FEATURE.jobStarted,
   CLIENT_FEATURE.jobWeekly,
   CLIENT_FEATURE.cardOption,
   CLIENT_FEATURE.quoteFees,
+  CLIENT_FEATURE.confirmedStages,
   CLIENT_FEATURE.compareAccepted,
   CLIENT_FEATURE.aiReferences,
+  CLIENT_FEATURE.selectionFacts,
+  CLIENT_FEATURE.selectionSource,
+  CLIENT_FEATURE.conceptStyle,
+  CLIENT_FEATURE.likeAspects,
+  CLIENT_FEATURE.boardActivity,
+  CLIENT_FEATURE.lookNearby,
+  CLIENT_FEATURE.milestoneOwner,
+  CLIENT_FEATURE.designProject,
+  CLIENT_FEATURE.shortlistSample,
+  CLIENT_FEATURE.aiRunCover,
+  CLIENT_FEATURE.chatStanding,
+  CLIENT_FEATURE.onboardingAnswers,
+  CLIENT_FEATURE.rightsHeld,
+  CLIENT_FEATURE.aiGate,
 ].join(',');
 
 /**
@@ -224,7 +242,7 @@ export function createApiClient(options: ApiClientOptions) {
       options.onError?.(err);
       throw err;
     }
-    const parsed = req.schema.safeParse(payload);
+    const parsed = req.schema.safeParse(method === 'GET' ? steadyPhotos(payload) : payload);
     if (!parsed.success) throw new ApiError('UNEXPECTED_RESPONSE', res.status, serverRequestId);
     if (method === 'GET') options.kept?.write(path, payload, token);
     options.onSuccess?.();

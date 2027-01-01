@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { FirmScope } from '@tatva/db';
 
 /** Per-request context: the correlation id travels into logs, errors and audit rows. */
 export interface RequestContext {
@@ -26,12 +27,23 @@ export interface RequestContext {
   clientFeatures?: readonly string[];
   /** The app read again by itself (`x-tatva-background-read`): nothing the person did. */
   backgroundRead?: boolean;
+  /** Whom this request's database work is for. Set once a firm is named, never by a client. */
+  firm?: FirmScope;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
 export function runWithContext<T>(context: RequestContext, fn: () => T): T {
   return storage.run(context, fn);
+}
+
+export function currentFirmScope(): FirmScope | undefined {
+  return storage.getStore()?.firm;
+}
+
+export function setCurrentFirmScope(scope: FirmScope): void {
+  const store = storage.getStore();
+  if (store) store.firm = scope;
 }
 
 export function currentRequestId(): string | undefined {
@@ -61,6 +73,11 @@ export function clientAcceptsSceneV2(): boolean {
 /** True when the app, not the person, asked: analytics must not count it. */
 export function isBackgroundRead(): boolean {
   return storage.getStore()?.backgroundRead === true;
+}
+
+/** False for app 0.4.0 as it was installed: it sends no `x-tatva-client-features` at all. */
+export function clientNamesFeatures(): boolean {
+  return (storage.getStore()?.clientFeatures?.length ?? 0) > 0;
 }
 
 /** True only when this request's client listed `feature` in `x-tatva-client-features`. */

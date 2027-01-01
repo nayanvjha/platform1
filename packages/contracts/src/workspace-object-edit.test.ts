@@ -8,8 +8,11 @@ import {
   objectEditDone,
   objectEditMissing,
   objectEditRefusal,
+  productCategoryOf,
+  productWords,
   sameObjectEdit,
   type ObjectEditDraft,
+  objectName,
 } from './workspace-object-edit';
 import { EditRegionRequest } from './workspace';
 
@@ -36,7 +39,28 @@ describe('AI-05 locks', () => {
   });
 });
 
+describe('AI-05 FR-2 a listed product as words', () => {
+  it('says its name and what it is made of, within the limit, and no maker', () => {
+    expect(productWords({ name: 'Walnut sofa', materials: ['solid_wood', 'fabric'] })).toBe(
+      'Walnut sofa, in solid wood and fabric',
+    );
+    expect(productWords({ name: 'Rug', materials: [] })).toBe('Rug');
+    expect(productWords({ name: 'x'.repeat(300), materials: [] })).toHaveLength(200);
+  });
+  it('opens on the kind of thing being replaced', () => {
+    expect(productCategoryOf('sofa')).toBe('sofa');
+    expect(productCategoryOf('coffee table')).toBe('coffee_table');
+    expect(productCategoryOf('ceiling fan')).toBeNull();
+    expect(productCategoryOf(null)).toBeNull();
+  });
+});
+
 describe('AI-05 a typed name', () => {
+  it('writes a found TV in capitals', () => {
+    expect(objectName('tv unit')).toBe('TV unit');
+    expect(objectName('sofa')).toBe('Sofa');
+  });
+
   const found = ['sofa', 'coffee table', 'side table', 'plant'].map((label) => ({ label }));
   it('finds the one object it means, and never guesses between two', () => {
     expect(findObject('The Sofa', found)).toBe('sofa');
@@ -75,10 +99,14 @@ describe('AI-05 the press', () => {
   });
   it('says a lock and a full chain in plain words', () => {
     const r = (reason: string) => objectEditRefusal({ code: 'INVALID_STATE', details: { reason } });
-    expect(r('locked_part')?.text).toBe('This part is locked. Unlock it to change it.');
+    expect(r('locked_part')?.text).toBe(
+      'You chose to keep this part. Take it out of your kept parts to change it.',
+    );
     expect(r('edit_chain_full')?.chainFull).toBe(true);
-    expect(r('locked_whole')?.text).toContain('locked');
-    expect(r('locked_light')?.text).toBe('The lighting is locked. Unlock it to change the light.');
+    expect(r('locked_whole')?.text).toContain('chose to keep a part');
+    expect(r('locked_light')?.text).toBe(
+      'You chose to keep the lighting. Take it out of your kept parts to change the light.',
+    );
     expect(r('other')).toBeNull();
   });
 });

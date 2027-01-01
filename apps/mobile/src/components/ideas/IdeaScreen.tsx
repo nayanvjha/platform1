@@ -1,3 +1,5 @@
+import { VISUAL_SEARCH_COPY } from '@tatva/contracts';
+import { useVisualSearchAvailable } from '@/lib/visual-search';
 import {
   IdeaDetail,
   PortfolioProjectPublic,
@@ -54,7 +56,7 @@ import { ImageViewer, type ViewerImage } from '../ImageViewer';
 import { CONTACT_P9 } from '../messaging/copy';
 import { AFTER, MENU } from '../safety/copy';
 import { useBlockReport, type BlockReportRequest } from '../safety/useBlockReport';
-import { BottomSheet } from '../Overlays';
+import { BottomSheet, useToast } from '../Overlays';
 import { useOnReconnect } from '@/lib/connection';
 import { Banner, ErrorState, Skeleton, useOffline } from '../States';
 import { Text } from '../Text';
@@ -65,11 +67,14 @@ import { IdeaStrip, type StripItem } from './IdeaStrips';
 import { MakerCard } from './MakerCard';
 import { RelatedRail } from './RelatedRail';
 import { useIdeaToProject } from './useIdeaToProject';
+import { useMakerFacts } from './useMakerFacts';
 import { DESIGNER_COPY, designerOn } from '@/components/ai-workspace/designer-model';
 import { AdaptToRoom } from '@/components/design/AdaptToRoom';
 import { track } from '@/lib/analytics';
 import { useFailedPhoto } from '@/lib/failed-photo';
 import { publicUrl, shareLink } from '@/lib/share';
+import { HIDE_TOAST_MS, hideItem, useCanHide } from '@/lib/member-controls';
+import { MEMBER } from '../community/copy';
 
 const SCREEN = 'C-02';
 /** Photos on the "More from this project" strip before "See the whole project". */
@@ -115,10 +120,13 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
   const flags = useAppFlags();
   const features = useFeatures();
   const lookOn = featureOn(features, 'mvx_look_search');
+  const byPhoto = useVisualSearchAvailable();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { state } = useAuth();
   const me = state.kind === 'signed_in' ? state.me : null;
+  const toast = useToast();
+  const canHide = useCanHide(!!me);
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [viewerAt, setViewerAt] = useState<number | null>(null);
   const [solid, setSolid] = useState(false);
@@ -143,6 +151,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
     ProfessionalProfile,
   );
   const proj = project.data;
+  const makerFacts = useMakerFacts(pro?.slug ?? null, profile.data);
 
   // Save reads "Saved" from the start for a photo already on a board: one saved-in read for this
   // idea. Once the sheet has been opened the saver knows (it reads saved-in itself), so it wins.
@@ -319,6 +328,21 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/canvas'));
   const toCanvas = () => router.navigate('/canvas');
+  /** PT-03 FR-7: hides this idea from the feeds and goes back; Undo puts it back. */
+  const hide = () => {
+    void hideItem({
+      kind: 'idea',
+      id,
+      from: 'detail',
+      screenId: SCREEN,
+      remove: () => () => undefined,
+      onFailed: () => toast(MEMBER.couldNotHide),
+    }).then((done) => {
+      if (!done) return;
+      back();
+      toast(MEMBER.hidden, { label: MEMBER.undo, onPress: () => void done.undo() }, HIDE_TOAST_MS);
+    });
+  };
 
   if (load.kind === 'gone') {
     // C-02 Not available: the reason is never shown, and no cached title, maker or photo.
@@ -413,12 +437,15 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
 
   const trade = idea.category.name;
   const area = idea.locality?.name ?? proj?.locality?.name ?? null;
+  // A library picture's trade is named after its room, so each word is said once.
   const tags = [
-    ...(idea.room_type ? [ROOM_LABEL[idea.room_type]] : []),
-    ...idea.styles.map((s) => s.name),
-    trade,
-    ...(area ? [area] : []),
-    ...(proj?.year ? [String(proj.year)] : []),
+    ...new Set([
+      ...(idea.room_type ? [ROOM_LABEL[idea.room_type]] : []),
+      ...idea.styles.map((s) => s.name),
+      trade,
+      ...(area ? [area] : []),
+      ...(proj?.year ? [String(proj.year)] : []),
+    ]),
   ];
 
   const viewer = prof?.viewer ?? null;
@@ -562,6 +589,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
               checks={prof?.verification.checks ?? null}
               verifiedAt={prof?.verification.verified_at ?? null}
               verified={verifiedNow}
+              facts={makerFacts}
               onFacts={
                 prof && verifiedNow
                   ? () => {
@@ -620,7 +648,7 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
                 accessibilityRole="link"
                 accessibilityLabel={DETAIL.seeProject}
                 onPress={() => router.push(projectHref)}
-                hitSlop={space[12]}
+                hitSlop={space[16]}
               >
                 <Text variant="caption" tone="link">
                   {DETAIL.projectMore(positions.length - 1)}
@@ -644,7 +672,12 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
         saved={saver.saved.has(idea.id) || (!saveOpened && seeded)}
         onShare={
           shareUrl
-            ? () => void shareLink(idea.project_title, shareUrl).catch(() => undefined)
+            ? () =>
+                void shareLink(
+                  // PT-03: what the picture is goes with it, "Compact kitchen (Real project) on Tatva".
+                  idea.source ? `${idea.project_title} (${idea.source.label})` : idea.project_title,
+                  shareUrl,
+                ).catch(() => undefined)
             : undefined
         }
         onMessage={message.onMessage}
@@ -703,6 +736,30 @@ export function IdeaScreen({ id, depth = 1 }: { id: string; depth?: number }) {
                 toProject.open();
               }}
               testID="idea-to-project"
+            />
+          ) : null}
+          {byPhoto ? (
+            <ListRow
+              title={VISUAL_SEARCH_COPY.title}
+              icon="camera"
+              disabled={offline}
+              onPress={() => {
+                setMenu(false);
+                router.push('/find-look');
+              }}
+              testID="idea-find-look"
+            />
+          ) : null}
+          {canHide ? (
+            <ListRow
+              title={MEMBER.notForMe}
+              icon="hide"
+              disabled={offline}
+              onPress={() => {
+                setMenu(false);
+                hide();
+              }}
+              testID="idea-hide"
             />
           ) : null}
           <ListRow

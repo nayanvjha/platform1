@@ -30,6 +30,7 @@ import type { Queue } from 'bullmq';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
+import { currentFirmScope } from '../../common/request-context';
 import { AI_JOBS, DB, STORAGE } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import type { Runner } from '../conversations/conversation-views';
@@ -319,7 +320,7 @@ export class PlanGeometryService {
       // The job id is the artefact: BullMQ ignores a second add while the first job exists, and
       // the job is removed when it ends, so a later retry of a failed spec can queue again.
       await this.jobs.add(GEOM_EVAL_JOB, data, {
-        jobId: geomEvalJobId(out.key),
+        jobId: geomEvalJobId(out.key, currentFirmScope()?.firmIds?.[0]),
         attempts: 1,
         removeOnComplete: true,
         removeOnFail: true,

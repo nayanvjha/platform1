@@ -23,6 +23,7 @@ import { BottomSheet, Dialog } from '../Overlays';
 import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { SendToPeople } from './SendToPeople';
 import { SHARE, underReviewLine } from './redesign-copy';
 
 const day = (iso: string) =>
@@ -79,7 +80,13 @@ export function RedesignShareSheet({
   const [notice, setNotice] = useState<{ tone: 'neutral' | 'danger'; text: string } | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  /** What the last Send did, said beside the person it was for. */
+  const [sentNow, setSentNow] = useState<{ id: string; name: string } | null>(null);
+  const [failedSend, setFailedSend] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** AI-12 FR-5: live sends to people on the home project, and when to read them again. */
+  const [peopleOpen, setPeopleOpen] = useState(0);
+  const [peopleTick, setPeopleTick] = useState(0);
   const versionId = version?.id ?? null;
 
   const read = useCallback(
@@ -109,9 +116,10 @@ export function RedesignShareSheet({
     };
   }, [versionId, read]);
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, sending = false) => {
     setBusy(true);
     setNotice(null);
+    setFailedSend(null);
     try {
       await fn();
     } catch (err) {
@@ -126,7 +134,8 @@ export function RedesignShareSheet({
               : code === 'REDESIGN_SEND_TARGET_INVALID'
                 ? SHARE.sendClosed
                 : SHARE.failed;
-      setNotice({ tone: 'danger', text });
+      if (sending) setFailedSend(text);
+      else setNotice({ tone: 'danger', text });
     } finally {
       setBusy(false);
     }
@@ -160,6 +169,7 @@ export function RedesignShareSheet({
       if (!version) return;
       const { revoked } = await redesignShareApi.revokeAll(version.id);
       await refresh();
+      setPeopleTick((n) => n + 1);
       setNotice({
         tone: 'neutral',
         text:
@@ -176,9 +186,9 @@ export function RedesignShareSheet({
       await redesignShareApi.send(version.id, target, note.trim() || undefined);
       setNote('');
       setTarget(null);
+      setSentNow({ id: target, name: c ? proName(c) : 'them' });
       await refresh();
-      setNotice({ tone: 'neutral', text: SHARE.sent(c ? proName(c) : 'them') });
-    });
+    }, true);
 
   const approve = () =>
     run(async () => {
@@ -318,32 +328,49 @@ export function RedesignShareSheet({
                 </Text>
               ) : (
                 convs.map((c) => (
-                  <Radio
-                    key={c.id}
-                    label={proName(c)}
-                    selected={target === c.id}
-                    onSelect={() => setTarget(c.id)}
-                  />
+                  // The note and Send open right under the person chosen, never below a long list.
+                  <View key={c.id} style={s.choice}>
+                    <Radio
+                      label={proName(c)}
+                      selected={target === c.id}
+                      onSelect={() => {
+                        setTarget(c.id);
+                        setSentNow(null);
+                      }}
+                    />
+                    {sentNow?.id === c.id ? (
+                      <Banner tone="neutral" title={SHARE.sent(sentNow.name)} />
+                    ) : null}
+                    {target === c.id ? (
+                      <>
+                        <TextField
+                          label={SHARE.note}
+                          value={note}
+                          onChangeText={setNote}
+                          maxLength={1000}
+                          multiline
+                        />
+                        {failedSend ? <Banner tone="danger" title={failedSend} /> : null}
+                        <Button
+                          label={busy ? SHARE.sending : SHARE.send}
+                          disabled={busy}
+                          onPress={() => void send()}
+                        />
+                      </>
+                    ) : null}
+                  </View>
                 ))
               )}
-              {target ? (
-                <>
-                  <TextField
-                    label={SHARE.note}
-                    value={note}
-                    onChangeText={setNote}
-                    maxLength={1000}
-                    multiline
-                  />
-                  <Button
-                    label={busy ? SHARE.sending : SHARE.send}
-                    disabled={busy}
-                    onPress={() => void send()}
-                  />
-                </>
-              ) : null}
             </View>
-            {shortLinks && links.length + sent.length > 0 ? (
+            {shortLinks && versionId ? (
+              <SendToPeople
+                key={versionId}
+                versionId={versionId}
+                tick={peopleTick}
+                onOpen={setPeopleOpen}
+              />
+            ) : null}
+            {shortLinks && links.length + sent.length + peopleOpen > 0 ? (
               <View style={s.section}>
                 <Button
                   label={SAVE_SHARE_COPY.stopAll}
@@ -401,6 +428,7 @@ export function RedesignShareSheet({
 const s = StyleSheet.create({
   body: { gap: space[16] },
   section: { gap: space[8] },
+  choice: { gap: space[8] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

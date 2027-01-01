@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
+import { useOnReconnect } from '@/lib/connection';
 import { reportImageDrawn, reportImageFailure } from '@/lib/private-image-report';
 import { usePrivateLink } from '@/lib/private-link';
 import { space } from '@/theme';
 
 /** RR-1: one quiet retry with a fresh link before the member sees "did not load". */
 const AUTO_RETRY_DELAY_MS = 800;
+/** The waits before the two tries that follow a failed one after the connection returned. */
+const RECONNECT_RETRY_MS = [4_000, 12_000];
 
 /**
  * One of the member's own private images by file id (an `ai_input` photo or an `ai_output`
@@ -71,6 +74,28 @@ export function PrivateImage({
       : outcome?.url === url
         ? outcome.phase
         : 'loading';
+
+  // The connection is back: a picture that failed without it is asked for again (QA-09 walk 6). The
+  // phone says "online" a little before the network carries anything, so it may take three tries.
+  const laterTries = useRef<number[]>([]);
+  const askAgain = useCallback(() => {
+    setAutoRetried(false);
+    setOutcome(null);
+    setAttempt((a) => a + 1);
+  }, []);
+  useOnReconnect(
+    phase === 'failed',
+    useCallback(() => {
+      laterTries.current = [...RECONNECT_RETRY_MS];
+      askAgain();
+    }, [askAgain]),
+  );
+  useEffect(() => {
+    const wait = phase === 'failed' ? laterTries.current.shift() : undefined;
+    if (wait === undefined) return;
+    const later = setTimeout(askAgain, wait);
+    return () => clearTimeout(later);
+  }, [phase, attempt, askAgain]);
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // When this address started loading, for the drawn report's duration.

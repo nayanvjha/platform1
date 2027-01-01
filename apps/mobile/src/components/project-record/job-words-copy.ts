@@ -5,7 +5,9 @@
  */
 import { QUOTE_WORDS } from '@tatva/contracts';
 import { featureOn, useFeatures } from '@/lib/features';
+import { useLocale } from '@/lib/i18n';
 import { useProjectWords } from '@/lib/project-words';
+import { catalogued, t } from '@/lib/t';
 import { ACTIVITY, ACTIVITY_JOB } from './activity-copy';
 import {
   CHANGES,
@@ -22,62 +24,65 @@ import {
 } from './copy';
 
 /** INT-05: while `quotation_studio` is on the document is a quote everywhere, never also an estimate. */
-const QUOTE_HOME = {
-  tabs: { ...HOME_SCREEN.tabs, estimate: 'Quote' },
-  editEstimate: 'Revise the quote',
-  writeEstimate: 'Write the quote',
-  reviewEstimate: 'Review the quote',
-  needsEstimateTitle: 'Quote to review',
-  needsChangeTitle: (first: string) => `${first} changed the quote`,
-  needsSendTitle: 'Write the quote',
-  needsSendDeclinedBody: 'Revise the quote and send a new version.',
-  estimateVersion: (v: number) => `Quote, version ${v}`,
-  cancelBodyHome: (first: string) =>
-    `${first} will be told. The job and its quotes stay in your records.`,
-  noEstimate: 'No quote yet',
-  noEstimateBody: (first: string) => `${first} has not sent a quote yet.`,
-};
-const QUOTE_ESTIMATE = {
-  title: 'Quote',
-  barTitle: (version: number, scope: string) => `Quote version ${version}, ${scope}`,
-  recordSubject: (version: number, scope: string) => `Quote version ${version}, ${scope}`,
-  notFoundTitle: 'This quote is not available',
-  staleTitle: 'A newer quote arrived',
-  seeNewest: 'See the newest quote',
-  planChangedTitle: 'Plan changed since this quote',
-  approvalSubject: (title: string) => `Quote for ${title}`,
-  acceptedTitle: 'Quote accepted',
-  acceptedToast: 'Quote accepted',
-};
+const QUOTE_HOME = catalogued({
+  editEstimate: 'quote.revise',
+  writeEstimate: 'quote.write',
+  reviewEstimate: 'quote.review',
+  needsEstimateTitle: 'quote.to_review',
+  needsChangeTitle: (first: string) => t('quote.changed_by', { first }),
+  needsSendTitle: 'quote.write',
+  needsSendDeclinedBody: 'quote.declined_body',
+  estimateVersion: (v: number) => t('quote.version', { v }),
+  cancelBodyHome: (first: string) => t('quote.cancel_body', { first }),
+  noEstimate: 'quote.none',
+  noEstimateBody: (first: string) => t('quote.none_body', { first }),
+});
+const quoteHome = () => ({
+  ...QUOTE_HOME,
+  tabs: { ...HOME_SCREEN.tabs, estimate: t('quote.name') },
+});
+const QUOTE_ESTIMATE = catalogued({
+  title: 'quote.name',
+  barTitle: (version: number, scope: string) => t('quote.version_scope', { version, scope }),
+  recordSubject: (version: number, scope: string) => t('quote.version_scope', { version, scope }),
+  notFoundTitle: 'quote.not_found',
+  staleTitle: 'quote.newer',
+  seeNewest: 'quote.see_newest',
+  planChangedTitle: 'quote.plan_changed',
+  approvalSubject: (title: string) => t('quote.for', { title }),
+  acceptedTitle: 'quote.accepted',
+  acceptedToast: 'quote.accepted',
+});
 const QUOTE_CHANGES = {
   title: QUOTE_WORDS.changesTitle,
-  earlierVersion: (v: number) => `Quote total, version ${v}`,
+  earlierVersion: (v: number) => t('quote.total_version', { v }),
 };
-const QUOTE_START = {
-  menuSub: (first: string) => `A quote ${first} can accept, kept with this chat`,
-  intro: (name: string) => `For ${name}. Nothing is shown until you send the first quote.`,
-  create: 'Create and write the quote',
-};
+const QUOTE_START = catalogued({
+  menuSub: (first: string) => t('quote.start.menu', { first }),
+  intro: (name: string) => t('quote.start.intro', { name }),
+  create: 'quote.create',
+});
 
 const quoteActivity = (jobs: boolean) => ({
-  filters: { ...(jobs ? ACTIVITY_JOB : ACTIVITY).filters, estimate: 'Quote' },
-  emptyBody: 'Quotes, milestones, snags and handover appear here as they happen.',
+  filters: { ...(jobs ? ACTIVITY_JOB : ACTIVITY).filters, estimate: t('quote.name') },
+  emptyBody: t('quote.activity_empty'),
 });
 
 /** The same words on the cards in the conversation. */
-export const QUOTE_CARD = {
-  review: 'Review the quote',
-  edit: 'Revise the quote',
-  sentMine: 'You sent a new quote',
-  sent: (first: string) => `${first} sent a new quote`,
-  acceptedMine: 'You accepted the quote',
-  accepted: (first: string) => `${first} accepted the quote`,
-  changeMine: 'You changed the quote',
-  change: (first: string) => `${first} changed the quote`,
-  totalLabel: 'Quote total',
-};
+export const QUOTE_CARD = catalogued({
+  review: 'quote.review',
+  edit: 'quote.revise',
+  sentMine: 'quote.sent_mine',
+  sent: (first: string) => t('quote.sent_by', { first }),
+  acceptedMine: 'quote.accepted_mine',
+  accepted: (first: string) => t('quote.accepted_by', { first }),
+  changeMine: 'quote.changed_mine',
+  change: (first: string) => t('quote.changed_by', { first }),
+  totalLabel: 'quote.total',
+});
 
 export function useRecordCopy() {
+  useLocale();
   const jobs = useProjectWords();
   const quotes = featureOn(useFeatures(), 'quotation_studio');
   return {
@@ -90,7 +95,7 @@ export function useRecordCopy() {
     CHANGES: { ...CHANGES, ...(quotes ? QUOTE_CHANGES : {}) },
     EDITOR: jobs ? EDITOR_JOB : EDITOR,
     ESTIMATE: { ...(jobs ? ESTIMATE_JOB : ESTIMATE), ...(quotes ? QUOTE_ESTIMATE : {}) },
-    HOME_SCREEN: { ...(jobs ? HOME_SCREEN_JOB : HOME_SCREEN), ...(quotes ? QUOTE_HOME : {}) },
+    HOME_SCREEN: { ...(jobs ? HOME_SCREEN_JOB : HOME_SCREEN), ...(quotes ? quoteHome() : {}) },
     LIST: jobs ? LIST_JOB : LIST,
     START: { ...(jobs ? START_JOB : START), ...(quotes ? QUOTE_START : {}) },
   };

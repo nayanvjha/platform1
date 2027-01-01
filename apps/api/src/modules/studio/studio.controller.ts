@@ -15,6 +15,7 @@ import {
   StudioDesignsQuery,
   StudioFacetsQuery,
   StudioFindBody,
+  StudioFindCountsBody,
   StudioRelatedQuery,
   StudioSearchBody,
   StudioSuggestQuery,
@@ -27,6 +28,7 @@ import {
   type LibraryDesignDetail,
   type StudioCategoryList,
   type StudioCategoryPage,
+  type SearchCounts,
   type StudioFindResult,
   type StudioFeedList,
   type StudioSearchResult,
@@ -263,6 +265,7 @@ export class StudioController {
 
   /** ST-02 for a library design (TC3.3): source name and attribution in place of a maker. */
   @Get('library-designs/:id')
+  @WebSession()
   @Access(OPTIONAL)
   @RateLimit(L_STUDIO_DETAIL)
   async libraryDetail(
@@ -276,6 +279,7 @@ export class StudioController {
   /** ST-03 search. The text travels only in this body (MVP-D-077); it is never logged. */
   @Post('search')
   @HttpCode(200)
+  @WebSession()
   @Access(OPTIONAL)
   @RateLimit(L_STUDIO_SEARCH)
   async search(
@@ -304,6 +308,21 @@ export class StudioController {
       await this.guestBucket(req, 'L-STUDIO-FG', 'ideas_search_guest_per_min');
     }
     return this.studio.find(req.actor, body);
+  }
+
+  /** PT-06 FR-5: how many designs each looser search would find. The text stays in the body. */
+  @Post('find/counts')
+  @HttpCode(200)
+  @Access(OPTIONAL)
+  @RateLimit(L_STUDIO_FIND)
+  async findCounts(
+    @Body(new ZodPipe(StudioFindCountsBody)) body: StudioFindCountsBody,
+    @Req() req: ActorRequest,
+  ): Promise<SearchCounts> {
+    if (req.actor?.kind !== 'user') {
+      await this.guestBucket(req, 'L-STUDIO-FG', 'ideas_search_guest_per_min');
+    }
+    return { counts: await this.studio.findCounts(req.actor, body.searches) };
   }
 
   /**

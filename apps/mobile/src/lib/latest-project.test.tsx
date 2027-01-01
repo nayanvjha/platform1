@@ -33,6 +33,13 @@ jest.mock('./offline-cache', () => ({
   writeCache: jest.fn(),
 }));
 
+/** Runs `f`, then lets the promises it settled be handled. */
+const settle = (f: () => void = () => undefined) =>
+  act(async () => {
+    f();
+    await Promise.resolve();
+  });
+
 beforeEach(() => {
   mock.saved = null;
   mock.on = false;
@@ -55,6 +62,14 @@ describe('useLatestProjectLoad (UX-04)', () => {
     const { result } = renderHook(() => useLatestProjectLoad(true));
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(result.current).toMatchObject({ latest: null, failed: true });
+    // FR-3: Try again waits afresh, then shows what the read says.
+    mock.read.mockResolvedValue({
+      data: [{ id: 'p3', name: 'Villa', invite_id: null, last_activity_at: '2026-12-23' }],
+    });
+    act(() => result.current.retry());
+    expect(result.current).toMatchObject({ loaded: false, failed: false });
+    await waitFor(() => expect(result.current.latest?.id).toBe('p3'));
+    expect(result.current.failed).toBe(false);
   });
 
   it('a good read with no projects is "no project"', async () => {
@@ -62,6 +77,44 @@ describe('useLatestProjectLoad (UX-04)', () => {
     const { result } = renderHook(() => useLatestProjectLoad(true));
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(result.current).toMatchObject({ latest: null, failed: false });
+  });
+
+  it("Home's card shows the project last seen here until the server answers; others wait", async () => {
+    mock.saved = { value: { id: 'p1', name: 'Flat' }, savedAt: '2026-12-31T00:00:00.000Z' };
+    let answer: (v: unknown) => void = () => undefined;
+    mock.read.mockImplementation(() => new Promise((ok) => (answer = ok)));
+    const { result } = renderHook(() => useLatestProjectLoad(true, true));
+    await waitFor(() => expect(result.current.latest?.id).toBe('p1'));
+    expect(result.current).toMatchObject({ loaded: true, failed: false });
+    const fresh = [{ id: 'p3', name: 'Villa', invite_id: null, last_activity_at: '2026-12-31' }];
+    await settle(() => answer({ data: fresh }));
+    expect(result.current.latest?.id).toBe('p3');
+    const other = renderHook(() => useLatestProjectLoad(true));
+    await settle();
+    expect(other.result.current.loaded).toBe(false);
+  });
+
+  it('with nothing saved, the card waits: "no project" comes from the server only', async () => {
+    mock.read.mockImplementation(() => new Promise(() => undefined));
+    const { result } = renderHook(() => useLatestProjectLoad(true, true));
+    await settle();
+    expect(result.current.loaded).toBe(false);
+  });
+});
+
+describe('back on Home with no project', () => {
+  it('reads again, so the first project started from there is seen', async () => {
+    mock.read.mockResolvedValue({ data: [] });
+    const { result } = renderHook(() => useLatestProjectLoad(true));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    mock.read.mockResolvedValue({
+      data: [{ id: 'p9', name: 'My home', invite_id: null, last_activity_at: '2026-12-27' }],
+    });
+    act(() => mock.back());
+    await waitFor(() => expect(result.current.latest?.id).toBe('p9'));
+    // A project is known: while the last-opened switch is off, coming back asks nothing more.
+    act(() => mock.back());
+    expect(mock.read).toHaveBeenCalledTimes(2);
   });
 });
 

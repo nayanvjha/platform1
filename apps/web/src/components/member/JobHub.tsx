@@ -30,11 +30,13 @@ import {
   HUB as H,
   ISSUE_WORD,
   milestoneWord,
+  ownerWord,
   photosProblem,
   VISIT_NOTE_MAX,
 } from '@/lib/job-hub';
 import { memberFetch } from '@/lib/member-api';
 import { inr } from '@/lib/project-record-admin';
+import { MilestoneOwner, READS_OWNER } from './MilestoneOwner';
 import styles from './quote.module.css';
 
 /**
@@ -492,6 +494,10 @@ function Milestones({
   const [picked, setPicked] = useState<string | null>(null);
   const id = picked ?? shown.find((m) => m.status !== 'confirmed')?.id ?? shown[0]?.id ?? null;
   if (id === null) return <p className={styles.muted}>{H.noMilestones}</p>;
+  const stateOf = (m: Milestone) =>
+    m.owner
+      ? `${milestoneWord(m, homeowner)}. ${H.owner}: ${ownerWord(m.owner, homeowner ? 'homeowner' : 'professional')}`
+      : milestoneWord(m, homeowner);
   const rest =
     agreedPaise === null
       ? null
@@ -513,13 +519,13 @@ function Milestones({
                 shown.length,
                 m.title,
                 dayText(m.due_date),
-                milestoneWord(m, homeowner),
+                stateOf(m),
               )}
               onClick={() => setPicked(m.id)}
             >
               <strong>{m.title}</strong>
               <span className={styles.small}>
-                {dayText(m.due_date)}. {milestoneWord(m, homeowner)}
+                {dayText(m.due_date)}. {stateOf(m)}
               </span>
             </button>
           </li>
@@ -561,9 +567,9 @@ function OneMilestone({
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
   useEffect(() => {
     let live = true;
-    void memberFetch(`${base}/milestones/${encodeURIComponent(id)}`, MilestoneDetail).then(
-      (r) => live && setM(r.ok ? r.data : 'failed'),
-    );
+    void memberFetch(`${base}/milestones/${encodeURIComponent(id)}`, MilestoneDetail, {
+      headers: READS_OWNER,
+    }).then((r) => live && setM(r.ok ? r.data : 'failed'));
     return () => {
       live = false;
     };
@@ -647,6 +653,22 @@ function OneMilestone({
           {H.moved(dayText(c.from_date), dayText(c.to_date), c.reason)}
         </p>
       ))}
+      {/* QA-05: absent from an older server, which leaves this out. */}
+      {m.owner === undefined ? null : (
+        <MilestoneOwner
+          jobId={jobId}
+          id={id}
+          owner={m.owner}
+          mySide={homeowner ? 'homeowner' : 'professional'}
+          canChange={canAdd}
+          online={online}
+          onSaved={(next) => {
+            setM(next);
+            onChanged();
+          }}
+          onStale={onChanged}
+        />
+      )}
       <p className={styles.muted}>{H.photos(m.evidence.length)}</p>
       <ul className={styles.photos}>
         {m.evidence.map((e, i) => {

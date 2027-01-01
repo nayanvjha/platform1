@@ -10,6 +10,7 @@ import {
 } from '@tatva/contracts';
 import { api } from './api';
 import { featureOn, type Features } from './features';
+import { t } from './t';
 
 /** HZ-10 SCR-66: the professional's leads in seven stages, a private note and their own numbers. */
 export const pipelineOn = (f: Features) => featureOn(f, 'mvx_pro_pipeline');
@@ -39,7 +40,7 @@ export const requestLine = (l: PipelineLead): string | null =>
 /** "New 2, Contacted 1": the stages that have leads. */
 export const stageSummary = (p: Pick<Pipeline, 'counts'>): string =>
   PIPELINE_STAGES.filter((s) => p.counts[s] > 0)
-    .map((s) => `${PIPELINE_STAGE_LABELS[s]} ${p.counts[s]}`)
+    .map((s) => `${t(`home.pro.stage.${s}`)} ${p.counts[s]}`)
     .join(', ');
 
 // The words the web `/pro` page shares.

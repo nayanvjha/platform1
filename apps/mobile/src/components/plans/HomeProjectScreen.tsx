@@ -1,6 +1,7 @@
 import {
   ApprovalList,
   type Approval,
+  type BrainPanel,
   HomeProjectDetail,
   HomeProjectJobList,
   HomeProjectPeople,
@@ -24,10 +25,12 @@ import { useHomeNextStep } from '@/lib/home-next-step';
 import { localised } from '@/lib/i18n';
 import { usePhonePlanEdit } from '@/lib/plans';
 import { useRememberOpened } from '@/lib/latest-project';
+import { usePull } from '@/lib/pull';
 import { useReloadOnReturn } from '@/lib/reload-on-return';
 import { featureOn, useFeatures } from '@/lib/features';
 import { projectContextOn, useProjectContext } from '@/lib/project-context';
-import { refHref } from '@/lib/quotes';
+import { journeyApi, refHref } from '@/lib/quotes';
+import { knownProject } from '@/lib/known-projects';
 import { SPINE_COPY, spineApi, spineOn } from '@/lib/project-spine';
 import { color, size, space } from '@/theme';
 import { APPROVAL_FACTS_COPY } from '../ApprovalFacts';
@@ -54,9 +57,11 @@ import { ProjectCover, useToken } from '../projects/ProjectThumb';
 import { useProjectBoards } from '../projects/project-boards';
 import { brainApi, ProjectBrainSheet } from '../projects/ProjectBrainSheet';
 import { ProjectModeBar } from '../projects/ProjectModeBar';
+import { KeptRooms } from '../room/KeptRooms';
 import { ProjectRooms, ViewOnlyStrip } from '../projects/ProjectRooms';
+import { InOrder } from '../projects/InOrder';
 import { ProjectNext } from '../projects/ProjectNext';
-import { JOURNEY_LINES, useProjectJourney, useSwitchesPending } from '../projects/use-journey';
+import { JOURNEY_STEPS, useProjectJourney, useSwitchesPending } from '../projects/use-journey';
 import { BrainPanelScreen } from '../projects/BrainPanelScreen';
 import { JourneyStepper } from '../projects/JourneyStepper';
 import { ProjectStages } from '../projects/ProjectStages';
@@ -76,6 +81,7 @@ import { TextField } from '../TextField';
 import { PLAN_APP } from './copy';
 import { RequirementsList } from './RequirementsList';
 import { jobHref, projectActivityHref, projectHref } from '@/lib/project-routes';
+import { orServer, t } from '@/lib/t';
 
 const enc = encodeURIComponent;
 
@@ -315,7 +321,7 @@ function personRole(p: HomeProjectPerson): string {
 /** W0.04: an approvals row in one line: what, version, decision in words, who and when. */
 export function approvalLine(a: Approval): { title: string; detail: string } {
   return {
-    title: `${TEAM_APP.kind[a.subject_kind]}, version ${a.subject_version}. ${APPROVAL_FACTS_COPY.decision[a.decision]}`,
+    title: `${TEAM_APP.kind[a.subject_kind]}, ${orServer('version', () => t('journey.version'))} ${a.subject_version}. ${orServer(APPROVAL_FACTS_COPY.decision[a.decision], () => t(`journey.decision.${a.decision}`))}`,
     detail: `${a.approver_name}, ${TEAM_APP.approverRole[a.approver_role]}. ${formatDay(a.decided_at)}`,
   };
 }
@@ -410,16 +416,37 @@ export function HomeProjectScreen({
 }) {
   const offline = useOffline();
   const phoneEdit = usePhonePlanEdit();
-  const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
-  const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
   const features = useFeatures();
+  const spine = spineOn(features);
   // PS-06: the plan card's label is asked for only while the upload switch is on.
   const labels = featureOn(features, 'mvx_plan_upload_in_project');
+  // UX-06: Android sends five questions to a server at a time, so these five, which the top of the
+  // page waits for, are asked first: detail, people, next step, the seven steps and jobs. The list's own words
+  // for the project (`card`) come after them, since the Projects list has usually read them already.
   const detail = useLoad(
     () => homeProjectApi.detail(id, labels),
     `hp-detail:${id}${labels ? ':labels' : ''}`,
   );
+  const people = useLoad(() => homeProjectApi.people(id), `hp-people:${id}`);
+  // Prototype 10: the one next step, for someone who can act on the project. Asked for with the
+  // rest of the top, before the role is in; `nextOn` decides whether it shows.
+  const myRole = people.data?.people.find((p) => p.is_me)?.role;
+  const nextStepOn = featureOn(features, 'mvx_home_next_step');
+  const nextOn =
+    nextStepOn && detail.data?.archived === false && (myRole === 'owner' || myRole === 'editor');
+  const next = useHomeNextStep(id, nextStepOn);
+  // INT-07: the seven steps and the full-screen Brain, instead of the short stage row and the sheet.
+  const journeyOn = featureOn(features, 'mvx_brain_panel');
+  const journey = useProjectJourney(id, journeyOn);
   const jobs = useLoad(() => homeProjectApi.jobs(id), `hp-jobs:${id}`);
+  const card = useLoad(
+    () =>
+      spine
+        ? spineApi.projects().then((r) => r.data.find((p) => p.id === id) ?? false)
+        : Promise.resolve(false as const),
+    `hp-card:${id}:${spine}`,
+  );
+  const steps = useLoad(() => homeProjectApi.steps(id), `hp-steps:${id}`);
   const approvals = useLoad(() => homeProjectApi.approvals(id), `hp-approvals:${id}`);
   useRememberOpened('project', id, detail.data?.archived === false);
   const [title, setTitle] = useState('');
@@ -450,7 +477,6 @@ export function HomeProjectScreen({
     setOpenedAt(open.at);
     if (open.mode === 'brief' || open.mode === 'rooms' || open.mode === 'brain') setMode(open.mode);
   }
-  const spine = spineOn(features);
   // INT-01: the answers kept with a request, so the hub never says a budget is missing when it is not.
   const kept = useProjectContext(projectContextOn(features) ? id : null);
   // On a link straight here the switches are not read yet, so nothing is said to be missing.
@@ -458,6 +484,12 @@ export function HomeProjectScreen({
   const boards = useProjectBoards(id, spine);
   // 004: the room count is the Project Brain's, the same rooms the Brief's Rooms tab lists.
   const brain = useLoad(() => brainApi.read(id), `hp-brain:${id}`);
+  // INT-07: the panel is read ahead, once the page itself is in, so it opens at the press.
+  const panelWanted = journeyOn && (!!detail.data || mode === 'brain');
+  const panel = useLoad<BrainPanel | null>(
+    () => (panelWanted ? journeyApi.panel(id) : Promise.resolve(null)),
+    `hp-panel:${id}:${panelWanted}`,
+  );
   // 023: what happened, the drawing sets and the saved things. A server without the read answers
   // "not found", and then the part is left out.
   const feed = useLoad(() => homeActivityApi.read(id, { limit: 3 }), `hp-feed:${id}`);
@@ -469,26 +501,13 @@ export function HomeProjectScreen({
     () => (spine ? spineApi.assets(id, `limit=${HUB_ITEMS}`) : Promise.resolve(null)),
     `hp-items:${id}:${spine}`,
   );
-  const card = useLoad(
-    () =>
-      spine
-        ? spineApi.projects().then((r) => r.data.find((p) => p.id === id) ?? null)
-        : Promise.resolve(null),
-    `hp-card:${id}:${spine}`,
-  );
+  // False once it is known that the list does not have this project.
+  // Until then, what the Projects list already said of it (UX-06): its name shows at the press.
+  const known = knownProject(id);
+  const listed = card.data === null ? known : card.data || null;
   const token = useToken();
-  // Prototype 10: the one next step, for someone who can act on the project.
-  const myRole = people.data?.people.find((p) => p.is_me)?.role;
-  const nextOn =
-    featureOn(features, 'mvx_home_next_step') &&
-    detail.data?.archived === false &&
-    (myRole === 'owner' || myRole === 'editor');
-  const next = useHomeNextStep(id, nextOn);
-  // INT-07: the seven steps and the full-screen Brain, instead of the short stage row and the sheet.
-  const journeyOn = featureOn(features, 'mvx_brain_panel');
-  const journey = useProjectJourney(id, journeyOn);
   // Back from a plan, a board, a job or an approval made from here: the overview says so.
-  useReloadOnReturn(() => {
+  const readAgain = () => {
     for (const part of [
       people,
       steps,
@@ -497,6 +516,7 @@ export function HomeProjectScreen({
       approvals,
       boards,
       brain,
+      panel,
       feed,
       drawings,
       items,
@@ -505,6 +525,13 @@ export function HomeProjectScreen({
       part.reload();
     if (nextOn) next.retry();
     journey.reload();
+  };
+  useReloadOnReturn(readAgain);
+  // INT-07 FR-9: pulled down, the page and the parts that read for themselves are read again.
+  const [pulls, setPulls] = useState(0);
+  const pull = usePull(detail.reading || journey.reading, () => {
+    setPulls((n) => n + 1);
+    readAgain();
   });
   const saved = boards.saved;
   const boardIds = saved?.map((b) => b.id) ?? null;
@@ -517,6 +544,10 @@ export function HomeProjectScreen({
   // The server's own name first, so a rename made here shows at once.
   const projectName = detail.data?.name ?? name;
   const [notice, setNotice] = useState<string | null>(null);
+  // The parts that load for themselves: whether each is in, and whether it shows something.
+  const [asks, setAsks] = useState(false);
+  const [selections, setSelections] = useState<boolean | null>(null);
+  const [shortlist, setShortlist] = useState<boolean | null>(null);
   // 014: the menu of somebody the project is shared with.
   const [memberMenu, setMemberMenu] = useState(false);
   const actions = useProjectActions((what) => {
@@ -599,6 +630,7 @@ export function HomeProjectScreen({
           canConfirm={canStep}
           owner={owner}
           onChanged={detail.reload}
+          onSettled={() => setAsks(true)}
         />
       ) : null}
     </>
@@ -612,7 +644,8 @@ export function HomeProjectScreen({
   });
   const me = people.data?.people.find((p) => p.is_me);
   // 004: who the project is with. A cancelled job is with nobody.
-  const job = primaryJob((jobs.data?.data ?? []).filter((j) => j.status !== 'cancelled'));
+  const liveJobs = (jobs.data?.data ?? []).filter((j) => j.status !== 'cancelled');
+  const job = primaryJob(liveJobs);
   const proPerson = people.data?.people.find((p) => p.role === 'professional');
   // 025, 031: said only over something loaded; with nothing kept the body says what is needed.
   const offlineLine =
@@ -649,6 +682,8 @@ export function HomeProjectScreen({
       >
         <ProjectRooms
           projectId={me?.role === 'owner' ? id : undefined}
+          // An archived project takes no new plan (the server refuses it).
+          uploadTo={labels && me && !viewOnly && detail.data?.archived === false ? id : undefined}
           projectName={projectName ?? TEAM_APP.title}
           plans={detail.data?.plans ?? null}
           plansFailed={!!detail.error && !detail.data}
@@ -669,6 +704,7 @@ export function HomeProjectScreen({
     return (
       <BrainPanelScreen
         projectId={id}
+        load={panel}
         name={projectName}
         footer={modeBar}
         onBack={() => setMode(null)}
@@ -731,6 +767,19 @@ export function HomeProjectScreen({
     );
   }
 
+  // UX-06: the page fills from the top down, so nothing on it moves while the rest arrives.
+  const settled = (l: { data: unknown; error: unknown }) => !!(l.data || l.error);
+  const brainIn = settled(brain);
+  // Someone who only looks has a strip above the name, so for them the page waits.
+  const early =
+    !!known && known.role !== 'viewer' && known.role !== 'commenter' && !settled(detail);
+  const headReady = early || (settled(detail) && (card.data !== null || !!card.error || !!known));
+  const stepsReady =
+    settled(detail) &&
+    settled(jobs) &&
+    !journey.loading &&
+    settled(people) &&
+    !(nextOn && next.load.kind === 'loading');
   const nextCard = nextOn ? (
     <ProjectNext
       load={next.load}
@@ -789,6 +838,7 @@ export function HomeProjectScreen({
       banner={offlineLine}
       footer={modeBar}
       footerEdge
+      pull={pull}
       // 004: rename, duplicate, archive or delete, for the owner alone. 014: anybody else gets a
       // menu that only opens pages they may already read.
       actions={
@@ -854,236 +904,343 @@ export function HomeProjectScreen({
           approvalLine={approvalLine}
         />
       ) : null}
-      {detail.data ? (
-        <HubSummary
-          detail={detail.data}
-          rooms={brain.data ? brain.data.rooms.length : null}
-          professional={job?.professional_name ?? proPerson?.first_name ?? null}
-          keptLoading={pending || kept.status === 'loading'}
-          keptBudget={kept.status === 'ready' ? kept.context.request_brief?.budget_band : null}
-          role={me ? TEAM_APP.role[me.role] : null}
-          activeAt={card.data?.last_activity_at ?? detail.data.updated_at}
-          cover={card.data?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null}
-          name={detail.data.name}
-          stages={
-            journey.data ? (
-              <JourneyStepper
-                stages={journey.data.stages}
-                canSkip={journey.data.can_skip && !offline}
-                busy={journey.busy}
-                next={nextCard}
-                onOpen={openRef}
-                onMark={(s, needed) => void journey.mark(s.key, needed)}
-              />
-            ) : journey.loading ? (
-              // As tall as the steps to come, so the page does not read as the shorter layout first.
-              <View testID="journey-loading">
-                <Skeleton preset="lines" lines={JOURNEY_LINES} />
+      <InOrder
+        parts={[
+          {
+            key: 'summary',
+            ready: headReady,
+            node:
+              detail.data || (early && known) ? (
+                <HubSummary
+                  detail={detail.data}
+                  rooms={brain.data ? brain.data.rooms.length : null}
+                  professional={job?.professional_name ?? proPerson?.first_name ?? null}
+                  jobs={liveJobs.length}
+                  keptLoading={pending || kept.status === 'loading'}
+                  keptBudget={
+                    kept.status === 'ready' ? kept.context.request_brief?.budget_band : null
+                  }
+                  role={me ? TEAM_APP.role[me.role] : null}
+                  activeAt={listed?.last_activity_at ?? detail.data?.updated_at ?? ''}
+                  cover={
+                    listed?.cover_file_id ? <ProjectCover id={id} hasCover token={token} /> : null
+                  }
+                  name={detail.data?.name ?? known?.name ?? ''}
+                  stages={
+                    stepsReady && journey.data ? (
+                      <JourneyStepper
+                        stages={journey.data.stages}
+                        canSkip={journey.data.can_skip && !offline}
+                        busy={journey.busy}
+                        next={nextCard}
+                        onOpen={openRef}
+                        onMark={(s, needed) => void journey.mark(s.key, needed)}
+                      />
+                    ) : !stepsReady ? (
+                      // As tall as the steps to come, so the page does not read as the shorter layout first.
+                      <View testID="journey-loading">
+                        {Array.from({ length: JOURNEY_STEPS }, (_, i) => (
+                          <Skeleton key={i} preset="row" now />
+                        ))}
+                      </View>
+                    ) : stages.length ? (
+                      <ProjectStages steps={stages} testID="hub-stages" />
+                    ) : null
+                  }
+                  next={
+                    !stepsReady || journey.data?.stages.some((s) => s.state === 'current')
+                      ? null
+                      : nextCard
+                  }
+                  facts={stepsReady && brainIn && settled(jobs)}
+                  onRooms={() => setMode('rooms')}
+                  onBudget={() => {
+                    setMode('brief');
+                    setBriefTab('budget');
+                  }}
+                  onProfessional={owner && job ? () => router.push(jobHref(job.id)) : undefined}
+                />
+              ) : null,
+          },
+          {
+            key: 'kept-rooms',
+            ready: true,
+            node: owner ? <KeptRooms projectId={id} /> : null,
+          },
+          {
+            key: 'start',
+            ready: stepsReady && brainIn && settled(jobs),
+            node:
+              owner && detail.data ? (
+                <ProjectStart projectId={id} planIds={detail.data.plans.map((p) => p.id)} />
+              ) : null,
+          },
+          {
+            key: 'failed',
+            ready: true,
+            node: failed ? (
+              <View style={styles.block}>
+                <Banner
+                  tone="neutral"
+                  title={offline ? PLAN_APP.offlineNoCache : TEAM_APP.loadFailed}
+                />
+                <Button
+                  label={PLAN_APP.tryAgain}
+                  variant="secondary"
+                  onPress={() => {
+                    people.reload();
+                    steps.reload();
+                  }}
+                />
               </View>
-            ) : stages.length ? (
-              <ProjectStages steps={stages} testID="hub-stages" />
-            ) : null
-          }
-          next={journey.data?.stages.some((s) => s.state === 'current') ? null : nextCard}
-          onRooms={() => setMode('rooms')}
-          onBudget={() => {
-            setMode('brief');
-            setBriefTab('budget');
-          }}
-          onProfessional={owner && job ? () => router.push(jobHref(job.id)) : undefined}
-        />
-      ) : null}
-      {owner && detail.data ? (
-        <ProjectStart projectId={id} planIds={detail.data.plans.map((p) => p.id)} />
-      ) : null}
-      {failed ? (
-        <View style={styles.block}>
-          <Banner tone="neutral" title={offline ? PLAN_APP.offlineNoCache : TEAM_APP.loadFailed} />
-          <Button
-            label={PLAN_APP.tryAgain}
-            variant="secondary"
-            onPress={() => {
-              people.reload();
-              steps.reload();
-            }}
-          />
-        </View>
-      ) : null}
-      {!failed && (!people.data || !steps.data) ? <Skeleton preset="row" /> : null}
-      {/* 014: someone looking at another's project sees its rooms and its people first. */}
-      {viewOnly && brain.data ? (
-        <HubRooms brain={brain.data} onOpen={() => setMode('rooms')} />
-      ) : null}
-      {viewOnly ? peopleBlock : null}
-      {brief}
-      {brain.data ? <HubBrain brain={brain.data} onOpen={() => setMode('brain')} /> : null}
-      <HubSelections projectId={id} />
-      {brain.data ? (
-        <HubDecisions
-          brain={brain.data}
-          onOpen={() => {
-            setMode('brief');
-            setBriefTab('decisions');
-          }}
-        />
-      ) : null}
-      {jobs.data ? (
-        <View style={styles.part} testID="project-jobs">
-          <Text variant="title2" accessibilityRole="header">
-            {TEAM_APP.jobs}
-          </Text>
-          {jobs.data.data.length === 0 ? (
-            <Text variant="small" tone="secondary">
-              {TEAM_APP.jobsEmpty}
-            </Text>
-          ) : null}
-          {jobs.data.data.map((j) =>
-            // A job opens for its two parties; other people on the project read its line only.
-            owner ? (
-              <ListRow
-                key={j.id}
-                title={j.title}
-                supporting={jobLine(j)}
-                onPress={() => router.push(jobHref(j.id))}
-                testID={`project-job-${j.id}`}
+            ) : null,
+          },
+          // 014: someone looking at another's project sees its rooms and its people first.
+          {
+            key: 'viewrooms',
+            ready: brainIn,
+            node:
+              viewOnly && brain.data ? (
+                <HubRooms brain={brain.data} onOpen={() => setMode('rooms')} />
+              ) : null,
+          },
+          { key: 'viewpeople', ready: settled(people), node: viewOnly ? peopleBlock : null },
+          {
+            key: 'brief',
+            loads: true,
+            ready: settled(people) && (!people.data || asks),
+            empty: !detail.data && !people.data,
+            node: brief,
+          },
+          {
+            key: 'brain',
+            ready: brainIn,
+            node: brain.data ? (
+              <HubBrain brain={brain.data} onOpen={() => setMode('brain')} />
+            ) : null,
+          },
+          {
+            key: 'selections',
+            loads: true,
+            ready: selections !== null,
+            empty: selections === false,
+            node: <HubSelections projectId={id} pulls={pulls} onSettled={setSelections} />,
+          },
+          {
+            key: 'decisions',
+            ready: brainIn,
+            node: brain.data ? (
+              <HubDecisions
+                brain={brain.data}
+                onOpen={() => {
+                  setMode('brief');
+                  setBriefTab('decisions');
+                }}
               />
-            ) : (
-              <View
-                key={j.id}
-                style={styles.line}
-                accessible
-                accessibilityLabel={`${j.title}. ${jobLine(j)}`}
-              >
-                <Text variant="body">{j.title}</Text>
+            ) : null,
+          },
+          {
+            key: 'jobs',
+            ready: settled(jobs),
+            node: jobs.data ? (
+              <View style={styles.part} testID="project-jobs">
+                <Text variant="title2" accessibilityRole="header">
+                  {TEAM_APP.jobs}
+                </Text>
+                {jobs.data.data.length === 0 ? (
+                  <Text variant="small" tone="secondary">
+                    {TEAM_APP.jobsEmpty}
+                  </Text>
+                ) : null}
+                {jobs.data.data.map((j) =>
+                  // A job opens for its two parties; other people on the project read its line only.
+                  owner ? (
+                    <ListRow
+                      key={j.id}
+                      title={j.title}
+                      supporting={jobLine(j)}
+                      onPress={() => router.push(jobHref(j.id))}
+                      testID={`project-job-${j.id}`}
+                    />
+                  ) : (
+                    <View
+                      key={j.id}
+                      style={styles.line}
+                      accessible
+                      accessibilityLabel={`${j.title}. ${jobLine(j)}`}
+                    >
+                      <Text variant="body">{j.title}</Text>
+                      <Text variant="caption" tone="tertiary">
+                        {jobLine(j)}
+                      </Text>
+                    </View>
+                  ),
+                )}
+              </View>
+            ) : null,
+          },
+          {
+            key: 'approvals',
+            ready: settled(approvals),
+            node: approvals.data ? (
+              <View style={styles.part} testID="project-approvals">
+                <Text variant="title2" accessibilityRole="header">
+                  {TEAM_APP.approvals}
+                </Text>
+                {approvals.data.data.length === 0 ? (
+                  <Text variant="small" tone="secondary">
+                    {TEAM_APP.approvalsEmpty}
+                  </Text>
+                ) : null}
+                {approvals.data.data.map((a) => {
+                  const l = approvalLine(a);
+                  return (
+                    <View
+                      key={a.id}
+                      style={styles.line}
+                      accessible
+                      accessibilityLabel={`${l.title}. ${l.detail}`}
+                    >
+                      <Text variant="body">{l.title}</Text>
+                      <Text variant="caption" tone="tertiary">
+                        {l.detail}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null,
+          },
+          {
+            key: 'feed',
+            ready: settled(feed),
+            node: feed.data ? (
+              <HubActivity feed={feed.data} projectId={id} name={projectName} />
+            ) : null,
+          },
+          {
+            key: 'drawings',
+            ready: settled(drawings),
+            node: drawings.data ? <HubDrawings feed={drawings.data} canOpen={phoneEdit} /> : null,
+          },
+          {
+            key: 'items',
+            ready: !spine || settled(items),
+            node: items.data ? <HubItems items={items.data} projectId={id} /> : null,
+          },
+          {
+            key: 'shortlist',
+            loads: true,
+            ready: shortlist !== null,
+            empty: shortlist === false,
+            node: <HubShortlist projectId={id} pulls={pulls} onSettled={setShortlist} />,
+          },
+          {
+            key: 'pros',
+            ready: !spine || settled(items),
+            node:
+              items.data &&
+              items.data.viewer_role !== 'professional' &&
+              (approvals.data || approvals.error) ? (
+                <HubFindPros projectId={id} approvals={approvals.data?.data ?? []} />
+              ) : null,
+          },
+          { key: 'people', ready: settled(people), node: viewOnly ? null : peopleBlock },
+          {
+            key: 'steps',
+            ready: settled(steps),
+            node: steps.data ? (
+              <View style={styles.part} testID="project-checklist">
+                <Text variant="title2" accessibilityRole="header">
+                  {TEAM_APP.checklist}
+                </Text>
+                {steps.data.items.length === 0 ? (
+                  <Text variant="small" tone="secondary">
+                    {canStep
+                      ? TEAM_APP.checklistEmpty
+                      : `${TEAM_APP.checklistNone} ${TEAM_APP.readOnly}`}
+                  </Text>
+                ) : null}
+                {steps.data.items.map((s) => (
+                  <Checkbox
+                    key={s.id}
+                    label={s.title}
+                    description={stepLine(s)}
+                    checked={s.done}
+                    disabled={!canStep || offline || busy !== null}
+                    reason={!canStep ? TEAM_APP.readOnly : offline ? TEAM_APP.offline : undefined}
+                    onChange={(next) => void tick(s, next)}
+                  />
+                ))}
+                {canStep && steps.data.items.length < steps.data.max && !adding ? (
+                  <Button
+                    label={TEAM_APP.addOpen}
+                    icon="add"
+                    variant="secondary"
+                    size="md"
+                    fullWidth={false}
+                    onPress={() => setAdding(true)}
+                    testID="step-open"
+                  />
+                ) : null}
+                {canStep && steps.data.items.length < steps.data.max && adding ? (
+                  <View style={styles.block}>
+                    <TextField
+                      label={TEAM_APP.stepTitle}
+                      value={title}
+                      onChangeText={setTitle}
+                      maxLength={120}
+                      testID="step-title"
+                    />
+                    <TextField
+                      label={TEAM_APP.stepWho}
+                      value={who}
+                      onChangeText={setWho}
+                      maxLength={60}
+                      testID="step-who"
+                    />
+                    <DateField
+                      key={dueKey}
+                      label={TEAM_APP.stepDate}
+                      initial={null}
+                      onChange={setDue}
+                      onBlank={setDueBlank}
+                      error={!due && !dueBlank ? TEAM_APP.stepDateHalf : null}
+                      testID="step-due"
+                    />
+                    {dueBlank ? null : (
+                      <Button
+                        label={TEAM_APP.stepDateClear}
+                        variant="tertiary"
+                        onPress={clearDue}
+                      />
+                    )}
+                    <Button
+                      label={TEAM_APP.add}
+                      variant="secondary"
+                      loading={busy === 'add'}
+                      loadingLabel={TEAM_APP.adding}
+                      disabled={offline || !title.trim() || (!due && !dueBlank)}
+                      reason={offline ? TEAM_APP.offline : undefined}
+                      onPress={() => void add()}
+                      testID="step-add"
+                    />
+                  </View>
+                ) : null}
+                {canStep && steps.data.items.length >= steps.data.max ? (
+                  <Text variant="small" tone="secondary">
+                    {TEAM_APP.limit}
+                  </Text>
+                ) : null}
+                {error ? <Banner tone="danger" title={error} /> : null}
                 <Text variant="caption" tone="tertiary">
-                  {jobLine(j)}
+                  {TEAM_APP.noDateNote}
                 </Text>
               </View>
-            ),
-          )}
-        </View>
-      ) : null}
-      {approvals.data ? (
-        <View style={styles.part} testID="project-approvals">
-          <Text variant="title2" accessibilityRole="header">
-            {TEAM_APP.approvals}
-          </Text>
-          {approvals.data.data.length === 0 ? (
-            <Text variant="small" tone="secondary">
-              {TEAM_APP.approvalsEmpty}
-            </Text>
-          ) : null}
-          {approvals.data.data.map((a) => {
-            const l = approvalLine(a);
-            return (
-              <View
-                key={a.id}
-                style={styles.line}
-                accessible
-                accessibilityLabel={`${l.title}. ${l.detail}`}
-              >
-                <Text variant="body">{l.title}</Text>
-                <Text variant="caption" tone="tertiary">
-                  {l.detail}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      ) : null}
-      {feed.data ? <HubActivity feed={feed.data} projectId={id} name={projectName} /> : null}
-      {drawings.data ? <HubDrawings feed={drawings.data} canOpen={phoneEdit} /> : null}
-      {items.data ? <HubItems items={items.data} projectId={id} /> : null}
-      <HubShortlist projectId={id} />
-      {items.data &&
-      items.data.viewer_role !== 'professional' &&
-      (approvals.data || approvals.error) ? (
-        <HubFindPros projectId={id} approvals={approvals.data?.data ?? []} />
-      ) : null}
-      {viewOnly ? null : peopleBlock}
-      {steps.data ? (
-        <View style={styles.part} testID="project-checklist">
-          <Text variant="title2" accessibilityRole="header">
-            {TEAM_APP.checklist}
-          </Text>
-          {steps.data.items.length === 0 ? (
-            <Text variant="small" tone="secondary">
-              {canStep ? TEAM_APP.checklistEmpty : `${TEAM_APP.checklistNone} ${TEAM_APP.readOnly}`}
-            </Text>
-          ) : null}
-          {steps.data.items.map((s) => (
-            <Checkbox
-              key={s.id}
-              label={s.title}
-              description={stepLine(s)}
-              checked={s.done}
-              disabled={!canStep || offline || busy !== null}
-              reason={!canStep ? TEAM_APP.readOnly : offline ? TEAM_APP.offline : undefined}
-              onChange={(next) => void tick(s, next)}
-            />
-          ))}
-          {canStep && steps.data.items.length < steps.data.max && !adding ? (
-            <Button
-              label={TEAM_APP.addOpen}
-              icon="add"
-              variant="secondary"
-              size="md"
-              fullWidth={false}
-              onPress={() => setAdding(true)}
-              testID="step-open"
-            />
-          ) : null}
-          {canStep && steps.data.items.length < steps.data.max && adding ? (
-            <View style={styles.block}>
-              <TextField
-                label={TEAM_APP.stepTitle}
-                value={title}
-                onChangeText={setTitle}
-                maxLength={120}
-                testID="step-title"
-              />
-              <TextField
-                label={TEAM_APP.stepWho}
-                value={who}
-                onChangeText={setWho}
-                maxLength={60}
-                testID="step-who"
-              />
-              <DateField
-                key={dueKey}
-                label={TEAM_APP.stepDate}
-                initial={null}
-                onChange={setDue}
-                onBlank={setDueBlank}
-                error={!due && !dueBlank ? TEAM_APP.stepDateHalf : null}
-                testID="step-due"
-              />
-              {dueBlank ? null : (
-                <Button label={TEAM_APP.stepDateClear} variant="tertiary" onPress={clearDue} />
-              )}
-              <Button
-                label={TEAM_APP.add}
-                variant="secondary"
-                loading={busy === 'add'}
-                loadingLabel={TEAM_APP.adding}
-                disabled={offline || !title.trim() || (!due && !dueBlank)}
-                reason={offline ? TEAM_APP.offline : undefined}
-                onPress={() => void add()}
-                testID="step-add"
-              />
-            </View>
-          ) : null}
-          {canStep && steps.data.items.length >= steps.data.max ? (
-            <Text variant="small" tone="secondary">
-              {TEAM_APP.limit}
-            </Text>
-          ) : null}
-          {error ? <Banner tone="danger" title={error} /> : null}
-          <Text variant="caption" tone="tertiary">
-            {TEAM_APP.noDateNote}
-          </Text>
-        </View>
-      ) : null}
+            ) : null,
+          },
+        ]}
+      />
     </PushedScreen>
   );
 }

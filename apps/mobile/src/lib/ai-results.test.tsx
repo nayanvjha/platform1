@@ -458,7 +458,10 @@ describe('AI-08 Another look', () => {
 });
 
 describe('AI-08 proposal before spend (was: plan before Run)', () => {
-  const TURN = `POST /workspace/projects/${WS_PROJECT}/turns`;
+  const TURN_PATH = `/workspace/projects/${WS_PROJECT}/turns`;
+  const TURN = `POST ${TURN_PATH}`;
+  /** The messages only: `calls` matches the start of a path, the confirm paths included. */
+  const sentTurns = () => calls('POST', TURN_PATH).filter(([path]) => path === TURN_PATH);
   const CONFIRM_PATH = `/workspace/projects/${WS_PROJECT}/turns/${wsId(302)}/confirm`;
   const CANCEL_PATH = `/workspace/projects/${WS_PROJECT}/turns/${wsId(302)}/cancel`;
   const CONFIRM = `POST ${CONFIRM_PATH}`;
@@ -554,6 +557,62 @@ describe('AI-08 proposal before spend (was: plan before Run)', () => {
     release(decided(queued));
     await flush();
     expect(screen.queryByTestId('ws-chat-make-it')).toBeNull();
+  });
+
+  it('Make it that did not get through is sent again as itself, never twice', async () => {
+    let lost = true;
+    serve(
+      { flags: ON, project },
+      {
+        [CONFIRM]: () => {
+          if (!lost) return Promise.resolve(decided(queued));
+          lost = false;
+          return Promise.reject(new Error('offline'));
+        },
+        [TURN]: () => Promise.resolve(answer(proposal)),
+      },
+    );
+    await open();
+    await type('Make it warmer');
+    await press(screen.getByTestId('ws-chat-send'));
+    await press(screen.getByTestId('ws-chat-make-it'));
+    expect(screen.getByTestId('ws-chat-send-failed')).toHaveTextContent(
+      /Your answer did not get through\./,
+    );
+    await press(screen.getByTestId('ws-chat-retry'));
+    const sent = calls('POST', CONFIRM_PATH).map((c) => (c[1]!.body as { nonce: string }).nonce);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toBe(sent[0]);
+    expect(sentTurns()).toHaveLength(1);
+    expect(screen.queryByTestId('ws-chat-send-failed')).toBeNull();
+  });
+
+  it('a change that failed after Make it is told on the page, with the conversation folded', async () => {
+    const failed = {
+      ...proposal,
+      status: 'failed',
+      action: { kind: 'none', failure_code: 'CHECK_FAILED', use_returned: true },
+    };
+    serve(
+      { flags: ON, project },
+      {
+        [CONFIRM]: () => Promise.resolve(decided(failed as typeof proposal)),
+        [TURN]: () => Promise.resolve(answer(proposal)),
+      },
+    );
+    await open();
+    await type('Make it warmer');
+    await press(screen.getByTestId('ws-chat-send'));
+    expect(screen.queryByTestId('ws-make-failed')).toBeNull();
+    await press(screen.getByTestId('ws-chat-make-it'));
+    expect(screen.getByTestId('ws-make-failed')).toHaveTextContent(
+      /We could not make that change\. Your design is unchanged\./,
+    );
+    // One failure, one message: the run's own panel does not say it a second time.
+    expect(screen.queryByTestId('ws-failure')).toBeNull();
+    await press(screen.getByTestId('ws-make-failed-again'));
+    expect(sentTurns()).toHaveLength(2);
+    expect(screen.queryByTestId('ws-make-failed')).toBeNull();
   });
 
   it('Not now declines it and spends nothing', async () => {

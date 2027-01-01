@@ -11,7 +11,7 @@ import { MemoryStorage, newRun, newUser, setting } from './ard-helpers';
 /**
  * Scenario 2 W2.03: a board room picture on the `image_generate` path. Board pictures whose rights
  * allow Tatva AI use go as references (re-checked here), the rest as words with an event; each output
- * is linked to the project with the brief's provenance; a copy of a reference is kept and flagged; a
+ * is linked to the project with the brief's provenance; a copy of a reference is withheld (AI-07); a
  * provider failure after one picture keeps it and charges for it only.
  */
 type TempDb = Awaited<ReturnType<typeof createTempDatabase>>;
@@ -34,12 +34,14 @@ const reader = (url: string) => {
 class Recording extends FakeAdapter {
   calls: ImageGenerateRequest[] = [];
   answer: Buffer | null = null;
+  /** Only this call answers with `answer`; null is every call. */
+  answerOn: number | null = null;
   failOn: number | null = null;
   override async generateImage(req: ImageGenerateRequest): Promise<ImageResult> {
     this.calls.push(req);
     if (this.failOn === this.calls.length) throw new AiProviderError('policy', 'fake_policy');
     const r = await super.generateImage(req);
-    if (!this.answer) return r;
+    if (!this.answer || (this.answerOn ?? this.calls.length) !== this.calls.length) return r;
     return {
       ...r,
       concepts: [{ bytes: this.answer, mime: 'image/png', width: 320, height: 240 }],
@@ -176,20 +178,87 @@ describe('W2.03 board room picture (worker)', () => {
     expect(out!.checks.copied_reference).toBe(false);
   });
 
-  it('AC-07: an output nearly identical to a reference is kept and flagged', async () => {
+  const uses = async () => {
+    const [u] = await temp.sql<{ n: number }[]>`
+      SELECT coalesce(sum(count), 0)::int AS n FROM ai_usage
+       WHERE user_id = ${owner} AND capability = 'image_generate'`;
+    return Number(u!.n);
+  };
+  const ended = async (run: string) => {
+    const [r] = await temp.sql<
+      { output: { notes: string[] }; progress: { use_returned?: boolean }; n: number }[]
+    >`
+      SELECT output, progress, (SELECT count(*)::int FROM ai_run_outputs o WHERE o.run_id = r.id) AS n
+        FROM ai_runs r WHERE id = ${run}`;
+    return r!;
+  };
+
+  it.each([
+    ['the same picture', (b: Buffer) => Promise.resolve(b)],
+    ['a mirrored one', (b: Buffer) => sharp(b).flop().png().toBuffer()],
+  ])(
+    'AI-07 FR-6: a copy of a reference (%s) is not kept and the use returns',
+    async (_, change) => {
+      const bytes = await gradientPng(7);
+      const allowed = await picture(bytes, true);
+      const fake = new Recording(reader);
+      fake.answer = await change(bytes);
+      const before = await uses();
+      const run = await boardRun(1, [allowed]);
+      expect(await runAiJob(deps(fake), run)).toEqual({
+        status: 'failed',
+        error_code: 'CHECK_FAILED',
+      });
+      const r = await ended(run);
+      expect(r.n).toBe(0);
+      expect(r.output.notes).toContain('copied_reference');
+      expect(r.progress.use_returned).toBe(true);
+      expect(await uses()).toBe(before);
+      const [e] = await temp.sql<{ outcome: string }[]>`
+      SELECT outcome FROM ai_run_events WHERE run_id = ${run} AND step = 'check:1'`;
+      expect(e!.outcome).toBe('CHECK_FAILED');
+    },
+  );
+
+  it('AI-07 AC-2: a copy of a plain reference saved again is not kept', async () => {
+    // One flat bar: so little detail that the hash of a copy turns on noise.
+    const bytes = await sharp(
+      Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240">' +
+          '<rect width="320" height="240" fill="#e0d6c4"/>' +
+          '<rect x="0" y="100" width="320" height="40" fill="#223344"/></svg>',
+      ),
+    )
+      .png()
+      .toBuffer();
+    const fake = new Recording(reader);
+    fake.answer = await sharp(await sharp(bytes).jpeg({ quality: 40 }).toBuffer())
+      .png()
+      .toBuffer();
+    const run = await boardRun(1, [await picture(bytes, true)]);
+    expect(await runAiJob(deps(fake), run)).toEqual({
+      status: 'failed',
+      error_code: 'CHECK_FAILED',
+    });
+    const r = await ended(run);
+    expect(r.n).toBe(0);
+    expect(r.output.notes).toContain('copied_reference');
+  });
+
+  it('AI-07 FR-6: one copy of two is left out, the other is kept and the use stays', async () => {
     const bytes = await gradientPng(7);
     const allowed = await picture(bytes, true);
     const fake = new Recording(reader);
     fake.answer = bytes;
-    const run = await boardRun(1, [allowed]);
-    expect(await runAiJob(deps(fake), run)).toEqual({ status: 'done' });
-    const [out] = await temp.sql<{ checks: { copied_reference: boolean }; file_id: string }[]>`
-      SELECT checks, file_id FROM ai_run_outputs WHERE run_id = ${run}`;
-    expect(out).toMatchObject({ checks: { copied_reference: true } });
-    expect(out!.file_id).toBeTruthy();
-    const [r] = await temp.sql<{ output: { notes: string[] } }[]>`
-      SELECT output FROM ai_runs WHERE id = ${run}`;
-    expect(r!.output.notes).toContain('copied_reference');
+    fake.answerOn = 1;
+    const run = await boardRun(2, [allowed]);
+    expect(await runAiJob(deps(fake), run)).toMatchObject({
+      status: 'failed',
+      error_code: 'CHECK_FAILED',
+    });
+    const r = await ended(run);
+    expect(r.n).toBe(1);
+    expect(r.progress.use_returned).toBeUndefined();
   });
 
   it('AC-08: a provider failure after one of two outputs keeps it, fails the run, charges one', async () => {

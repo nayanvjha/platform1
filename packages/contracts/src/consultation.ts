@@ -17,6 +17,38 @@ export const CONSULTATION_MESSAGE_MAX = 500;
 export const CONSULTATION_WINDOWS_MAX = 3;
 /** Tatva AI concepts one request may share. */
 export const CONSULTATION_CONCEPTS_MAX = 5;
+
+/** AI-12 FR-9: the line already in the message when "Ask a professional" brings a concept along. */
+export const CONCEPT_MESSAGE_NOTE = 'This is a concept picture, not a plan.';
+
+/**
+ * The message with that line on its own at the end, or without it. The person's own words are never
+ * changed, and the line is left out when it would not fit.
+ */
+export function withConceptNote(message: string, on: boolean): string {
+  const lines = message.split('\n');
+  if (on && lines.some((l) => l.trim() === CONCEPT_MESSAGE_NOTE)) return message;
+  if (!on && !lines.some((l) => l.trim() === CONCEPT_MESSAGE_NOTE)) return message;
+  if (!on)
+    return lines
+      .filter((l) => l.trim() !== CONCEPT_MESSAGE_NOTE)
+      .join('\n')
+      .trimEnd();
+  const own = message.trimEnd();
+  const next = own ? `${own}\n\n${CONCEPT_MESSAGE_NOTE}` : CONCEPT_MESSAGE_NOTE;
+  return next.length > CONSULTATION_MESSAGE_MAX ? message : next;
+}
+
+/** The words for a concept that came along but is not in the person's home project yet. */
+export const ASK_CONCEPT_COPY = {
+  unsaved: (project: string) =>
+    `Your concept is not in ${project} yet. Save it there to send it with this request.`,
+  save: (project: string) => `Save to ${project}`,
+  saving: 'Saving',
+  failed: 'Your concept could not be added. Try again.',
+  retry: 'Try again',
+  noProject: 'Save your concept to a home project of your own to send it with this request.',
+} as const;
 /** New consultation requests per member per day (spam control). */
 export const CONSULTATION_PER_DAY = 5;
 
@@ -47,6 +79,61 @@ export type ConsultationPart = z.infer<typeof ConsultationPart>;
 /** One preferred time window: a day and a part of it. */
 export const ConsultationWindow = z.object({ date: z.iso.date(), part: ConsultationPart }).strict();
 export type ConsultationWindow = z.infer<typeof ConsultationWindow>;
+
+/** A time can be asked for from today up to this many days ahead. */
+export const CONSULTATION_DAYS_AHEAD = 90;
+const DAY_MS = 86_400_000;
+const dayAt = (date: string, add = 0) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + add * DAY_MS).toISOString().slice(0, 10);
+
+/** Whether a day (`YYYY-MM-DD`) can still be asked for, and is not too far ahead. */
+export const consultationDayOk = (date: string, today: string): boolean =>
+  date >= today && date <= dayAt(today, CONSULTATION_DAYS_AHEAD);
+
+/** The hour, in India, at which each part of a day is over. */
+const PART_ENDS: Record<ConsultationPart, number> = { morning: 12, afternoon: 17, evening: 21 };
+
+/** The parts of a day that can still be asked for: all of a later day, and of today what is left. */
+export function consultationPartsLeft(date: string, now: Date = new Date()): ConsultationPart[] {
+  const india = new Date(now.getTime() + 5.5 * 3_600_000);
+  if (date !== india.toISOString().slice(0, 10)) return [...ConsultationPart.options];
+  return ConsultationPart.options.filter((p) => PART_ENDS[p] > india.getUTCHours());
+}
+
+/** The part to show for a day: the one picked while it can still be asked for, else the next one. */
+export const consultationPartFor = (
+  date: string,
+  picked: ConsultationPart,
+  now: Date = new Date(),
+): ConsultationPart => {
+  const left = consultationPartsLeft(date, now);
+  return left.includes(picked) ? picked : (left[0] ?? picked);
+};
+
+export interface ConsultationDay {
+  key: 'today' | 'tomorrow' | 'weekend';
+  date: string;
+  label: string;
+}
+
+/**
+ * HZ-09 section 6: the quick days for a time window. "Weekend" is the first Saturday or Sunday after
+ * tomorrow, and names its day, so nobody has to guess which one was asked for. Any other day is typed.
+ * Today is not offered once its evening is over.
+ */
+export function consultationDays(today: string, now: Date = new Date()): ConsultationDay[] {
+  let ahead = 2;
+  while (![0, 6].includes(new Date(`${dayAt(today, ahead)}T00:00:00Z`).getUTCDay())) ahead += 1;
+  const weekend = dayAt(today, ahead);
+  const words = new Date(`${weekend}T00:00:00Z`);
+  const name = words.getUTCDay() === 6 ? 'Saturday' : 'Sunday';
+  const days: ConsultationDay[] = [
+    { key: 'today', date: today, label: 'Today' },
+    { key: 'tomorrow', date: dayAt(today, 1), label: 'Tomorrow' },
+    { key: 'weekend', date: weekend, label: `Weekend, ${name} ${words.getUTCDate()}` },
+  ];
+  return days.filter((d) => consultationPartsLeft(d.date, now).length > 0);
+}
 
 export const ConsultationCreate = z
   .object({

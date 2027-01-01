@@ -1,11 +1,18 @@
 'use client';
 
-import { type EnquiryLookInput, LookResults, type LookQuery } from '@tatva/contracts';
+import {
+  CLIENT_FEATURE,
+  HEADER,
+  type EnquiryLookInput,
+  LookResults,
+  type LookQuery,
+} from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { lookOf } from '@/lib/enquiry-look';
 import { memberFetch } from '@/lib/member-api';
 import styles from '@/app/site/professionals/professionals.module.css';
 import { AddToShortlist } from './AddToShortlist';
+import { LookRequest } from './LookRequest';
 import { LookConsult, LookView } from './LookView';
 
 /** The signed-in read: their board, their blocks, their shortlist. */
@@ -30,6 +37,7 @@ export function MemberLook({
     async (offset: number) => {
       const r = await memberFetch('/professionals/for-look', LookResults, {
         method: 'POST',
+        headers: { [HEADER.clientFeatures]: CLIENT_FEATURE.lookNearby },
         body: { ...(JSON.parse(key) as LookQuery), ...(offset ? { offset } : {}) },
       });
       setFailed(!r.ok);
@@ -60,6 +68,8 @@ export function MemberLook({
     <LookView
       data={data}
       results={results}
+      // Another look or city is another request.
+      need={<LookRequest key={JSON.stringify(data.applied)} applied={data.applied} />}
       cityPicker={
         <div role="group" aria-label="City">
           {[{ slug: null, name: 'Any city' }, ...data.cities].map((c) => (
@@ -91,7 +101,12 @@ export function MemberLook({
           ? (p) => (
               <>
                 {consultationOn ? (
-                  <LookConsult slug={p.slug} name={p.display_name} look={lookOf(source, data)} />
+                  <LookConsult
+                    slug={p.slug}
+                    name={p.display_name}
+                    look={lookOf(source, data)}
+                    concept={query.concept_id}
+                  />
                 ) : null}
                 {shortlistOn ? (
                   <AddToShortlist professionalId={p.id} name={p.display_name} />

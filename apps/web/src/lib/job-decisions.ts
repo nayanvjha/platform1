@@ -59,9 +59,8 @@ export const JOB_COPY = {
 
 export const REOPEN_REASON_MIN = 5;
 
-/** The first word of the professional's name, as the phone writes it ("Ankit"). */
-export const firstName = (name: string | null): string =>
-  name?.trim().split(/\s+/)[0] || 'The professional';
+/** The professional's name in full: it is a business name whenever they have one. */
+export const professionalName = (name: string | null): string => name?.trim() || 'The professional';
 
 export type Decision =
   | { kind: 'estimate'; version: number; total_paise: number }

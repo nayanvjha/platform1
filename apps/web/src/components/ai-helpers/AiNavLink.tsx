@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useSyncExternalStore } from 'react';
-import { csrfToken } from '@/lib/member-api';
+import { useSignedIn } from '@/lib/use-signed-in';
 import { NAV } from './copy';
 import { AI_HUB_PATH } from './paths';
 import styles from './ai.module.css';
@@ -13,11 +12,9 @@ import styles from './ai.module.css';
  * every public page; a stale cookie only shows the link, and the hub then asks to sign in. The
  * server snapshot is signed out, so the server and the first browser render agree.
  */
-const noSubscribe = () => () => undefined;
-const hasSession = () => csrfToken() !== null;
 
 export function AiNavLink() {
-  const signedIn = useSyncExternalStore(noSubscribe, hasSession, () => false);
+  const signedIn = useSignedIn();
   if (!signedIn) return null;
   return (
     <nav aria-label={NAV.label} className={styles.navLink}>

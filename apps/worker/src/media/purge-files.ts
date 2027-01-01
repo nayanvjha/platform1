@@ -10,6 +10,10 @@ export const FILE_PURGE_JOB = 'j15-file-purge';
  * are gone, so a crash leaves a row that the next run retries, never an object without a row, and
  * an object is never removed while its row is still pointed at.
  *
+ * Only a file someone began to send (`incoming/`) can be an unfinished upload. One the server wrote has no
+ * upload time either: issued drawings, handover packs and quote PDFs are kept records, and the short-lived
+ * exports have their own sweeps. It goes only once something marks it deleted.
+ *
  * P6 (D-P6-10): completed portfolio uploads never attached to a project are marked deleted after
  * 24 hours (the app was closed between upload and attach), and a file's crop derivatives
  * (D-P6-20) are removed with it. A file still referenced by a portfolio image is never purged.
@@ -38,7 +42,8 @@ export async function runFilePurge(
     SELECT id, storage_key, deleted_at IS NOT NULL AS deleted, variants
     FROM files
     WHERE (deleted_at IS NOT NULL
-       OR (upload_completed_at IS NULL AND created_at < now() - interval '24 hours'))
+       OR (upload_completed_at IS NULL AND storage_key LIKE 'incoming/%'
+           AND created_at < now() - interval '24 hours'))
       AND NOT EXISTS (SELECT 1 FROM portfolio_images pi WHERE pi.file_id = files.id)
       AND NOT EXISTS (SELECT 1 FROM professional_claims pc WHERE pc.evidence_file_id = files.id)
     ORDER BY created_at
@@ -93,6 +98,8 @@ async function purgeOne(
     await tx`DELETE FROM project_assets WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
     // G-13: removed canvas elements still point at their picture with RESTRICT too.
     await tx`DELETE FROM canvas_elements WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
+    // AI-12 FR-10: a deleted version keeps its row (earlier edits and stopped links name it), not its file.
+    await tx`UPDATE redesign_versions SET file_id = NULL WHERE file_id = ${row.id} AND deleted_at IS NOT NULL`;
     // A file still referenced (cover) loses the reference first (FK ON DELETE SET NULL).
     await tx`DELETE FROM files WHERE id = ${row.id}`;
     for (const key of new Set([

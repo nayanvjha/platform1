@@ -2009,6 +2009,24 @@ export const PLAN_GATE_COPY = {
   scope: PLAN_NOT_CHECKED,
 } as const;
 
+/**
+ * PS-05 (section 6): the findings summary above an approval button: the counts of errors and
+ * warnings in words, or "No findings" only when the checks found nothing at all.
+ */
+export function planFindingsLine(n: { errors: number; warnings: number; info: number }): string {
+  if (n.errors + n.warnings + n.info === 0) return 'No findings';
+  if (n.errors + n.warnings === 0) return 'No errors or warnings';
+  const count = (x: number, word: string) => `${x} ${word}${x === 1 ? '' : 's'}`;
+  return `${count(n.errors, 'error')}, ${count(n.warnings, 'warning')}`;
+}
+
+/** The counts `planFindingsLine` reads, from a version's own findings. */
+export const planFindingCounts = (findings: readonly Pick<PlanFinding, 'severity'>[]) => ({
+  errors: findings.filter((f) => f.severity === 'error').length,
+  warnings: findings.filter((f) => f.severity === 'warning').length,
+  info: findings.filter((f) => f.severity === 'info').length,
+});
+
 export const PlanList = z.object({ items: z.array(PlanSummary) }).strict();
 
 /** PS-06 (FR-8): how long a deleted plan can be restored. */

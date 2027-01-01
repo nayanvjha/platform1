@@ -85,8 +85,18 @@ describe('requestText', () => {
     expect(t.endsWith('We want an L-shaped kitchen.')).toBe(true);
     expect(t.length).toBeGreaterThan(40);
   });
+  it('names the room as the form does', () => {
+    const first = (room_type: ConsultationCreate['room_type']) =>
+      requestText({ ...base, room_type, area_sqft: undefined }, null).split('\n')[0];
+    expect(first('living')).toBe('Consultation request: living room.');
+    expect(first('pooja')).toBe('Consultation request: pooja room.');
+    expect(first('master_bedroom')).toBe('Consultation request: master bedroom.');
+    expect(first('other')).toBe('Consultation request: whole home, or other.');
+  });
   it('replies in words', () => {
-    expect(responseText('accept', base.windows[0]!)).toMatch(/I can do .*morning/);
+    expect(responseText('accept', base.windows[0]!)).toMatch(
+      /^I can do .*morning\. That time is agreed\.$/,
+    );
     expect(responseText('propose', base.windows[0]!)).toMatch(/Could we do/);
   });
 });

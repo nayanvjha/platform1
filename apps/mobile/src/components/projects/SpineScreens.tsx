@@ -1,5 +1,6 @@
 import type {
   HomeProjectSummary,
+  ProjectCard,
   ProjectAsset,
   ProjectAssetKind,
   ProjectMemberList,
@@ -24,10 +25,12 @@ import {
   spineQuery,
   type SpineFilters,
 } from '@/lib/project-spine';
+import { projectItemHref } from '@/lib/project-routes';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip, ListRow } from '../Display';
 import { EmptyState } from '../EmptyState';
+import { IconButton } from '../IconButton';
 import { PushedScreen } from '../PushedScreen';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
@@ -39,6 +42,7 @@ import { ProjectLead, ProjectRow } from './ProjectEntry';
 import { isPicture, ProjectPictures } from './ProjectPictures';
 import { ProjectCover, useToken } from './ProjectThumb';
 import { ProjectMenuButton, useProjectActions } from './ProjectActions';
+import { useLocale } from '@/lib/i18n';
 
 type Load<T> =
   { kind: 'loading' } | { kind: 'ready'; data: T } | { kind: 'gone' } | { kind: 'failed' };
@@ -50,8 +54,11 @@ type Load<T> =
 function AssetRows({
   assets,
   toPlan = false,
+  canEdit = false,
 }: {
   assets: ProjectAsset[];
+  /** Someone who may take a thing off the project: each row then leads to its own page too. */
+  canEdit?: boolean;
   /** SMC-26: a canvas row also offers "Convert to plan" (the canvas's own "Plan this" panel). */
   toPlan?: boolean;
 }) {
@@ -65,7 +72,7 @@ function AssetRows({
           .map((a) => {
             const to = assetRoute(a);
             const canvas = toPlan && a.kind === 'canvas_document' && a.available ? a.ref_id : null;
-            const row = (
+            const line = (
               <ListRow
                 key={a.id}
                 icon={KIND_ICON[a.kind]}
@@ -74,6 +81,18 @@ function AssetRows({
                 onPress={to ? () => router.push(to) : undefined}
                 testID={`asset-${a.id}`}
               />
+            );
+            const row = canEdit ? (
+              <View key={a.id} style={styles.assetRow}>
+                <View style={styles.assetLine}>{line}</View>
+                <IconButton
+                  icon="more"
+                  label={SPINE_COPY.itemOptions(a.title)}
+                  onPress={() => router.push(projectItemHref(a.id, a.project_id))}
+                />
+              </View>
+            ) : (
+              line
             );
             if (!canvas) return row;
             return (
@@ -174,7 +193,9 @@ export function SpineProjectsScreen({
   /** A new value reads the list again, keeping what is shown until it answers. */
   refreshKey?: number;
 } = {}) {
+  useLocale();
   const [state, setState] = useState<Load<SpineProject[]>>({ kind: 'loading' });
+  const [cards, setCards] = useState<ReadonlyMap<string, ProjectCard>>(new Map());
   const [tick, setTick] = useState(0);
   const features = useFeatureSnapshot();
   const token = useToken();
@@ -189,7 +210,16 @@ export function SpineProjectsScreen({
   useEffect(() => {
     let live = true;
     spineApi.projects().then(
-      (r) => live && setState({ kind: 'ready', data: r.data }),
+      (r) => {
+        if (!live) return;
+        setState({ kind: 'ready', data: r.data });
+        // Rooms and next steps join the rows when they come; without them the list still works.
+        if (r.data.some((p) => !p.invite_id))
+          spineApi.cards().then(
+            (c) => live && setCards(c),
+            () => undefined,
+          );
+      },
       () => live && setState({ kind: 'failed' }),
     );
     if (canCreate)
@@ -279,6 +309,7 @@ export function SpineProjectsScreen({
         <ProjectLead
           key={homes[0].id}
           project={homes[0]}
+          card={cards.get(homes[0].id)}
           token={token}
           menu={menuFor(homes[0])}
           nextOn={featureOn(features, 'mvx_home_next_step')}
@@ -292,7 +323,13 @@ export function SpineProjectsScreen({
             {SPINE_COPY.moreProjects}
           </Text>
           {homes.slice(1).map((p) => (
-            <ProjectRow key={p.id} project={p} token={token} menu={menuFor(p)} />
+            <ProjectRow
+              key={p.id}
+              project={p}
+              card={cards.get(p.id)}
+              token={token}
+              menu={menuFor(p)}
+            />
           ))}
         </View>
       ) : null}
@@ -551,7 +588,11 @@ export function SpineProjectScreen({
           body={SPINE_COPY.emptyProjectBody}
         />
       ) : (
-        <AssetRows assets={assets} toPlan={toPlan} />
+        <AssetRows
+          assets={assets}
+          toPlan={toPlan}
+          canEdit={p.role === 'owner' || p.role === 'editor'}
+        />
       )}
       {peopleFirst ? null : peopleSection}
     </PushedScreen>
@@ -622,6 +663,8 @@ export function SpineLibraryScreen() {
 }
 
 const styles = StyleSheet.create({
+  assetRow: { flexDirection: 'row', alignItems: 'center' },
+  assetLine: { flex: 1 },
   personAction: { alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8], paddingVertical: space[8] },
   section: { gap: space[8], marginTop: space[24] },

@@ -18,6 +18,18 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   // SMC-16: the Discover view records H-30 itself, in its tab or inside Community.
   '(tabs)': 'self',
   '(tabs)/create': null,
+  // One bedroom: no analytics screen id yet (the ScreenId list is a contract).
+  room: null,
+  // PT-07 Find this look: no analytics screen id yet (the ScreenId list is a contract).
+  'find-look': null,
+  // Tatva's web pages inside the app, and the firm's pages among them.
+  'room/send': null,
+  'room/quotation': null,
+  'messages/room/[id]': null,
+  firm: null,
+  'firm/[...path]': null,
+  // UX-02 FR-9: an old link, sent on to Community.
+  discover: null,
   '(tabs)/community': 'self',
   '(tabs)/projects': 'self',
   '(tabs)/home': 'self',
@@ -85,6 +97,7 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'boards/[id]/share': 'B-05',
   // PT-08 publish a board (SCR-17): no analytics screen id yet (the ScreenId list is a contract).
   'boards/[id]/publish': null,
+  'ai/publish/[id]': null,
   // PT-05: invitations and boards shared with me; joining by an invite link.
   'boards/invitations': 'B-08',
   'boards/join/[token]': 'B-08',
@@ -145,6 +158,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'discover/look': null,
   'discover/results': 'H-31',
   'ideas/[id]': 'C-02',
+  // PT-08: a concept a member published; no analytics screen id yet (the ScreenId list is a contract).
+  'ideas/member/[id]': null,
   locality: 'H-04',
   'messages/[id]': 'M-02',
   'messages/new/[slug]': 'M-03',
@@ -152,6 +167,9 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'messages/consultation/[slug]': null,
   // P2.5 shared project (086-087): no analytics screen id yet (the ScreenId list is a contract).
   'messages/plan/[planId]': null,
+  // AI-12 FR-5: a room design somebody sent; no analytics screen id yet.
+  'messages/design/[shareId]': null,
+  'rooms/sent-to-me/[shareId]': null,
   'messages/shared/[shareId]': null,
   'messages/on-hold': 'M-01',
   notifications: 'A-13',
@@ -191,6 +209,8 @@ export const ROUTE_SCREENS: Readonly<Record<string, string | null>> = {
   'pro/verification': 'P-11',
   // HZ-03: the claims list belongs to Verification.
   'pro/claims': 'P-11',
+  // The website's list address: a redirect, as `discover`.
+  professionals: null,
   'professionals/[slug]': 'H-32',
   // HZ-05: the one-time review link screen; no screen id yet (the ScreenId list is a contract).
   'review/[token]': null,

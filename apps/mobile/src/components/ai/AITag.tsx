@@ -32,10 +32,13 @@ export function AITag({ variant = 'chip' }: { variant?: AITagVariant }) {
   );
 }
 
-/** The tag at the bottom-start corner of an image, 8 in from the edges. */
+/**
+ * The tag at the bottom-start corner of an image, 8 in from the edges. On a small tile the icon
+ * alone sits in the corner itself, so the label is there and the room can still be seen.
+ */
 export function AITagCorner({ variant = 'chip' }: { variant?: AITagVariant }) {
   return (
-    <View pointerEvents="none" style={styles.corner}>
+    <View pointerEvents="none" style={[styles.corner, variant === 'icon' && styles.cornerSmall]}>
       <AITag variant={variant} />
     </View>
   );
@@ -58,7 +61,15 @@ const styles = StyleSheet.create({
     borderColor: color.borderSubtle,
   },
   scrim: { backgroundColor: color.scrim },
-  icon: { paddingHorizontal: space[4], minWidth: size.tag, justifyContent: 'center' },
+  icon: {
+    paddingHorizontal: space[2],
+    paddingVertical: space[2],
+    minHeight: 0,
+    justifyContent: 'center',
+    borderRadius: 0,
+    borderTopRightRadius: radius.ctl,
+  },
   onImageText: { color: color.viewerText },
   corner: { position: 'absolute', left: space[8], bottom: space[8] },
+  cornerSmall: { left: 0, bottom: 0 },
 });

@@ -17,8 +17,10 @@ const id = z.uuid();
 const slug = z.string().min(1).max(80);
 const SectionName = z.string().trim().min(1).max(60);
 
-/** The most sections one board may have. */
-export const BOARD_SECTIONS_MAX = 40;
+/** The most sections one board may have (PT-05 FR-7). */
+export const BOARD_SECTIONS_MAX = 12;
+/** Boards made before the limit was 12 keep what they have, up to this many. */
+export const BOARD_SECTIONS_KEPT_MAX = 40;
 
 export const BoardSection = z
   .object({
@@ -124,7 +126,7 @@ export const BoardSearchBody = z
     /** Null is "Unsorted". */
     section_ids: z
       .array(id.nullable())
-      .max(BOARD_SECTIONS_MAX + 1)
+      .max(BOARD_SECTIONS_KEPT_MAX + 1)
       .optional(),
     colour_families: z.array(slug).max(20).optional(),
     materials: z.array(slug).max(20).optional(),
@@ -135,6 +137,50 @@ export type BoardSearchBody = z.infer<typeof BoardSearchBody>;
 /** Items that match everything asked for, in board order. The screen already holds the items. */
 export const BoardSearchResult = z.object({ board_id: id, item_ids: z.array(id) }).strict();
 export type BoardSearchResult = z.infer<typeof BoardSearchResult>;
+
+/** PT-06 FR-8: at most this many boards and this many items of each in one answer. */
+export const BOARDS_SEARCH_MAX = 20;
+export const BOARDS_SEARCH_ITEMS = 3;
+/** `POST /boards/search`: every board the member may open. The text stays in the body. */
+export const BoardsSearchBody = z.object({ q: z.string().trim().min(2).max(100) }).strict();
+export type BoardsSearchBody = z.infer<typeof BoardsSearchBody>;
+
+/** Where the words were found on an item. */
+export const BoardMatch = z.enum(['note', 'title', 'section', 'liked']);
+export type BoardMatch = z.infer<typeof BoardMatch>;
+
+export const BoardsSearchItem = z
+  .object({
+    item_id: id,
+    kind: BoardItemKind,
+    matched: BoardMatch,
+    /** What matched: the note (cut), the title, the section's name or what was liked. */
+    text: z.string().min(1).max(200),
+  })
+  .strict();
+export type BoardsSearchItem = z.infer<typeof BoardsSearchItem>;
+
+export const BoardsSearchResult = z
+  .object({
+    data: z
+      .array(
+        z
+          .object({
+            board_id: id,
+            board_name: z.string(),
+            /** Someone else's board that the member was invited to. */
+            shared: z.boolean(),
+            /** The board's own name holds the words; it may then have no matching item. */
+            name_matched: z.boolean(),
+            total_items: z.number().int().min(0),
+            items: z.array(BoardsSearchItem).max(BOARDS_SEARCH_ITEMS),
+          })
+          .strict(),
+      )
+      .max(BOARDS_SEARCH_MAX),
+  })
+  .strict();
+export type BoardsSearchResult = z.infer<typeof BoardsSearchResult>;
 
 export const BoardFacetView = z
   .object({

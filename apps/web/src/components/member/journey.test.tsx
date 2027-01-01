@@ -167,10 +167,10 @@ describe('the home journey card', () => {
     serve(NONE);
     await render(card());
     expect(links()).toEqual([
-      ['Start with ideas', '/ideas'],
+      ['Start with ideas', `/ideas?project=${PID}`],
       ['Make a moodboard', `/canvas?project=${PID}`],
       ['Draw a plan', '/studio/plan/projects'],
-      ['Find a professional', '/professionals'],
+      ['Find a professional', `/professionals?project=${PID}`],
     ]);
     expect(host.querySelector('[data-testid="journey-execute"]')!.textContent).toContain(
       'Nothing yet',
@@ -191,7 +191,7 @@ describe('the home journey card', () => {
     await render(card({ tools: { ideas: false, collections: true, canvas: false, plan: false } }));
     expect(links()).toEqual([
       ['Start with ideas', '/collections'],
-      ['Find a professional', '/professionals'],
+      ['Find a professional', `/professionals?project=${PID}`],
     ]);
     await render(card({ canEdit: false }));
     expect(links()).toEqual([]);
@@ -227,7 +227,7 @@ describe('the project page', () => {
     await render(<div />);
     serve(NONE, row({ role: 'editor' }));
     await page();
-    expect(links()[0]).toEqual(['Start with ideas', '/ideas']);
+    expect(links()[0]).toEqual(['Start with ideas', `/ideas?project=${PID}`]);
   });
 
   describe('Convert to plan', () => {

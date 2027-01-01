@@ -14,7 +14,7 @@ import { ProjectContextController } from './project-context.controller';
 import { ProjectContextService } from './project-context.service';
 import { LastOpenedController } from './last-opened.controller';
 import { LastOpenedService } from './last-opened.service';
-import { NextStepController } from './next-step.controller';
+import { NextStepController, ProjectCardsController } from './next-step.controller';
 import { NextStepService } from './next-step.service';
 import { BrainPanelService } from './brain-panel.service';
 import { ProjectJourneyController } from './project-journey.controller';
@@ -28,6 +28,7 @@ import { ProjectProgressService } from './project-progress.service';
     HomeProjectsController,
     LastOpenedController,
     NextStepController,
+    ProjectCardsController,
     ProjectContextController,
     ProjectJourneyController,
     ProjectRequirementsController,

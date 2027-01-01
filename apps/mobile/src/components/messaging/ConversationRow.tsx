@@ -3,7 +3,7 @@ import { messagePreview } from '@tatva/core';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { inboxTime, waitingAge } from '@/lib/dates';
 import { color, size, space } from '@/theme';
-import { Avatar, Badge, StatusPill, Tag, VerifiedBadge } from '../Display';
+import { Avatar, Badge, StatusPill, SampleTag, Tag, VerifiedBadge } from '../Display';
 import { Text } from '../Text';
 import { ROW } from './copy';
 
@@ -15,7 +15,7 @@ import { ROW } from './copy';
  * new enquiry carries the "Enquiry" tag after the name and a context line ("{trade}, {area}", or
  * the area alone, or no line; never "Unknown"). In New enquiries and on P-10 the time reads
  * "Waiting {age}" from when the enquiry started, in neutral caption text. Unread is weight, a
- * darker preview and a bronze count. A former member has a neutral avatar and no badge. The row
+ * darker preview, the word "New" and a count. A former member has a neutral avatar and no badge. The row
  * is one button whose name says it all.
  */
 export function ConversationRow({
@@ -43,7 +43,7 @@ export function ConversationRow({
     : cp.kind === 'professional'
       ? cp.display_name
       : (cp.name ?? ROW.formerMember);
-  const verified = cp.kind === 'professional' && !former;
+  const standing = (cp.kind === 'professional' && !former && cp.standing) || 'none';
   const unread = c.unread_count;
   const isNew = c.status === 'new' && !former;
   const time =
@@ -75,7 +75,7 @@ export function ConversationRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={ROW.a11y(name, verified, unread, time, tag ? ROW.newEnquiry : null)}
+      accessibilityLabel={ROW.a11y(name, standing, unread, time, tag ? ROW.newEnquiry : null)}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -89,7 +89,8 @@ export function ConversationRow({
             <Text variant={unread > 0 ? 'label' : 'body'} numberOfLines={2} style={styles.name}>
               {name}
             </Text>
-            {verified ? <VerifiedBadge compact /> : null}
+            {standing === 'verified' ? <VerifiedBadge compact /> : null}
+            {standing === 'sample' ? <SampleTag /> : null}
             {tag ? <Tag label={ROW.newEnquiry} /> : null}
           </View>
           <Text variant="caption" tone="secondary" style={styles.tabular}>
@@ -124,6 +125,12 @@ export function ConversationRow({
               {preview ?? ''}
             </Text>
           )}
+          {/* Spoken with the row as "{n} unread". */}
+          {unread > 0 && !tag ? (
+            <Text variant="caption" tone="secondary">
+              {ROW.unread}
+            </Text>
+          ) : null}
           <Badge count={unread} />
         </View>
       </View>

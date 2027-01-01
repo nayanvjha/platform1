@@ -1,11 +1,13 @@
 import {
   MilestoneDetail,
   MilestoneList,
+  MilestoneOwnerChoices,
   ProjectEvidence,
   type AddEvidenceBody,
   type EstimateMilestone,
   type EstimateMilestoneInput,
   type Milestone,
+  type MilestoneOwnerRef,
   type MoveMilestoneBody,
   type SubmitMilestoneBody,
 } from '@tatva/contracts';
@@ -63,6 +65,15 @@ export const milestoneApi = {
       body: { wording_version: MILESTONE_CONFIRM_WORDING_VERSION },
       schema: MilestoneDetail,
     }),
+  /** QA-05: who can look after a milestone of this job; read each time the sheet opens. */
+  owners: (id: string) =>
+    api.request(`/projects/${enc(id)}/milestone-owners`, { schema: MilestoneOwnerChoices }),
+  setOwner: (id: string, mid: string, owner: MilestoneOwnerRef | null) =>
+    api.request(`${base(id)}/${enc(mid)}/owner`, {
+      method: 'PUT',
+      body: { owner },
+      schema: MilestoneDetail,
+    }),
   addEvidence: (id: string, body: AddEvidenceBody) =>
     api.request(`/projects/${enc(id)}/evidence`, {
       method: 'POST',
@@ -98,7 +109,7 @@ export function sameStages(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Keeps an open job page current: reads quietly every 20 seconds and when the app comes back, and
+ * Keeps an open job page current: reads quietly every 4 seconds and when the app comes back, and
  * calls `reload` only when what `shown` holds has changed. `shown` is null while there is nothing
  * to compare (still loading, offline, or the person is in the middle of something).
  */
@@ -107,15 +118,19 @@ export function useKeepCurrent<T>(
   read: () => Promise<T>,
   reload: () => void,
 ): void {
-  useQuietRefresh(shown !== null, () => {
-    if (shown === null) return;
-    read().then(
-      (next) => {
-        if (!sameStages(shown, next)) reload();
-      },
-      () => undefined,
-    );
-  });
+  useQuietRefresh(
+    shown !== null,
+    () => {
+      if (shown === null) return;
+      read().then(
+        (next) => {
+          if (!sameStages(shown, next)) reload();
+        },
+        () => undefined,
+      );
+    },
+    STAGE_REFRESH_MS,
+  );
 }
 
 /** What a failed milestone write means on screen. `reload` when the page should read again. */

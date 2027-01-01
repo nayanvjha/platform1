@@ -2,6 +2,7 @@ import type * as ReactModule from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   AUTO_STYLE_CARD,
+  SAVE_SHARE_COPY,
   workspaceRoomTypeList,
   type AiStatus,
   type Me,
@@ -9,6 +10,7 @@ import {
 } from '@tatva/contracts';
 import type * as Zod from 'zod';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
+import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import { resetFeatures } from '@/lib/features';
 import { emitConnection, show } from '@/lib/testing/fixtures';
@@ -239,5 +241,58 @@ describe('INT-03 AC-7: the Tatva AI concept', () => {
     await more({ ...ON, mvx_look_search: 'on' });
     await press(screen.getByTestId('ws-save-share-open'));
     expect(screen.getByTestId('ws-saveshare-ask')).toBeTruthy();
+  });
+});
+
+describe('AI-12 FR-10: deleting one picture', () => {
+  const v1 = wsVersion(1);
+  const concept = () =>
+    wsProject({
+      runs: [
+        {
+          ...done(),
+          concepts: [wsConcept(1, true, { version_id: v1.id }), wsConcept(2)],
+        },
+      ],
+      versions: [v1],
+    });
+  const openRemove = async (over: Record<string, Handler>) => {
+    serve({ flags: ON, project: concept() }, over);
+    await open();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-save-share-open'));
+    await press(screen.getByTestId('ws-saveshare-remove-button'));
+  };
+
+  it('asks first, says what stays, then deletes the version', async () => {
+    await openRemove({
+      [`DELETE /rooms/versions/${v1.id}`]: () =>
+        Promise.resolve({ project_id: WS_PROJECT, current_version_id: null, items: [] }),
+    });
+    expect(calls('DELETE', '/rooms/versions/')).toHaveLength(0);
+    expect(screen.getByText(SAVE_SHARE_COPY.removeBody)).toBeTruthy();
+    expect(SAVE_SHARE_COPY.removeBody).toContain(SAVE_SHARE_COPY.copiesStay);
+    await press(screen.getByText(SAVE_SHARE_COPY.removeYes));
+    expect(calls('DELETE', '/rooms/versions/').map(([p]) => p)).toEqual([
+      `/rooms/versions/${v1.id}`,
+    ]);
+    expect(screen.queryByText(SAVE_SHARE_COPY.removeBody)).toBeNull();
+  });
+
+  it('says why an approved picture was not deleted', async () => {
+    await openRemove({
+      [`DELETE /rooms/versions/${v1.id}`]: () =>
+        Promise.reject(new ApiError('INVALID_STATE', 409, 'r', { reason: 'approved' })),
+    });
+    await press(screen.getByText(SAVE_SHARE_COPY.removeYes));
+    expect(screen.getByText(SAVE_SHARE_COPY.removeRefused.approved!)).toBeTruthy();
+  });
+
+  it('is not offered for a picture that is not a version yet', async () => {
+    serve({ flags: ON, project: wsProject({ runs: [done()] }) });
+    await open();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-save-share-open'));
+    expect(screen.queryByTestId('ws-saveshare-remove')).toBeNull();
   });
 });

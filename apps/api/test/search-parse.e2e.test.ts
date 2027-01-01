@@ -286,6 +286,29 @@ describe('POST /search/parse', () => {
     expect(chips(studio)).toEqual(['room:kitchen:exact']);
     expect(studio.not_understood).toEqual([{ text: 'luxury', reason: 'not_used_here' }]);
   });
+
+  it('PT-06: a search of professionals knows a city before anyone there shows an Idea', async () => {
+    await set('features.mvx_search_v2', { enabled: true });
+    try {
+      const said = { q: 'interior designer in Gurugram', surface: 'ideas' };
+      const read = async (body: object) =>
+        SearchParseResult.parse(
+          (await request(k.server()).post('/api/v1/search/parse').send(body).expect(200)).body,
+        );
+      const people = await read({ ...said, scope: 'professionals' });
+      expect(people.not_understood).toEqual([]);
+      expect(people.scope_chips).toContainEqual({
+        key: 'city',
+        value: 'gurugram',
+        label: 'Gurugram',
+      });
+      // Ideas offers a city only when its feed can filter by it.
+      const ideas = await read({ ...said, scope: 'ideas' });
+      expect(ideas.chips.map((c) => c.kind)).not.toContain('city');
+    } finally {
+      await set('features.mvx_search_v2', { enabled: false });
+    }
+  });
 });
 
 describe('POST /ideas/search with the filters a sentence gives', () => {

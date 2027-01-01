@@ -128,7 +128,6 @@ export function JobReviewCard({
     } else {
       body = (
         <Stack gap={8}>
-          <Text variant="label">{REVIEW_COPY.yours}</Text>
           <StatusLine review={review} />
           <ReviewCard review={review} />
           {review.can_edit ? (
@@ -237,7 +236,13 @@ export function JobReviewCard({
     <View style={style} testID="job-review-card">
       <Stack gap={12}>
         <Text variant="title3" accessibilityRole="header">
-          {s.role === 'homeowner' ? REVIEW_COPY.writeTitle : REVIEW_COPY.askTitle}
+          {review && !editing
+            ? s.role === 'homeowner'
+              ? REVIEW_COPY.yours
+              : REVIEW_COPY.fromClient
+            : s.role === 'homeowner'
+              ? REVIEW_COPY.writeTitle
+              : REVIEW_COPY.askTitle}
         </Text>
         {body}
       </Stack>

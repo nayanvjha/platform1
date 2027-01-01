@@ -20,6 +20,26 @@ export interface ItemFilters {
   homeType: string | null;
   realOnly: boolean;
   hideAi: boolean;
+  /** Only present for a word search, so a cursor or cached count from before it stays valid. */
+  words?: string[];
+}
+
+/** Words that say nothing about a picture, so they never narrow a search. */
+const SMALL_WORDS = new Set(
+  'a an and at by design designs for from idea ideas in of on or the to with'.split(' '),
+);
+
+/**
+ * The words to look for: lower case, letters and digits of any script, a plain plural read as its
+ * singular ("sofas" finds "sofa"), at most six.
+ */
+export function searchWords(q: string): string[] {
+  const all = q.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  const kept = all.filter((w) => !SMALL_WORDS.has(w));
+  const single = (kept.length ? kept : all).map((w) =>
+    w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w,
+  );
+  return [...new Set(single)].slice(0, 6);
 }
 
 export const COLOUR_SHARE_MIN = 0.15;
@@ -36,6 +56,7 @@ export function filtersFrom(q: CollectionItemsQuery): ItemFilters {
     homeType: q.home_type ?? null,
     realOnly: q.real_projects_only ?? false,
     hideAi: q.hide_ai ?? false,
+    ...(q.q ? { words: searchWords(q.q) } : {}),
   };
 }
 
@@ -96,6 +117,12 @@ export function whereFor(
   if (f.homeType) w.push(`v.spec -> 'home_type' ->> 'value' = ${p.add(f.homeType)}`);
   if (f.realOnly) w.push(`v.source_kind = 'idea'`);
   if (f.hideAi) w.push(`NOT v.made_with_ai`);
+  // Only punctuation was typed: nothing matches, never everything.
+  if (f.words && !f.words.length) w.push('FALSE');
+  if (f.words?.length) {
+    const has = f.words.map((x) => `sd.search_text ILIKE ${p.add(`%${x}%`)}`).join(' AND ');
+    w.push(`EXISTS (SELECT 1 FROM studio_designs sd WHERE sd.id = v.design_id AND ${has})`);
+  }
   return w;
 }
 
@@ -134,7 +161,10 @@ export const CARD_COLUMNS = `
                WHERE cin.item_id = v.item_id AND n.kind = 'styles' AND n.status = 'live'
                ORDER BY n.position LIMIT 1) AS style_title,
              (SELECT coalesce(pr.business_name, pr.display_name) FROM professionals pr
-               WHERE pr.id = v.professional_id) AS professional_name`;
+               WHERE pr.id = v.professional_id) AS professional_name,
+             (SELECT jsonb_build_object('width', f.width, 'height', f.height,
+                       'light', coalesce(f.variants, '{}'::jsonb) ?& ARRAY['w400', 'w800'])
+                FROM files f WHERE f.id = v.file_id AND f.width > 0 AND f.height > 0) AS picture`;
 
 export function itemsQuery(
   collectionId: string,
@@ -207,4 +237,11 @@ export function facetQuery(
     HAVING count(DISTINCT v.item_id) > 0
      ORDER BY min(n.position), n.slug`;
   return { text, params: p.values };
+}
+
+/** 07 section 5: "Photo: {credit}", said once whether the licence's text starts "Photo:" or "Photo by". */
+export function photoCredit(attribution: string): string {
+  // A plan drawing or a concept board is not a photo: its credit already says what it is.
+  if (/^(Redrawn by|Tatva concept board)\b/i.test(attribution.trim())) return attribution.trim();
+  return `Photo: ${attribution.trim().replace(/^Photo(?::|\s+by\b)\s*/i, '')}`;
 }

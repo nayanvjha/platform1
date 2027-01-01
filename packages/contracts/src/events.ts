@@ -374,6 +374,7 @@ export const CLIENT_EVENT_PROPS = {
         'studio_tools',
         'plan_studio',
         'redesign',
+        'bedroom',
         'design_room',
         'help',
         'sign_in',
@@ -855,6 +856,10 @@ export const SERVER_EVENT_PROPS = {
         'photo_answer',
         // PT-05: an added value.
         'board_comment',
+        // MB-07: an added value.
+        'canvas_comment',
+        // PT-10: an added value.
+        'publication',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       has_note: z.boolean(),
@@ -1020,6 +1025,10 @@ export const SERVER_EVENT_PROPS = {
         'photo_answer',
         // PT-05: an added value.
         'board_comment',
+        // MB-07: an added value.
+        'canvas_comment',
+        // PT-10: an added value.
+        'publication',
       ]),
       reason: z.enum(['spam', 'abuse', 'fake', 'copyright', 'inappropriate', 'other', 'privacy']),
       action: z.enum(['dismiss', 'hide', 'warn', 'suspend']),

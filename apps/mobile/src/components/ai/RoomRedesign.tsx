@@ -19,6 +19,7 @@ import { FilterChip, Tag } from '@/components/Display';
 import { NotSetUp } from '@/components/NotSetUp';
 import { OfflineLine } from '@/components/OfflineLine';
 import { BottomSheet } from '@/components/Overlays';
+import { RoleSwitchSheet } from '@/components/RoleSwitchSheet';
 import { Banner, ErrorState, Skeleton, useOffline } from '@/components/States';
 import { Stepper } from '@/components/Stepper';
 import { TaskScreen } from '@/components/TaskScreen';
@@ -26,11 +27,14 @@ import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { RUN_POLL_MS, useAiAllowance, useAiStatus } from '@/lib/ai';
 import { ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useOnReconnect } from '@/lib/connection';
 import { featureOn, featureState, useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
 import { redesignApi } from '@/lib/redesign';
 import { color, radius, size, space } from '@/theme';
+import { useBlockReport } from '../safety/useBlockReport';
+import { reportAiOutput } from './report-output';
 import { AiFeedbackSheet } from './AiFeedbackSheet';
 import { BeforeAfter } from './BeforeAfter';
 import { ALLOWANCE, FEEDBACK } from './copy';
@@ -303,15 +307,35 @@ function RedesignSetup({
   );
 }
 
+/** A design kept on the homeowner side, opened while viewing as a professional. */
+function HomeownerSide() {
+  const { state } = useAuth();
+  const [switching, setSwitching] = useState(false);
+  return (
+    <TaskScreen title={REDESIGN.appBar}>
+      <ErrorState
+        variant="not-available"
+        title={REDESIGN.roleTitle}
+        message={REDESIGN.roleBody}
+        action={<Button label={REDESIGN.roleSwitch} onPress={() => setSwitching(true)} />}
+      />
+      {switching && state.kind === 'signed_in' ? (
+        <RoleSwitchSheet visible onClose={() => setSwitching(false)} me={state.me} />
+      ) : null}
+    </TaskScreen>
+  );
+}
+
 function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string) => void }) {
   const features = useFeatures();
   const matching = featureState(features, 'product_matching') !== 'off';
   const lookOn = featureOn(features, 'mvx_look_search');
   const [r, setR] = useState<Redesign | null>(null);
-  const [failed, setFailed] = useState<false | 'read' | 'gone'>(false);
+  const [failed, setFailed] = useState<false | 'read' | 'gone' | 'role'>(false);
   const [selected, setSelected] = useState(0);
   const [sheet, setSheet] = useState<'part' | 'whole' | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const report = useBlockReport(null);
   const [area, setArea] = useState<RedesignArea>('centre');
   const [words, setWords] = useState('');
   const [busy, setBusy] = useState(false);
@@ -349,6 +373,8 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
         if (!active) return;
         // Deleted, or its project was: asking again cannot bring it back.
         if (err instanceof ApiError && err.status === 404) return setFailed('gone');
+        // Listed for both sides, opened on the homeowner's: the connection is not at fault.
+        if (err instanceof ApiError && err.code === 'ROLE_REQUIRED') return setFailed('role');
         misses += 1;
         if (misses > (shown ? READ_RETRIES_MS.length : OPEN_RETRIES)) return setFailed('read');
         if (!sleeping) later(READ_RETRIES_MS[misses - 1]!);
@@ -396,6 +422,7 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
       </TaskScreen>
     );
   }
+  if (failed === 'role') return <HomeownerSide />;
   if (failed) {
     return (
       <TaskScreen title={REDESIGN.appBar}>
@@ -551,6 +578,19 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
               onPress={() => setFeedbackOpen(true)}
             />
           ) : null}
+          {!working ? (
+            <Button
+              label={FEEDBACK.report}
+              icon="report"
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              onPress={() =>
+                report.open(reportAiOutput(r.run.id, current.id, REDESIGN.design(selected + 1)))
+              }
+              testID="redesign-report"
+            />
+          ) : null}
           {matching ? (
             <Button
               label={PRODUCTS.open}
@@ -606,6 +646,7 @@ function RedesignRun({ runId, onNewRun }: { runId: string; onNewRun: (id: string
         </>
       ) : null}
 
+      {report.sheet}
       {current && feedbackOpen ? (
         <AiFeedbackSheet
           key={current.id}

@@ -59,7 +59,7 @@ export class TrustBadgesService {
   }
 
   private get run() {
-    return runnerOf(this.handle.db as unknown as Parameters<typeof runnerOf>[0]);
+    return runnerOf(this.handle.db);
   }
 
   private async grants(ids: readonly string[]): Promise<GrantRow[]> {
@@ -94,24 +94,26 @@ export class TrustBadgesService {
 
   /**
    * The professionals whose page facts this viewer can read: public (the published minimum included,
-   * while its switch is on) and no block either way.
+   * while its switch is on) and no block either way. `real` is false for a sample profile, which
+   * never shows a badge: nobody was checked.
    */
   private async listed(
     where: (s: DbHandle['sql']) => PendingQuery<Row[]>,
     viewer: Actor | undefined,
-  ): Promise<string[]> {
+  ): Promise<{ id: string; real: boolean }[]> {
     const s = this.handle.sql;
-    const rows = await s<{ id: string }[]>`
-      SELECT pr.id FROM professionals pr JOIN users u ON u.id = pr.user_id
+    return s<{ id: string; real: boolean }[]>`
+      SELECT pr.id, NOT pr.is_sample AS real FROM professionals pr JOIN users u ON u.id = pr.user_id
        WHERE ${where(s)} AND ${s.unsafe(professionalPublicSql('pr', 'u'))}
          AND ${notBlockedSql(s, viewer, 'pr.user_id')}`;
-    return rows.map((r) => r.id);
   }
 
   async publicBadges(slug: string, viewer?: Actor): Promise<PublicBadges> {
     await this.assertOn();
-    const [id] = await this.listed((s) => s`pr.slug = ${slug}`, viewer);
-    if (!id) throw new ApiError('NOT_FOUND');
+    const [pro] = await this.listed((s) => s`pr.slug = ${slug}`, viewer);
+    if (!pro) throw new ApiError('NOT_FOUND');
+    const { id, real } = pro;
+    if (!real) return { badges: [] };
     return { badges: (await this.held([id])).get(id)?.badges ?? [] };
   }
 
@@ -123,9 +125,9 @@ export class TrustBadgesService {
       (s) => s`pr.id = ANY (string_to_array(${ids.join(',')}, ',')::uuid[])`,
       viewer,
     );
-    const held = await this.held(shownIds);
+    const held = await this.held(shownIds.filter((p) => p.real).map((p) => p.id));
     return {
-      items: shownIds.map((id) => ({
+      items: shownIds.map(({ id }) => ({
         professional_id: id,
         badges: (held.get(id)?.badges ?? []).slice(0, CARD_BADGE_LIMIT),
       })),

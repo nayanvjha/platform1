@@ -13,7 +13,7 @@ import { phone3dOn } from '@/lib/web-features';
  * indexed (under `/studio/plan`).
  */
 export const metadata: Metadata = {
-  title: 'Plan in 3D | Tatva',
+  title: { absolute: 'Plan in 3D | Tatva' },
   robots: { index: false, follow: false },
 };
 

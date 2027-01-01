@@ -98,7 +98,16 @@ const step = (f: () => void) =>
 const show = (over: Partial<Parameters<typeof ShopTheLook>[0]> = {}) =>
   step(() =>
     root.render(
-      <ShopTheLook projectId={ID(1)} outputId={ID(41)} online spine picture={PICTURE} {...over} />,
+      <ShopTheLook
+        projectId={ID(1)}
+        outputId={ID(41)}
+        online
+        spine
+        records={false}
+        roomType="living"
+        picture={PICTURE}
+        {...over}
+      />,
     ),
   );
 const q = <T extends Element = HTMLElement>(s: string) => host.querySelector<T>(s);
@@ -138,6 +147,19 @@ describe('AI-09 shop the look on the web', () => {
     expect(posts[1]!.key).toBe(posts[0]!.key);
   });
 
+  it('INT-02 FR-2: records the product as chosen for the room in the picture', async () => {
+    answers['GET /me/projects'] = ok({
+      data: [{ id: ID(7), name: 'TEST home', role: 'owner', invite_id: null }],
+    });
+    answers[`POST /home-projects/${ID(7)}/ai-selections`] = ok({});
+    await show({ records: true });
+    await press('[data-shop-action="project"]');
+    expect(q('[data-shop-said]')!.textContent).toBe('Saved to TEST home');
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([
+      { catalogue_product_id: ID(601), role: 'product', room_key: 't:living' },
+    ]);
+  });
+
   it('asks which moodboard when there are two', async () => {
     answers['GET /boards?limit=50'] = ok({
       data: [
@@ -150,7 +172,11 @@ describe('AI-09 shop the look on the web', () => {
     await press('[data-shop-action="save"]');
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
     await press(`[data-shop-place="${ID(12)}"]`);
-    expect(calls.at(-1)!.body).toEqual({ kind: 'product', product_id: ID(601) });
+    expect(calls.at(-1)!.body).toEqual({
+      kind: 'product',
+      product_id: ID(601),
+      source: 'shop_the_look',
+    });
     expect(q('[data-shop-said]')!.textContent).toBe('Saved to TEST two');
   });
 

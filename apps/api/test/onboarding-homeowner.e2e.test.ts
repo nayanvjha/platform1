@@ -1,4 +1,6 @@
 import {
+  CLIENT_FEATURE,
+  HEADER,
   HomeProjectDetail,
   OnboardingHomeownerResult,
   OnboardingHomeownerState,
@@ -30,6 +32,12 @@ const state = async (token: string) =>
   );
 const finish = (token: string, body: object) =>
   request(k.server()).post(URL).set(bearer(token)).send(body);
+/** `GET /home-projects/:id` as a build that knows the answers reads it, or as one from before. */
+const project = async (token: string, id: string, knows = true) => {
+  const get = request(k.server()).get(`/api/v1/home-projects/${id}`).set(bearer(token));
+  if (knows) void get.set(HEADER.clientFeatures, CLIENT_FEATURE.onboardingAnswers);
+  return HomeProjectDetail.parse((await get.expect(200)).body);
+};
 const projectsOf = (userId: string) =>
   h.db.sql<
     { id: string; name: string; brief: unknown; request_brief: Record<string, unknown> | null }[]
@@ -131,9 +139,44 @@ describe('homeowner onboarding', () => {
         pincode: told.pincode,
       });
       expect(context.place?.city).toBe(told.city);
+      expect((await project(m.token, project_id)).onboarding_answers).toEqual(told);
       expect((await state(m.token)).answers.room).toBe(told.room);
     }
   }, 30_000);
+
+  it('gives the answers on the project to its owner and editors, and only to a build that knows them', async () => {
+    const m = await member();
+    const told = { room: 'kitchen', city: 'Jaipur', pincode: '122011', budget_band: '5_to_15l' };
+    const { project_id } = (await finish(m.token, { intent: 'plan', ...told }).expect(200))
+      .body as { project_id: string };
+    expect(await project(m.token, project_id, false)).not.toHaveProperty('onboarding_answers');
+    for (const role of ['editor', 'commenter', 'viewer', 'professional']) {
+      const other = await member();
+      await h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+                     VALUES (${project_id}, ${other.userId}, ${role}, 'active', ${m.userId})`;
+      const seen = await project(other.token, project_id);
+      if (role === 'editor') expect(seen.onboarding_answers).toEqual(told);
+      else expect(seen).not.toHaveProperty('onboarding_answers');
+    }
+    const stranger = await member();
+    await request(k.server())
+      .get(`/api/v1/home-projects/${project_id}`)
+      .set(bearer(stranger.token))
+      .set(HEADER.clientFeatures, CLIENT_FEATURE.onboardingAnswers)
+      .expect(404);
+    // The city goes with the switch, as on the context; the rest are HZ-09's too and stay.
+    await setFlag('features.mvx_onboarding_intent', false);
+    expect((await project(m.token, project_id)).onboarding_answers).toEqual({
+      ...told,
+      city: null,
+    });
+    await setFlag('features.mvx_onboarding_intent', true);
+    // Nothing said: no field at all.
+    const quiet = await member();
+    const { project_id: bare } = (await finish(quiet.token, { intent: 'plan' }).expect(200))
+      .body as { project_id: string };
+    expect(await project(quiet.token, bare)).not.toHaveProperty('onboarding_answers');
+  });
 
   it('gives the project context the typed city only while the switch is on', async () => {
     const m = await member();

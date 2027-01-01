@@ -39,7 +39,14 @@ const rightsApi = {
  * an empty list then says so, and otherwise takes no room. The words await legal review
  * (`RIGHTS_CASES`, CQ-05, CQ-07).
  */
-export function RightsCases({ alone }: { alone: boolean }) {
+export function RightsCases({
+  alone,
+  onOpen,
+}: {
+  alone: boolean;
+  /** How many are open, each time the list is read. */
+  onOpen?: (count: number) => void;
+}) {
   const [items, setItems] = useState<MemberRightsCase[] | null>(null);
   const [state, setState] = useState<'ok' | 'failed' | 'off'>('ok');
   const [attempt, setAttempt] = useState(0);
@@ -51,6 +58,7 @@ export function RightsCases({ alone }: { alone: boolean }) {
       (r) => {
         if (!live) return;
         setItems(r.data);
+        onOpen?.(r.data.length);
         setState('ok');
       },
       (err: unknown) => {
@@ -61,7 +69,7 @@ export function RightsCases({ alone }: { alone: boolean }) {
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, onOpen]);
   const reload = () => setAttempt((a) => a + 1);
 
   const none = alone ? (
@@ -94,6 +102,7 @@ export function RightsCases({ alone }: { alone: boolean }) {
               <Text variant="title3" accessibilityRole="header">
                 {what}
               </Text>
+              {c.held ? <Text variant="body">{RIGHTS_CASES.held}</Text> : null}
               <Text variant="small" tone="secondary">
                 {c.answered_at
                   ? RIGHTS_CASES.answered(formatDay(c.answered_at))

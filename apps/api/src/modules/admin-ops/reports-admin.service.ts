@@ -37,6 +37,7 @@ import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import { AccountActionsService } from './account-actions.service';
+import { publicationHeld } from '../publications/held';
 import { ModerationService, type RestoreTarget, type TargetChange } from './moderation.service';
 
 const PAGE = 20;
@@ -48,6 +49,8 @@ const RESTORABLE: ReadonlySet<string> = new Set<RestoreTarget>([
   'photo_question',
   'photo_answer',
   'board_comment',
+  'canvas_comment',
+  'publication',
 ]);
 const EXCERPT_EACH_SIDE = 5;
 const OPEN = ['open', 'in_review'] as const;
@@ -654,6 +657,47 @@ export class ReportsAdminService {
           },
         };
       }
+      case 'publication': {
+        // PT-10: the frozen page anyone with its link saw. Never the board or design behind it.
+        // PT-08 FR-8: the page as it was when it was reported, even if its owner changed it since.
+        const p = await one<{
+          page: 'board' | 'ai_concept';
+          title: string;
+          display_name: string;
+          contents: Record<string, unknown>[];
+          withdrawn: boolean;
+          held: boolean;
+        }>(
+          tx,
+          sql`SELECT p.item_kind AS page, coalesce(x.title, p.title) AS title,
+                     coalesce(x.display_name, p.display_name) AS display_name,
+                     p.status = 'withdrawn' AS withdrawn, ${publicationHeld(sql`p.id`)} AS held,
+                     coalesce(jsonb_path_query_array(x.items, '$[*].content'),
+                       (SELECT jsonb_agg(i.content ORDER BY i.sort_order) FROM publication_items i
+                         WHERE i.publication_id = p.id), '[]'::jsonb) AS contents
+                FROM publications p
+                LEFT JOIN LATERAL (
+                  SELECT y.title, y.display_name, y.items FROM publication_proofs y
+                   WHERE y.publication_id = p.id
+                     AND y.at <= (SELECT f.created_at FROM reports f WHERE f.id = ${r.id})
+                   ORDER BY y.revision DESC LIMIT 1) x ON true
+               WHERE p.id = ${r.target_id}`,
+        );
+        if (!p) throw new ApiError('NOT_FOUND');
+        const { contents, ...page } = p;
+        const file = contents.find((c) => c.kind === 'picture')?.file_id;
+        return {
+          target: {
+            type: 'publication',
+            publication_id: r.target_id,
+            ...page,
+            items: contents
+              .map((c) => c.text ?? c.name)
+              .filter((w): w is string => typeof w === 'string'),
+            file_id: typeof file === 'string' ? file : null,
+          },
+        };
+      }
       case 'plan_comment': {
         // BF-140 / DS-060: the comment and its state for staff; decisions on it are DS-066.
         const c = await one<{
@@ -693,6 +737,23 @@ export class ReportsAdminService {
         );
         if (!c) throw new ApiError('NOT_FOUND');
         return { target: { type: 'board_comment', comment_id: r.target_id, ...c } };
+      }
+      case 'canvas_comment': {
+        // MB-07: the words and their state. Never the moodboard, nor who else can open it.
+        const c = await one<{
+          document_id: string;
+          body: string | null;
+          removed: boolean;
+          held: boolean;
+        }>(
+          tx,
+          sql`SELECT t.document_id, c.body, c.deleted_at IS NOT NULL AS removed,
+                     c.hidden_at IS NOT NULL AS held
+                FROM canvas_comments c JOIN canvas_threads t ON t.id = c.thread_id
+               WHERE c.id = ${r.target_id}`,
+        );
+        if (!c) throw new ApiError('NOT_FOUND');
+        return { target: { type: 'canvas_comment', comment_id: r.target_id, ...c } };
       }
       case 'photo_question':
       case 'photo_answer': {

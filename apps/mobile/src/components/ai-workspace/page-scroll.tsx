@@ -12,6 +12,8 @@ export const PageScroll = createContext<{
   lock: (locked: boolean) => void;
   /** A part of the picture is being marked: the sheet rests and the page shows the picture's top. */
   mark: (marking: boolean) => void;
+  /** A new picture is ready: a full sheet comes down to half and the page shows the picture's top. */
+  show: () => void;
 } | null>(null);
 
 export function usePageScrollLock(locked: boolean): NativeGesture | null {
@@ -37,5 +39,15 @@ export function HoldPageStill() {
     mark(true);
     return () => mark(false);
   }, [mark]);
+  return null;
+}
+
+/**
+ * Brings the picture into view once, when it mounts: a preview made from the full sheet was ready
+ * behind that very sheet. Give it a new key for each picture to show.
+ */
+export function ShowPicture() {
+  const show = useContext(PageScroll)?.show;
+  useEffect(() => show?.(), [show]);
   return null;
 }

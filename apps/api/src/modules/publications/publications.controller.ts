@@ -7,16 +7,24 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
+  Query,
+  Req,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
-  PublishBoard,
+  EditPublishedBoard,
+  PublicationsQuery,
+  PublishedConceptsQuery,
+  PublishRequest,
   type Publication,
   type PublicationList,
   type PublicPublication,
+  type PublishedConceptList,
 } from '@tatva/contracts';
 import { Access, WebSession } from '../../common/access/access.decorator';
+import type { ActorRequest } from '../../common/access/access.guard';
 import { CurrentUser, type UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -62,7 +70,7 @@ export class PublicationsController {
   @RateLimit(L_PUBLISH)
   async publish(
     @CurrentUser() actor: UserActor,
-    @Body(new ZodPipe(PublishBoard)) body: PublishBoard,
+    @Body(new ZodPipe(PublishRequest)) body: PublishRequest,
     @Headers('idempotency-key') key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<Publication> {
@@ -74,8 +82,22 @@ export class PublicationsController {
 
   @Get()
   @Access(READ)
-  list(@CurrentUser() actor: UserActor): Promise<PublicationList> {
-    return this.publications.list(actor);
+  list(
+    @CurrentUser() actor: UserActor,
+    @Query(new ZodPipe(PublicationsQuery)) query: PublicationsQuery,
+  ): Promise<PublicationList> {
+    return this.publications.list(actor, query.kind ?? 'board');
+  }
+
+  /** FR-5: the member half of the "Made with Tatva AI" collection. */
+  @Get('concepts')
+  @Access({ realm: 'app', auth: 'optional' })
+  @RateLimit(L_PUBLIC)
+  concepts(
+    @Req() req: ActorRequest,
+    @Query(new ZodPipe(PublishedConceptsQuery)) query: PublishedConceptsQuery,
+  ): Promise<PublishedConceptList> {
+    return this.publications.concepts(req.actor, query);
   }
 
   @Get(':id/public')
@@ -89,6 +111,23 @@ export class PublicationsController {
   @Access(READ)
   get(@CurrentUser() actor: UserActor, @Param('id', uuid) id: string): Promise<Publication> {
     return this.publications.get(actor, id);
+  }
+
+  /** FR-8: the link stays the same; an edit is a new proof and counts as one of the day's publishes. */
+  @Put(':id/items')
+  @Access(WRITE)
+  @RateLimit(L_PUBLISH)
+  async edit(
+    @CurrentUser() actor: UserActor,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(EditPublishedBoard)) body: EditPublishedBoard,
+    @Headers('idempotency-key') key: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Publication> {
+    const result = await this.publications.edit(actor, id, body, key);
+    res.status(result.status);
+    if (result.replayed) res.setHeader('Idempotent-Replayed', 'true');
+    return result.body;
   }
 
   @Post(':id/withdraw')

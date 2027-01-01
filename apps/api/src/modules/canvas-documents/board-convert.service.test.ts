@@ -27,7 +27,7 @@ describe('gridPlacements', () => {
   });
 
   it('maps through the same board conversion as the batch job', () => {
-    const items = new Map(ids.map((id) => [id, { kind: 'image' as const, file_id: null }]));
+    const items = new Map(ids.map((id) => [id, { kind: 'image' as const, file_id: `file-${id}` }]));
     let n = 0;
     const { elements, skipped } = scene.boardToElements(
       PAGE.portrait,

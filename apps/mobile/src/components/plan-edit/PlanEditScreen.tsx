@@ -4,6 +4,7 @@ import {
   isLayerLocked,
   isUnscaled,
   pieceRoom,
+  roomCorners,
   roomSides,
   type PlanCommand,
 } from '@tatva/design';
@@ -24,6 +25,7 @@ import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError, NetworkError } from '@/lib/api';
 import { formatDay, formatTime } from '@/lib/dates';
 import { useLoad } from '@/lib/design';
+import { useKeyboardOpen } from '@/lib/use-keyboard-open';
 import { featureOn, useFeatures } from '@/lib/features';
 import {
   canRedo,
@@ -65,7 +67,7 @@ import { FinishesSheet } from './FinishesSheet';
 import { PieceSheet } from './PieceSheet';
 import { PlanProjectStrip } from './PlanProjectStrip';
 import { ReplaceSheet } from './ReplaceSheet';
-import { ScalePanel } from './ScalePanel';
+import { ScalePanel, ScaleSetRow, toggleCorner, type CornerPick } from './ScalePanel';
 
 /** 064: the line above the buttons: what is chosen on the plan, and its size where known. */
 interface Chosen {
@@ -107,6 +109,8 @@ export function PlanEditScreen({
   room?: string;
 }) {
   const offline = useOffline();
+  // While a length is typed the bar's buttons would cover it (PS-02 on a phone); they return after.
+  const typing = useKeyboardOpen();
   const plan = useLoad(() => plansApi.get(id), `plan-edit:${id}`);
   // A failed locks read stops the editor (with a retry): without the locks it could offer handles
   // on a room the plan keeps.
@@ -303,87 +307,91 @@ export function PlanEditScreen({
         bell,
       ]}
       footer={
-        canEdit ? (
+        canEdit && (!typing || notice) ? (
           <View style={styles.footer}>
             {/* Beside Save, so it is seen however far the plan is scrolled. */}
             {notice ? <Banner tone={notice.tone} title={notice.text} /> : null}
-            <View style={styles.status} testID="plan-edit-status">
-              <Text variant="caption" tone="secondary" style={styles.statusHint}>
-                {chosen.hint}
-              </Text>
-              {chosen.size ? (
-                <Text variant="label" style={styles.statusSize}>
-                  {chosen.size}
-                </Text>
-              ) : null}
-              {/* Discard sits with the line it undoes: beside Undo and Redo it took a row of its own. */}
-              <View style={styles.statusSaved}>
-                {changes > 0 ? (
-                  <>
-                    <Text
-                      variant="caption"
-                      tone="secondary"
-                      style={styles.statusHint}
-                      testID="plan-edit-unsaved"
-                    >
-                      {PLAN_EDIT.unsaved(changes)}
-                    </Text>
-                    <Button
-                      label={PLAN_EDIT.discardShort}
-                      accessibilityLabel={PLAN_EDIT.discard}
-                      variant="tertiary"
-                      size="md"
-                      fullWidth={false}
-                      disabled={saving}
-                      onPress={() => setConfirm('discard')}
-                      testID="plan-edit-discard"
-                    />
-                  </>
-                ) : (
-                  <Text
-                    variant="caption"
-                    tone="tertiary"
-                    style={styles.statusHint}
-                    testID="plan-edit-saved"
-                  >
-                    {PLAN_EDIT.savedAt(
-                      `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
-                    )}
+            {typing ? null : (
+              <>
+                <View style={styles.status} testID="plan-edit-status">
+                  <Text variant="caption" tone="secondary" style={styles.statusHint}>
+                    {chosen.hint}
                   </Text>
-                )}
-              </View>
-            </View>
-            <View style={styles.row}>
-              <Button
-                label={PLAN_EDIT.undo}
-                icon="undo"
-                variant="secondary"
-                size="md"
-                fullWidth={false}
-                disabled={!canUndo(history) || saving}
-                onPress={() => setEdits({ key, session: undoSession(session) })}
-                testID="plan-edit-undo"
-              />
-              <Button
-                label={PLAN_EDIT.redo}
-                icon="redo"
-                variant="secondary"
-                size="md"
-                fullWidth={false}
-                disabled={!canRedo(history) || saving}
-                onPress={() => setEdits({ key, session: redoSession(session) })}
-                testID="plan-edit-redo"
-              />
-            </View>
-            <Button
-              label={PLAN_EDIT.save}
-              loading={saving}
-              loadingLabel={PLAN_EDIT.saving}
-              disabled={changes === 0 || offline}
-              reason={offline ? PLAN_EDIT.offline : undefined}
-              onPress={() => void save()}
-              testID="plan-edit-save"
-            />
+                  {chosen.size ? (
+                    <Text variant="label" style={styles.statusSize}>
+                      {chosen.size}
+                    </Text>
+                  ) : null}
+                  {/* Discard sits with the line it undoes: beside Undo and Redo it took a row of its own. */}
+                  <View style={styles.statusSaved}>
+                    {changes > 0 ? (
+                      <>
+                        <Text
+                          variant="caption"
+                          tone="secondary"
+                          style={styles.statusHint}
+                          testID="plan-edit-unsaved"
+                        >
+                          {PLAN_EDIT.unsaved(changes)}
+                        </Text>
+                        <Button
+                          label={PLAN_EDIT.discardShort}
+                          accessibilityLabel={PLAN_EDIT.discard}
+                          variant="tertiary"
+                          size="md"
+                          fullWidth={false}
+                          disabled={saving}
+                          onPress={() => setConfirm('discard')}
+                          testID="plan-edit-discard"
+                        />
+                      </>
+                    ) : (
+                      <Text
+                        variant="caption"
+                        tone="tertiary"
+                        style={styles.statusHint}
+                        testID="plan-edit-saved"
+                      >
+                        {PLAN_EDIT.savedAt(
+                          `${formatDay(detail.updated_at)}, ${formatTime(detail.updated_at)}`,
+                        )}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+                <View style={styles.row}>
+                  <Button
+                    label={PLAN_EDIT.undo}
+                    icon="undo"
+                    variant="secondary"
+                    size="md"
+                    fullWidth={false}
+                    disabled={!canUndo(history) || saving}
+                    onPress={() => setEdits({ key, session: undoSession(session) })}
+                    testID="plan-edit-undo"
+                  />
+                  <Button
+                    label={PLAN_EDIT.redo}
+                    icon="redo"
+                    variant="secondary"
+                    size="md"
+                    fullWidth={false}
+                    disabled={!canRedo(history) || saving}
+                    onPress={() => setEdits({ key, session: redoSession(session) })}
+                    testID="plan-edit-redo"
+                  />
+                </View>
+                <Button
+                  label={PLAN_EDIT.save}
+                  loading={saving}
+                  loadingLabel={PLAN_EDIT.saving}
+                  disabled={changes === 0 || offline}
+                  reason={offline ? PLAN_EDIT.offline : undefined}
+                  onPress={() => void save()}
+                  testID="plan-edit-save"
+                />
+              </>
+            )}
           </View>
         ) : undefined
       }
@@ -486,6 +494,8 @@ function EditBody({
   // picks the room; every change still goes through `run` and the one Save.
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
   const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
+  // PS-02 (FR-3): the two corners a measured length runs between; null while none is asked for.
+  const [cornerPick, setCornerPick] = useState<CornerPick | null>(null);
   const rows = useMemo(() => roomRows(scene, units, [], { scaleGate }), [scene, units, scaleGate]);
   const levelRows = rows.filter((r) => r.level_id === levelId);
   const an = useMemo(() => analysePlan(scene, levelId), [scene, levelId]);
@@ -583,6 +593,26 @@ function EditBody({
     const said = [PLAN_EDIT.furnished(placed), note].filter(Boolean).join(' ');
     run(commands, `${PLAN_EDIT.furnish}: ${room.name}`, said);
   };
+  // While corners are picked the plan is for that: a tap chooses a room or a corner, and nothing can
+  // be let go, moved or opened by a finger that lands beside one.
+  const picking = cornerPick !== null && scaleGate && isUnscaled(scene, levelId);
+  const picked = picking && cornerPick.roomId === roomId ? cornerPick.corners : [];
+  const cornerPins =
+    picking && roomId
+      ? {
+          pins: roomCorners(scene, levelId, roomId).map((c, i) => ({
+            id: String(i),
+            label: String(i + 1),
+            at: c.at,
+            resolved: false,
+            accessibilityLabel: PLAN_SCALE.corner(i + 1, c.down, c.across),
+          })),
+          selectedId: null,
+          selectedIds: picked.map(String),
+          onSelect: (id: string) =>
+            setCornerPick({ roomId, corners: toggleCorner(picked, Number(id)) }),
+        }
+      : undefined;
   const piece = pieceId ? pieceById(scene, pieceId) : undefined;
   const replacingPiece = replacing ? scene.furniture.find((x) => x.id === replacing) : undefined;
   const plan2d = (
@@ -591,18 +621,26 @@ function EditBody({
       levelId={levelId}
       rows={levelRows}
       selectedRoomId={roomId}
-      onSelectRoom={selectRoom}
-      furniture={furnitureOn ? { selectedId: pieceId, onSelect: selectPiece } : undefined}
+      onSelectRoom={(id) => {
+        if (id || !picking) selectRoom(id);
+      }}
+      pins={cornerPins}
+      furniture={
+        furnitureOn
+          ? { selectedId: pieceId, onSelect: picking ? undefined : selectPiece }
+          : undefined
+      }
       edit={
         canEdit
           ? {
               selectedWallId: wallId,
               onSelectWall: (id) => {
+                if (picking) return;
                 setWallId(id);
                 setRoomId(null);
               },
               // A chosen piece has the plan to itself: the room's handles would sit on top of it.
-              canEditRoom: (id) => !pieceId && may.room(id).geometry,
+              canEditRoom: (id) => !picking && !pieceId && may.room(id).geometry,
               canEditWall: (id) => may.wall(id),
               stepMm: step,
               units,
@@ -669,6 +707,11 @@ function EditBody({
           {PLAN_EDIT.howTo}
         </Text>
       ) : null}
+      {scaleGate && isUnscaled(scene, levelId) ? (
+        <Text variant="label" testID="plan-scale-below">
+          {PLAN_SCALE.below}
+        </Text>
+      ) : null}
       {levels.length > 1 ? (
         <View style={styles.chips}>
           {levels.map((l) => (
@@ -679,6 +722,7 @@ function EditBody({
               selected={l.id === levelId}
               onPress={() => {
                 setLevelPick(l.id);
+                setCornerPick(null);
                 setRoomId(null);
                 setWallId(null);
               }}
@@ -694,15 +738,22 @@ function EditBody({
           scene={scene}
           levelId={levelId}
           wallId={wallId}
+          roomId={roomId}
+          pick={cornerPick}
+          onPick={setCornerPick}
           units={units}
-          onSet={(factor) =>
-            run(
+          onSet={(factor) => {
+            const done = run(
               [{ type: 'calibrate_underlay', factor, level_id: levelId }],
               PLAN_SCALE.step,
               PLAN_SCALE.done,
-            )
-          }
+            );
+            if (done) setCornerPick(null);
+          }}
         />
+      ) : scaleGate && scene.levels.find((l) => l.id === levelId)?.underlay ? (
+        // A plan with no picture was drawn to size: there is no scale to speak of.
+        <ScaleSetRow />
       ) : null}
       {/* 064: every room by name too, so a small one never needs a precise tap on the plan. */}
       {levelRows.length ? (

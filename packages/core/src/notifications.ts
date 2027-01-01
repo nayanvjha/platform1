@@ -132,6 +132,18 @@ export function ntf33PhotoQuestionUnderReview(half: 'question' | 'answer'): Shar
   };
 }
 
+/** NTF-33 review variant for a published page (PT-10, PROPOSED). Never quotes its title. */
+export function ntf33PublicationUnderReview(): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'high',
+    title: 'Some of your content is being reviewed',
+    body: "We've hidden a page you published while our team reviews a report about it. You'll hear from us when the review is done.",
+    deepLink: '/notifications',
+  };
+}
+
 /** NTF-33 review variant for a comment on a shared board (PT-05, PROPOSED). Never quotes it. */
 export function ntf33BoardCommentUnderReview(): SharedInAppCopy {
   return {
@@ -140,6 +152,18 @@ export function ntf33BoardCommentUnderReview(): SharedInAppCopy {
     priority: 'high',
     title: 'Some of your content is being reviewed',
     body: "We've hidden a comment you wrote on a shared board while our team reviews a report about it. You'll hear from us when the review is done.",
+    deepLink: '/notifications',
+  };
+}
+
+/** NTF-33 review variant for a comment on a moodboard (MB-07, PROPOSED). Never quotes it. */
+export function ntf33CanvasCommentUnderReview(): SharedInAppCopy {
+  return {
+    code: 'NTF-33',
+    group: 'verification',
+    priority: 'high',
+    title: 'Some of your content is being reviewed',
+    body: "We've hidden a comment you wrote on a moodboard while our team reviews a report about it. You'll hear from us when the review is done.",
     deepLink: '/notifications',
   };
 }
@@ -354,3 +378,55 @@ export function ntf29QuestionUpdate(
 }
 
 export const ntf29DedupeKey = (questionId: string) => `ntf29:${questionId}`;
+
+/**
+ * NTF-56 (INT-08 FR-5): the job started, for the homeowner whose acceptance started it. The
+ * professional hears the same moment through NTF-73. In the app only: they just did it themselves.
+ */
+export function ntf56JobStarted(
+  professionalName: string,
+  title: string,
+  projectId: string,
+): SharedInAppCopy {
+  return {
+    code: 'NTF-56',
+    group: 'messages',
+    priority: 'normal',
+    title: `${title} has started`,
+    body: `You accepted the quote from ${professionalName}. Open the job to see what comes next.`,
+    deepLink: `/record/${projectId}`,
+  };
+}
+
+/** A job starts once; accepting a later change is not another start. */
+export const ntf56DedupeKey = (projectId: string) => `ntf56:${projectId}`;
+
+/**
+ * NTF-67 (INT-08 FR-5): a Tatva AI run finished while its member was away. Generic text only: no
+ * picture, no words they wrote and no run detail.
+ */
+export function ntf67AiRunReady(text: { title: string; body: string }): SharedInAppCopy {
+  return {
+    code: 'NTF-67',
+    group: 'messages',
+    priority: 'normal',
+    title: text.title,
+    body: text.body,
+    deepLink: '/ai/history',
+  };
+}
+
+export const ntf67DedupeKey = (runId: string) => `ntf67:${runId}`;
+
+/** INT-08 FR-5: a member counts as away after 15 seconds without a request from them. */
+export const AWAY_MS = 15_000;
+/** When a finished run is looked at: long enough for an open screen to ask for its result. */
+export const AI_READY_CHECK_MS = 20_000;
+/** The Valkey key holding when a member last asked the API for anything, and how long it is kept. */
+export const memberSeenKey = (userId: string) => `seen:${userId}`;
+export const MEMBER_SEEN_TTL_S = 600;
+
+/** Away: nothing from them since the run finished, and nothing in the last 15 seconds. */
+export function awayWhenReady(lastSeenMs: number | null, finishedMs: number, nowMs: number) {
+  return lastSeenMs === null || (lastSeenMs < finishedMs && nowMs - lastSeenMs >= AWAY_MS);
+}

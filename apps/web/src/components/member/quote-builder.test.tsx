@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   blankDraftLine,
+  CONFIRMED_STAGE_MISSING,
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
   type QuoteDraft,
@@ -136,6 +137,27 @@ const draw = async (node: React.ReactNode) => {
 };
 
 describe('the quote builder', () => {
+  it('a line with no rate says so, and the total says it is not the whole price', async () => {
+    const line = (key: string, rate_paise: number) => ({
+      ...blankDraftLine(key, 'Bedroom'),
+      label: 'Wardrobe',
+      rate_paise,
+    });
+    const other = '00000000-0000-4000-8000-00000000d0a2';
+    const lineOut = (line_id: string, n: number) => ({ line_id, amount: m(n) });
+    served = draft({
+      body: { ...draft().body, lines: [line(K, 0), line(other, 50_000)] },
+      document: doc([], { rooms: [{ lines: [lineOut(K, 0), lineOut(other, 500)] }] }) as never,
+    });
+    act(() => root.render(<QuoteBuilder jobId={JOB} />));
+    await settle();
+    expect(host.textContent).toContain('Rate needed');
+    expect(host.textContent).not.toMatch(/₹0(?!\d)/);
+    expect(host.querySelector('[data-testid="quote-send"] h2')!.textContent).toBe(
+      'Total ₹590, so far. One item needs a rate',
+    );
+  });
+
   it('saves what was typed as whole paise, and hides the total until it is saved', async () => {
     await draw(<QuoteBuilder jobId={JOB} />);
     expect(host.textContent).toContain('₹590');
@@ -148,6 +170,18 @@ describe('the quote builder', () => {
     expect((init!.body as { lines: { rate_paise: number }[] }).lines[0]!.rate_paise).toBe(125_050);
     expect(calls('PUT')[1]![0]).toMatch(/fee-options$/);
     expect(host.querySelector('[data-testid=save-state]')?.textContent).toBe(B.saved);
+  });
+
+  it('works out the total while a change is on its way (FR-3)', async () => {
+    served = draft({ gst_registered: false });
+    await draw(<QuoteBuilder jobId={JOB} />);
+    type(field('Rate in rupees'), '1,250');
+    expect(calls('PUT')).toHaveLength(0);
+    expect(host.querySelector('[data-testid=quote-send] h2')?.textContent).toContain(
+      'Rs\u00a01,250.00',
+    );
+    await settle(1_000);
+    expect(host.querySelector('[data-testid=quote-send] h2')?.textContent).toContain('₹590');
   });
 
   it('never says saved after a failed save, and sends the same words on "Save now"', async () => {
@@ -197,6 +231,46 @@ describe('the quote builder', () => {
     await press(B.send);
     await confirmSend();
     expect(host.textContent).toContain('more than "Lite" and "Basic"');
+  });
+
+  it('a confirmed stage cannot be changed or removed, and a refused send names it', async () => {
+    const done = {
+      milestone_key: K,
+      title: 'Shelf fitted',
+      planned_date: '2026-01-01',
+      amount: { basis: 'fixed' as const, amount_paise: 600_000 },
+    };
+    const other = { ...done, milestone_key: JOB, title: 'Doors', planned_date: '2099-01-01' };
+    served = draft({ confirmed_stages: [K] });
+    served = { ...served, body: { ...served.body, milestones: [done, other] } };
+    const answer = memberFetch.getMockImplementation()!;
+    memberFetch.mockImplementation((path, s, init) =>
+      path.endsWith('/draft/send')
+        ? Promise.resolve({
+            ok: false,
+            status: 400,
+            code: 'VALIDATION_FAILED',
+            details: {
+              issues: [
+                { path: '$.milestones', rule: CONFIRMED_STAGE_MISSING, stage: 'Shelf fitted' },
+              ],
+            },
+          })
+        : answer(path, s, init),
+    );
+    await draw(<QuoteBuilder jobId={JOB} />);
+    const inputs = (n: number) =>
+      [...host.querySelectorAll<HTMLInputElement>(`[id="at-stage:${n}"] input`)].map(
+        (i) => i.disabled,
+      );
+    expect(inputs(0)).toEqual([true, true, true]);
+    expect(inputs(1)).toEqual([false, false, false]);
+    expect(host.textContent).toContain(B.stageConfirmed);
+    expect(button(B.removeLine('Shelf fitted'))).toBeUndefined();
+    expect(button(B.removeLine('Doors'))).toBeDefined();
+    await press(B.send);
+    await confirmSend();
+    expect(host.textContent).toContain(B.stageMissing(['Shelf fitted']));
   });
 
   it('sends, then shows the number, the link and WhatsApp', async () => {

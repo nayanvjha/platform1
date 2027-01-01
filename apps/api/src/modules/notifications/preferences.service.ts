@@ -7,10 +7,11 @@ import type {
   UpdatePreferences,
 } from '@tatva/contracts';
 import { emailGroups, OFFABLE_GROUPS, type PushGroup, smsGroups } from '@tatva/core';
-import { type DbHandle } from '@tatva/db';
+import { type DbHandle, unreadNoticeCount } from '@tatva/db';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
+import { runnerOf } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { DevicesService } from './devices.service';
@@ -156,12 +157,10 @@ export class PreferencesService {
    */
   async badges(actor: UserActor): Promise<Badges> {
     const me = actor.userId;
-    const [n] = (await this.db.db.execute(sql`
-      SELECT count(*)::int AS n FROM notifications
-       WHERE user_id = ${me} AND read_at IS NULL`)) as unknown as { n: number }[];
+    const notifications = await unreadNoticeCount(runnerOf(this.db.db), me);
     const side = actor.activeRole;
     if (!side) {
-      return { notifications: n?.n ?? 0, messages: 0, conversations_with_unread: 0 };
+      return { notifications, messages: 0, conversations_with_unread: 0 };
     }
     const mine = side === 'homeowner' ? sql`c.homeowner_user_id = ${me}` : sql`pr.user_id = ${me}`;
     const marker =
@@ -180,7 +179,7 @@ export class PreferencesService {
              AND (mk.id IS NULL OR (um.created_at, um.id) > (mk.created_at, mk.id))) u
        WHERE ${mine}`)) as unknown as { messages: number; conversations: number }[];
     return {
-      notifications: n?.n ?? 0,
+      notifications,
       messages: m?.messages ?? 0,
       conversations_with_unread: m?.conversations ?? 0,
     };

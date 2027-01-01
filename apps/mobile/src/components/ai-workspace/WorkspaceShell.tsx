@@ -7,7 +7,15 @@
  */
 
 import { Icon } from '@tatva/icons/native';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -76,9 +84,12 @@ export function WorkspaceShell({
   canvasShare = CANVAS_SHARE,
   footerAvoidsKeyboard = false,
   sheetFollowsEnd = false,
+  sheetFollowKey,
+  sheetRaiseKey = null,
 }: {
   topBar: ReactNode;
-  canvas: ReactNode;
+  /** AI-02: may take the sheet controls ("Change what stays" on a held design opens the sheet). */
+  canvas: ReactNode | ((controls: ShellControls) => ReactNode);
   /** RR-4: may take the sheet controls (the result row's Refine with AI opens the sheet). */
   strip?: ReactNode | ((controls: ShellControls) => ReactNode);
   notes?: ReactNode;
@@ -91,6 +102,10 @@ export function WorkspaceShell({
   footerAvoidsKeyboard?: boolean;
   /** AI-08 follow-up: the sheet holds the conversation, so it keeps the newest message in view. */
   sheetFollowsEnd?: boolean;
+  /** The member's own newest message; a new one brings the conversation down to it. */
+  sheetFollowKey?: string | undefined;
+  /** AI-05: a new value lifts a resting sheet to half, because the panel has something to show. */
+  sheetRaiseKey?: string | null;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -104,21 +119,44 @@ export function WorkspaceShell({
   useEffect(() => {
     latestSnap.current = snap;
   }, [snap]);
+  // A layout effect, so it is known before the marking tools of a new picture mount and ask.
+  const raising = useRef(false);
+  useLayoutEffect(() => {
+    raising.current = sheetRaiseKey !== null;
+  }, [sheetRaiseKey]);
   const mark = useCallback((marking: boolean) => {
     if (marking) {
       beforeMark.current = latestSnap.current;
-      setSnap('peek');
+      // The panel has something to say about this very picture ("Applied", Undo): it stays in view.
+      setSnap(raising.current ? 'half' : 'peek');
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     } else setSnap(beforeMark.current);
   }, []);
-  const page = useMemo(() => ({ gesture: Gesture.Native(), lock: setLocked, mark }), [mark]);
+  const show = useCallback(() => {
+    setSnap((now) => (now === 'full' ? 'half' : now));
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, []);
+  // Set while drawing, so the sheet never shows one frame at rest with a chosen object in it.
+  const [raised, setRaised] = useState<string | null>(null);
+  if (raised !== sheetRaiseKey) {
+    setRaised(sheetRaiseKey);
+    if (sheetRaiseKey && snap === 'peek') setSnap('half');
+  }
+  const page = useMemo(
+    () => ({ gesture: Gesture.Native(), lock: setLocked, mark, show }),
+    [mark, show],
+  );
   const controls = useMemo<ShellControls>(
     () => ({ openFull: () => setSnap('full'), rest: () => setSnap('peek') }),
     [],
   );
+  // The full sheet covers the page and its bar. A screen reader went on to the picture and the looks
+  // behind it instead of the conversation in front (TalkBack, 27 Dec).
+  const covered = snap === 'full';
   const tablet = width >= breakpoint.md;
   const canvasHeight = Math.round((height - insets.top - insets.bottom) * canvasShare);
   const restingEdge = Math.max(0, peek - radius.sheet);
+  const canvasNode = typeof canvas === 'function' ? canvas(controls) : canvas;
   const stripNode = typeof strip === 'function' ? strip(controls) : strip;
   const generateNode = typeof generate === 'function' ? generate(controls) : generate;
 
@@ -140,7 +178,7 @@ export function WorkspaceShell({
             </View>
           </View>
           <View style={s.main}>
-            <View style={s.flex}>{canvas}</View>
+            <View style={s.flex}>{canvasNode}</View>
             {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
             {notes ? <View style={s.notes}>{notes}</View> : null}
           </View>
@@ -150,7 +188,13 @@ export function WorkspaceShell({
 
   return (
     <View style={[s.root, { paddingTop: insets.top }]} testID="ws-shell">
-      {topBar}
+      <View
+        testID="ws-shell-top"
+        accessibilityElementsHidden={covered}
+        importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+      >
+        {topBar}
+      </View>
       {/* The whole page scrolls, picture included, and ends above the resting sheet: the result's
           own buttons (Save design, Refine) sat behind it on a phone with no way to reach them. */}
       <PageScroll.Provider value={page}>
@@ -158,6 +202,8 @@ export function WorkspaceShell({
           <ScrollView
             ref={scrollRef}
             testID="ws-shell-scroll"
+            accessibilityElementsHidden={covered}
+            importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
             // The page stops at the resting sheet (less its round corners). Running on behind it, a
             // screen reader put its focus on Save design while the sheet covered the button.
             style={[s.flex, { marginBottom: restingEdge }]}
@@ -169,7 +215,7 @@ export function WorkspaceShell({
             }}
             keyboardShouldPersistTaps="handled"
           >
-            <View style={{ minHeight: canvasHeight }}>{canvas}</View>
+            <View style={{ minHeight: canvasHeight }}>{canvasNode}</View>
             {stripNode ? <View style={s.strip}>{stripNode}</View> : null}
             {notes ? <View style={s.notes}>{notes}</View> : null}
           </ScrollView>
@@ -182,6 +228,7 @@ export function WorkspaceShell({
         footer={generateNode}
         footerAvoidsKeyboard={footerAvoidsKeyboard}
         followEnd={sheetFollowsEnd}
+        followKey={sheetFollowKey}
       >
         {settings(controls)}
       </WorkspaceSheet>

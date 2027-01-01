@@ -5,6 +5,7 @@ import { buildPanel, type PanelInput, type PanelQuote } from './brain-panel.rule
 /** INT-07: who sees what on the panel, every line with a source and evidence, and the conflict. */
 const PID = '11111111-1111-4111-8111-111111111111';
 const JOB = '33333333-3333-4333-8333-333333333333';
+const AT_OTHER = '77777777-7777-4777-8777-777777777777';
 const AT = '2026-12-23T10:05:00.000Z';
 const lakh = 1_00_000_00;
 
@@ -87,8 +88,57 @@ describe('Brain panel (INT-07)', () => {
     ]);
     expect(texts(p, 'facts')).toContain('Liked because: the light');
     const concept = p.sections.find((s) => s.key === 'selections')!.items[0]!;
-    expect([concept.evidence, concept.detail]).toEqual(['generated', 'Made with Tatva AI']);
+    expect([concept.evidence, concept.detail]).toEqual([
+      'generated',
+      'Tatva AI concept, not measured',
+    ]);
     expect(p.remembered).toEqual({ count: 3 });
+  });
+
+  it('names the concept chosen for each room first, once, and the product the member picked', () => {
+    const chosen = [
+      {
+        id: '66666666-6666-4666-8666-666666666666',
+        asset_id: PID,
+        redesign_version_id: null,
+        room_name: 'Kitchen',
+        title: 'Warm kitchen',
+        at: '2026-12-18T06:00:00.000Z',
+      },
+    ];
+    const p = BrainPanel.parse(
+      buildPanel({
+        ...input,
+        brain: { ...input.brain, chosen },
+        selections: [
+          ...input.selections.map((s) =>
+            s.kind === 'product' ? { ...s, chosen_at: '2026-12-19T06:00:00.000Z' } : s,
+          ),
+          { id: AT_OTHER, kind: 'concept', title: 'Cool kitchen', made_with_ai: true },
+        ],
+      }),
+    );
+    const items = p.sections.find((s) => s.key === 'selections')!.items;
+    expect(items.map((i) => [i.text, i.detail]).slice(0, 3)).toEqual([
+      [
+        'Kitchen: Tatva AI concept chosen, 18 Dec 2026',
+        'Warm kitchen. Tatva AI concept, not measured',
+      ],
+      ['Brass tap', 'Product chosen by you, 19 Dec 2026'],
+      ['Cool kitchen', 'Tatva AI concept, not measured. Not chosen'],
+    ]);
+    expect(items[0]!.evidence).toBe('generated');
+    // A product nobody picked says so too; where choices are not kept, nothing is claimed.
+    const details = (chosenRooms: typeof chosen | null) =>
+      buildPanel({ ...input, brain: { ...input.brain, chosen: chosenRooms } })
+        .sections.find((s) => s.key === 'selections')!
+        .items.map((i) => i.detail);
+    expect(details(chosen)).toContain('Product. Not chosen');
+    expect(details([])).toContain('Tatva AI concept, not measured. Not chosen');
+    expect(details(null).join()).not.toContain('Not chosen');
+    // The professional is told nothing about it.
+    const pro = buildPanel({ ...input, role: 'professional', brain: { ...input.brain, chosen } });
+    expect(JSON.stringify(pro)).not.toContain('concept chosen');
   });
 
   it('asks the owner about a quote over the band, until they answer', () => {

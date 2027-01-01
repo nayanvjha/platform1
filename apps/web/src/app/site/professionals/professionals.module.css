@@ -57,6 +57,15 @@ section + .page {
   color: var(--tv-text-link);
 }
 
+/* The same words as a button: none of the browser's own button look. */
+button.more {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 @media (min-width: 768px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -120,6 +129,12 @@ section + .page {
   gap: var(--tv-space-16);
 }
 
+.relax {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--tv-space-16);
+}
+
 .apply {
   min-height: var(--tv-target-min);
   padding: 0 var(--tv-space-24);
@@ -162,4 +177,30 @@ section + .page {
 
 .apply:hover {
   background: var(--tv-action-primary-bg-hover);
+}
+
+/* INT-01: the project the search is for, and the city it brought, which can be taken away. */
+.project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tv-space-8) var(--tv-space-16);
+}
+
+.cityChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tv-space-8);
+  min-height: var(--tv-target-min);
+  padding: 0 var(--tv-space-12);
+  border: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  border-radius: var(--tv-radius-card);
+  background: var(--tv-surface-card);
+  color: var(--tv-text-primary);
+  font-size: var(--tv-type-small-size);
+  text-decoration: none;
+}
+
+.cityChip:hover {
+  text-decoration: underline;
 }

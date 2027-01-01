@@ -12,7 +12,7 @@ import styles from '@/components/products/products.module.css';
 import { filtersFrom, productsOn, readBrowse } from '@/lib/web-products';
 
 export const metadata: Metadata = {
-  title: 'Search products | Tatva',
+  title: { absolute: 'Search products | Tatva' },
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

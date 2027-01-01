@@ -6,8 +6,8 @@ JSON, never this page.
 
 Production states read from /api/v1/app/features on 9 Dec 2026 (91 switches: 65 on, 14 off, 12 not set up), with the four switches outside MVP scope turned off and the registry rules applied (a switch whose requirement is off is off). Staging keeps the positions it had on 9 Dec 2026 (76 on, 12 off, 3 not set up): it is where work is tested, so the scope freeze does not turn anything off there. Not decided: the founder decides before any switch is changed.
 
-182 switches. Intended staging: 81 on, 101 off.
-Intended production: 65 on, 117 off.
+207 switches. Intended staging: 81 on, 126 off.
+Intended production: 65 on, 142 off.
 
 Compare a live environment with this matrix (read-only):
 
@@ -179,6 +179,7 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_idea_source_labels` | Source labels on ideas | Ideas and boards | yes | off | off |
 | `mvx_save_v2` | Save into the room section | Ideas and boards | yes | off | off |
 | `mvx_board_collab` | Collaborative boards | Ideas and boards | yes | off | off |
+| `mvx_board_link_view` | A shared board opens on the web | Ideas and boards | yes | off | off |
 | `mvx_plan_upload_in_project` | Upload a plan into a home project | House plans | yes | off | off |
 | `mvx_moodboard_entry` | One Moodboard entry | Ideas and boards | yes | off | off |
 | `mvx_ai_results` | Tatva AI results: looks and the refine line | Room photo and Tatva AI | yes | off | off |
@@ -225,3 +226,27 @@ staff override in the console, with a reason and an audit row (registry rule 3).
 | `mvx_ai_project_records` | Tatva AI results as project records | People and projects | yes | off | off |
 | `mvx_ai_object_edit` | Tatva AI: Edit one object | Room photo and Tatva AI | yes | off | off |
 | `mvx_ai_references` | Tatva AI: References and moodboards | Room photo and Tatva AI | yes | off | off |
+| `mvx_ai_gate_blocking` | Tatva AI: Hold back a design that changed the room | Room photo and Tatva AI | yes | off | off |
+| `lab_room_page` | One bedroom as a plan, in 3D and with an example price | House plans | yes | off | off |
+| `lab_room_save` | A designed room kept in the member’s project | House plans | yes | off | off |
+| `lab_room_looks` | A look chosen from pictures, seen on the room | House plans | yes | off | off |
+| `lab_send_room` | A designed room sent to a professional | People and projects | yes | off | off |
+| `lab_quote_check` | A quotation beside the planned room | People and projects | yes | off | off |
+| `lab_firms` | Firm accounts and outside clients | People and projects | yes | off | off |
+| `lab_firm_support` | Support access to a firm | People and projects | yes | off | off |
+| `lab_firm_rates` | A firm's own rate file | People and projects | yes | off | off |
+| `lab_client_rooms` | A client's room, from their message to a priced design | People and projects | yes | off | off |
+| `lab_firm_today` | What waits on a person of a firm today | People and projects | yes | off | off |
+| `lab_firm_site` | A job's site work, after its client agreed | People and projects | yes | off | off |
+| `lab_firm_privacy` | A firm's data and what it allows | People and projects | yes | off | off |
+| `lab_firm_exports` | Client and internal files of a firm's quote | People and projects | yes | off | off |
+| `lab_cost_sheet` | A design's cost at the firm's own rates | People and projects | yes | off | off |
+| `lab_proposal` | A proposal and the client's yes | People and projects | yes | off | off |
+| `lab_pilot_measure` | Timing a task for the test | People and projects | yes | off | off |
+| `lab_actuals` | A person's check of a quote, and what a job cost | People and projects | yes | off | off |
+| `lab_room_walk` | Walking through the planned room | House plans | yes | off | off |
+| `lab_room_talk` | Tatva AI reads what a person says about their room | House plans | yes | off | off |
+| `lab_room_picture` | A realistic picture of the planned bedroom | House plans | yes | off | off |
+| `lab_room_designs` | Three designs for the look of a planned bedroom | House plans | yes | off | off |
+| `lab_room_furnish` | Furniture, walls and ceiling designed for a planned bedroom | House plans | yes | off | off |
+| `google_sign_in` | Continue with Google | Web | yes | off | off |

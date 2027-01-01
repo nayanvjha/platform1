@@ -1,0 +1,74 @@
+/* The site work of a job. Semantic tokens only. */
+.item {
+  display: grid;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-16) 0;
+  border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tv-space-8) var(--tv-space-24);
+}
+.item strong {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-type-label-weight);
+}
+.item:not([aria-current]) strong {
+  color: var(--tv-text-secondary);
+}
+.late {
+  color: var(--tv-status-danger-text);
+  font-size: var(--tv-type-caption-size);
+  line-height: var(--tv-type-caption-line);
+}
+.note {
+  display: grid;
+  gap: var(--tv-space-12);
+  padding: var(--tv-space-16);
+  border-left: var(--tv-border-width-hairline) solid var(--tv-color-brand);
+  background: var(--tv-bg-subtle);
+}
+.form {
+  display: grid;
+  gap: var(--tv-space-12);
+  max-width: 28rem;
+}
+.pick {
+  position: relative;
+  cursor: pointer;
+}
+.pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pick:focus-within {
+  outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);
+  outline-offset: var(--tv-border-focus-offset);
+}
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tv-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photos img {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+  object-fit: cover;
+  border-radius: var(--tv-radius-ctl);
+}
+
+/* On a phone the quiet buttons of a done step sit below it, so their words line up with it. */
+@media (max-width: 767px) {
+  .flush {
+    margin-inline-start: calc(-1 * var(--tv-button-padding-x-md));
+  }
+}

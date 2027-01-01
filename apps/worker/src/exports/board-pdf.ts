@@ -151,7 +151,8 @@ export async function renderBoardPdf(spec: PdfSpec, fonts: PdfFonts): Promise<Pd
   pdf.setTitle(spec.boardName);
   pdf.setCreator('Tatva');
   pdf.setProducer('Tatva');
-  const spectral = await pdf.embedFont(fonts.spectral, { subset: true });
+  // Whole: pdf-lib's subsetting drops most of this font's letters (a title printed as "o").
+  const spectral = await pdf.embedFont(fonts.spectral, { subset: false });
   const plex = await pdf.embedFont(fonts.plex, { subset: true });
   const plexMedium = await pdf.embedFont(fonts.plexMedium, { subset: true });
   const [pw, ph] = A4[spec.doc.orientation];
@@ -292,15 +293,7 @@ export async function renderBoardPdf(spec: PdfSpec, fonts: PdfFonts): Promise<Pd
       font: plex,
       color: onDark ? ink2 : hex(C['ink-3']),
     });
-    if (i === total - 1) {
-      draw(pg, '[COUNSEL: PDF export footer and image rights line]', {
-        x: MARGIN / 2,
-        y: FOOTER - 22,
-        size: 7,
-        font: plex,
-        color: onDark ? ink2 : hex(C['ink-3']),
-      });
-    }
+    // Counsel still owes an image rights line for the last page. Nothing is printed until then (EC-003).
   });
   const bytes = await pdf.save();
   return { bytes, pageCount: total, texts: drawn };

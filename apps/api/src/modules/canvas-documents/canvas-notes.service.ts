@@ -6,6 +6,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { commentReadable } from './canvas-collab.service';
 import { CanvasDocumentsService } from './canvas-documents.service';
 
 const json = <T>(v: unknown): T => (typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
@@ -64,6 +65,7 @@ export class CanvasNotesService {
       SELECT t.id AS thread_id, t.element_id, t.x, t.y,
              (SELECT c.body FROM canvas_comments c
                WHERE c.thread_id = t.id AND c.deleted_at IS NULL AND c.body IS NOT NULL
+                 AND ${commentReadable(actor.userId)}
                ORDER BY c.created_at LIMIT 1) AS body
         FROM canvas_threads t
        WHERE t.document_id = ${docId} AND t.resolved_at IS NULL`)) as unknown as ThreadRow[];

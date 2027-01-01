@@ -96,7 +96,7 @@ beforeAll(async () => {
   await setting('ai.paused_capabilities', []);
   await unset('ai.envelope_paise_month');
   await unset('ai.run_ceiling_paise');
-  await setting('ai.limits', { [CAP]: { count: 3, period_days: 30, warn_at: 2 } });
+  await setting('ai.limits', { [CAP]: { count: 3, period_days: 30, warn_at: 1 } });
 });
 
 afterAll(async () => {
@@ -114,6 +114,7 @@ describe('AI-10 GET /ai/allowance', () => {
     await setUsed(a.userId, 0);
     const body = await allowance(a);
     const entry = body.capabilities.find((c) => c.capability === CAP);
+    // Stored as uses made (1 of 3), answered as uses left (2).
     expect(entry).toMatchObject({ limit: 3, used: 0, remaining: 3, warn_at: 2, period_days: 30 });
     expect(Date.parse(entry!.next_free_at)).toBeGreaterThan(Date.now());
     expect(body.first_free_available).toBe(true);

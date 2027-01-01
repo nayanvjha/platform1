@@ -1,9 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { color } from '@/theme';
 import type * as StatesModule from '../States';
 import { NextStepCard } from './NextStepCard';
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 360, height: 780 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+const Screen = ({ children }: { children: ReactNode }) => (
+  <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>
+);
 
 const mock: {
   latest: { id: string; name: string } | null;
@@ -12,6 +22,8 @@ const mock: {
   load: unknown;
   dismiss: jest.Mock;
   offline: boolean;
+  retry: jest.Mock;
+  onboarding: boolean;
 } = {
   latest: null,
   loaded: true,
@@ -19,9 +31,20 @@ const mock: {
   load: { kind: 'loading' },
   dismiss: jest.fn(),
   offline: false,
+  retry: jest.fn(),
+  onboarding: false,
 };
 jest.mock('@/lib/latest-project', () => ({
-  useLatestProjectLoad: () => ({ latest: mock.latest, loaded: mock.loaded, failed: mock.failed }),
+  useLatestProjectLoad: () => ({
+    latest: mock.latest,
+    loaded: mock.loaded,
+    failed: mock.failed,
+    retry: mock.retry,
+  }),
+}));
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatures: () => ({ mvx_onboarding_intent: { state: mock.onboarding ? 'on' : 'off' } }),
 }));
 jest.mock('@/lib/home-next-step', () => ({
   ...jest.requireActual<object>('@/lib/home-next-step'),
@@ -47,6 +70,7 @@ beforeEach(() => {
   mock.failed = false;
   mock.load = { kind: 'ready', step, offline: false, savedAt: null };
   mock.offline = false;
+  mock.onboarding = false;
   jest.clearAllMocks();
 });
 
@@ -96,13 +120,26 @@ describe('NextStepCard (UX-04)', () => {
     render(<NextStepCard enabled />);
     expect(screen.getByText('Could not load your next step')).toBeTruthy();
     expect(screen.queryByTestId('next-step-card')).toBeNull();
+    fireEvent.press(screen.getByText('Try again'));
+    expect(mock.retry).toHaveBeenCalledTimes(1);
   });
 
-  it('with no project: Start your first project', () => {
+  it('with no project: "Start a project" starts one here, never on the projects list', () => {
     mock.latest = null;
-    render(<NextStepCard enabled />);
+    render(<NextStepCard enabled />, { wrapper: Screen });
+    expect(screen.queryByTestId('new-project-name')).toBeNull();
     fireEvent.press(screen.getByText('Start a project'));
-    expect(router.push).toHaveBeenCalledWith('/home-projects');
+    expect(screen.getByTestId('new-project-name')).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('with no project and the first-project step on: opens that step', () => {
+    mock.latest = null;
+    mock.onboarding = true;
+    render(<NextStepCard enabled />, { wrapper: Screen });
+    fireEvent.press(screen.getByText('Start a project'));
+    expect(router.push).toHaveBeenCalledWith('/onboarding/homeowner/intent?from=home');
+    expect(screen.queryByTestId('new-project-name')).toBeNull();
   });
 
   it('a failed read says the work is safe and offers a retry; the server 404 hides the card', () => {

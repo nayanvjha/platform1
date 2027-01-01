@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { DESIGNER_COPY } from '@tatva/contracts';
+import { Linking } from 'react-native';
 import type { PickedImage } from '@/lib/upload';
 import { IntakeStatus, PhotoIntake, RESUME_DELAY_MS, usePhotoIntake } from './PhotoIntake';
 
@@ -156,5 +157,15 @@ describe('photo intake with the photo tools', () => {
     await flush();
     expect(ready).toHaveBeenCalledTimes(2);
     expect(mockIntake).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['camera', 'library'] as const)('a refused %s offers the way to Settings', (source) => {
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    const h = renderHook(() => usePhotoIntake(() => undefined));
+    render(<IntakeStatus intake={{ ...h.result.current, state: { k: 'denied', source } }} />);
+    expect(screen.getByTestId('ws-intake-denied')).toBeTruthy();
+    fireEvent.press(screen.getByText('Open settings'));
+    expect(open).toHaveBeenCalledTimes(1);
+    open.mockRestore();
   });
 });

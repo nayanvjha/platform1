@@ -13,26 +13,32 @@ import {
   applyRoomPreset,
   assumptions,
   canSkip,
+  designMoodboard,
   DESIGNER_COPY as COPY,
   DESIGNER_SENTENCE_MAX,
   DESIGNER_STEPS,
   fromRoomType,
   JOB_COPY,
   jobOf,
+  jobSuggestion,
   MAIN_JOBS,
   nextStep,
   photoTooSmall,
+  presetBand,
   previousStep,
   sampleRoomOf,
   stepNumber,
   surprise,
+  withBrief,
   withSentence,
   type AppFeatures,
   type DesignerStep,
   type StyleSlug,
+  type WorkspaceBudgetBand,
   type WorkspaceReading,
   type WorkspaceRoomType,
   type WorkspaceSettings,
+  type WorkspaceVastu,
 } from '@tatva/contracts';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -49,24 +55,31 @@ import { featureState } from '@/components/ai-helpers/ai-model';
 import { signInHref } from '@/components/sharing/return-path';
 import { buttonClass } from '@/components/ui/button-class';
 import { useOnline } from '@/components/ui/useOnline';
+import { ProjectContextChip } from '@/components/member/ProjectContextChip';
 import { wallSampleSrc } from '@/components/wall-studio/paths';
 import { proposalCost } from './chat-model';
+import { newProjectBody } from './HomeProjectPicker';
+import { MoodboardPieces } from './MoodboardPieces';
 import { LookReferences } from './ReferenceTools';
+import { dropBrief, readBrief } from './brief-handover';
 import { dropDesignerDraft, readDesignerDraft, writeDesignerDraft } from './designer-draft';
 import { JobCards } from './JobCards';
+import { guestRoomOptions, LookOptions, useBandWhenRead } from './LookOptions';
 import {
+  DESIGNER_BRIEF_PATH,
   DESIGNER_PATH,
   designerIdeaPath,
   designerMoodboardPath,
   DESIGNER_RESUME_PATH,
   designerLookPath,
+  designerProjectPath,
   designerSamplePath,
   WORKSPACE_PATH,
   workspacePath,
 } from './paths';
 import { flowRequest, generateStep } from './PhotoFlows';
 import { IntakeStatus, PhotoInput, SampleRooms, useIntake } from './PhotoIntake';
-import { PresetNote, looksOn, useLooks } from './Looks';
+import { PresetNote, looksOn, useLooks, useRoomOptions, type RoomOptionsControl } from './Looks';
 import { RadioGroup } from './RadioGroup';
 import { RoomTypePicker } from './RoomTypePicker';
 import { StylePicker } from './StylePicker';
@@ -125,17 +138,23 @@ export function DesignerDoor({ guest }: { guest: boolean }) {
 export function DesignerPage({
   sample = null,
   resume = false,
+  brief = false,
   look = null,
   ideaId = null,
   moodboardId = null,
+  homeProject = null,
 }: {
   sample?: string | null;
   resume?: boolean;
+  /** UX-04 FR-4: bring the sentence typed on Home into the Look step (`?brief=1`). */
+  brief?: boolean;
   /** AI-03: a look chosen in the looks gallery (`?look=`). */
   look?: StyleSlug | null;
   /** AI-07: the idea (`?idea=`) or moodboard (`?moodboard=`) offered as references. */
   ideaId?: string | null;
   moodboardId?: string | null;
+  /** AI-01 FR-1: the home project it was opened from (`?project=`): the new design is filed there. */
+  homeProject?: string | null;
 }) {
   const valid = sampleRoomOf(sample) ? sample : null;
   return (
@@ -143,14 +162,18 @@ export function DesignerPage({
       title={COPY.entryTitle}
       here={
         valid
-          ? designerSamplePath(valid)
+          ? designerSamplePath(valid, homeProject)
           : look
             ? designerLookPath(look)
             : moodboardId
               ? designerMoodboardPath(moodboardId)
               : ideaId
                 ? designerIdeaPath(ideaId)
-                : DESIGNER_PATH
+                : brief
+                  ? DESIGNER_BRIEF_PATH
+                  : homeProject
+                    ? designerProjectPath(homeProject)
+                    : DESIGNER_PATH
       }
       allowGuest
     >
@@ -158,14 +181,21 @@ export function DesignerPage({
         !designerOn(ctx.features) ? (
           <SwitchedOff />
         ) : ctx.guest ? (
-          <GuestSteps features={ctx.features} sample={valid} look={look} />
+          <GuestSteps
+            features={ctx.features}
+            sample={valid}
+            look={look}
+            homeProject={homeProject}
+          />
         ) : (
           <MemberSteps
             ctx={ctx}
             resume={resume}
+            brief={brief}
             look={look}
             ideaId={ideaId}
             moodboardId={moodboardId}
+            homeProject={homeProject}
           />
         )
       }
@@ -286,6 +316,8 @@ function StepFields({
   data,
   disabled,
   settingsHref,
+  room,
+  vastu,
 }: {
   step: DesignerStep;
   draft: WorkspaceSettings;
@@ -296,8 +328,13 @@ function StepFields({
   disabled: boolean;
   /** AI-03: every setting of this design, once it exists. */
   settingsHref?: string;
+  /** AI-03: the budget feel and the wall's direction, or null while the looks are off. */
+  room: RoomOptionsControl | null;
+  /** The design's Vastu guidance (null while it is saved); left out for a guest. */
+  vastu?: WorkspaceVastu | null;
 }) {
   const id = useId();
+  const bandWhenRead = useBandWhenRead(room);
   const modes = on(features, 'mvx_ai_modes');
   const photoTools = on(features, 'ahs_photo_tools');
   const { roomTypes, styleLoad, retryStyles } = data;
@@ -312,6 +349,8 @@ function StepFields({
           value={draft.room_type ?? 'auto'}
           onChange={(room_type) => {
             setPresetRoom(room_type);
+            const from = draft.room_type;
+            if (looks) bandWhenRead((current) => presetBand(from, room_type, current));
             onChange(
               looks ? applyRoomPreset(draft, room_type, styleLoad.items) : { ...draft, room_type },
             );
@@ -385,6 +424,16 @@ function StepFields({
         <p id={`${id}-count`} className={styles.counter}>
           {`${(draft.prompt ?? '').length} of ${DESIGNER_SENTENCE_MAX}`}
         </p>
+        {looks ? (
+          <LookOptions
+            draft={draft}
+            onChange={onChange}
+            disabled={disabled}
+            room={room}
+            guest={vastu === undefined}
+            vastu={vastu ?? null}
+          />
+        ) : null}
       </>
     );
   if (step === 'go') {
@@ -394,7 +443,11 @@ function StepFields({
       <>
         <h2 className={styles.label}>{COPY.assumedTitle}</h2>
         <dl className={styles.designerSummary}>
-          {assumptions(settings, { styleName: style, job: jobOf(draft) }).map((r) => (
+          {assumptions(settings, {
+            styleName: style,
+            job: jobOf(draft),
+            looks: looks ? { band: room?.options?.budget_band ?? null } : undefined,
+          }).map((r) => (
             <div key={r.label}>
               <dt>{r.label}</dt>
               <dd>{r.value}</dd>
@@ -415,10 +468,13 @@ function GuestSteps({
   features,
   sample,
   look,
+  homeProject,
 }: {
   features: AppFeatures;
   sample: string | null;
   look: StyleSlug | null;
+  /** Kept through sign-in, so the design is still filed in the project it was opened from. */
+  homeProject: string | null;
 }) {
   const router = useRouter();
   const data = useWorkspaceData();
@@ -427,15 +483,20 @@ function GuestSteps({
   const [choices, setDraft] = useState<WorkspaceSettings>(() => ({
     room_type: sampleRoomOf(sample)?.room_type ?? 'auto',
   }));
+  const [band, setBand] = useState<WorkspaceBudgetBand | null>(null);
   // The gallery's look, until they choose another (or Surprise me, which is null).
   const lookId = data.styleLoad.items.find((i) => i.slug === look)?.id;
   const draft: WorkspaceSettings =
     lookId && choices.style_id === undefined ? { ...choices, style_id: lookId } : choices;
   const room = sampleRoomOf(chosen);
   const signIn = () => {
-    const back = chosen ? designerSamplePath(chosen) : DESIGNER_PATH;
+    const back = chosen
+      ? designerSamplePath(chosen, homeProject)
+      : homeProject
+        ? designerProjectPath(homeProject)
+        : DESIGNER_PATH;
     // Nothing is sent: the choices and the sample wait in this tab while they sign in.
-    if (chosen) writeStoredDraft({ settings: draft, sample: chosen });
+    if (chosen) writeStoredDraft({ settings: draft, sample: chosen, band });
     router.push(signInHref(back));
   };
   return (
@@ -489,6 +550,7 @@ function GuestSteps({
           reading={null}
           data={data}
           disabled={false}
+          room={guestRoomOptions(band, setBand)}
         />
       )}
     </Steps>
@@ -497,25 +559,35 @@ function GuestSteps({
 
 // ---- signed in --------------------------------------------------------------------------------------
 
+/** A guest's choices, laid into the design once after sign-in. */
+interface Seed {
+  settings: WorkspaceSettings;
+  band: WorkspaceBudgetBand | null;
+}
+
 type MemberCtx = Extract<WorkspaceCtx, { guest: false }>;
 
 function MemberSteps({
   ctx,
   resume,
+  brief,
   look,
   ideaId,
   moodboardId,
+  homeProject,
 }: {
   ctx: MemberCtx;
   resume: boolean;
+  brief: boolean;
   look: StyleSlug | null;
   ideaId: string | null;
   moodboardId: string | null;
+  homeProject: string | null;
 }) {
   const [at, setAt] = useState<{
     id: string;
     step: DesignerStep;
-    seed: WorkspaceSettings | null;
+    seed: Seed | null;
   } | null>(() => {
     const d = resume ? readDesignerDraft() : null;
     return d ? { id: d.project_id, step: d.step, seed: null } : null;
@@ -531,6 +603,7 @@ function MemberSteps({
               ? { kind: 'idea', id: ideaId }
               : null
         }
+        homeProject={homeProject}
         onReady={setAt}
       />
     );
@@ -541,6 +614,7 @@ function MemberSteps({
       id={at.id}
       initial={at.step}
       seed={at.seed}
+      brief={brief}
       look={look}
       ideaId={ideaId}
       moodboardId={moodboardId}
@@ -565,13 +639,15 @@ async function pictureSize(file: File): Promise<{ width: number; height: number 
 }
 
 function MemberPhoto({
-  ctx: { ai },
+  ctx: { ai, features },
   source,
+  homeProject,
   onReady,
 }: {
   ctx: MemberCtx;
   source: { kind: 'idea' | 'moodboard'; id: string } | null;
-  onReady: (d: { id: string; step: DesignerStep; seed: WorkspaceSettings | null }) => void;
+  homeProject: string | null;
+  onReady: (d: { id: string; step: DesignerStep; seed: Seed | null }) => void;
 }) {
   const online = useOnline();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -580,13 +656,17 @@ function MemberPhoto({
   const [kept] = useState(() => {
     const d = readStoredDraft();
     const room = sampleRoomOf(d?.sample);
-    return d && room ? { room, file: `${room.id}.jpg`, settings: d.settings } : null;
+    return d && room
+      ? { room, file: `${room.id}.jpg`, settings: d.settings, band: d.band ?? null }
+      : null;
   });
+  // A design can be filed in a project only while its own switch is on (the server refuses it else).
+  const filed = on(features, 'studio_workspace_v2') ? homeProject : null;
   const from = useRef<{ sample: string | null; kept: boolean }>({ sample: null, kept: false });
   const intake = useIntake(async (setId) => {
     const sample = sampleRoomOf(from.current.sample);
     const created = await createProject({
-      source_photo_set_id: setId,
+      ...newProjectBody(setId, true, filed),
       ...(source
         ? { source }
         : sample
@@ -594,7 +674,7 @@ function MemberPhoto({
           : {}),
     });
     if (!created.ok) return setError(refusalOf(created).text);
-    const seed = from.current.kept && kept ? kept.settings : null;
+    const seed = from.current.kept && kept ? { settings: kept.settings, band: kept.band } : null;
     clearStoredDraft();
     onReady({ id: created.data.id, step: seed ? 'go' : 'room', seed });
   });
@@ -635,6 +715,9 @@ function MemberPhoto({
       }
     >
       <PhotoInput inputRef={inputRef} onFile={(file) => void own(file)} />
+      {filed && on(features, 'mvx_project_context') ? (
+        <ProjectContextChip projectId={filed} />
+      ) : null}
       {!online ? <p role="status">{COPY.offline}</p> : null}
       {problem ? (
         <p className={styles.error} role="alert">
@@ -691,6 +774,7 @@ function MemberProject({
   id,
   initial,
   seed,
+  brief,
   look,
   ideaId,
   moodboardId,
@@ -699,7 +783,8 @@ function MemberProject({
   ctx: MemberCtx;
   id: string;
   initial: DesignerStep;
-  seed: WorkspaceSettings | null;
+  seed: Seed | null;
+  brief: boolean;
   look: StyleSlug | null;
   ideaId: string | null;
   moodboardId: string | null;
@@ -720,19 +805,43 @@ function MemberProject({
   const photoTools = on(features, 'ahs_photo_tools');
   const modes = on(features, 'mvx_ai_modes');
 
+  // AI-07 FR-3: the moodboard this design started from; on a resume, the one its pictures came from.
+  const pieceBoard =
+    moodboardId ?? (p && on(features, 'mvx_ai_references') ? designMoodboard(p) : null);
+
+  // AI-03 FR-3, FR-6: the budget feel and the wall's direction are kept with the design's room.
+  const room = useRoomOptions(
+    id,
+    [
+      p?.settings.vastu ?? 'off',
+      p?.settings.room_type ?? 'auto',
+      (p?.vastu?.lines ?? []).join('|'),
+    ].join('#'),
+    looksOn(features) && online,
+  );
+  const bandWhenRead = useBandWhenRead(room);
+
   useEffect(() => writeDesignerDraft({ project_id: id, step }), [id, step]);
+
+  // AI-04 FR-1: an empty room starts on Furnish, once, on the step that shows it. A job already on
+  // the design (chosen here, on the phone or in the workspace) stays, and the question still asks.
+  const jobSet = useRef(false);
+  const emptyRoom = modes && photoTools && jobSuggestion(p?.reading ?? null) === 'furnish';
 
   // FR-7: the guest's choices, laid in once; else FR-2: the room follows the reading until chosen.
   const touched = useRef(seed !== null);
   const seeded = useRef(false);
   const lookDone = useRef(look === null);
+  const briefDone = useRef(!brief);
   const lookId = data.styleLoad.items.find((i) => i.slug === look)?.id ?? null;
   const guess = p?.reading?.v3?.room_type_guess ?? null;
   useEffect(() => {
     if (!p) return;
     if (seed && !seeded.current) {
       seeded.current = true;
-      ws.saveDraft({ ...draft, ...seed });
+      ws.saveDraft({ ...draft, ...seed.settings });
+      const kept = seed.band;
+      if (kept) bandWhenRead((current) => (current === null ? kept : null));
       return;
     }
     // AI-03: the gallery's look, once, and never over a look this design already has.
@@ -743,12 +852,31 @@ function MemberProject({
         return;
       }
     }
-    if (touched.current || !guess) return;
-    touched.current = true;
-    const room = fromRoomType(guess);
-    if (room !== 'auto' && (!draft.room_type || draft.room_type === 'auto'))
-      ws.saveDraft({ ...draft, room_type: room });
-  }, [p, seed, lookId, guess, draft, ws]);
+    // UX-04 FR-4: Home's sentence, once, and never over one this design already has.
+    if (!briefDone.current) {
+      briefDone.current = true;
+      const next = withBrief(draft, readBrief());
+      dropBrief();
+      if (next) {
+        ws.saveDraft(next);
+        return;
+      }
+    }
+    // One save for both, so neither writes over the other when the reading arrives.
+    let next = draft;
+    if (!touched.current && guess) {
+      touched.current = true;
+      const read = fromRoomType(guess);
+      if (read !== 'auto' && (!draft.room_type || draft.room_type === 'auto'))
+        next = { ...next, room_type: read };
+    }
+    if (step === 'job' && emptyRoom && !jobSet.current) {
+      jobSet.current = true;
+      if (!draft.job && !draft.room_state && !draft.photo_flow && !draft.photo_tool)
+        next = applyJob(next, 'furnish', photoTools, modes);
+    }
+    if (next !== draft) ws.saveDraft(next);
+  }, [p, seed, lookId, guess, draft, ws, bandWhenRead, step, emptyRoom, photoTools, modes]);
 
   // A design deleted elsewhere: start again from the photo.
   const gone = ws.status === 'not_found';
@@ -838,7 +966,8 @@ function MemberProject({
             <button
               type="button"
               className={buttonClass('primary')}
-              disabled={gen.disabled || !p}
+              // The run uses the saved budget feel, so a save still on its way is waited for.
+              disabled={gen.disabled || !p || !!room?.saving}
               data-designer="go"
               aria-busy={sending || undefined}
               onClick={() => ai.withConsent(() => void run())}
@@ -894,6 +1023,14 @@ function MemberProject({
           addBoard={ws.addBoardReferences}
         />
       ) : null}
+      {step === 'look' && p && pieceBoard && on(features, 'mvx_moodboard_products') ? (
+        <MoodboardPieces
+          documentId={pieceBoard}
+          sentence={draft.prompt ?? ''}
+          online={online}
+          onUse={(sentence) => ws.saveDraft(withSentence(draft, sentence))}
+        />
+      ) : null}
       <StepFields
         step={step}
         draft={draft}
@@ -906,6 +1043,8 @@ function MemberProject({
         data={data}
         disabled={!p}
         settingsHref={workspacePath(id)}
+        room={room}
+        vastu={p?.vastu ?? null}
       />
     </Steps>
   );

@@ -8,6 +8,7 @@ import type {
 import { type DbHandle } from '@tatva/db';
 import type { TransactionSql } from 'postgres';
 import type { UserActor } from '../../common/access/current-user.decorator';
+import { AuditService } from '../../common/audit/audit.service';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -32,13 +33,15 @@ interface VersionRow {
  * EC-011 versions of a room redesign (home design ecosystem Prompt 011, spec EC-R-10). The timeline
  * only grows: the person's photo, every kept variation, and copies (D-EC-1101). Restore moves the
  * project's current pointer and checks the caller saw the pointer as it is (D-EC-1102), duplicate
- * starts a new project (D-EC-1103), and the note is the one thing that changes on a version.
+ * starts a new project (D-EC-1103), and the note is the one thing that changes on a version. AI-12
+ * FR-10: the owner may delete one version; nothing else ever takes one away.
  */
 @Injectable()
 export class RedesignVersionsService {
   constructor(
     @Inject(DB) private readonly db: DbHandle,
     private readonly features: FeatureFlagsService,
+    private readonly audit: AuditService,
   ) {}
 
   async list(actor: UserActor, projectId: string): Promise<RedesignVersionList> {
@@ -62,6 +65,7 @@ export class RedesignVersionsService {
       if (p.current !== expectedCurrent) {
         throw new ApiError('DESIGN_VERSION_CONFLICT', { current_version_id: p.current });
       }
+      await this.assertLive(tx, version.id);
       const [picture] = await tx<{ purpose: string; moderation: string }[]>`
         SELECT purpose::text AS purpose, moderation_status::text AS moderation
           FROM files WHERE id = ${version.file_id}`;
@@ -95,6 +99,113 @@ export class RedesignVersionsService {
     return list.items.find((v) => v.id === version.id)!;
   }
 
+  /**
+   * AI-12 FR-10: deletes one picture of a design. It leaves the timeline and the results, every link
+   * and send of it stops, and it comes off the home project's record and the element locks; the
+   * newest version left becomes the current one. The file goes with the retention sweep. Copies
+   * already sent, and a picture put on a moodboard, stay. Pressing it again changes nothing.
+   *
+   * 409 `INVALID_STATE` with `reason`: `original` (the person's own photo), `approved` (withdraw the
+   * approval first), `published` (withdraw the page first) or `under_review` (a reported page).
+   */
+  async remove(actor: UserActor, versionId: string): Promise<RedesignVersionList> {
+    await this.features.assertOn('ai_redesign');
+    await this.features.assertOn('mvx_ai_save_share');
+    const me = actor.userId;
+    const projectId = await this.db.sql.begin(async (tx) => {
+      const [v] = await tx<
+        {
+          id: string;
+          project_id: string;
+          kind: RedesignVersionKind;
+          file_id: string | null;
+          run_id: string | null;
+          deleted: boolean;
+          approved: boolean;
+          published: boolean;
+          under_review: boolean;
+        }[]
+      >`
+        SELECT v.id, v.project_id, v.kind, v.file_id, v.run_id, v.deleted_at IS NOT NULL AS deleted,
+               p.approved_redesign_version_id IS NOT DISTINCT FROM v.id AS approved,
+               EXISTS (SELECT 1 FROM publications pb
+                        WHERE pb.item_kind = 'ai_concept' AND pb.item_id = v.id
+                          AND pb.status <> 'withdrawn') AS published,
+               EXISTS (SELECT 1 FROM publications pb
+                        JOIN reports r ON r.target_type = 'publication' AND r.target_id = pb.id
+                                      AND r.status NOT IN ('actioned', 'dismissed')
+                        WHERE pb.item_kind = 'ai_concept' AND pb.item_id = v.id) AS under_review
+          FROM redesign_versions v
+          JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
+         WHERE v.id = ${versionId} AND p.owner_user_id = ${me}
+           FOR UPDATE OF p, v`;
+      if (!v) throw new ApiError('NOT_FOUND');
+      if (v.deleted) return v.project_id;
+      const reason =
+        v.kind === 'original'
+          ? 'original'
+          : v.approved
+            ? 'approved'
+            : v.published
+              ? 'published'
+              : v.under_review
+                ? 'under_review'
+                : null;
+      if (reason) throw new ApiError('INVALID_STATE', { reason });
+
+      await tx`UPDATE redesign_versions SET deleted_at = now() WHERE id = ${v.id}`;
+      const stopped = await tx`
+        UPDATE redesign_shares SET revoked_at = now() WHERE version_id = ${v.id} AND revoked_at IS NULL`;
+      await tx`
+        UPDATE design_projects p
+           SET current_redesign_version_id = CASE WHEN p.current_redesign_version_id = ${v.id}
+                 THEN (SELECT x.id FROM redesign_versions x
+                        WHERE x.project_id = p.id AND x.deleted_at IS NULL
+                        ORDER BY x.number DESC LIMIT 1)
+                 ELSE p.current_redesign_version_id END,
+               workspace_settings = CASE
+                 WHEN p.workspace_settings -> 'element_locks' ->> 'source_version_id' = ${v.id}
+                 THEN p.workspace_settings - 'element_locks' ELSE p.workspace_settings END,
+               updated_at = now()
+         WHERE p.id = ${v.project_id}`;
+      const [branch] = await tx<{ id: string }[]>`
+        SELECT id FROM redesign_versions
+         WHERE project_id = ${v.project_id} AND file_id = ${v.file_id} AND deleted_at IS NULL LIMIT 1`;
+      const homes = await tx<{ project_id: string }[]>`
+        UPDATE project_assets a SET deleted_at = now()
+         WHERE a.deleted_at IS NULL
+           AND (a.redesign_version_id = ${v.id}
+                OR (${!branch}::boolean AND a.ai_run_output_id IN (
+                      SELECT o.id FROM ai_run_outputs o
+                       WHERE o.run_id = ${v.run_id} AND o.file_id = ${v.file_id})))
+        RETURNING a.project_id`;
+      if (!branch) {
+        // Nothing in the design shows the picture any more: its use ends, so retention may take it.
+        await tx`
+          UPDATE room_redesigns SET saved_file_id = NULL, saved_at = NULL
+           WHERE project_id = ${v.project_id} AND saved_file_id = ${v.file_id}`;
+        await tx`
+          UPDATE ai_run_outputs o SET kept = false, kept_at = NULL
+           WHERE o.run_id = ${v.run_id} AND o.file_id = ${v.file_id}
+             AND NOT EXISTS (SELECT 1 FROM board_items b WHERE b.ai_run_output_id = o.id)`;
+        for (const home of new Set(homes.map((x) => x.project_id))) {
+          await tx`
+            UPDATE home_projects SET cover_file_id = NULL, updated_at = updated_at
+             WHERE id = ${home} AND cover_file_id = ${v.file_id}`;
+        }
+      }
+      await this.audit.writeSql(tx, {
+        actor: { actorType: 'user', actorId: me },
+        action: 'redesign_version.delete',
+        entityType: 'design_project',
+        entityId: v.project_id,
+        after: { version_id: v.id, kind: v.kind, revoked: stopped.count, records: homes.length },
+      });
+      return v.project_id;
+    });
+    return this.timeline(me, projectId);
+  }
+
   /** A new project whose first version is a copy of this one (with the same "before" photo). */
   async duplicate(
     actor: UserActor,
@@ -107,6 +218,7 @@ export class RedesignVersionsService {
       // ARD 10 Branch: a copy in the same project, its parent the version, made current.
       await this.db.sql.begin(async (tx) => {
         await tx`SELECT id FROM design_projects WHERE id = ${version.project_id} FOR UPDATE`;
+        await this.assertLive(tx, version.id);
         await this.add(tx, {
           projectId: version.project_id,
           userId: actor.userId,
@@ -205,7 +317,10 @@ export class RedesignVersionsService {
       SELECT id FROM redesign_versions
        WHERE project_id = ${v.projectId} AND file_id = ${v.fileId} AND kind <> 'copy'`;
     let id = existing?.id;
-    if (!id) {
+    if (id) {
+      // AI-12 FR-10: adding the same picture again brings a deleted version back.
+      await tx`UPDATE redesign_versions SET deleted_at = NULL WHERE id = ${id} AND deleted_at IS NOT NULL`;
+    } else {
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO redesign_versions
           (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai, run_id,
@@ -242,13 +357,20 @@ export class RedesignVersionsService {
 
   // -------------------------------------------------------------------------------------------
 
+  /** Asked again once the project is locked: a delete may have landed since the version was read. */
+  private async assertLive(tx: TransactionSql, versionId: string): Promise<void> {
+    const [live] = await tx`
+      SELECT 1 FROM redesign_versions WHERE id = ${versionId} AND deleted_at IS NULL`;
+    if (!live) throw new ApiError('NOT_FOUND');
+  }
+
   private async own(userId: string, versionId: string): Promise<VersionRow> {
     const [row] = await this.db.sql<VersionRow[]>`
       SELECT v.id, v.project_id, v.number, v.kind, v.file_id, v.original_file_id, v.made_with_ai,
              v.run_id, v.source_version_id, v.note, v.label, v.created_at
         FROM redesign_versions v
         JOIN design_projects p ON p.id = v.project_id AND p.deleted_at IS NULL
-       WHERE v.id = ${versionId} AND p.owner_user_id = ${userId}`;
+       WHERE v.id = ${versionId} AND v.deleted_at IS NULL AND p.owner_user_id = ${userId}`;
     if (!row) throw new ApiError('NOT_FOUND');
     return row;
   }
@@ -263,7 +385,7 @@ export class RedesignVersionsService {
              v.run_id, v.source_version_id, v.note, v.label, v.created_at
         FROM redesign_versions v
         JOIN files f ON f.id = v.file_id AND f.deleted_at IS NULL
-       WHERE v.project_id = ${projectId}
+       WHERE v.project_id = ${projectId} AND v.deleted_at IS NULL
        ORDER BY v.number`;
     return {
       project_id: p.id,

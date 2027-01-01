@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { signInFlow } from '@/lib/sign-in-flow';
 import { featureOn, useFeatures } from '@/lib/features';
 import { SHORTLIST_COPY as C, shortlistApi, shortlistOn } from '@/lib/shortlist';
+import { t } from '@/lib/t';
 import { spineApi } from '@/lib/project-spine';
 import { space } from '@/theme';
 
@@ -67,7 +68,12 @@ export function useMyShortlist(wanted: boolean): MyShortlist | null {
 }
 
 /** The button on one professional's own page. */
-export function ProfileShortlist(p: { professionalId: string; own: boolean; returnTo: string }) {
+export function ProfileShortlist(p: {
+  professionalId: string;
+  own: boolean;
+  returnTo: string;
+  compact?: boolean;
+}) {
   return <AddToShortlist {...p} mine={useMyShortlist(!p.own)} />;
 }
 
@@ -83,6 +89,7 @@ export function AddToShortlist({
   own,
   returnTo,
   mine,
+  compact = false,
 }: {
   professionalId: string;
   own: boolean;
@@ -90,6 +97,8 @@ export function AddToShortlist({
   mine: MyShortlist | null;
   /** This profile's own address, for a guest who signs in here. */
   returnTo: string;
+  /** One button only, for the profile's sticky bar: the toast then carries the way to the list. */
+  compact?: boolean;
 }) {
   const on = shortlistOn(useFeatures());
   const toast = useToast();
@@ -97,6 +106,9 @@ export function AddToShortlist({
   const [busy, setBusy] = useState(false);
   /** The project it went to, or '' for the member's saved list. Null until added. */
   const [done, setDone] = useState<string | null>(null);
+  /** The list as it was read when this person was taken off it; a newer read counts again. */
+  const [undone, setUndone] = useState<MyShortlist | null>(null);
+  const read = useRef(mine);
   const signedIn = useAuth().state.kind === 'signed_in';
   const latest = useRef<() => Promise<void>>(() => Promise.resolve());
   // Only once this page is in front again: sign-in and its consent steps come first.
@@ -108,6 +120,7 @@ export function AddToShortlist({
   );
   useEffect(() => {
     latest.current = add;
+    read.current = mine;
   });
   if (!on || own) return null;
   const openList = (project: string) =>
@@ -120,6 +133,7 @@ export function AddToShortlist({
     try {
       if (from) await shortlistApi.remove(from, professionalId);
       else await shortlistApi.unsave(professionalId);
+      setUndone(read.current);
       setDone(null);
     } catch {
       toast('Could not remove. Try again.');
@@ -143,11 +157,11 @@ export function AddToShortlist({
       else await shortlistApi.save(professionalId);
       const target = project?.id ?? '';
       setDone(target);
-      // The toast lies over this button, so it carries the Undo; the way to the list stays below.
-      toast(project ? C.addedTo(project.name) : C.noProject, {
-        label: C.undo,
-        onPress: () => void undo(target),
-      });
+      // FR-1: the toast lies over this button, so it carries the Undo and the way to the list.
+      toast(project ? C.addedTo(project.name) : C.noProject, [
+        { label: C.undo, onPress: () => void undo(target) },
+        { label: C.viewList, onPress: () => openList(target) },
+      ]);
     } catch (e) {
       toast(
         e instanceof ApiError && e.status === 409
@@ -159,21 +173,23 @@ export function AddToShortlist({
     }
   }
 
-  if (mine?.ids.has(professionalId) && done === null)
+  const listed =
+    mine !== undone && mine?.ids.has(professionalId) && done === null ? mine.project : null;
+  if (listed !== null || (compact && done !== null))
     return (
-      <View style={styles.root}>
+      <View style={!compact && styles.root}>
         <Button
           label={C.added}
           variant="secondary"
           icon="check"
           accessibilityHint={C.viewList}
-          onPress={() => openList(mine.project)}
+          onPress={() => openList(listed ?? done ?? '')}
           testID="on-shortlist"
         />
       </View>
     );
   return (
-    <View style={[styles.root, done !== null && styles.after]}>
+    <View style={!compact && [styles.root, done !== null && styles.after]}>
       <Button
         label={done !== null ? C.undoAdd : C.add}
         variant="secondary"
@@ -196,7 +212,17 @@ export function AddToShortlist({
  * HZ-08: the project hub row that opens the shortlist, with how many are on it. Nothing while the
  * switch is off.
  */
-export function HubShortlist({ projectId }: { projectId: string }) {
+export function HubShortlist({
+  projectId,
+  pulls = 0,
+  onSettled,
+}: {
+  projectId: string;
+  /** Goes up each time the page is pulled down, so the count is read again. */
+  pulls?: number;
+  /** Called once it is known whether there is something to show. */
+  onSettled?: (shows: boolean) => void;
+}) {
   const on = shortlistOn(useFeatures());
   // undefined while reading, null when this member has no shortlist to open (or it cannot be read).
   const [count, setCount] = useState<number | null | undefined>(undefined);
@@ -210,7 +236,12 @@ export function HubShortlist({ projectId }: { projectId: string }) {
     return () => {
       live = false;
     };
-  }, [on, projectId]);
+  }, [on, projectId, pulls]);
+  const settled = !on || count === null ? 'none' : count === undefined ? null : 'some';
+  useEffect(() => {
+    if (settled) onSettled?.(settled === 'some');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when what is known changes
+  }, [settled]);
   if (!on || count == null) return null;
   return (
     <View style={styles.hub} testID="project-shortlist">
@@ -261,8 +292,8 @@ export function HubFindPros({
   return (
     <ListRow
       icon="search"
-      title="Find professionals for this project"
-      supporting={concept ? 'For the design you approved' : undefined}
+      title={t('journey.find_pros')}
+      supporting={concept ? t('journey.find_pros.design') : undefined}
       onPress={() =>
         router.push({
           pathname: '/discover/look',

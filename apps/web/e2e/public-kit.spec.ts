@@ -78,17 +78,19 @@ test.describe('public profile kit (P8 phase 3.5)', () => {
       // The button is drawn 40 high; its target is the full bar height (BAR anatomy), so a
       // point just above and below the drawn button still lands on the link.
       const link = bar.getByRole('link', { name: 'Open in the app' });
-      await link.scrollIntoViewIfNeeded();
-      const box = (await link.boundingBox())!;
       const barBox = (await bar.boundingBox())!;
       expect(barBox.height).toBeGreaterThanOrEqual(64);
-      for (const y of [box.y - 2, box.y + box.height + 2]) {
-        const hit = await page.evaluate(
-          ([x, yy]) => document.elementFromPoint(x!, yy!)?.closest('a')?.textContent ?? null,
-          [box.x + box.width / 2, y],
+      // Scrolled, measured and hit in one step: a page still loading above cannot move in between.
+      const hits = await link.evaluate((el) => {
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const box = el.getBoundingClientRect();
+        return [box.top - 2, box.bottom + 2].map(
+          (y) =>
+            document.elementFromPoint(box.left + box.width / 2, y)?.closest('a')?.textContent ??
+            null,
         );
-        expect(hit).toBe('Open in the app');
-      }
+      });
+      expect(hits).toEqual(['Open in the app', 'Open in the app']);
     } else {
       await expect(bar).toBeHidden();
     }

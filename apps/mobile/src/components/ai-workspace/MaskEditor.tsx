@@ -15,7 +15,7 @@
  * and the phone going offline.
  */
 
-import type { WorkspaceSegment } from '@tatva/contracts';
+import { objectName, type WorkspaceSegment } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
 import type { IconName } from '@tatva/icons';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
@@ -30,6 +30,7 @@ import {
   boxFrom,
   canAdd,
   finishStroke,
+  hitGridOutline,
   hitGridPath,
   keepPoint,
   segmentAt,
@@ -80,6 +81,11 @@ type Frame = { x: number; y: number; w: number; h: number };
 type Zoom = { scale: number; x: number; y: number };
 
 const ZOOM_MAX = 4;
+/**
+ * Room on each side of the picture. Android takes a stroke that starts at the screen's edge as Back,
+ * and a wall usually starts at the picture's edge, so the picture never touches the screen's.
+ */
+export const STAGE_SIDE = space[32];
 const clampZoom = (z: number) => Math.max(1, Math.min(ZOOM_MAX, z));
 
 /** Where a picture of this aspect sits inside the stage when fitted ("contain"). */
@@ -292,7 +298,10 @@ export function MaskEditor({
   const [zoom, setZoom] = useState<Zoom>({ scale: 1, x: 0, y: 0 });
   const [zoomBase, setZoomBase] = useState<Zoom>({ scale: 1, x: 0, y: 0 });
   const [live, setLive] = useState<Live>(null);
-  const rect = useMemo(() => fittedRect(box, aspect), [box, aspect]);
+  const rect = useMemo(() => {
+    const inside = fittedRect({ w: Math.max(0, box.w - 2 * STAGE_SIDE), h: box.h }, aspect);
+    return { ...inside, x: inside.x + STAGE_SIDE };
+  }, [box, aspect]);
 
   // The stroke being drawn lives in one input object (not React state); the screen sees it once
   // per animation frame. The gesture callbacks call it, and it always has the latest props.
@@ -355,6 +364,22 @@ export function MaskEditor({
   const byLabel = useMemo(() => new Map(segments.map((s) => [s.label, s])), [segments]);
   const short = Math.min(rect.w, rect.h);
   const tapReady = segments.length > 0 && segmentRunId !== null;
+  const outlines = useMemo(
+    () =>
+      tool === 'tap' && tapReady && rect.w > 0 && rect.h > 0
+        ? segments.map((x) => ({ label: x.label, d: hitGridOutline(x.hit_grid, rect.w, rect.h) }))
+        : [],
+    [tool, tapReady, segments, rect.w, rect.h],
+  );
+  const chosen = ops.flatMap((op) =>
+    op.type === 'segment' && byLabel.has(op.label) ? [objectName(op.label)] : [],
+  );
+  const help =
+    tool !== 'tap'
+      ? t('ws.edit.help')
+      : chosen.length > 0
+        ? t('ws.edit.tap_chosen', { names: chosen.join(', ') })
+        : t('ws.edit.tap_help');
   const shownTools = TOOLS.filter((x) => x.tool !== 'tap' || tapReady);
 
   return (
@@ -442,7 +467,7 @@ export function MaskEditor({
           accessible
           accessibilityRole="image"
           accessibilityLabel={label}
-          accessibilityHint={tool === 'tap' ? t('ws.edit.tap_help') : t('ws.edit.help')}
+          accessibilityHint={help}
         >
           <View
             style={[
@@ -453,14 +478,16 @@ export function MaskEditor({
             ]}
             testID="ws-mask-zoom"
           >
-            <PrivateImage
-              fileId={fileId}
-              label={label}
-              style={s.image}
-              resizeMode="contain"
-              onSize={(w, h) => setAspect(w / h)}
-              states={{ failed: t('ws.canvas.image_failed'), retry: t('ws.canvas.image_retry') }}
-            />
+            <View style={s.picture}>
+              <PrivateImage
+                fileId={fileId}
+                label={label}
+                style={s.image}
+                resizeMode="contain"
+                onSize={(w, h) => setAspect(w / h)}
+                states={{ failed: t('ws.canvas.image_failed'), retry: t('ws.canvas.image_retry') }}
+              />
+            </View>
             {rect.w > 0 && rect.h > 0 ? (
               <Svg
                 width={rect.w}
@@ -531,6 +558,17 @@ export function MaskEditor({
                   fill={c.scrim}
                   mask="url(#ws-mask)"
                 />
+                {/* What can be tapped is seen before the first tap (AI-05 walk 1). */}
+                {outlines.map((o) => (
+                  <Path
+                    key={o.label}
+                    testID={`ws-mask-outline-${o.label}`}
+                    d={o.d}
+                    stroke={workspaceAccent.gold}
+                    strokeWidth={size.hairline * 2}
+                    fill="none"
+                  />
+                ))}
                 {live?.kind === 'box' ? (
                   <Rect
                     testID="ws-mask-live-box"
@@ -550,7 +588,7 @@ export function MaskEditor({
       </GestureDetector>
       <View style={s.help}>
         <WsText variant="caption" tone="onInverse" testID="ws-mask-help">
-          {tool === 'tap' ? t('ws.edit.tap_help') : t('ws.edit.help')}
+          {help}
         </WsText>
       </View>
     </View>
@@ -590,6 +628,7 @@ const s = StyleSheet.create({
     borderColor: c.surfaceInverse,
   },
   stage: { flex: 1, overflow: 'hidden', backgroundColor: c.bgSunken },
+  picture: { flex: 1, paddingHorizontal: STAGE_SIDE },
   image: { width: '100%', height: '100%', backgroundColor: c.bgSunken },
   layer: { position: 'absolute' },
   help: { paddingHorizontal: space[12], paddingVertical: space[4] },

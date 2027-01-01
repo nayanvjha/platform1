@@ -6,6 +6,7 @@ import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { track } from '@/lib/analytics';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useAppFlags } from '@/lib/boards';
+import { featureOn, useFeatures } from '@/lib/features';
 import { tileUri } from '@/lib/ideas';
 import { studioApi, studioItemHref, useStudioPart } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
@@ -49,6 +50,7 @@ type Load =
  */
 export function LibraryDesignScreen({ id }: { id: string }) {
   const flags = useAppFlags();
+  const lookOn = featureOn(useFeatures(), 'mvx_look_search');
   const { width } = useWindowDimensions();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const seq = useRef(0);
@@ -122,7 +124,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
 
   if (load.kind === 'loading') {
     return (
-      <PushedScreen title={STUDIO.title}>
+      <PushedScreen title={STUDIO.ideaTitle}>
         <View
           style={[styles.photo, { width: width - size.gutter * 2, height: width * 0.75 }]}
           testID="studio-design-loading"
@@ -136,7 +138,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
   if (load.kind === 'gone' || load.kind === 'error') {
     const gone = load.kind === 'gone';
     return (
-      <PushedScreen title={STUDIO.title} center>
+      <PushedScreen title={STUDIO.ideaTitle} center>
         <View style={styles.state}>
           <Text variant="title2" style={styles.centre}>
             {gone ? STUDIO.gone : load.offline ? STUDIO.offline : STUDIO.loadError}
@@ -176,7 +178,7 @@ export function LibraryDesignScreen({ id }: { id: string }) {
 
   return (
     <PushedScreen
-      title={STUDIO.title}
+      title={STUDIO.ideaTitle}
       footer={
         <View style={styles.footer}>
           {flags.boards ? (
@@ -194,7 +196,12 @@ export function LibraryDesignScreen({ id }: { id: string }) {
               />
             </View>
           ) : null}
-          <ShareSheet kind="library" id={d.id} title={d.title} />
+          <ShareSheet
+            kind="library"
+            id={d.id}
+            title={d.title}
+            webPath={d.label === 'ai_concept' ? `/ideas/tatva-ai/${d.id}` : null}
+          />
         </View>
       }
     >
@@ -254,6 +261,14 @@ export function LibraryDesignScreen({ id }: { id: string }) {
               }))}
             />
           </View>
+        ) : null}
+        {/* PT-07 FR-6: the same door an idea has. The picture goes along only to be shown. */}
+        {lookOn ? (
+          <Button
+            label={STUDIO.findPros}
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/discover/look', params: { design: d.id } })}
+          />
         ) : null}
         <AttributionFooter
           credit={

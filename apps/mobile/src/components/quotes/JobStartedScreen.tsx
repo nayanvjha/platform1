@@ -12,6 +12,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { useIsOffline } from '@/lib/connection';
 import { useLoad } from '@/lib/design';
+import { jobStartHead } from '@/lib/job-start-head';
 import { inr } from '@/lib/project-record';
 import { jobHref, projectHref } from '@/lib/project-routes';
 import { permission, requestPermission } from '@/lib/push';
@@ -22,13 +23,13 @@ import { Button } from '../Button';
 import { ListRow } from '../Display';
 import { BottomSheet } from '../Overlays';
 import { homeProjectApi, stepError, TEAM_APP } from '../plans/HomeProjectScreen';
-import { milestoneApi } from '../project-record/milestone-api';
 import { dateInWords, MILESTONE } from '../project-record/milestone-copy';
 import { MilestonePill } from '../project-record/MilestoneParts';
 import { PushedScreen } from '../PushedScreen';
 import { DeniedPanel, ErrorState, OfflineLine, Skeleton } from '../states/StateKit';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
+import { readJobStages, readJobStart } from './job-start-ahead';
 import { DatesSheet, LinkProjectSheet } from './JobStartSheets';
 
 /** A project step's title holds 120 characters; the note is what is left after its first words. */
@@ -44,8 +45,8 @@ const statusOf = (m: Milestone) =>
  */
 export function JobStartedScreen({ id }: { id: string }) {
   const offline = useIsOffline();
-  const start = useLoad(() => quoteApi.checklist(id), `js:${id}`);
-  const stages = useLoad(() => milestoneApi.peek(id), `js-m:${id}`);
+  const start = useLoad(() => readJobStart(id), `js:${id}`);
+  const stages = useLoad(() => readJobStages(id), `js-m:${id}`);
   useReloadOnReturn(() => {
     start.reload();
     stages.reload();
@@ -54,10 +55,21 @@ export function JobStartedScreen({ id }: { id: string }) {
   if (!start.data) {
     const e = start.error;
     const state = e instanceof ApiError ? e : null;
+    const head = jobStartHead.of(id);
     return (
       <PushedScreen title={state?.code === 'PROJECT_STATE' ? J.waiting : J.title} onBack={back}>
         {!e ? (
-          <Skeleton preset="lines" lines={8} />
+          <>
+            {head ? (
+              <View style={styles.part} testID="job-started-head">
+                <Text variant="small" tone="secondary">
+                  {Q.number(head.quoteNumber, head.version)}
+                </Text>
+                <Text variant="title2">{J.agreed(head.total)}</Text>
+              </View>
+            ) : null}
+            <Skeleton preset="lines" lines={head ? 6 : 8} />
+          </>
         ) : state?.code === 'PROJECT_STATE' ? (
           <>
             <Text variant="body">{J.waitingBody}</Text>

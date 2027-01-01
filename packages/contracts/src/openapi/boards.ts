@@ -22,7 +22,13 @@ import {
   UpdateBoard,
   UpdateBoardItem,
 } from '../boards';
-import { BoardAiPictures, BoardExtras, BoardProducts } from '../board-extras';
+import {
+  BoardAiPictures,
+  BoardExtras,
+  BoardProducts,
+  SavedItems,
+  SavedItemsQuery,
+} from '../board-extras';
 import {
   BoardAddedBy,
   BoardComment,
@@ -30,6 +36,7 @@ import {
   BoardCommentsQuery,
   CreateBoardComment,
   BoardInviteLink,
+  BoardLinkView,
   BoardPrivacyState,
   JoinBoardByLink,
   JoinedBoard,
@@ -50,6 +57,8 @@ import {
   BoardProfessionals,
   BoardSearchBody,
   BoardSearchResult,
+  BoardsSearchBody,
+  BoardsSearchResult,
   BoardSectionCreate,
   BoardSectionPatch,
   BoardSections,
@@ -89,6 +98,7 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
   const suggestion = registry.register('SaveSuggestion', SaveSuggestion);
   const savedIn = registry.register('SavedIn', SavedIn);
   const savedIdeas = registry.register('SavedIdeas', SavedIdeas);
+  const savedItems = registry.register('SavedItems', SavedItems);
   const limits = registry.register('BoardLimits', BoardLimits);
 
   const tags = ['Boards'];
@@ -166,6 +176,17 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
     tags,
     security: session,
     responses: { 200: ok('Portfolio image ids', savedIdeas), ...common },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/boards/saved',
+    operationId: 'boardsSaved',
+    summary: "The ideas or the products on the caller's own boards, across boards (Saved)",
+    tags,
+    security: session,
+    request: { query: SavedItemsQuery },
+    responses: { 200: ok('One line per thing, newest save first', savedItems), ...common },
   });
 
   registry.registerPath({
@@ -725,6 +746,19 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
   });
   registry.registerPath({
     method: 'get',
+    path: '/shared/board/{token}',
+    operationId: 'viewBoardByLink',
+    summary: 'PT-05: a board read with a live view-only link, no sign-in; anything else is 404',
+    tags,
+    request: { params: z.object({ token: z.string().min(32).max(128) }) },
+    responses: {
+      200: ok('The board', registry.register('BoardLinkView', BoardLinkView)),
+      404: error('FEATURE_OFF, BOARD_NOT_FOUND'),
+      429: error('RATE_LIMITED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
     path: '/boards/{id}/as-member',
     operationId: 'getBoardAsMember',
     summary: 'PT-05: the board as a collaborator sees it',
@@ -797,6 +831,23 @@ export function registerBoards(registry: OpenAPIRegistry, { error, requestIdHead
       200: ok(
         'Matching items, in board order',
         registry.register('BoardSearchResult', BoardSearchResult),
+      ),
+      ...common,
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/boards/search',
+    operationId: 'searchBoards',
+    summary:
+      'PT-06: boards the member may open whose items say the words (note, title, section, what was liked); never logged',
+    tags,
+    security: session,
+    request: { body: json(BoardsSearchBody) },
+    responses: {
+      200: ok(
+        'Matching boards, last edited first',
+        registry.register('BoardsSearchResult', BoardsSearchResult),
       ),
       ...common,
     },

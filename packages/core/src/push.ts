@@ -36,6 +36,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-28': { group: 'messages', channel: 'messages' },
   // INT-08: a milestone is due in two days (to both sides of the job).
   'NTF-27': { group: 'messages', channel: 'messages' },
+  // INT-08: a Tatva AI result is ready and the member had left the app.
+  'NTF-67': { group: 'messages', channel: 'messages' },
   // INT-08: a home project invitation; pushed only while `mvx_journey_notices` is on.
   'NTF-86': { group: 'messages', channel: 'messages' },
   'NTF-33': { group: 'safety', channel: 'account' },
@@ -80,6 +82,8 @@ export const PUSH_CODES: Readonly<Record<string, { group: PushGroup; channel: An
   'NTF-62': { group: 'messages', channel: 'messages' },
   // PT-05: a board invitation (messages group, so the Messages preference and quiet hours apply).
   'NTF-65': { group: 'messages', channel: 'messages' },
+  // AI-12 FR-5: a room design sent by someone on the home project.
+  'NTF-63': { group: 'messages', channel: 'messages' },
 };
 
 /**
@@ -91,6 +95,7 @@ export const JOURNEY_PUSH_CODES: ReadonlySet<string> = new Set([
   'NTF-27',
   'NTF-40',
   'NTF-41',
+  'NTF-67',
   'NTF-71',
   'NTF-72',
   'NTF-73',
@@ -129,9 +134,9 @@ export function quietUntil(now: Date): Date | null {
  * INT-08: one alert in place of several that waited for the morning. A phone that is offline at
  * 08:00 keeps only the newest alert of an app, so sending each would lose the rest.
  */
-export function heldPushSummary(count: number): PushCopy {
+export function heldPushSummary(count: number, jobsOnly = true): PushCopy {
   return {
-    title: `${count} updates on your jobs`,
+    title: jobsOnly ? `${count} updates on your jobs` : `${count} updates in Tatva`,
     body: 'These came in overnight. Open Tatva to see them all.',
   };
 }
@@ -159,15 +164,15 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   },
   // INT-08: a fixed line; never the milestone's title, its date or an amount.
   'NTF-27': { title: 'A milestone is due in 2 days', body: 'Open Tatva to see it.' },
+  // INT-08: a fixed line; never the room, the picture or the words they wrote.
+  'NTF-67': { title: 'Your Tatva AI design is ready', body: 'Open Tatva to see it.' },
   // INT-08: a fixed line; never a name or a project title.
   'NTF-86': {
     title: 'You were invited to a home project',
     body: 'Open Tatva to accept or decline.',
   },
-  'NTF-10': {
-    title: 'You are verified',
-    body: 'Your profile is now visible to homeowners in Gurugram.',
-  },
+  // Fixed lines, so they hold for a profile that still misses something homeowners need (HZ-02 FR-3).
+  'NTF-10': { title: 'You are verified', body: 'Open Tatva to see what homeowners see.' },
   'NTF-11': {
     title: 'Action needed on your verification',
     body: 'Some documents need updating. See what to do.',
@@ -188,7 +193,7 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-50': { title: 'Profile change not approved', body: 'See the reason in Tatva.' },
   'NTF-51': {
     title: 'Your verification is restored',
-    body: 'Your profile is visible to homeowners again.',
+    body: 'Open Tatva to see what homeowners see.',
   },
   // P14 publishing suspension and restore (SRS NTF-54, NTF-55 at 10210 and 10211).
   'NTF-54': { title: 'Publishing paused on your profile', body: 'See why in Tatva.' },
@@ -230,6 +235,8 @@ const FIXED: Readonly<Record<string, PushCopy>> = {
   'NTF-62': { title: 'A review dispute was decided', body: 'Open Tatva to see the result.' },
   // PT-05: fixed line; never a name or a board title.
   'NTF-65': { title: 'You were invited to a board', body: 'Open Tatva to accept or decline.' },
+  // AI-12 FR-5: fixed line; never a name, the design's title or the note.
+  'NTF-63': { title: 'A design was sent to you', body: 'Open Tatva to see the picture.' },
 };
 
 /** UX-07: the fixed lines that say job while `mvx_project_words` is on. */
@@ -398,6 +405,8 @@ export const PUSH_LINK_ROUTES = [
   '/pro/profile',
   // PT-05: NTF-65 opens the invitations and shared boards screen.
   '/boards/invitations',
+  // AI-12 FR-5: NTF-63 opens the one design that was sent.
+  '/rooms/sent-to-me/[shareId]',
   // MB-07: NTF-42 opens the moodboard; NTF-89 opens it at the comment (`?thread=`).
   '/canvas/[id]',
   // INT-08: the job's own pages. NTF-93 to 95 open the milestone, NTF-96 to 98 the snag, NTF-99 handover.

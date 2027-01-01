@@ -19,11 +19,16 @@ vi.mock('@/lib/member-api', () => ({
   memberFetch: (path: string, schema: unknown, init?: { method?: string; body?: unknown }) =>
     memberFetch(path, schema, init),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const nav = vi.hoisted(() => ({ query: '' }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.query),
+}));
 
 const lib = await import('@/lib/project-spine');
 const { SpineProjects } = await import('./SpineProjects');
 const { SpineProject } = await import('./SpineProject');
+const { leaveProjectNotice } = await import('@/lib/project-notice');
 const { SpineLibrary } = await import('./SpineLibrary');
 const { AssetCard } = await import('./AssetGrid');
 const { renderToStaticMarkup } = await import('react-dom/server');
@@ -99,7 +104,8 @@ const ok = (data: unknown): Reply => ({ ok: true, data, status: 200 });
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
-  memberFetch.mockReset();
+  // Anything a test does not answer is not there (as the project cards are on an older server).
+  memberFetch.mockReset().mockResolvedValue({ ok: false, status: 404 });
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -186,12 +192,36 @@ describe('helpers', () => {
 
   it('has no placeholder actions on a card', () => {
     const html = renderToStaticMarkup(<AssetCard asset={asset()} />);
-    expect(html).not.toMatch(/Open in Studio|Send to Canvas|Animate/);
+    expect(html).not.toMatch(/Open in Studio|Send to a moodboard|Animate/);
     expect(html).toContain('Photo: Tatva Environment');
   });
 });
 
 describe('/projects', () => {
+  it('"Start a project" opens the sheet each time it is asked for, on this page too', async () => {
+    memberFetch.mockResolvedValue(ok({ data: [] }));
+    const sheet = () => document.querySelector('[role="dialog"]');
+    const go = async (query: string) => {
+      nav.query = query;
+      window.history.replaceState(null, '', `/projects${query}`);
+      await render(<SpineProjects />);
+    };
+    await go('');
+    expect(sheet()).toBeNull();
+    for (let time = 0; time < 2; time += 1) {
+      await go('?new=1');
+      expect(sheet()).not.toBeNull();
+      // Taken out of the address, so the next press changes it again.
+      expect(window.location.search).toBe('');
+      await go('');
+      expect(sheet()).not.toBeNull();
+      act(() =>
+        [...document.querySelectorAll('button')].find((b) => b.textContent === 'Close')!.click(),
+      );
+      expect(sheet()).toBeNull();
+    }
+  });
+
   it('loading, then the list with last activity; an invitation shows Accept and no project name', async () => {
     memberFetch.mockResolvedValueOnce(
       ok({
@@ -252,6 +282,24 @@ describe('/projects', () => {
     expect(cards[0]!.querySelector('a')!.getAttribute('href')).toBe(`/projects/${B}`);
   });
 
+  it('UX-07: a card says its rooms and its one next step, and nothing when they cannot be read', async () => {
+    const list = ok({ data: [project()] });
+    memberFetch.mockResolvedValueOnce(list);
+    await render(<SpineProjects key="a" />);
+    const lead = () => host.querySelector('[data-testid="project-lead"]')!.textContent;
+    expect(lead()).toContain('2 items');
+    expect(lead()).not.toMatch(/room|Next/);
+    memberFetch
+      .mockResolvedValueOnce(list)
+      .mockResolvedValueOnce(
+        ok({ data: [{ id: PID, rooms: 3, next: { id: 'find_ideas', title: 'Find ideas' } }] }),
+      );
+    await render(<SpineProjects key="b" />);
+    expect(memberFetch.mock.calls.at(-1)![0]).toBe('/me/project-cards');
+    expect(lead()).toContain('3 rooms · 2 items');
+    expect(lead()).toContain('Next: Find ideas');
+  });
+
   it('an answer that does not go through says so and keeps the invitation', async () => {
     memberFetch.mockResolvedValueOnce(
       ok({ data: [project({ invite_id: '00000000-0000-4000-8000-0000000000e9' })] }),
@@ -309,6 +357,7 @@ describe('/projects/[id]', () => {
       approvals?: unknown[];
       next?: unknown;
       failing?: string[];
+      archived?: boolean;
     } = {},
   ) =>
     memberFetch.mockImplementation((path: string) => {
@@ -326,7 +375,7 @@ describe('/projects/[id]', () => {
           ok({
             id: PID,
             name: 'Our flat',
-            archived: false,
+            archived: o.archived ?? false,
             plan_count: 1,
             updated_at: T,
             cover: null,
@@ -390,6 +439,18 @@ describe('/projects/[id]', () => {
     expect(asked()).toEqual([`/home-projects/${PID}?include=plan_label`]);
   });
 
+  it('says once what the page before it did: "Project created with 3 boards" (UX-06)', async () => {
+    routes();
+    leaveProjectNotice(PID, 'Project created with 3 boards.');
+    await render(<SpineProject id={PID} />);
+    const said = () => [...host.querySelectorAll('[role="status"]')].map((e) => e.textContent);
+    expect(said()).toContain('Project created with 3 boards.');
+    act(() => root.unmount());
+    root = createRoot(host);
+    await render(<SpineProject id={PID} />);
+    expect(said()).not.toContain('Project created with 3 boards.');
+  });
+
   it('owner: assets with kind chips, people with roles and the invite form, and steps', async () => {
     routes();
     await render(<SpineProject id={PID} />);
@@ -408,7 +469,7 @@ describe('/projects/[id]', () => {
 
   const nextStep = {
     id: 'find_ideas',
-    title: 'Find ideas for this room',
+    title: 'Find ideas for your home',
     line: 'Save the photos you like.',
     action: { label: 'Find ideas', route: `/canvas?project=${PID}` },
     reason: 'Suggested by your project',
@@ -441,10 +502,25 @@ describe('/projects/[id]', () => {
     expect(stage()).toHaveLength(0);
   });
 
+  it.each([
+    ['owner', false, `/studio/ai/designer?project=${PID}`],
+    ['editor', false, `/studio/ai/designer?project=${PID}`],
+    ['viewer', false, '/studio/ai'],
+    ['owner', true, '/studio/ai'],
+  ] as const)(
+    'AI-01: "Create a concept" files into the project only where that is allowed (%s, archived %s)',
+    async (role, archived, to) => {
+      routes({ role, archived, next: { ...nextStep, id: 'create_concept' } });
+      const tools = { ideas: true, canvas: false, design: true, designer: true };
+      await render(<SpineProject id={PID} tools={tools} />);
+      expect(next()!.querySelector('a')!.getAttribute('href')).toBe(to);
+    },
+  );
+
   it('shows the server’s next step with a link this site has, and "Not now" asks the server', async () => {
     routes({ next: nextStep });
     await render(<SpineProject id={PID} tools={{ ideas: true, canvas: false, design: false }} />);
-    expect(next()!.textContent).toContain('Find ideas for this room');
+    expect(next()!.textContent).toContain('Find ideas for your home');
     expect(next()!.querySelector('a')!.getAttribute('href')).toBe('/ideas');
     memberFetch.mockResolvedValueOnce(ok({ step: null }));
     await act(async () => {
@@ -596,6 +672,9 @@ describe('/projects/[id]', () => {
       ],
     });
     await render(<SpineProject id={PID} />);
+    // UX-07 section 6: the header counts them too, a cancelled one never.
+    const count = () => host.querySelector('[data-testid="job-count"]')?.textContent;
+    expect(count()).toBe('Jobs with professionals: 1');
     const jobs = host.querySelector('[data-testid="jobs"]')!.textContent;
     expect(jobs).toContain('Kitchen and living');
     expect(jobs).toContain('Sharma Interiors · In progress · quote version 2 accepted');
@@ -631,7 +710,7 @@ describe('/projects/[id]', () => {
     expect(brief).toContain('Apartment · 2 bedrooms · 2 bathrooms · open kitchen');
     expect(brief).toContain('Read only');
     expect(host.querySelector('input[name="phone"]')).toBeNull();
-    expect(host.textContent).toContain('New canvas in this project');
+    expect(host.textContent).toContain('New moodboard in this project');
     act(() => root.unmount());
     root = createRoot(host);
     routes();

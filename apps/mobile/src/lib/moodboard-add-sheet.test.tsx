@@ -51,6 +51,11 @@ jest.mock('@/lib/canvas/uploads', () => ({
     };
   },
 }));
+// The suggestions have tests of their own; here only that the sheet opens them.
+const mockAssist = jest.fn<null, [{ visible: boolean }]>(() => null);
+jest.mock('@/components/canvas/board/AssistBoard', () => ({
+  AssistBoard: (p: { visible: boolean }) => mockAssist(p),
+}));
 let mockIds = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `key-${++mockIds}` }));
 jest.mock('@/lib/canvas/store', () => ({
@@ -189,6 +194,22 @@ it('a tap adds one, chosen, with an Undo that takes it off again', async () => {
   fireEvent.press(screen.getByText('Undo'));
   expect(await sentOps()).toEqual([expect.objectContaining({ op: 'delete', id: id(1) })]);
   expect(screen.queryByTestId('canvas-chosen')).toBeNull();
+});
+
+it('MB-08 FR-1: no "Suggest with Tatva AI" in the sheet while its switch is off', async () => {
+  await open([picture(1)]);
+  await openAdd();
+  expect(screen.queryByTestId('canvas-add-suggest')).toBeNull();
+});
+
+it('MB-08 FR-1: "Suggest with Tatva AI" in the sheet opens the suggestions', async () => {
+  mockOn.push('mvx_moodboard_assist');
+  await open([picture(1)]);
+  await openAdd();
+  fireEvent.press(screen.getByTestId('canvas-add-suggest'));
+  // One sheet makes way for the other.
+  await waitFor(() => expect(mockAssist.mock.lastCall![0].visible).toBe(true));
+  expect(screen.queryByTestId('canvas-add-sheet')).toBeNull();
 });
 
 it('several picked together are one step', async () => {

@@ -19,7 +19,7 @@ export const JOB_COPY = {
   jobs: {
     redesign: {
       name: 'Redesign what is there',
-      body: 'New furniture, colours and decor for a room you live in.',
+      body: 'A new look for a room you live in: colours, materials and decor.',
     },
     furnish: {
       name: 'Furnish an empty room',
@@ -56,12 +56,17 @@ export const JOB_COPY = {
   keepFurnitureOff: 'Tatva AI may replace the furniture.',
   whatStaysTitle: 'What stays',
   whatStays: ['Walls', 'Windows', 'Doors', 'Floor', 'Ceiling'],
+  furnitureStays: 'Furniture',
   picturesLabel: 'Pictures',
   twoStepCost: 'This uses 2 designs, 1 for each step.',
   captions: { furnish: 'Furnished empty room', redesign: 'Redesigned room' },
   notARoom: 'This does not look like a room. Tatva AI does not design house exteriors yet.',
   scaleNote: 'Furniture sizes are not to scale. Use Plan Studio to place real sizes.',
 } as const;
+
+/** The "What stays" row: the furniture is on it exactly while "Keep my furniture" is on. */
+export const whatStays = (keepFurniture: boolean): readonly string[] =>
+  keepFurniture ? [...JOB_COPY.whatStays, JOB_COPY.furnitureStays] : JOB_COPY.whatStays;
 
 const EMPTY_STATES: readonly WorkspaceRoomState[] = ['bare_shell', 'finished_empty'];
 

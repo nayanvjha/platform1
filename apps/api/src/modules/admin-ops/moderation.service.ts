@@ -27,6 +27,8 @@ import { DB } from '../../infra/infra.module';
 import { NTF, type InAppCopy } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import type { PushInput } from '@tatva/core';
+import { holdPublication, publicationHeld, releasePublication } from '../publications/held';
+import { rightsHoldStandsSql } from '../safety/removal-sql';
 import { AccountActionsService } from './account-actions.service';
 import { refundRunAfterTakedown } from '../credits/refund';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
@@ -40,14 +42,24 @@ export type HideTarget =
   | 'library_design'
   | 'photo_question'
   | 'photo_answer'
-  | 'board_comment';
+  | 'board_comment'
+  | 'canvas_comment'
+  | 'publication';
 export type RestoreTarget =
   | 'message'
   | 'portfolio_project'
   | 'portfolio_image'
   | 'photo_question'
   | 'photo_answer'
-  | 'board_comment';
+  | 'board_comment'
+  | 'canvas_comment'
+  | 'publication';
+
+/** Where a comment and its hold are kept. */
+const COMMENT_TABLE = {
+  board_comment: sql.raw('board_comments'),
+  canvas_comment: sql.raw('canvas_comments'),
+} as const;
 
 /** The hold column of each half of a photo question. */
 const PHOTO_QUESTION_HOLD = {
@@ -374,11 +386,12 @@ export class ModerationService {
           },
         };
       }
-      case 'board_comment': {
-        // PT-05: held by a report already: the decision makes it final. The words are never quoted.
-        const c = await this.lockBoardComment(tx, id);
+      case 'board_comment':
+      case 'canvas_comment': {
+        // PT-05 and MB-07: held by a report already: the decision makes it final. The words are never quoted.
+        const c = await this.lockComment(tx, type, id);
         await tx.execute(
-          sql`UPDATE board_comments SET hidden_at = coalesce(hidden_at, now()) WHERE id = ${id}`,
+          sql`UPDATE ${COMMENT_TABLE[type]} SET hidden_at = coalesce(hidden_at, now()) WHERE id = ${id}`,
         );
         return {
           subjectUserId: c.subject,
@@ -386,7 +399,21 @@ export class ModerationService {
           after: { hidden_at: 'set' },
           notice: {
             copy: NTF.contentHidden('comment', reasonCode, null),
-            entity: { type: 'board_comment', id },
+            entity: { type, id },
+          },
+        };
+      }
+      case 'publication': {
+        // PT-10: hidden for good. The board or picture itself is untouched; the title is never quoted.
+        const p = await this.lockPublication(tx, id);
+        if (!p.held) await tx.execute(holdPublication(id));
+        return {
+          subjectUserId: p.subject,
+          before: { held: p.held },
+          after: { held: true },
+          notice: {
+            copy: NTF.contentHidden('page', reasonCode, null),
+            entity: { type: 'publication', id },
           },
         };
       }
@@ -478,10 +505,12 @@ export class ModerationService {
           file_status: string;
           professional_id: string;
           owner: string;
+          rights_held: boolean;
         }>(
           tx,
           sql`SELECT pp.id AS project_id, pi.file_id, pi.moderation_hidden_at,
-                     f.moderation_status::text AS file_status, pp.professional_id, pr.user_id AS owner
+                     f.moderation_status::text AS file_status, pp.professional_id, pr.user_id AS owner,
+                     ${rightsHoldStandsSql('file', sql`pi.file_id`)} AS rights_held
                 FROM portfolio_images pi
                 JOIN portfolio_projects pp ON pp.id = pi.project_id
                 JOIN professionals pr ON pr.id = pp.professional_id
@@ -497,9 +526,12 @@ export class ModerationService {
         await tx.execute(sql`
           UPDATE portfolio_images SET moderation_hidden_at = NULL WHERE id = ${id}`);
         // Restoring an automatically flagged photo approves it (REQ-SAFE-007 acceptance).
-        const fileStatus = ['flagged', 'removed'].includes(i.file_status)
-          ? 'approved'
-          : i.file_status;
+        // PT-10 FR-6: an open rights case still holds it; resolving the case lets it go.
+        const fileStatus = !['flagged', 'removed'].includes(i.file_status)
+          ? i.file_status
+          : i.rights_held
+            ? 'flagged'
+            : 'approved';
         if (fileStatus !== i.file_status) {
           await tx.execute(sql`
             UPDATE files SET moderation_status = ${fileStatus}::moderation_status
@@ -517,7 +549,7 @@ export class ModerationService {
           after: {
             moderation_hidden_at: null,
             file_moderation_status: fileStatus,
-            status: 'visible',
+            status: i.rights_held ? 'held_for_review' : 'visible',
           },
           notice: null,
         };
@@ -539,15 +571,37 @@ export class ModerationService {
         };
         break;
       }
-      case 'board_comment': {
-        const c = await this.lockBoardComment(tx, id);
+      case 'board_comment':
+      case 'canvas_comment': {
+        const c = await this.lockComment(tx, type, id);
         if (!c.hidden_at) throw new ApiError('INVALID_STATE', { hidden: false });
-        await tx.execute(sql`UPDATE board_comments SET hidden_at = NULL WHERE id = ${id}`);
+        await tx.execute(sql`UPDATE ${COMMENT_TABLE[type]} SET hidden_at = NULL WHERE id = ${id}`);
         await this.clearAutoHide(tx, type, id);
         change = {
           subjectUserId: c.subject,
           before: { hidden_at: iso(c.hidden_at) },
           after: { hidden_at: null, status: 'visible' },
+          notice: null,
+        };
+        break;
+      }
+      case 'publication': {
+        const p = await this.lockPublication(tx, id);
+        if (!p.held) throw new ApiError('INVALID_STATE', { hidden: false });
+        // PT-10 FR-6: an open rights case still holds its board; resolving the case lets the page go.
+        const rights = await one<{ held: boolean }>(
+          tx,
+          sql`SELECT p.item_kind::text = 'board'
+                     AND ${rightsHoldStandsSql('board', sql`p.item_id`)} AS held
+                FROM publications p WHERE p.id = ${id}`,
+        );
+        const rightsHeld = rights?.held === true;
+        if (!rightsHeld) await tx.execute(releasePublication(id));
+        await this.clearAutoHide(tx, type, id);
+        change = {
+          subjectUserId: p.subject,
+          before: { held: true },
+          after: { held: rightsHeld, ...(rightsHeld ? { status: 'held_for_review' } : {}) },
           notice: null,
         };
         break;
@@ -591,11 +645,26 @@ export class ModerationService {
     return q;
   }
 
-  /** A comment on a shared board (PT-05), locked, with its author (null once their account is erased). */
-  private async lockBoardComment(tx: Tx, id: string) {
+  /** A page a member published (PT-10), locked, with its owner and whether it is held. */
+  private async lockPublication(tx: Tx, id: string) {
+    const locked = await one<{ subject: string }>(
+      tx,
+      sql`SELECT owner_user_id AS subject FROM publications WHERE id = ${id} FOR UPDATE`,
+    );
+    if (!locked) throw new ApiError('NOT_FOUND');
+    // Read after the lock: a hold that was waiting for it is seen.
+    const state = await one<{ held: boolean }>(
+      tx,
+      sql`SELECT ${publicationHeld(sql`${id}::uuid`)} AS held`,
+    );
+    return { subject: locked.subject, held: state?.held === true };
+  }
+
+  /** A comment on a shared board (PT-05) or a moodboard (MB-07), locked, with its author (null once their account is erased). */
+  private async lockComment(tx: Tx, type: keyof typeof COMMENT_TABLE, id: string) {
     const c = await one<{ subject: string | null; hidden_at: Date | null }>(
       tx,
-      sql`SELECT author_user_id AS subject, hidden_at FROM board_comments WHERE id = ${id} FOR UPDATE`,
+      sql`SELECT author_user_id AS subject, hidden_at FROM ${COMMENT_TABLE[type]} WHERE id = ${id} FOR UPDATE`,
     );
     if (!c) throw new ApiError('NOT_FOUND');
     return c;

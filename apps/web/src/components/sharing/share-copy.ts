@@ -11,8 +11,8 @@ export const ROOM_SHARE_COPY = {
   sign_in_needed: 'Sign in to Tatva to see the design sent to you.',
   sign_in: 'Sign in',
   banner: 'Shared with you to look at. You cannot change it.',
-  received_banner: (name: string) => `${name} sent you this room design to look at.`,
   version: (n: number) => `Version ${n}`,
+  style: (name: string) => `Style: ${name}`,
   before: 'Before: their photo',
   after: 'After',
   photo: 'Their photo',
@@ -71,4 +71,21 @@ export const BOARD_INVITE_COPY = {
   body: 'Open it in the Tatva app to look at the board. You can view it, and its owner can stop the link at any time.',
   open: 'Open in the Tatva app',
   help: 'Nothing opens? Open this link on the phone that has the Tatva app, and sign in there first.',
+} as const;
+
+/** PT-05 FR-6: the board itself, opened from its link. PROPOSED until the OD-12 wording is approved. */
+export const BOARD_LINK_COPY = {
+  lede: (expires: string) =>
+    `Shared with you to look at. This link works until ${new Date(expires).toLocaleDateString(
+      'en-IN',
+      { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' },
+    )}, unless the person who shared it stops it sooner.`,
+  empty: 'This board is empty for now.',
+  by: (name: string) => `By ${name}`,
+  join: 'Want to follow this board? Open it in the Tatva app and sign in.',
+  label: {
+    made_with_ai: 'Made with Tatva AI',
+    sample: 'Sample',
+    product_photo: 'Product photo',
+  },
 } as const;

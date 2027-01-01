@@ -3,9 +3,15 @@ import { scene } from '@tatva/core';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { router, type Href } from 'expo-router';
 import { commentsApi } from '@/lib/canvas/comments';
+import { consultationOn } from '@/lib/consultation';
+import { useFeatures } from '@/lib/features';
+import { discoverHref } from '@/lib/nav-v3';
+import { shortlistApi, shortlistOn } from '@/lib/shortlist';
 import { color, space } from '@/theme';
 import { Button } from '../Button';
+import { ListRow } from '../Display';
 import { ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
@@ -58,13 +64,17 @@ export function NoteSheet({
 /** MB-07 FR-6: notes and open comments as lines, written by code from what people typed. */
 export function NotesSummarySheet({
   docId,
+  projectId = null,
   offline,
   onClose,
 }: {
   docId: string;
+  /** The home the moodboard is in: its saved professionals can be asked with these notes. */
+  projectId?: string | null;
   offline: boolean;
   onClose: () => void;
 }) {
+  const features = useFeatures();
   const [data, setData] = useState<MoodboardNotesSummary | 'failed' | null>(null);
   const [tries, setTries] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -130,6 +140,9 @@ export function NotesSummarySheet({
               </View>
             ))}
           </View>
+          {projectId && consultationOn(features) && shortlistOn(features) ? (
+            <AskWithNotes docId={docId} projectId={projectId} offline={offline} onLeave={onClose} />
+          ) : null}
         </>
       ) : (
         <Text tone="secondary">{W.summaryEmpty}</Text>
@@ -138,7 +151,96 @@ export function NotesSummarySheet({
   );
 }
 
+/** MB-07 FR-6: the notes become the message of a consultation request (HZ-09), theirs to change. */
+function AskWithNotes({
+  docId,
+  projectId,
+  offline,
+  onLeave,
+}: {
+  docId: string;
+  projectId: string;
+  offline: boolean;
+  onLeave: () => void;
+}) {
+  const [pros, setPros] = useState<{ slug: string; name: string }[] | 'failed' | null>(null);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (offline) return;
+    let live = true;
+    void shortlistApi.list(projectId).then(
+      (r) =>
+        live &&
+        setPros(
+          r.entries.flatMap((e) =>
+            e.available && e.slug
+              ? [{ slug: e.slug, name: e.business_name ?? e.display_name ?? W.askSomeone }]
+              : [],
+          ),
+        ),
+      () => live && setPros('failed'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [projectId, offline, tries]);
+  const go = (to: Href) => {
+    onLeave();
+    router.push(to);
+  };
+  return (
+    <View style={styles.ask} testID="notes-ask">
+      <Text variant="title3" accessibilityRole="header">
+        {W.ask}
+      </Text>
+      <Text variant="small" tone="secondary">
+        {offline ? W.askOffline : Array.isArray(pros) && !pros.length ? W.askNone : W.askHint}
+      </Text>
+      {offline ? null : pros === null ? (
+        <Skeleton lines={2} />
+      ) : pros === 'failed' ? (
+        <>
+          <Text variant="small">{W.askFailed}</Text>
+          <Button
+            size="sm"
+            variant="secondary"
+            fullWidth={false}
+            label={W.askRetry}
+            onPress={() => {
+              setPros(null);
+              setTries((n) => n + 1);
+            }}
+          />
+        </>
+      ) : pros.length ? (
+        pros.map((p) => (
+          <ListRow
+            key={p.slug}
+            title={p.name}
+            icon="account"
+            onPress={() =>
+              go({
+                pathname: '/messages/consultation/[slug]',
+                params: { slug: p.slug, project: projectId, notes: docId },
+              })
+            }
+          />
+        ))
+      ) : (
+        <Button
+          size="sm"
+          variant="secondary"
+          fullWidth={false}
+          label={W.askFind}
+          onPress={() => go(discoverHref())}
+        />
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  ask: { gap: space[8], paddingTop: space[24] },
   line: {
     gap: space[4],
     paddingVertical: space[12],

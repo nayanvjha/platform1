@@ -328,7 +328,9 @@ export default function ProjectEditor() {
   );
   const imported = jobFacts.facts?.source_job != null;
   const importReason = importPublishReason(jobFacts.facts);
-  useUnsavedChanges(dirty > 0, leaveBody(dirty));
+  // Area, budget and scope save on their own, but leaving with them unsaved asks as well.
+  const unsaved = dirty + (jobFacts.changed ? 1 : 0);
+  useUnsavedChanges(unsaved > 0, leaveBody(unsaved));
 
   // Leaving with transfers running, or with changes not saved, asks first.
   const busyRef = useRef(false);
@@ -336,8 +338,8 @@ export default function ProjectEditor() {
   const allowLeave = useRef(false);
   useEffect(() => {
     busyRef.current = up.busy;
-    dirtyRef.current = dirty;
-  }, [up.busy, dirty]);
+    dirtyRef.current = unsaved;
+  }, [up.busy, unsaved]);
   const [leave, setLeave] = useState<Leave>(null);
   useEffect(
     () =>
@@ -449,7 +451,15 @@ export default function ProjectEditor() {
     return d;
   }
 
+  /** The job facts first: false when they could not be saved, with the Details step showing why. */
+  async function saveFacts(): Promise<boolean> {
+    if (offline || (await jobFacts.save())) return true;
+    setStep(3);
+    return false;
+  }
+
   async function next() {
+    if (current === 3 && !(await saveFacts())) return;
     if (current === 3 && !offline && dirty > 0) {
       setSaving(true);
       try {
@@ -466,7 +476,7 @@ export default function ProjectEditor() {
 
   /** "Save draft" and "Save changes": save, then back to P-13 (Draft saved toast for a draft). */
   async function saveAndLeave() {
-    if (!project) return;
+    if (!project || !(await saveFacts())) return;
     setSaving(true);
     try {
       await saveFields();
@@ -486,7 +496,7 @@ export default function ProjectEditor() {
 
   /** Publish (draft) and Show on profile (hidden): fields first, then the status alone. */
   async function publish() {
-    if (!id || !project) return;
+    if (!id || !project || !(await saveFacts())) return;
     const showing = project.status === 'hidden';
     setPublishing(true);
     setPublishFailed(false);
@@ -1063,9 +1073,7 @@ export default function ProjectEditor() {
           if (n > 0 && n < TITLE_MIN)
             setErrors((e) => ({ ...e, title: CANNOT_PUBLISH_COPY.TITLE_INVALID }));
         }}
-        after={
-          <JobFactsEditor portfolioProjectId={project.id} state={jobFacts} offline={offline} />
-        }
+        after={<JobFactsEditor state={jobFacts} offline={offline} />}
       />
     );
   } else {
@@ -1389,7 +1397,7 @@ export default function ProjectEditor() {
       <Dialog
         visible={leave !== null}
         title={leave?.kind === 'uploads' ? PORTFOLIO_COPY.leaveTitle : P14_COPY.discardTitle}
-        body={leave?.kind === 'uploads' ? PORTFOLIO_COPY.leaveBody : leaveBody(dirty)}
+        body={leave?.kind === 'uploads' ? PORTFOLIO_COPY.leaveBody : leaveBody(unsaved)}
         confirmLabel={leave?.kind === 'uploads' ? 'Stay' : 'Keep editing'}
         cancelLabel={leave?.kind === 'uploads' ? 'Leave' : 'Discard'}
         onConfirm={() => setLeave(null)}
@@ -1588,8 +1596,6 @@ function DetailsStep({
         options={ROOMS}
         onChange={(v) => onChange({ room_type: v as RoomType })}
       />
-      {/* P-14 Ideas tagging (MB-4): absent while features.canvas is off. */}
-      <IdeasTagging projectId={project.id} images={project.images} />
       <Select
         label="Locality"
         optional
@@ -1633,6 +1639,9 @@ function DetailsStep({
           {description.length}/{DESCRIPTION_MAX}
         </Text>
       </View>
+      {/* P-14 Ideas tagging (MB-4): absent while features.canvas is off.
+          Below the fields: it arrives a moment later and must not move them.  */}
+      <IdeasTagging projectId={project.id} images={project.images} />
       <Checkbox
         label={RIGHTS_CONFIRMATION}
         checked={form.rights}

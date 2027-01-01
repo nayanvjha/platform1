@@ -14,7 +14,7 @@ import { loadHandoverRecord, type DbHandle, type HandoverRecord } from '@tatva/d
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { ServerEventsService } from '../../common/analytics/server-events.service';
-import { runnerOf, type Tx } from '../../common/database/transaction';
+import { runnerOf } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
 import { DB } from '../../infra/infra.module';
 import type { Runner } from '../conversations/conversation-views';
@@ -28,7 +28,7 @@ import { invalid } from './project-milestones.store';
 const state = (reason: string) => new ApiError('PROJECT_STATE', { reason });
 
 /** A Drizzle handle or transaction as the shared `SqlRunner` (reads only use `execute`). */
-const runOf = (runner: Runner) => runnerOf(runner as unknown as Tx);
+const runOf = (runner: Runner) => runnerOf(runner);
 
 interface ApprovalRow {
   id: string;

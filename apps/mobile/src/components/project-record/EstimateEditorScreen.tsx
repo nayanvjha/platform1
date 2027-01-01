@@ -1,7 +1,11 @@
+import { wrongSideTitle, EDITOR, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
+import { WrongSide } from '@/components/WrongSide';
 import {
   computeTotals,
   ESTIMATE_TERMS_MAX,
   milestoneIssues,
+  missingStages,
+  QUOTE_BUILDER_WORDS,
   REASON_MAX,
   REASON_MIN,
   type Estimate,
@@ -41,7 +45,6 @@ import {
   type RecordProblem,
 } from '@/lib/project-record';
 import { color, radius, size, space } from '@/theme';
-import { EDITOR, ESTIMATE, HEAD, HOME_SCREEN } from './copy';
 import { useRecordCopy } from './job-words-copy';
 import { LineSheet } from './LineSheet';
 import { asMilestoneInput, byDate, todayIst } from './milestone-api';
@@ -296,7 +299,13 @@ export function EstimateEditorScreen({ id }: { id: string }) {
         <AppBar variant="back" title={EDITOR.title} onBack={back} />
         <View style={load.kind === 'problem' ? styles.center : styles.pad}>
           {load.kind === 'problem' ? (
-            load.problem.kind === 'not_found' ? (
+            load.problem.kind === 'wrong_side' ? (
+              <WrongSide
+                to={load.problem.to}
+                title={wrongSideTitle(load.problem.to)}
+                onSwitched={() => setAttempt((a) => a + 1)}
+              />
+            ) : load.problem.kind === 'not_found' ? (
               <ErrorState
                 variant="not-available"
                 title={copy.HOME_SCREEN.notFoundTitle}
@@ -437,7 +446,10 @@ export function EstimateEditorScreen({ id }: { id: string }) {
       } else if (prob.kind === 'state' && prob.reason === 'professional_not_verified') {
         setSendError(EDITOR.notVerified);
       } else if (err instanceof ApiError && err.code === 'VALIDATION_FAILED') {
-        setSendError(MILESTONE.fixMilestones);
+        const gone = missingStages(err.details);
+        setSendError(
+          gone.length > 0 ? QUOTE_BUILDER_WORDS.stageMissing(gone) : MILESTONE.fixMilestones,
+        );
       } else {
         setSendError(EDITOR.sendFailed);
       }

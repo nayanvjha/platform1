@@ -224,6 +224,45 @@ describe('Rooms in the project hub (P2.9)', () => {
     mockUpload = false;
   });
 
+  it('PS-06 FR-1: "Upload a plan" into this project, with and without a plan, for an editor only', async () => {
+    mockUpload = true;
+    for (const plans of [[hubPlan], []]) {
+      mockPush.mockReset();
+      serve({ plans });
+      const { unmount } = show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+      await flush();
+      await press(screen.getByRole('tab', { name: 'Rooms' }));
+      await flush();
+      await press(screen.getByTestId('rooms-upload-plan'));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/plans/upload',
+        params: { project: HP },
+      });
+      unmount();
+    }
+    // An archived project takes no new plan.
+    serve();
+    const route = `GET /home-projects/${HP}`;
+    mockRoutes[route] = ok({ ...(mockRoutes[route]!(undefined).body as object), archived: true });
+    const shelved = show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByRole('tab', { name: 'Rooms' }));
+    await flush();
+    expect(screen.queryByTestId('rooms-upload-plan')).toBeNull();
+    shelved.unmount();
+    serve({ role: 'viewer' });
+    const viewer = show(<HomeProjectScreen id={HP} name="TEST Rao residence" />);
+    await flush();
+    await press(screen.getByRole('tab', { name: 'Rooms' }));
+    await flush();
+    expect(screen.queryByTestId('rooms-upload-plan')).toBeNull();
+    viewer.unmount();
+    mockUpload = false;
+    serve();
+    await openRooms();
+    expect(screen.queryByTestId('rooms-upload-plan')).toBeNull();
+  });
+
   it('a project with no plan shows a real empty state', async () => {
     serve({ plans: [] });
     await openRooms();
@@ -434,6 +473,7 @@ describe('Rooms in the project hub (P2.9)', () => {
     expect(screen.getByText('TEST Rao residence. Our home, version 3')).toBeTruthy();
     expect(screen.getByText('Items in the kitchen')).toBeTruthy();
     expect(Number(screen.getByTestId('room-estimate-count').props.children)).toBeGreaterThan(0);
+    expect(screen.getByTestId('room-estimate-label')).toHaveTextContent('Estimate, not a quote');
     // No rupee figure without a published rate card (404 here).
     expect(screen.queryByTestId('estimate-band')).toBeNull();
     await press(screen.getByTestId('room-sheet-plan'));

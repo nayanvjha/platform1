@@ -2,11 +2,7 @@ import { createHash } from 'node:crypto';
 import { createTempDatabase } from '@tatva/db/testing';
 import { loadHandoverRecord } from '@tatva/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  HANDOVER_COUNSEL_PLACEHOLDER,
-  renderHandoverPdf,
-  type HandoverPdfResult,
-} from '../src/exports/handover-pdf';
+import { renderHandoverPdf, type HandoverPdfResult } from '../src/exports/handover-pdf';
 import { loadFonts } from '../src/jobs/board-export';
 import {
   packDay,
@@ -110,13 +106,14 @@ describe('handover pack PDF (W4.02)', () => {
       'Care and warranty notes',
       'Wipe the shutters with a dry cloth. Hinges carry a one-year warranty.',
       record!.no_money_line,
-      HANDOVER_COUNSEL_PLACEHOLDER,
     ])
       expect(all).toContain(s);
     expect(all).toMatch(/1\. Base cabinet: 2 Nos?\. As agreed\./i);
     expect(all).toContain('Line not checked yet: Wall putty and two coats');
     expect(all).not.toMatch(/₹|Rs\.?\s?\d|paise|1,000/);
     expect(all).not.toContain('\u2014');
+    // EC-003: a line counsel still owes is left out, never printed as a placeholder.
+    expect(all).not.toContain('COUNSEL');
   });
 
   it('AC-06: the job stores the PDF with its SHA-256, marks it ready and tells the requester', async () => {

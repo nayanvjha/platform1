@@ -1,9 +1,12 @@
 import type * as ReactModule from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { useState } from 'react';
+import { Image, Pressable } from 'react-native';
 import type { AiRunSummary, AiStatus, Me } from '@tatva/contracts';
 import type * as Zod from 'zod';
 import { AiHistory, historyGroups } from '@/components/ai/AiHistory';
 import { AiHub } from '@/components/ai/AiHub';
+import { useToast } from '@/components/Overlays';
 import type * as ApiModule from '@/lib/api';
 import { NetworkError } from '@/lib/api';
 import { baseMe, emitConnection, proMe, show } from '@/lib/testing/fixtures';
@@ -199,6 +202,21 @@ describe('historyGroups', () => {
 });
 
 describe('AI-10 My AI designs (prompt 68.1)', () => {
+  it('a finished design shows its own picture; one with none left keeps the plain tile', async () => {
+    const withPicture = { ...R2, cover_output_id: OUT, cover_file_id: OUT };
+    serve([withPicture, { ...R1, cover_file_id: null }]);
+    show(<AiHistory />);
+    expect(await screen.findByRole('header', { name: /^Not kept yet/ })).toBeTruthy();
+    await flush();
+    await flush();
+    // jest.setup answers every private link with an address that names the file.
+    const pictures = screen.UNSAFE_getAllByType(Image);
+    expect(pictures).toHaveLength(1);
+    expect(JSON.stringify(pictures[0]!.props.source)).toContain(OUT);
+    // The row says what it is; the picture is not a second stop.
+    expect(pictures[0]!.props.accessible).toBe(false);
+  });
+
   it('groups in order with their eyebrows, rows named in full, one filter by state', async () => {
     serve([R1, R2, R3, R4]);
     show(<AiHistory />);
@@ -265,6 +283,13 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(screen.getByText('Redesigns, briefs and moodboards you make appear here.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Design with Tatva AI' }));
     expect(mockPush).toHaveBeenCalledWith('/ai');
+  });
+
+  it('a finished step inside a redesign is not listed as a design', async () => {
+    serve([run(6, { capability: 'design_turn', status: 'done' }), R3]);
+    show(<AiHistory />);
+    expect((await screen.findAllByLabelText(/brief/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Redesign chat')).toBeNull();
   });
 
   it('058: a state with nothing in it says so, with "Show all"', async () => {
@@ -344,6 +369,17 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(screen.getByText('Tue 22 Sep 2026')).toBeTruthy();
   });
 
+  it('opened offline with nothing kept, it loads by itself when the connection returns', async () => {
+    serve([R1], { 'GET /ai/runs?': () => Promise.reject(new Error('offline')) });
+    show(<AiHistory />);
+    expect(await screen.findByText("We couldn't load your Tatva AI designs")).toBeTruthy();
+    act(() => emitConnection(false, false));
+    serve([R1]);
+    act(() => emitConnection(true, true));
+    expect(await screen.findByRole('header', { name: /^Kept/ })).toBeTruthy();
+    expect(screen.queryByText("We couldn't load your Tatva AI designs")).toBeNull();
+  });
+
   it('061: offline the state chips are off and a state picked earlier hides nothing', async () => {
     serve([R1, R2]);
     show(<AiHistory />);
@@ -386,6 +422,51 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
   });
 
+  it('Undo still works after the page is left, and is gone before the deletion', async () => {
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] });
+    serve([R2, R1]);
+    const Leaves = () => {
+      const [here, setHere] = useState(true);
+      return (
+        <>
+          {here ? <AiHistory /> : null}
+          <Pressable testID="leave" onPress={() => setHere(false)} />
+        </>
+      );
+    };
+    show(<Leaves />);
+    await flush();
+    fireEvent.press(screen.getByRole('button', { name: 'Discard Redesign, Tue 22 Sep 2026' }));
+    fireEvent.press(screen.getByTestId('leave'));
+    expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
+    fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    act(() => jest.advanceTimersByTime(AI_UNDO_MS + 100));
+    expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
+  });
+
+  it('nothing is deleted while its "Undo" was never on the screen', async () => {
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] });
+    serve([R2, R1]);
+    const Busy = () => {
+      const toast = useToast();
+      return (
+        <Pressable testID="busy" onPress={() => toast('Another message', undefined, 60_000)} />
+      );
+    };
+    show(
+      <>
+        <Busy />
+        <AiHistory />
+      </>,
+    );
+    await flush();
+    fireEvent.press(screen.getByTestId('busy'));
+    fireEvent.press(screen.getByRole('button', { name: 'Discard Redesign, Tue 22 Sep 2026' }));
+    act(() => jest.advanceTimersByTime(AI_UNDO_MS * 3));
+    expect(screen.queryByText('Discarded.')).toBeNull();
+    expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
+  });
+
   it('Discard without Undo removes the run from the server after 4,000 ms', async () => {
     jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick', 'setImmediate'] });
     serve([R2, R1]);
@@ -393,6 +474,7 @@ describe('AI-10 My AI designs (prompt 68.1)', () => {
     await flush();
     fireEvent.press(screen.getByRole('button', { name: 'Discard Redesign, Tue 22 Sep 2026' }));
     act(() => jest.advanceTimersByTime(AI_UNDO_MS - 100));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(calls('DELETE', '/ai/runs/')).toHaveLength(0);
     act(() => jest.advanceTimersByTime(200));
     await flush();

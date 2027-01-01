@@ -71,6 +71,49 @@ describe('saved directory searches', () => {
       .expect(204);
   });
 
+  it("keeps a search for one of the member's own projects, and tells only a client that asks", async () => {
+    const project = async (owner: string, name: string) =>
+      (
+        await h.db.sql<{ id: string }[]>`
+          INSERT INTO home_projects (owner_user_id, name) VALUES (${owner}, ${name}) RETURNING id`
+      )[0]!.id;
+    const mine = await project(a.userId, 'Our flat');
+    const theirs = await project(b.userId, 'Not mine');
+    // Shared with the member as an editor: still not their own.
+    await h.db.sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+                   VALUES (${theirs}, ${a.userId}, 'editor', 'active', ${b.userId})`;
+    const tie = (home_project_id: string) =>
+      request(k.server())
+        .post(url)
+        .set(bearer(a.token))
+        .send({ name: 'For the flat', query: { budget_band: '5_to_15l' }, home_project_id });
+    await tie(theirs).expect(404);
+    await tie('00000000-0000-4000-8000-000000000000').expect(404);
+    const made = SavedSearch.parse((await tie(mine).expect(201)).body);
+    expect(made.home_project).toEqual({ id: mine, name: 'Our flat' });
+
+    const read = async (path: string) => {
+      const res = await request(k.server()).get(path).set(bearer(a.token)).expect(200);
+      return SavedSearchList.parse(res.body).searches.find((x) => x.id === made.id)!;
+    };
+    // An installed app reads a strict shape: no new key unless asked.
+    expect(Object.keys(await read(url)).sort()).toEqual(['created_at', 'id', 'name', 'query']);
+    expect((await read(`${url}?include=project`)).home_project).toEqual({
+      id: mine,
+      name: 'Our flat',
+    });
+    // The project deleted: the search stays, without it.
+    await h.db.sql`UPDATE home_projects SET deleted_at = now() WHERE id = ${mine}`;
+    expect((await read(`${url}?include=project`)).home_project).toBeNull();
+    await h.db.sql`DELETE FROM home_projects WHERE id = ${mine}`;
+    expect((await read(`${url}?include=project`)).home_project).toBeNull();
+    // A save that names no project answers the old shape.
+    const plain = (await save(a.token, 'Plain').expect(201)).body;
+    expect(plain).not.toHaveProperty('home_project');
+    for (const s of [made.id, plain.id as string])
+      await request(k.server()).delete(`${url}/${s}`).set(bearer(a.token)).expect(204);
+  });
+
   it('stops at the limit with 409', async () => {
     const have = SavedSearchList.parse(
       (await request(k.server()).get(url).set(bearer(a.token)).expect(200)).body,

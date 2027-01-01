@@ -54,12 +54,22 @@ export function useBoardHub({
   selected,
   otherOpen = false,
   onOpen,
+  assistFirst = false,
 }: HubProps & {
   /** Another of the editor's sheets is open: one at a time, so the hub's own closes. */
   otherOpen?: boolean;
   /** One of the hub's sheets is opening. */
   onOpen?: () => void;
-}): { strip: ReactNode; sheets: ReactNode } {
+  /** MB-08: start with the Tatva AI brief open, for someone who may edit. */
+  assistFirst?: boolean;
+}): {
+  strip: ReactNode;
+  sheets: ReactNode;
+  /** MB-06 FR-2: opens the sheet of a product that was tapped; false when there is none to open. */
+  openProduct: (id: string) => boolean;
+  /** MB-08 FR-1: opens "Suggest with Tatva AI", for an empty page; undefined while it is not offered. */
+  suggest?: () => void;
+} {
   const features = useFeatures();
   const shareOn = featureOn(features, 'mvx_moodboard_share');
   const productsOn = featureOn(features, 'mvx_moodboard_products');
@@ -67,7 +77,7 @@ export function useBoardHub({
   // Saves and products are placed by the interior tools, so a suggestion needs both.
   const assistOn =
     featureOn(features, 'mvx_moodboard_assist') && featureOn(features, 'canvas_interior_tools');
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(assistFirst ? 'assist' : null);
   const [from, setFrom] = useState<ProductsStart>({ at: 'on' });
   const [ask, setAsk] = useState<AskFor | null>(null);
   if (otherOpen && sheet) setSheet(null);
@@ -82,6 +92,13 @@ export function useBoardHub({
     setFrom(start);
     open('products');
   };
+  const openProduct = (at: string) => {
+    const e = productsOn ? sc?.get(at) : undefined;
+    if (e?.type !== 'product' || !e.props.product_id) return false;
+    products({ at: 'element', id: at });
+    return true;
+  };
+  const suggest = assistOn && canvas.canEdit && canvas.doc ? () => open('assist') : undefined;
   const entries: Entry[] = [];
   if (shareOn)
     entries.push({
@@ -113,14 +130,8 @@ export function useBoardHub({
       icon: 'palette',
       onPress: () => open('palette'),
     });
-  if (assistOn && canvas.canEdit)
-    entries.push({
-      key: 'assist',
-      label: ASSIST.entry,
-      icon: 'ai',
-      onPress: () => open('assist'),
-    });
-  if (!entries.length || !canvas.doc) return { strip: null, sheets: null };
+  if (suggest) entries.push({ key: 'assist', label: ASSIST.entry, icon: 'ai', onPress: suggest });
+  if (!entries.length || !canvas.doc) return { strip: null, sheets: null, openProduct, suggest };
   const strip = (
     <ScrollView
       horizontal
@@ -175,7 +186,7 @@ export function useBoardHub({
       />
       {assistOn ? (
         <AssistBoard
-          visible={sheet === 'assist'}
+          visible={sheet === 'assist' && canvas.canEdit}
           onClose={() => setSheet(null)}
           docId={id}
           canvas={canvas}
@@ -194,7 +205,7 @@ export function useBoardHub({
       />
     </>
   );
-  return { strip, sheets };
+  return { strip, sheets, openProduct, suggest };
 }
 
 /** Both pieces together, for a place with nothing drawn after them. */

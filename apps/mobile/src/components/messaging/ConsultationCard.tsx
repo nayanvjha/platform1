@@ -1,4 +1,8 @@
-import type { ConsultationRequest, ConsultationWindow } from '@tatva/contracts';
+import {
+  type ConsultationRequest,
+  type ConsultationWindow,
+  consultationPartFor,
+} from '@tatva/contracts';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
@@ -6,8 +10,7 @@ import {
   CONSULT_ANSWER as C,
   consultationApi,
   consultationOn,
-  dayOptions,
-  PART_OPTIONS,
+  partOptions,
   statusLine,
   windowLabel,
   windowOpen,
@@ -19,6 +22,7 @@ import { BottomSheet, useToast } from '../Overlays';
 import { Select } from '../Select';
 import { Banner } from '../States';
 import { Text } from '../Text';
+import { DayChoice } from './DayChoice';
 
 /**
  * HZ-09 FR-7 (SCR-56): the consultation request on its conversation, above the messages. Both sides
@@ -30,6 +34,7 @@ import { Text } from '../Text';
 export function ConsultationCard({
   conversationId,
   pro,
+  sample = false,
   canAnswer,
   offline,
   version,
@@ -37,6 +42,8 @@ export function ConsultationCard({
 }: {
   conversationId: string;
   pro: boolean;
+  /** The professional is a made-up profile, for trying the app. */
+  sample?: boolean;
   /** The professional may write here (not blocked, closed or suspended). */
   canAnswer: boolean;
   offline: boolean;
@@ -50,7 +57,9 @@ export function ConsultationCard({
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
-  const [part, setPart] = useState<string | null>('morning');
+  const [pickedPart, setPart] = useState<ConsultationWindow['part']>('morning');
+  // A part of today that is over gives way to the next one.
+  const part = day ? consultationPartFor(day, pickedPart) : pickedPart;
 
   useEffect(() => {
     if (!on) return undefined;
@@ -97,7 +106,7 @@ export function ConsultationCard({
       <View style={styles.text}>
         <Text variant="label">{C.title}</Text>
         <Text variant="small" tone="secondary" testID="consultation-status">
-          {statusLine(request, pro)}
+          {statusLine(request, pro, sample)}
         </Text>
       </View>
       {answerable ? (
@@ -143,19 +152,24 @@ export function ConsultationCard({
           <Text variant="label" accessibilityRole="header">
             {request.windows.length > 0 ? C.another : C.suggest}
           </Text>
-          <Select label={C.day} value={day} options={dayOptions()} onChange={setDay} />
-          <Select label={C.part} value={part} options={PART_OPTIONS} onChange={setPart} />
+          <DayChoice value={day} onChange={setDay} />
+          <Select
+            label={C.part}
+            value={part}
+            options={partOptions(day)}
+            onChange={(v) => setPart(v as ConsultationWindow['part'])}
+          />
           <Button
             label={C.propose}
             loading={busy === 'p'}
-            disabled={offline || busy !== null || !day || !part}
+            disabled={offline || busy !== null || !day}
             onPress={() =>
               void answer(
                 'p',
                 {
                   action: 'propose',
                   request_id: request.id,
-                  window: { date: day!, part: part as ConsultationWindow['part'] },
+                  window: { date: day!, part },
                 },
                 C.proposedToast,
               )

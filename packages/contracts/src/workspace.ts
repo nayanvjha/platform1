@@ -13,6 +13,7 @@ import {
 import { WorkspaceDesignSource } from './designer-flow';
 import { WorkspaceRoomType } from './room-types';
 import { StyleSlug } from './style-specs';
+import { ConceptPreservation, GateReason } from './preservation-checks';
 
 /**
  * ARD 03C: the AI Redesign workspace (code name `workspace`, D-ARD-01). A workspace project is a
@@ -900,6 +901,8 @@ export const ConceptChecks = z
     unchanged: z.boolean(),
     /** ARD 08: set on a concept that was too close to a reference picture (discarded, CHECK_FAILED). */
     copied_reference: z.boolean().optional(),
+    /** AI-02 FR-7: whether the design kept the room, in words (only for a client that says `ai_gate`). */
+    preservation: ConceptPreservation.optional(),
   })
   .strict();
 export type ConceptChecks = z.infer<typeof ConceptChecks>;
@@ -967,6 +970,11 @@ export const WorkspaceRun = z
     job: WorkspaceJob.optional(),
     /** AI-07: a picture was refused as too close to a reference (only for `ai_references`). */
     copied_reference: z.literal(true).optional(),
+    /** AI-02 (only for `ai_gate`): designs held back because they changed the room, and what the first changed. */
+    held_count: z.number().int().min(1).max(WORKSPACE_MAX_CONCEPTS).optional(),
+    held_reason: GateReason.optional(),
+    /** AI-02 FR-5 (only for `ai_gate`): a design is being drawn once more. */
+    trying_again: z.literal(true).optional(),
     created_at: isoInstant,
   })
   .strict();
@@ -2013,6 +2021,11 @@ export const WorkspaceProject = WorkspaceProjectSummary.extend({
   scene_state: z.enum(['on', 'off']).optional(),
   /** ARD 11: room designer projects made from this project, newest first (empty while off). */
   scene_projects: z.array(WorkspaceSceneProject).max(20).optional(),
+  /**
+   * INT-01 FR-5: the home project the design is filed in, or null. Only for a client that sent
+   * `CLIENT_FEATURE.designProject`.
+   */
+  home_project_id: id.nullable().optional(),
 }).strict();
 export type WorkspaceProject = z.infer<typeof WorkspaceProject>;
 

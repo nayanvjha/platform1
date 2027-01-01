@@ -43,8 +43,10 @@ import {
   parkingSizeWords,
   type GenerateHomeResult,
   vastuResultWords,
+  plainSource,
 } from '@tatva/design';
 import { useEffect, useRef, useState } from 'react';
+import { countWord } from './count-word';
 import { FloorRooms, floorsProblem, FloorsStep, withFloorSummary } from './FloorsStep';
 import { HONESTY_LABELS } from './honesty';
 import { DescribeStep } from './DescribeStep';
@@ -228,7 +230,9 @@ export function CannotFitBlock({ cf }: { cf: CannotFit }) {
           {w}
         </p>
       ))}
-      {cf.limit ? <p className={styles.openSpaceNote}>{`Source: ${cf.limit.source}`}</p> : null}
+      {cf.limit ? (
+        <p className={styles.openSpaceNote}>{`Source: ${plainSource(cf.limit.source)}`}</p>
+      ) : null}
       {cf.relax_suggestions.length ? (
         <>
           <p className={styles.openSpaceNote}>Changes that would fit:</p>
@@ -1217,9 +1221,9 @@ export function BriefWizard({
                         className={`${styles.badge} ${err ? styles.badgeErr : warn ? styles.badgeWarn : styles.badgeOk}`}
                       >
                         {err
-                          ? `${err} errors`
+                          ? `${countWord(err, 'error')}`
                           : warn
-                            ? `${warn} warnings to review`
+                            ? `${countWord(warn, 'warning')} to review`
                             : 'No warnings'}
                       </span>
                       <span className={styles.caption}>{ENGINE_LABEL}</span>

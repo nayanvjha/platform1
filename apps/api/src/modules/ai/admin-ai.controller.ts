@@ -8,6 +8,7 @@ import {
   AiCapabilitiesSetting,
   AiRoute,
   type AdminAiMetrics,
+  type AdminAiCredits,
   type AdminAiEnvelope,
   type AdminAiFeedback,
   type AdminAiPromptList,
@@ -126,6 +127,13 @@ export class AdminAiController {
   @Access(READ)
   envelope(): Promise<AdminAiEnvelope> {
     return this.metricsService.envelope();
+  }
+
+  /** Each provider account's credit, what is left of it and what it went on. */
+  @Get('credits')
+  @Access(READ)
+  credits(): Promise<AdminAiCredits> {
+    return this.metricsService.credits();
   }
 
   /** ARD 13: current AI settings and which adapters are set up (never a key value). */

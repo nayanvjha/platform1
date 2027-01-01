@@ -20,6 +20,7 @@ import {
   type CanvasOpBatch,
   type CanvasOpResult,
   type ProjectRole,
+  type RoomType,
   CLIENT_FEATURE,
 } from '@tatva/contracts';
 import { professionalPublicSql, type DbHandle } from '@tatva/db';
@@ -27,6 +28,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
+import { versionSeenNumberSql } from '../ai/version-seen-number';
 import type { Tx } from '../../common/database/transaction';
 import { clientHasFeature } from '../../common/request-context';
 import { ApiError } from '../../common/errors/api-error';
@@ -1026,7 +1028,7 @@ export class CanvasDocumentsService {
       case 'redesign_version': {
         const [v] = (await this.db.execute(sql`
           SELECT rv.file_id, rv.made_with_ai, rv.project_id FROM redesign_versions rv
-           WHERE rv.id = ${body.version_id}
+           WHERE rv.id = ${body.version_id} AND rv.deleted_at IS NULL
              AND (rv.user_id = ${me}
                   OR (${doc.project_id}::uuid IS NOT NULL AND EXISTS (
                         SELECT 1 FROM project_assets a WHERE a.project_id = ${doc.project_id} AND a.redesign_version_id = rv.id AND a.deleted_at IS NULL)))`)) as unknown as {
@@ -1053,6 +1055,7 @@ export class CanvasDocumentsService {
         const [b] = (await this.db.execute(sql`
           SELECT i.kind::text AS kind, i.file_id, i.swatch, i.note_text, i.label_text, i.product_id,
                  nullif(i.snapshot->>'professional_name', '') AS pro_name,
+                 i.snapshot->>'source' AS saved_from,
                  i.portfolio_image_id IS NOT NULL AS has_idea, ie.file_id AS idea_file,
                  i.ai_run_output_id IS NOT NULL AS has_ai, o.file_id AS ai_file,
                  i.studio_design_id IS NOT NULL AS has_design, lde.file_id AS design_file,
@@ -1069,6 +1072,7 @@ export class CanvasDocumentsService {
           label_text: string | null;
           product_id: string | null;
           pro_name: string | null;
+          saved_from: string | null;
           has_idea: boolean;
           idea_file: string | null;
           has_ai: boolean;
@@ -1096,6 +1100,8 @@ export class CanvasDocumentsService {
           return this.resolveImport(actor, doc, {
             source: 'catalogue_product',
             product_id: b.product_id,
+            // AI-09: saved from "Shop the look", so its card says "Similar" like any match does.
+            ...(b.saved_from === 'shop_the_look' ? { match: 'similar' as const } : {}),
             x: body.x,
             y: body.y,
             parent_id: body.parent_id,
@@ -1325,7 +1331,8 @@ export class CanvasDocumentsService {
         return named(
           'redesign_version',
           body.version_id,
-          sql`SELECT 'Version ' || number AS title FROM redesign_versions WHERE id = ${body.version_id}`,
+          sql`SELECT 'Version ' || ${sql.raw(versionSeenNumberSql('rv'))} AS title
+                FROM redesign_versions rv WHERE rv.id = ${body.version_id}`,
         );
       case 'board_item':
         return named(
@@ -1465,12 +1472,32 @@ export class CanvasDocumentsService {
     });
   }
 
+  /**
+   * MB-08 FR-1: the saves of this room on the project's own boards first, then the room's saves on
+   * other boards, then the project's other saves, then the rest; newest first in each. A save's room
+   * is its section's, else its board's, else the idea's own. Words alone (a note, a label) are last:
+   * they are not a save and are never sent.
+   */
+  private roomFirst(room: RoomType, projectId: string | null) {
+    const here = sql`(coalesce(
+      (SELECT s.room_type FROM board_sections s WHERE s.id = i.section_id),
+      b.room_type, ie.room_type, lde.room_type) IS NOT DISTINCT FROM ${room}::room_type)`;
+    const ours = projectId
+      ? sql`EXISTS (SELECT 1 FROM project_assets a
+           WHERE a.project_id = ${projectId} AND a.board_id = b.id AND a.kind = 'board' AND a.deleted_at IS NULL)`
+      : sql`false`;
+    return sql`i.kind IN ('note', 'label'),
+      CASE WHEN ${here} AND ${ours} THEN 0 WHEN ${here} THEN 1 WHEN ${ours} THEN 2 ELSE 3 END,
+      i.created_at DESC, i.id`;
+  }
+
   /** G-14: one page of the import panel's tab, only what the caller may place. */
   async importCandidates(
     actor: UserActor,
     id: string,
     tab: CanvasImportTab,
     words = '',
+    room?: RoomType,
   ): Promise<CanvasImportList> {
     await this.assertOn();
     const { doc } = await this.access(this.db, actor.userId, id, 'view');
@@ -1526,8 +1553,8 @@ export class CanvasDocumentsService {
     } else if (tab === 'studio') {
       source = 'redesign_version';
       rows = (await this.db.execute(sql`
-        SELECT rv.id, ('Version ' || rv.number) AS title, rv.file_id, NULL AS hex, NULL AS credit, rv.made_with_ai
-          FROM redesign_versions rv WHERE rv.user_id = ${me} ORDER BY rv.created_at DESC LIMIT 60`)) as unknown as Row[];
+        SELECT rv.id, ('Version ' || ${sql.raw(versionSeenNumberSql('rv'))}) AS title, rv.file_id, NULL AS hex, NULL AS credit, rv.made_with_ai
+          FROM redesign_versions rv WHERE rv.user_id = ${me} AND rv.deleted_at IS NULL ORDER BY rv.created_at DESC LIMIT 60`)) as unknown as Row[];
     } else if (tab === 'boards') {
       source = 'board_item';
       rows = (await this.db.execute(sql`
@@ -1541,7 +1568,7 @@ export class CanvasDocumentsService {
           LEFT JOIN library_designs_eligible lde ON lde.design_id = i.studio_design_id
          WHERE b.owner_user_id = ${me} AND b.deleted_at IS NULL
            ${q ? sql`AND concat_ws(' ', i.label_text, i.note_text, i.snapshot->>'title', i.snapshot->>'professional_name', i.swatch->>'name', b.name) ILIKE ${q}` : sql``}
-         ORDER BY b.last_edited_at DESC, i.sort_order LIMIT 60`)) as unknown as Row[];
+         ORDER BY ${room ? this.roomFirst(room, doc.project_id) : sql`b.last_edited_at DESC, i.sort_order`} LIMIT 60`)) as unknown as Row[];
     } else if (tab === 'catalogue') {
       const products = (await this.db.execute(sql`
         SELECT p.id, p.name AS title,

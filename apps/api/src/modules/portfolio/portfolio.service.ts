@@ -28,6 +28,7 @@ import { IdempotencyService } from '../../common/idempotency/idempotency.service
 import { FeedOrderRefresh } from '../../common/jobs/feed-order-refresh';
 import { DB, MEDIA_JOBS } from '../../infra/infra.module';
 import { ProfessionalsService } from '../professionals/professionals.service';
+import { rightsHoldStandsSql } from '../safety/removal-sql';
 import {
   PortfolioViews,
   imageFacts,
@@ -200,6 +201,13 @@ export class PortfolioService {
       // 2. A held project's status is Tatva's to change.
       if (target !== undefined && p.status === 'held_for_review') {
         throw new ApiError('PROJECT_HELD');
+      }
+      // PT-10 FR-6: nor can a draft or hidden one be published while a rights case holds it.
+      if (statusChange && target === 'published') {
+        const [held] = (await tx.execute(
+          sql`SELECT ${rightsHoldStandsSql('portfolio_project', sql`${p.id}::uuid`)} AS held`,
+        )) as unknown as { held: boolean }[];
+        if (held?.held) throw new ApiError('PROJECT_HELD');
       }
       // 3. Removed by Tatva (D-P6-37).
       if (target !== undefined && p.moderationHiddenAt) {

@@ -6,13 +6,21 @@ import {
   GENERATED_PICTURE_LABEL as GENERATED_LABEL,
   OUTPUT_LEVEL_LABELS,
 } from '@tatva/contracts';
-import { memo } from 'react';
+import { type ComponentProps, memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { BADGE_BG, BADGE_FG, canvasColour, MATCH_WORDS } from '@/lib/canvas/palette';
 import { radius, space } from '@/theme';
-import { Text } from '../Text';
+import { Text as AppText } from '../Text';
 import { CanvasImage } from './CanvasImage';
+
+/**
+ * Words on the page are part of the picture: each piece has a fixed size in canvas units and the
+ * page is enlarged by pinching. Grown by the phone's text size they ran out of their pieces.
+ */
+const Text = (props: ComponentProps<typeof AppText>) => (
+  <AppText {...props} maxFontSizeMultiplier={1} />
+);
 
 /**
  * G-17: the shared canvas scene drawn with plain views (09_CANVAS sections 3 and 13). Children sit
@@ -69,7 +77,7 @@ export function describe(e: scene.SceneElement, parentName?: string, said = ''):
     p.generated
       ? `${GENERATED_LABEL}, ${OUTPUT_LEVEL_LABELS[1]}`
       : p.made_with_ai
-        ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}`
+        ? `Made with Tatva AI, ${OUTPUT_LEVEL_LABELS[1]}, ${scene.TATVA_AI_LABEL}`
         : said,
     scene.isSuggested(e) ? scene.SUGGESTED_LABEL : '',
     typeof p.match === 'string' && p.from === 'design' ? (MATCH_WORDS[p.match] ?? '') : '',
@@ -260,7 +268,6 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
             <View style={styles.place}>
               <Text
                 variant="label"
-                maxFontSizeMultiplier={1}
                 numberOfLines={2}
                 // In canvas units, like everything on the page: it grows and shrinks with the place.
                 style={{
@@ -449,6 +456,12 @@ const Node = memo(function DrawnNode({ e, ...props }: NodeProps) {
               <Text variant="caption" style={{ color: BADGE_FG }}>
                 {OUTPUT_LEVEL_LABELS[1]}
               </Text>
+              {/* AI-12: the one label travels with a concept picture put on a moodboard. */}
+              {p.generated ? null : (
+                <Text variant="caption" style={{ color: BADGE_FG }}>
+                  {scene.TATVA_AI_LABEL}
+                </Text>
+              )}
               {(p.generated as { copied_reference?: boolean } | undefined)?.copied_reference ? (
                 <Text variant="caption" style={{ color: BADGE_FG }}>
                   {COPIED_WARNING}

@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ProfessionalSelf } from '@tatva/contracts';
-import * as ReactNative from 'react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AreaStep from '@/app/onboarding/pro/area';
@@ -25,6 +24,11 @@ const mockPush = jest.fn<void, unknown[]>();
 const mockReplace = jest.fn<void, unknown[]>();
 const mockBack = jest.fn<void, []>();
 let mockParams: Record<string, string> = {};
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale }),
+}));
 jest.mock('expo-router', () => ({
   router: {
     push: (...a: unknown[]) => {
@@ -243,8 +247,25 @@ describe('P-01 professional intro', () => {
     show(<ProfessionalIntro />);
     expect(await screen.findByText('Continue your profile')).toBeTruthy();
     expect(screen.getByText('You stopped at: Service area.')).toBeTruthy();
+    // HZ-01: the step opens at the press, from what the page has just read.
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area');
+    expect(mockRequest.mock.calls.filter(([p]) => p === '/professionals/me')).toHaveLength(1);
+  });
+
+  it('left open for more than a minute: Continue reads the place again first', async () => {
+    let now = PRO;
+    serve({
+      '/professionals/requirements': ok(REQUIREMENTS),
+      '/professionals/me': () => ok(now)(),
+    });
+    show(<ProfessionalIntro />);
+    await screen.findByText('You stopped at: Service area.');
+    now = { ...PRO, onboarding_step: 'P-05' };
+    const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
     await press('Continue');
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/portfolio'));
+    later.mockRestore();
   });
 
   it('loading: Start waits for the account with its reason', () => {
@@ -272,7 +293,9 @@ describe('P-01 professional intro', () => {
     });
     show(<ProfessionalIntro />);
     await screen.findByText('Set up your professional profile');
+    const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
     await press('Start');
+    later.mockRestore();
     expect(
       await screen.findByText(
         "We couldn't reach Tatva. Check your connection and tap Start again.",
@@ -325,7 +348,7 @@ describe('P-02 category and experience', () => {
     expect(
       screen.getByRole('radio', { name: 'Interior Designer' }).props.accessibilityState,
     ).toMatchObject({ checked: true });
-    reason('Add your years of experience to continue');
+    reason('Add your years of experience, further down, to continue');
     fireEvent.press(screen.getByRole('button', { name: 'Increase years of experience' }));
     expect(screen.getByText('Include yourself.')).toBeTruthy();
     expect(screen.getByText('Never shown on your profile.')).toBeTruthy();
@@ -366,6 +389,30 @@ describe('P-02 category and experience', () => {
     expect(
       screen.queryByText('Enter your Council of Architecture registration number to continue.'),
     ).toBeNull();
+  });
+
+  it('a firm needs its name; somebody on their own does not (HZ-01 FR-7)', async () => {
+    fresh();
+    show(<CategoryStep />);
+    fireEvent.press(await screen.findByRole('radio', { name: 'Interior Designer' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Increase years of experience' }));
+    fireEvent.press(screen.getByRole('radio', { name: 'A firm or studio' }));
+    reason('Add the name of your firm or studio.');
+    expect(screen.queryByText('Business or studio name (optional)')).toBeNull();
+    fireEvent.press(screen.getByRole('radio', { name: 'On my own' }));
+    expect(screen.queryByText('Add the name of your firm or studio.')).toBeNull();
+  });
+
+  it('typing narrows the categories, in Hindi too, and a chosen one stays (HZ-01)', async () => {
+    fresh();
+    show(<CategoryStep />);
+    fireEvent.press(await screen.findByRole('radio', { name: 'Interior Designer' }));
+    fireEvent.changeText(screen.getByLabelText('Search categories'), 'वास्तुकार');
+    expect(screen.getByRole('radio', { name: 'Architect' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Interior Designer' })).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Search categories'), 'nothing like this');
+    expect(screen.queryByRole('radio', { name: 'Architect' })).toBeNull();
+    expect(screen.getByText('No category matches that. Clear it to see them all.')).toBeTruthy();
   });
 
   it('other categories: behind a link, 3 at most with the limit warning, removable chips', async () => {
@@ -521,16 +568,18 @@ describe('P-02 category and experience', () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/onboarding/pro/area'));
   });
 
-  it('text at 200%: tiles drop to one column', async () => {
-    const dims = jest
-      .spyOn(ReactNative, 'useWindowDimensions')
-      .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 2 });
+  it.each([
+    [1, '48.5%'],
+    [1.3, '100%'],
+    [2, '100%'],
+  ])('text at %s: a trade tile is %s wide, so no word breaks', async (fontScale, width) => {
+    mockFontScale = fontScale;
     fresh();
     show(<CategoryStep />);
     await screen.findByRole('radio', { name: 'Carpenter' });
     const cell = screen.getAllByTestId('tile-cell')[0]!;
-    expect(StyleSheet.flatten(cell.props.style as object)).toMatchObject({ width: '100%' });
-    dims.mockRestore();
+    expect(StyleSheet.flatten(cell.props.style as object)).toMatchObject({ width });
+    mockFontScale = 1;
   });
 
   it('active role is homeowner: the role card, no Continue', async () => {
@@ -647,12 +696,29 @@ describe('P-03 service area', () => {
 describe('P-04 services', () => {
   const withServices = { ...PRO, categories: [CATEGORIES[0]!, CATEGORIES[1]!] };
 
-  it('the launch state: a neutral banner, a line per group, Continue on and nothing sent', async () => {
+  it('the launch state: no trade has a service, so the question is passed over', async () => {
     serve({
       'GET /professionals/me': ok(withServices),
       [`/taxonomy/categories/${id(1)}/services`]: ok({ data: [] }),
       [`/taxonomy/categories/${id(3)}/services`]: ok({ data: [] }),
       'PATCH /professionals/me': updated,
+    });
+    show(<ServicesStep />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/onboarding/pro/extras'));
+    expect(mockRequest.mock.calls.some(([p]) => p === '/professionals/me/services')).toBe(false);
+  });
+
+  it('the step could not be saved: a neutral banner, a line per group and Continue on', async () => {
+    let tries = 0;
+    serve({
+      'GET /professionals/me': ok(withServices),
+      [`/taxonomy/categories/${id(1)}/services`]: ok({ data: [] }),
+      [`/taxonomy/categories/${id(3)}/services`]: ok({ data: [] }),
+      'PATCH /professionals/me': () => {
+        tries += 1;
+        if (tries === 1) throw new Error('no answer');
+        return updated();
+      },
     });
     show(<ServicesStep />);
     expect(

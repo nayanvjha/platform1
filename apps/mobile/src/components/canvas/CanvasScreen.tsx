@@ -3,6 +3,7 @@ import {
   pasteName,
   pasteRefusedLine,
   type CanvasOpResult,
+  REFERENCE_COPY,
 } from '@tatva/contracts';
 import { scene } from '@tatva/core';
 import { Icon } from '@tatva/icons/native';
@@ -98,8 +99,10 @@ import { LayerList } from './LayerList';
 import { BarButton, MoodboardTopBar, type SaveState } from './MoodboardTopBar';
 import { NoteSheet, NotesSummarySheet } from './NoteSheets';
 import { PeopleSheet } from './PeopleSheet';
+import { designerOn } from '../ai-workspace/designer-model';
 import { PinnedSheets } from './PinnedSheet';
 import { PlanThisSheet } from './PlanThisSheet';
+import { LivePage } from './LivePage';
 import { ScenePage } from './SceneView';
 import {
   guideOnScreen,
@@ -160,6 +163,7 @@ export function CanvasScreen({
   id,
   openPlan = false,
   nameFirst = false,
+  assistFirst = false,
   thread,
 }: {
   id: string;
@@ -167,6 +171,8 @@ export function CanvasScreen({
   openPlan?: boolean;
   /** MB-01: a blank moodboard opens on its name. */
   nameFirst?: boolean;
+  /** MB-08: a moodboard started "With Tatva AI" opens on the Tatva AI brief. Nothing is asked yet. */
+  assistFirst?: boolean;
   /** MB-07: a notice about a comment opens the moodboard on that thread. */
   thread?: string;
 }) {
@@ -194,6 +200,8 @@ export function CanvasScreen({
   const notesOn = featureOn(features, 'mvx_moodboard_notes');
   const commentsOn = notesOn && featureOn(features, 'canvas_comments');
   const peopleOn = notesOn && featureOn(features, 'canvas_sharing');
+  // AI-07: the page's pictures and colours lead a room redesign; the same gate as in People.
+  const roomOn = featureOn(features, 'mvx_ai_references') && designerOn(features);
   const [commentsAt, setCommentsAt] = useState<CommentsAt>(
     thread ? { on: 'thread', id: thread } : { on: 'all' },
   );
@@ -317,7 +325,13 @@ export function CanvasScreen({
   /** MB-04: two fingers on the chosen item: its size and its angle together, saved once. */
   const twist = useRef<{ el: scene.SceneElement; scale: number; degrees: number } | null>(null);
   /** Where the last tap was, so a second one on the spot reaches the item beneath. */
-  const tapped = useRef<{ x: number; y: number } | null>(null);
+  /** The last tap: where on the page, and where on the screen. */
+  const tapped = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
+  // Where the chosen item's small bar is, and whether the touch now down began on it. The page
+  // hears a press on that bar too, and only after the wait for a second tap, by which time the
+  // bar's own button may have moved the page: such a touch is the bar's alone.
+  const barAt = useRef<{ left: number; top: number; width: number } | null>(null);
+  const onBar = useRef(false);
   /** The guide lines last felt, so one line is one small vibration. */
   const felt = useRef('');
   const pinch = useRef<{ v: Vp; start: Map<string, scene.SceneElement> } | null>(null);
@@ -347,6 +361,7 @@ export function CanvasScreen({
     selected,
     otherOpen: sheet !== null,
     onOpen: closeSheet,
+    assistFirst,
   });
   const covered = ergonomics && !docked ? Math.max(0, sheetHeight - footHeight) : 0;
   const v: Vp = useMemo(() => {
@@ -565,34 +580,54 @@ export function CanvasScreen({
   // The gesture callbacks below run on touch events, not during render; the React compiler rule
   // cannot see that through the gesture-handler builder chain (W0.01; W2.01 owns the canvas).
   /* eslint-disable react-hooks/refs */
+  const began = (e: { x: number; y: number }) => {
+    const b = barAt.current;
+    onBar.current =
+      !!b && e.x >= b.left && e.x <= b.left + b.width && e.y >= b.top && e.y <= b.top + MINI_TARGET;
+  };
   const tap = Gesture.Tap()
     .runOnJS(true)
     .withTestId('canvas-tap')
     .maxDistance(TAP_SLOP)
+    .onBegin(began)
     .onEnd((e) => {
-      if (present !== null) return;
+      if (present !== null || onBar.current) return;
       const p = toCanvas(v, e.x, e.y);
       if (tool !== 'select' && edit) return create(p, tool, true);
       if (handleUnder(e.x, e.y)) return;
       if (ergonomics) {
         const under = hitStack(sc, p);
         const was = tapped.current;
-        const again = was && Math.hypot(was.x - p.x, was.y - p.y) * v.scale <= MINI_TARGET / 2;
+        // The same spot, on the page or under the finger: choosing a photo opens a strip below, which
+        // moves the page between two taps.
+        const again =
+          was &&
+          Math.min(
+            Math.hypot(was.x - p.x, was.y - p.y) * v.scale,
+            Math.hypot(was.sx - e.x, was.sy - e.y),
+          ) <=
+            MINI_TARGET / 2;
         const next = (again ? nextHit(under, one?.id) : under[0]) ?? null;
-        tapped.current = p;
+        tapped.current = { ...p, sx: e.x, sy: e.y };
         if (edit && next && sc.get(next)?.locked) setSaid({ text: EDITOR_WORDS.locked });
         setSelected(next ? [next] : []);
+        if (next && hub.openProduct(next)) return;
         // A template's empty place asks what goes in it.
         if (edit && importsOn && next && scene.emptyPlace(sc, next)) setSheet('add');
         return;
       }
       const hit = hitTest(sc, p);
       setSelected(hit ? [hit] : []);
+      if (hit) hub.openProduct(hit);
     });
   // MB-04 FR-9: two fingers tapped together fit everything on the page to the screen.
+  // With no wait: one finger's tap is held until this one fails, and by default that takes 200 ms
+  // more after the finger is up, so choosing an item answered late.
   const fit = Gesture.Tap()
     .runOnJS(true)
+    .withTestId('canvas-fit')
     .minPointers(2)
+    .maxDelay(0)
     .maxDistance(TAP_SLOP * 4)
     .onEnd(() => {
       if (!ergonomics || present !== null) return;
@@ -602,8 +637,9 @@ export function CanvasScreen({
   const long = Gesture.LongPress()
     .runOnJS(true)
     .withTestId('canvas-long')
+    .onBegin(began)
     .onStart((e) => {
-      if (present !== null && commentsOn) return;
+      if ((present !== null && commentsOn) || onBar.current) return;
       const p = toCanvas(v, e.x, e.y);
       const hit = hitTest(sc, p);
       if (!hit && commentsOn && c.canComment) {
@@ -622,20 +658,21 @@ export function CanvasScreen({
     .minDistance(TAP_SLOP)
     .maxPointers(1)
     .onStart((e) => {
+      const now = c.settle() ?? sc;
       const sx = e.x - e.translationX;
       const sy = e.y - e.translationY;
       // The edge guard: a drag that starts at the screen edge is the system's, never the canvas's.
       if (sx < EDGE_GUARD || sx > area.w - EDGE_GUARD) return (drag.current = null);
       const from = { x: sx, y: sy };
-      if (present !== null) return (drag.current = { kind: 'pan', v, start: sc, from, ids: [] });
+      if (present !== null) return (drag.current = { kind: 'pan', v, start: now, from, ids: [] });
       const p = toCanvas(v, sx, sy);
-      const hit = hitTest(sc, p);
-      const old = hit && selected.includes(hit) && !sc.get(hit)?.locked ? selected : [];
+      const hit = hitTest(now, p);
+      const old = hit && selected.includes(hit) && !now.get(hit)?.locked ? selected : [];
       const handle = handleUnder(sx, sy);
-      const taken = !edit || handle ? [] : ergonomics ? grabbed(sc, p, selected) : old;
+      const taken = !edit || handle ? [] : ergonomics ? grabbed(now, p, selected) : old;
       const ids = withNotes(taken);
       const kind = handle ?? (ids.length ? 'move' : 'pan');
-      drag.current = { kind, v, start: sc, from, ids };
+      drag.current = { kind, v, start: now, from, ids };
       felt.current = '';
       if (ergonomics && taken.length && !taken.every((i) => selected.includes(i)))
         setSelected(taken);
@@ -1280,10 +1317,15 @@ export function CanvasScreen({
             ? 'saved'
             : 'saving';
   const empty = edit && tool === 'select' && scene.childrenOf(sc, null).length === 0;
+  // MB-08 FR-1: a page with an edge and nothing on it yet is an empty page too.
+  const bare = edit && tool === 'select' && ![...sc.values()].some((e) => e.type !== 'frame');
+  const suggest = bare && !selected.length ? hub.suggest : undefined;
   const canvas = (
     <GestureDetector gesture={gestures}>
       <View style={[styles.canvas, { backgroundColor: PAPER }]} collapsable={false}>
-        <ScenePage
+        <LivePage
+          base={sc}
+          onPage={c.onPage}
           testID="canvas-page"
           at={{ x: v.x, y: v.y, scale: clampZoom(v.scale) }}
           docId={id}
@@ -1451,11 +1493,12 @@ export function CanvasScreen({
                 }}
               >
                 {canvas}
-                {empty && ergonomics ? <EmptyPage /> : null}
-                {empty && !ergonomics ? (
+                {(empty || suggest) && ergonomics ? <EmptyPage onSuggest={suggest} /> : null}
+                {(empty || suggest) && !ergonomics ? (
                   <FirstSteps
                     onPhoto={offline ? undefined : () => void addPhoto()}
                     onText={() => create(toCanvas(v, area.w / 2, area.h / 2), 'text')}
+                    onSuggest={suggest}
                   />
                 ) : null}
                 {commentsOn && !live.length ? (
@@ -1480,6 +1523,7 @@ export function CanvasScreen({
                       mini.length,
                     )}
                     tools={mini}
+                    placeRef={barAt}
                   />
                 ) : null}
               </View>
@@ -1573,6 +1617,17 @@ export function CanvasScreen({
                 title={PEOPLE_WORDS.title}
                 onPress={() => setSheet('people')}
                 testID="canvas-people"
+              />
+            ) : null}
+            {roomOn && c.meta?.role === 'owner' ? (
+              <ListRow
+                title={REFERENCE_COPY.useMoodboard}
+                disabled={offline}
+                onPress={() => {
+                  setSheet(null);
+                  router.push({ pathname: '/ai/designer', params: { moodboard: id } });
+                }}
+                testID="canvas-redesign"
               />
             ) : null}
             {commentsOn ? (
@@ -1769,6 +1824,7 @@ export function CanvasScreen({
                 );
               }}
               onCamera={() => addPhoto('camera')}
+              onSuggest={hub.suggest}
             />
           ) : null}
           {canStyle && edit && one && scene.canFade(one) ? (
@@ -1838,7 +1894,12 @@ export function CanvasScreen({
             />
           ) : null}
           {commentsOn && sheet === 'summary' ? (
-            <NotesSummarySheet docId={id} offline={offline} onClose={closeSheet} />
+            <NotesSummarySheet
+              docId={id}
+              projectId={c.meta?.project_id ?? null}
+              offline={offline}
+              onClose={closeSheet}
+            />
           ) : null}
           <VersionsSheet
             visible={sheet === 'versions'}

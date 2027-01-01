@@ -12,6 +12,7 @@ import {
   boardsApi,
   forgetBoard,
   isSignedOut,
+  keptBoard,
   loadBoard,
   noteSharedWith,
   shareTargetLine,
@@ -95,6 +96,18 @@ export function ShareBoardScreen({ id }: { id: string }) {
   const [stopBusy, setStopBusy] = useState(false);
   const [seeMore, setSeeMore] = useState(false);
 
+  // PT-05: up at once from the board this phone already has; what is read next takes its place.
+  useEffect(() => {
+    if (state.kind !== 'signed_in') return undefined;
+    let live = true;
+    void keptBoard(id).then((kept) => {
+      if (live && kept) setBoard((now) => now ?? kept);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id, state.kind]);
+
   const load = useCallback(() => {
     Promise.all([loadBoard(id), inboxApi.list('all', null, 50), boardsApi.shares(id)]).then(
       ([b, list, s]) => {
@@ -132,7 +145,7 @@ export function ShareBoardScreen({ id }: { id: string }) {
       </PushedScreen>
     );
   }
-  if (!board || !conversations || !side || !me) {
+  if (!board || !side || !me) {
     return (
       <PushedScreen title={BOARDS.share}>
         <View testID="share-loading">
@@ -148,12 +161,12 @@ export function ShareBoardScreen({ id }: { id: string }) {
   const refusalFor = (c: ConversationSummary) =>
     sharedIn.has(c.id) ? null : closedNow.has(c.id) ? 'closed' : refusalOf(c, side);
   // A conversation where someone blocked someone is absent, not disabled (B-05 frames).
-  const usable = conversations.filter((c) => refusalFor(c) !== 'blocked');
+  const usable = (conversations ?? []).filter((c) => refusalFor(c) !== 'blocked');
   const ordered = [
     ...usable.filter((c) => sharedIn.has(c.id)),
     ...usable.filter((c) => !sharedIn.has(c.id)),
   ];
-  const chosen = conversations.find((c) => c.id === selected) ?? null;
+  const chosen = conversations?.find((c) => c.id === selected) ?? null;
   const recent = ordered.slice(0, RECENT);
   const shown = chosen && !recent.includes(chosen) ? [...recent, chosen] : recent;
   const q = query.trim().toLowerCase();
@@ -313,7 +326,7 @@ export function ShareBoardScreen({ id }: { id: string }) {
     >
       <View style={styles.body}>
         {/* PT-05: with people on the board, "Who can see this board" below says it. */}
-        {collab && shares.length === 0 ? null : (
+        {!conversations || (collab && shares.length === 0) ? null : (
           <Text variant="small" tone="secondary">
             {status}
           </Text>
@@ -360,7 +373,12 @@ export function ShareBoardScreen({ id }: { id: string }) {
           <Text variant="small" tone="secondary">
             {BOARDS.sendBody}
           </Text>
-          {ordered.length === 0 ? (
+          {!conversations ? (
+            <View testID="share-conversations-loading">
+              <Skeleton preset="row" />
+              <Skeleton preset="row" />
+            </View>
+          ) : ordered.length === 0 ? (
             <View style={styles.section}>
               <Text variant="body">{BOARDS.noConversations}</Text>
               <Button
@@ -396,36 +414,38 @@ export function ShareBoardScreen({ id }: { id: string }) {
             </>
           )}
         </View>
-        <View style={styles.see}>
-          <View style={styles.seeHead}>
-            <Icon name="show" size={size.iconMd} color={color.textSecondary} />
-            <Text variant="label">{BOARDS.seeTitle}</Text>
-          </View>
-          {firstShare || seeMore ? (
-            <Text variant="small" tone="secondary">
-              {`${BOARDS.seeFirst(who)}${BOARDS.seeRest}`}
-            </Text>
-          ) : (
-            <View style={styles.seeCollapsed}>
-              <Text variant="small" tone="secondary">
-                {BOARDS.seeFirst(who)}
-              </Text>
-              <Button
-                label={BOARDS.more}
-                variant="tertiary"
-                size="sm"
-                fullWidth={false}
-                onPress={() => setSeeMore(true)}
-              />
+        {conversations ? (
+          <View style={styles.see}>
+            <View style={styles.seeHead}>
+              <Icon name="show" size={size.iconMd} color={color.textSecondary} />
+              <Text variant="label">{BOARDS.seeTitle}</Text>
             </View>
-          )}
-          <ListRow
-            icon="show"
-            title={BOARDS.previewRow}
-            dense
-            onPress={() => router.push(`/boards/${id}/preview`)}
-          />
-        </View>
+            {firstShare || seeMore ? (
+              <Text variant="small" tone="secondary">
+                {`${BOARDS.seeFirst(who)}${BOARDS.seeRest}`}
+              </Text>
+            ) : (
+              <View style={styles.seeCollapsed}>
+                <Text variant="small" tone="secondary">
+                  {BOARDS.seeFirst(who)}
+                </Text>
+                <Button
+                  label={BOARDS.more}
+                  variant="tertiary"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => setSeeMore(true)}
+                />
+              </View>
+            )}
+            <ListRow
+              icon="show"
+              title={BOARDS.previewRow}
+              dense
+              onPress={() => router.push(`/boards/${id}/preview`)}
+            />
+          </View>
+        ) : null}
       </View>
       <BottomSheet
         visible={all}

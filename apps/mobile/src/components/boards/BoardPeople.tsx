@@ -3,13 +3,14 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '@/lib/api';
+import { keepBoardPeople, keptBoardPeople } from '@/lib/board-people';
 import { boardsApi } from '@/lib/boards';
 import { publicUrl, shareLink } from '@/lib/share';
 import { space } from '@/theme';
 import { Button } from '../Button';
 import { Avatar, FilterChip, ListRow } from '../Display';
 import { Dialog, useToast } from '../Overlays';
-import { Banner } from '../States';
+import { Banner, Skeleton } from '../States';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { BoardPrivacyControl } from './BoardPrivacyControl';
@@ -84,7 +85,9 @@ export function BoardPeople({
   const toast = useToast();
   // At large text the remove button goes under the choices, so the person's role is not squeezed.
   const under = useWindowDimensions().fontScale >= 1.2;
-  const [data, setData] = useState<BoardMembers | null>(null);
+  const [data, setData] = useState<BoardMembers | null>(
+    () => keptBoardPeople(boardId)?.people ?? null,
+  );
   const [failed, setFailed] = useState(false);
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<BoardMemberRole>('editor');
@@ -101,9 +104,21 @@ export function BoardPeople({
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let active = true;
+    // Opened without its board page: who can see it is asked for at the same time, and both are
+    // drawn together, so the choices do not push the invitation form down when they arrive.
+    const privacy = keptBoardPeople(boardId)?.privacy
+      ? null
+      : boardsApi.privacy(boardId).then(
+          (p) => {
+            if (active) keepBoardPeople(boardId, { privacy: p });
+          },
+          () => undefined,
+        );
     boardsApi.members(boardId).then(
-      (value) => {
+      async (value) => {
+        if (value.viewer_role === 'owner') await privacy;
         if (!active) return;
+        keepBoardPeople(boardId, { people: value });
         setData(value);
         setFailed(false);
       },
@@ -213,7 +228,18 @@ export function BoardPeople({
       />
     );
   }
-  if (!data) return null;
+  if (!data) {
+    // Its place is held, so the page is whole at once and nothing below it moves.
+    return (
+      <View style={styles.wrap} testID="board-people-loading">
+        <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
+          {PEOPLE.title}
+        </Text>
+        <Skeleton preset="row" />
+        <Skeleton preset="row" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.wrap} testID="board-people">
@@ -261,7 +287,8 @@ export function BoardPeople({
                       key={r}
                       label={PEOPLE.role[r]}
                       selected={now}
-                      onPress={() => (now || offline ? undefined : void changeRole(m.user_id, r))}
+                      disabled={offline}
+                      onPress={() => (now ? undefined : void changeRole(m.user_id, r))}
                     />
                   );
                 })}
@@ -317,6 +344,7 @@ export function BoardPeople({
                 key={r}
                 label={PEOPLE.role[r]}
                 selected={role === r}
+                disabled={offline}
                 onPress={() => setRole(r)}
                 testID={`board-people-role-${r}`}
               />
@@ -342,6 +370,7 @@ export function BoardPeople({
                     key={d.professionalId}
                     label={d.name}
                     selected={designer === d.professionalId}
+                    disabled={offline}
                     onPress={() => setDesigner(d.professionalId)}
                     testID={`board-people-designer-${d.professionalId}`}
                   />
@@ -353,6 +382,7 @@ export function BoardPeople({
                     key={r}
                     label={PEOPLE.role[r]}
                     selected={designerRole === r}
+                    disabled={offline}
                     onPress={() => setDesignerRole(r)}
                     testID={`board-people-designer-role-${r}`}
                   />

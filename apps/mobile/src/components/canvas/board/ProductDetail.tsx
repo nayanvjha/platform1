@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { productsApi, variantSizeText } from '@/lib/products';
-import { color, radius, space } from '@/theme';
+import { color, radius, size, space } from '@/theme';
 import { Button } from '../../Button';
 import { Disclosure } from '../../Display';
 import { finishFor } from '../../products/AskSupplierSheet';
@@ -154,6 +154,9 @@ export function ProductDetail({
           source={{ uri: photo.url }}
           style={styles.photo}
           resizeMode="cover"
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={`Photo of ${item.card.name}`}
           accessibilityIgnoresInvertColors
           fadeDuration={0}
         />
@@ -202,7 +205,7 @@ export function ProductDetail({
           <Text variant="label">{W.finish}</Text>
           <Chips
             label={W.finish}
-            items={variant.finishes.map((f) => [f.label, f.label])}
+            items={variant.finishes.map((f) => [f.label, f.label, f.swatch_hex] as const)}
             value={finish?.label ?? null}
             onChange={(f) => setPick((p) => ({ ...p, finish: f }))}
           />
@@ -225,6 +228,17 @@ export function ProductDetail({
       </Text>
       {changed ? (
         <View style={styles.body} accessibilityLiveRegion="polite">
+          <View style={styles.chosen} testID="product-preview">
+            {finish ? (
+              <View
+                style={[styles.swatch, { backgroundColor: finish.swatch_hex }]}
+                testID="product-preview-colour"
+              />
+            ) : null}
+            <Text variant="label" style={styles.grow}>
+              {[item.card.name, variant.label, finish?.label].filter(Boolean).join(', ')}
+            </Text>
+          </View>
           <Text variant="small">{W.preview}</Text>
           <View style={styles.row}>
             <Button size="md" fullWidth={false} label={W.apply} onPress={apply} />
@@ -276,6 +290,15 @@ export function ProductDetail({
 const styles = StyleSheet.create({
   body: { gap: space[12] },
   row: { flexDirection: 'row', gap: space[12] },
+  chosen: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
+  grow: { flex: 1 },
+  swatch: {
+    width: space[48],
+    height: space[48],
+    borderRadius: radius.img,
+    borderWidth: size.hairline,
+    borderColor: color.borderDefault,
+  },
   photo: {
     width: '100%',
     aspectRatio: 4 / 3,

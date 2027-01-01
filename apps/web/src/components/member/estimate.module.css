@@ -95,6 +95,7 @@
 .group {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   gap: var(--tv-space-8);
 }
 
@@ -136,6 +137,31 @@
   white-space: nowrap;
 }
 
+/* In the size of the text: when it is very large each item takes a line of its own and its figures
+   the next, so no amount is drawn over another. */
+@container (max-width: 17em) {
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    border-top: var(--tv-border-width-hairline) solid var(--tv-border-subtle);
+  }
+
+  .table th,
+  .table td {
+    padding: var(--tv-space-8) 0;
+    border-top: 0;
+  }
+
+  .table td:first-child {
+    flex: 1 0 100%;
+  }
+
+  .table th:first-child {
+    width: auto;
+  }
+}
+
 .item {
   display: block;
 }
@@ -150,6 +176,7 @@
 
 .totals div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--tv-space-12);
 }

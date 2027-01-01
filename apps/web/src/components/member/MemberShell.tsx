@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { SiteFeatures } from '@/lib/site-features';
 import { createIntents, shellItems, type MemberRole } from '@/lib/site-nav';
+import { SearchLink } from '../site/SearchLink';
 import { Wordmark } from '../Wordmark';
 import { AccountMenu, InboxBell, MemberBar, MemberRail } from './MemberNav';
 import { ProLink } from './ProLink';
@@ -22,8 +23,10 @@ export function MemberShell({
   role?: MemberRole;
   children: ReactNode;
 }) {
-  const items = shellItems(features, role);
-  const intents = createIntents(features);
+  const intents = createIntents(features, role);
+  // A Create button with nothing behind it is not drawn.
+  const items = shellItems(features, role).filter((i) => i.key !== 'create' || intents.length > 0);
+  const lastProject = features.lastProject === true;
   return (
     <div className={styles.shell} data-testid="member-shell">
       <a className="skip-link" href="#content">
@@ -34,29 +37,34 @@ export function MemberShell({
           <Wordmark width={96} />
         </Link>
         <div className={styles.headerActions}>
-          {/* HZ-10: in the header so every width reaches it; drawn for professionals only. */}
+          {/* HZ-10: the rail and the bottom bar have Leads; the header only stands in for them when
+              the server could not read the member's side and drew the homeowner's menu. */}
           {features.proPipeline ? (
-            <ProLink />
+            role === 'professional' ? null : (
+              <ProLink />
+            )
           ) : features.photoQuestions ? (
             <ProLink href="/pro/questions" label="Questions" />
           ) : null}
-          {features.editorial ? (
+          {features.editorial && features.searchV2 ? (
+            <SearchLink className={styles.headerIcon} />
+          ) : features.editorial ? (
             <Link href="/search" className={styles.headerIcon} aria-label="Search" prefetch={false}>
               <Icon name="search" size={20} />
             </Link>
           ) : null}
           <InboxBell />
-          <AccountMenu />
+          <AccountMenu firms={features.firms === true} />
         </div>
       </header>
       <OfflineBanner />
       <div className={styles.body}>
-        <MemberRail items={items} intents={intents} />
+        <MemberRail items={items} intents={intents} lastProject={lastProject} />
         <main id="content" className={styles.main} tabIndex={-1}>
           {children}
         </main>
       </div>
-      <MemberBar items={items} intents={intents} />
+      <MemberBar items={items} intents={intents} lastProject={lastProject} />
     </div>
   );
 }

@@ -3,8 +3,8 @@ import { Icon } from '@tatva/icons/native';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { itemHref } from '@/components/project-record/ApprovalsInboxScreen';
-import { localised } from '@/lib/i18n';
 import { shortDate } from '@/lib/me-home';
+import { catalogued, t } from '@/lib/t';
 import { color, size, space } from '@/theme';
 import { Divider } from '../Display';
 import { PersonRow } from '../studio/search/PersonRow';
@@ -18,43 +18,24 @@ import { SectionHead } from './HomeBlocks';
  */
 
 /** Hindi awaits review (TODO(P3.1-hi-review)); read inside render. */
-export const HOME_MORE_COPY = localised({
-  en: {
-    sent: 'Waiting on the client',
-    estimate: (v: number) => `Quote version ${v}`,
-    change: (v: number) => `Changed quote, version ${v}`,
-    milestone: (title: string | null) => (title ? `Milestone: ${title}` : 'Milestone'),
-    handover: 'Handover',
-    sentOn: (job: string, day: string) => `${job}, sent ${day}`,
-    briefs: 'Briefs to read',
-    sharedBrief: (who: string | null, project: string) =>
-      `${who ?? 'A homeowner'} shared a brief: ${project}`,
-    sharedProject: (who: string | null, project: string) =>
-      `${who ?? 'A homeowner'} shared a project: ${project}`,
-    sharedOn: (day: string) => `Shared ${day}`,
-    people: 'Work with professionals',
-    peopleLine: 'Professionals on your projects.',
-    verified: 'Verified professional',
-    verifiedLabel: 'Verified professional. See what was checked',
-  },
-  hi: {
-    sent: 'ग्राहक के जवाब का इंतज़ार',
-    estimate: (v: number) => `अनुमान, संस्करण ${v}`,
-    change: (v: number) => `बदला हुआ अनुमान, संस्करण ${v}`,
-    milestone: (title: string | null) => (title ? `पड़ाव: ${title}` : 'पड़ाव'),
-    handover: 'हैंडओवर',
-    sentOn: (job: string, day: string) => `${job}, ${day} को भेजा`,
-    briefs: 'पढ़ने के लिए ज़रूरतें',
-    sharedBrief: (who: string | null, project: string) =>
-      `${who ?? 'एक घर मालिक'} ने अपनी ज़रूरतें भेजीं: ${project}`,
-    sharedProject: (who: string | null, project: string) =>
-      `${who ?? 'एक घर मालिक'} ने एक प्रोजेक्ट भेजा: ${project}`,
-    sharedOn: (day: string) => `${day} को भेजा`,
-    people: 'प्रोफ़ेशनल के साथ काम करें',
-    peopleLine: 'आपके प्रोजेक्ट के प्रोफ़ेशनल।',
-    verified: 'सत्यापित प्रोफ़ेशनल',
-    verifiedLabel: 'सत्यापित प्रोफ़ेशनल। देखें कि क्या जाँचा गया',
-  },
+export const HOME_MORE_COPY = catalogued({
+  sent: 'home.more.sent',
+  estimate: (v: number) => t('home.more.estimate', { v }),
+  change: (v: number) => t('home.more.change', { v }),
+  milestone: (title: string | null) =>
+    title ? t('home.more.milestone_named', { title }) : t('home.more.milestone'),
+  handover: 'home.more.handover',
+  sentOn: (job: string, day: string) => t('home.more.sent_on', { job, day }),
+  briefs: 'home.more.briefs',
+  sharedBrief: (who: string | null, project: string) =>
+    t('home.more.shared_brief', { who: who ?? t('home.more.a_homeowner'), project }),
+  sharedProject: (who: string | null, project: string) =>
+    t('home.more.shared_project', { who: who ?? t('home.more.a_homeowner'), project }),
+  sharedOn: (day: string) => t('home.more.shared_on', { day }),
+  people: 'home.more.people',
+  peopleLine: 'home.more.people_line',
+  verified: 'home.more.verified',
+  verifiedLabel: 'home.more.verified_label',
 });
 
 /** "Estimate version 3" (088 V9): what was sent, in its own words. */
@@ -190,6 +171,8 @@ export function VerifiedLine() {
   return (
     <Pressable
       style={styles.verified}
+      // Drawn at 44, touched over 48.
+      hitSlop={space[2]}
       accessibilityRole="button"
       accessibilityLabel={HOME_MORE_COPY.verifiedLabel}
       onPress={() => router.push('/pro/verification')}

@@ -25,6 +25,15 @@ vi.mock('./workspace-client', async (orig) => ({
   readFinishes: () => Promise.resolve({ ok: true, status: 200, data: { data: [] } }),
 }));
 
+const boards = vi.fn<() => Promise<unknown>>();
+const board = vi.fn<(id: string) => Promise<unknown>>();
+const fromBoard = vi.fn<(id: string) => Promise<unknown>>();
+vi.mock('@/components/canvas/canvas-client', () => ({
+  listMoodboards: () => boards(),
+  moodboardFromBoard: (id: string) => fromBoard(id),
+  readDocument: (id: string) => board(id),
+}));
+
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const GREEN = '#1e5a46';
 const version = (n: number, source: string | null) => ({
@@ -102,7 +111,17 @@ const makeWs = () => ({
 });
 type Ws = ReturnType<typeof makeWs>;
 
-function Flow({ p, ws, online = true }: { p: WorkspaceProject; ws: Ws; online?: boolean }) {
+function Flow({
+  p,
+  ws,
+  online = true,
+  moodboards = false,
+}: {
+  p: WorkspaceProject;
+  ws: Ws;
+  online?: boolean;
+  moodboards?: boolean;
+}) {
   const api = useSurfaceEdit({
     ws: ws as unknown as Parameters<typeof useSurfaceEdit>[0]['ws'],
     online,
@@ -110,6 +129,7 @@ function Flow({ p, ws, online = true }: { p: WorkspaceProject; ws: Ws; online?: 
     reloadAi: () => undefined,
     onCompare: () => undefined,
     styleSlug: null,
+    moodboards,
   });
   const n = api.nodes(p);
   return (
@@ -250,6 +270,7 @@ describe('AI-06 surfaces and light on the web', () => {
     expect(host.textContent).toContain(C.youChose);
     expect(host.textContent).toContain(C.cameOutAs);
     expect(host.textContent).toContain(C.label);
+    expect(q('[data-surface-result] [data-honesty-kind="ai_concept"]')).not.toBeNull();
     expect(q('[data-surface-different]')).not.toBeNull();
     press('apply');
     await settle();
@@ -277,5 +298,109 @@ describe('AI-06 surfaces and light on the web', () => {
   it('has no serious accessibility findings', async () => {
     await open();
     expect(await seriousViolations(host)).toEqual([]);
+  });
+});
+
+describe('AI-06 FR-2 a moodboard gives the colours on the web', () => {
+  const RUST = '#aa5533';
+  const full = (hexes: string[]) => ({
+    ok: true,
+    data: {
+      document: { id: ID(70), title: 'TEST Calm living' },
+      elements: hexes.map((hex) => ({ type: 'swatch', props: { name: 'x', hex } })),
+    },
+  });
+  const start = async (p: WorkspaceProject) => {
+    const ws = makeWs();
+    act(() => root.render(<Flow p={p} ws={ws} moodboards />));
+    click(q('[data-open]'));
+    await settle();
+    return ws;
+  };
+
+  it('offers the moodboard the design came from, and its colour goes on the wall', async () => {
+    board.mockResolvedValue(full([RUST]));
+    const ws = await start(
+      project({
+        references: [
+          { id: ID(71), role: 'style', analysis: null, source: { document_id: ID(70) } },
+        ] as unknown as WorkspaceProject['references'],
+      }),
+    );
+    expect(host.textContent).toContain(C.fromMoodboard('TEST Calm living'));
+    expect(await seriousViolations(host)).toEqual([]);
+    click(named(colourName(RUST)));
+    press('preview');
+    press('make');
+    await settle();
+    expect(ws.startSurfaceEdits.mock.calls[0]![0].surfaces).toEqual([
+      expect.objectContaining({ label: 'walls', colour_hex: RUST }),
+    ]);
+  });
+
+  it('offers a choice, and no error, when the moodboard of the design was deleted since', async () => {
+    board.mockResolvedValue({ ok: false, status: 404, code: 'NOT_FOUND', details: {} });
+    await start(
+      project({
+        references: [
+          { id: ID(71), role: 'style', analysis: null, source: { document_id: ID(70) } },
+        ] as unknown as WorkspaceProject['references'],
+      }),
+    );
+    expect(host.textContent).not.toContain(C.moodboardColoursFailed);
+    expect(host.textContent).toContain(C.moodboard);
+  });
+
+  it('lets the member choose a moodboard after a failed list, and says when it has no colours', async () => {
+    boards
+      .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK', details: {} })
+      .mockResolvedValue({ ok: true, data: { data: [{ id: ID(70), title: 'TEST Calm living' }] } });
+    board.mockResolvedValue(full([]));
+    await start(project());
+    press('moodboard');
+    await settle();
+    click(q('[data-surface-moodboard] [role="alert"] button'));
+    await settle();
+    const select = q<HTMLSelectElement>('[data-surface-moodboard] select')!;
+    act(() => {
+      select.value = ID(70);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle();
+    expect(host.textContent).toContain(C.moodboardNoColours);
+  });
+
+  it('offers a board made from a design too, and opens it as a moodboard when chosen', async () => {
+    boards.mockResolvedValue({
+      ok: true,
+      data: { data: [], board_stubs: [{ board_id: ID(80), title: 'TEST From a design' }] },
+    });
+    fromBoard
+      .mockResolvedValueOnce({ ok: false, status: 0, code: 'NETWORK', details: {} })
+      .mockResolvedValue({ ok: true, data: { document_id: ID(81), skipped: [] } });
+    board.mockResolvedValue(full([]));
+    await start(project());
+    press('moodboard');
+    await settle();
+    const choose = async () => {
+      const select = q<HTMLSelectElement>('[data-surface-moodboard] select')!;
+      act(() => {
+        select.value = ID(80);
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await settle();
+    };
+    await choose();
+    expect(q('[data-surface-moodboard] [role="alert"]')!.textContent).toBe(
+      C.moodboardColoursFailed,
+    );
+    await choose();
+    expect(fromBoard).toHaveBeenLastCalledWith(ID(80));
+    expect(board).toHaveBeenLastCalledWith(ID(81));
+  });
+
+  it('is not offered while moodboards are off', async () => {
+    await open();
+    expect(q('[data-surface-moodboard]')).toBeNull();
   });
 });

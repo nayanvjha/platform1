@@ -51,6 +51,7 @@ import { ContinueDraftChip } from './ContinueDraftChip';
 import { ContinueList } from './ContinueList';
 import { DescribeRoomField } from './DescribeRoomField';
 import { HomeLead } from './HomeLead';
+import { IdeasRail } from './IdeasRail';
 import { IntentTiles } from './IntentTiles';
 import { NextStepCard } from './NextStepCard';
 import { FeatureTile } from './FeatureTile';
@@ -77,6 +78,7 @@ export interface HomeSlot {
     | 'area'
     | 'designer'
     | 'intents'
+    | 'ideas'
     | 'tiles'
     | 'near_you'
     | 'how_it_works';
@@ -227,7 +229,8 @@ export function HomeownerHome() {
         : HOME.line;
   const locality = feed?.near_you.locality ?? null;
   const cards = feed?.near_you.professionals ?? [];
-  const heading = locality ? HOME.near(locality.name) : HOME.inGurugram;
+  const samples = cards.some((c) => c.is_sample);
+  const heading = locality ? HOME.near(locality.name, samples) : HOME.inGurugram(samples);
 
   let near: ReactNode;
   if (read.status === 'loading' && !feed) {
@@ -418,6 +421,13 @@ export function HomeownerHome() {
     canvas: (flags.canvas || flags.boards) && !hasIntent('inspiration'),
     ai: lead ? null : aiLine,
   };
+  // UX-04 FR-1: "Saved for you", while the Ideas feed is a place this phone can open.
+  const inspiration = intents.find((c) => c.id === 'inspiration');
+  if (inspiration)
+    slots.push({
+      key: 'ideas',
+      node: <IdeasRail refreshKey={focusCount} offline={offline} allIdeas={inspiration.route} />,
+    });
   if (doors.professionals || doors.canvas || doors.ai)
     slots.push({
       key: 'tiles',
@@ -474,7 +484,7 @@ export function HomeownerHome() {
         <Text variant="eyebrow" tone="tertiary" accessibilityRole="header">
           {HOME.howTitle}
         </Text>
-        {HOME.how.map((line) => (
+        {(samples ? [HOME.howSamples, ...HOME.how.slice(1)] : HOME.how).map((line) => (
           <View key={line}>
             <Divider />
             <Text variant="body" style={styles.howLine}>

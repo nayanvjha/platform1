@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  missingStages,
+  FIRM_WORDS as F,
   overOptions,
   blankDraftLine,
   draftSaver,
@@ -8,6 +10,7 @@ import {
   LINE_TAX_CHOICES,
   lineTaxFrom,
   lineTaxValue,
+  liveFigures,
   numberFromText,
   paiseAsText,
   paiseFromText,
@@ -38,7 +41,8 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { signInFor } from '@/lib/member-shell';
 import { QuoteShareActions } from './ProQuotes';
-import { quoteClient } from './quote-client';
+import { FIRM_PATHS, firmClient } from './firm/firm-client';
+import { jobQuote, quoteClient, type QuoteJobApi } from './quote-client';
 import { QuoteView } from './QuoteView';
 import styles from './quote.module.css';
 import spine from './spine.module.css';
@@ -60,6 +64,59 @@ class Refused extends Error {
   }
 }
 
+/** Where a quote is built: a job of the marketplace, or a firm's job for an outside client. */
+interface QuotePlace {
+  api: QuoteJobApi;
+  rates: typeof quoteClient.rates;
+  here: string;
+  back: { href: string; label: string };
+  details: { href: string; needed: string };
+  send: {
+    label: string;
+    busy: string;
+    check: string;
+    failed: string;
+    done: (n: string | null) => string;
+  };
+  ask: (client: string) => string;
+  askBody: (client: string, version: number, total: string, fees: readonly string[]) => string;
+  status: Record<Exclude<QuoteDocument['status'], 'withdrawn'> | 'expired', string>;
+}
+const forJob = (jobId: string): QuotePlace => ({
+  api: jobQuote(jobId),
+  rates: quoteClient.rates,
+  here: `/pro/quotes/${encodeURIComponent(jobId)}`,
+  back: { href: '/pro/quotes', label: B.list },
+  details: { href: '/pro/quotes/details', needed: B.detailsNeeded },
+  send: {
+    label: B.send,
+    busy: 'Sending',
+    check: B.sendCheck,
+    failed: 'The quote was not sent. Try again.',
+    done: B.sent,
+  },
+  ask: B.sendTitle,
+  askBody: B.sendBody,
+  status: B.status,
+});
+const forFirm = (firmId: string, jobId: string): QuotePlace => ({
+  api: firmClient.quote(firmId, jobId),
+  rates: () => firmClient.rates(firmId),
+  here: FIRM_PATHS.quote(firmId, jobId),
+  back: { href: FIRM_PATHS.job(firmId, jobId), label: F.backToJob },
+  details: { href: FIRM_PATHS.details(firmId), needed: F.detailsNeeded },
+  send: {
+    label: F.finalise,
+    busy: 'Saving',
+    check: F.finaliseCheck,
+    failed: 'That could not be saved. Try again.',
+    done: F.finalised,
+  },
+  ask: () => `${F.finalise}?`,
+  askBody: (_client, version, total) => `Version ${version}, ${total}. ${F.finaliseBody}`,
+  status: { ...B.status, sent: F.quote.final, accepted: F.recorded, superseded: F.quote.replaced },
+});
+
 type Load =
   | { kind: 'loading' }
   | { kind: 'gone' }
@@ -68,19 +125,19 @@ type Load =
 
 /**
  * INT-05 FR-3 to FR-5 and FR-9 (switch `quotation_studio`): the professional builds, checks and
- * sends one job's quote on the web. The server works out every figure; this page only holds what was
- * typed and says plainly whether Tatva has it yet.
+ * sends one job's quote on the web. The page holds what was typed
+ * and says plainly whether Tatva has it yet; until then its figures come from the server's own engine.
  */
-export function QuoteBuilder({ jobId }: { jobId: string }) {
+export function QuoteBuilder({ jobId, firmId }: { jobId: string; firmId?: string }) {
+  const place = useMemo(() => (firmId ? forFirm(firmId, jobId) : forJob(jobId)), [firmId, jobId]);
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [tick, setTick] = useState(0);
   const [sent, setSent] = useState<QuoteDocument | null>(null);
   useEffect(() => {
     let live = true;
-    void quoteClient.draft(jobId).then((r) => {
+    void place.api.draft().then((r) => {
       if (!live) return;
-      if (r.status === 401)
-        return window.location.assign(signInFor(`/pro/quotes/${encodeURIComponent(jobId)}`));
+      if (r.status === 401) return window.location.assign(signInFor(place.here));
       setLoad(
         r.ok
           ? { kind: 'ready', draft: r.data }
@@ -90,7 +147,7 @@ export function QuoteBuilder({ jobId }: { jobId: string }) {
     return () => {
       live = false;
     };
-  }, [jobId, tick]);
+  }, [place, tick]);
   if (load.kind === 'loading')
     return (
       <p role="status" className={styles.muted}>
@@ -115,12 +172,13 @@ export function QuoteBuilder({ jobId }: { jobId: string }) {
   if (sent)
     return (
       <article className={spine.page} aria-labelledby="sent-title" data-testid="quote-sent">
-        <Link href="/pro/quotes">{B.list}</Link>
+        <Link href={place.back.href}>{place.back.label}</Link>
         <h1 id="sent-title" className="t-title-1" tabIndex={-1} ref={(el) => el?.focus()}>
-          {B.sent(sent.quote_number)}
+          {place.send.done(sent.quote_number)}
         </h1>
+        {firmId ? <p className={styles.muted}>{F.nothingSent}</p> : null}
         <QuoteShareActions
-          jobId={jobId}
+          api={place.api}
           version={sent.version}
           quoteNumber={sent.quote_number}
           business={sent.business?.business_name ?? ''}
@@ -137,31 +195,31 @@ export function QuoteBuilder({ jobId }: { jobId: string }) {
         >
           {B.revise}
         </button>
-        <QuoteView doc={sent} name={load.draft.client_name} chosen={null} />
+        <QuoteView doc={sent} name={load.draft.client_name} chosen={null} mine />
       </article>
     );
-  return <Builder key={tick} jobId={jobId} draft={load.draft} onSent={setSent} />;
+  return <Builder key={tick} place={place} draft={load.draft} onSent={setSent} />;
 }
 
 /** The newest version that was sent, above a draft that revises it. */
-function Sent({ jobId, version }: { jobId: string; version: number }) {
+function Sent({ place, version }: { place: QuotePlace; version: number }) {
   const [doc, setDoc] = useState<QuoteDocument | null>(null);
   useEffect(() => {
     let live = true;
-    void quoteClient.document(jobId, version).then((r) => live && r.ok && setDoc(r.data));
+    void place.api.document(version).then((r) => live && r.ok && setDoc(r.data));
     return () => {
       live = false;
     };
-  }, [jobId, version]);
+  }, [place, version]);
   if (!doc || doc.status === 'draft' || doc.quote_number === null) return null;
   return (
     <section className={styles.summary} aria-label={Q.number(doc.quote_number, doc.version)}>
       <p>
         {Q.number(doc.quote_number, doc.version)}, {doc.totals.total.display}.{' '}
-        {doc.status === 'withdrawn' ? B.status.superseded : B.status[doc.status]}
+        {doc.status === 'withdrawn' ? place.status.superseded : place.status[doc.status]}
       </p>
       <QuoteShareActions
-        jobId={jobId}
+        api={place.api}
         version={doc.version}
         quoteNumber={doc.quote_number}
         business={doc.business?.business_name ?? ''}
@@ -172,11 +230,11 @@ function Sent({ jobId, version }: { jobId: string; version: number }) {
 }
 
 function Builder({
-  jobId,
+  place,
   draft,
   onSent,
 }: {
-  jobId: string;
+  place: QuotePlace;
   draft: QuoteDraft;
   onSent: (doc: QuoteDocument) => void;
 }) {
@@ -196,7 +254,7 @@ function Builder({
     () =>
       draftSaver({
         save: async (b, f) => {
-          const r = await quoteClient.saveDraft(jobId, b, f);
+          const r = await place.api.saveDraft(b, f);
           if (!r.ok) throw new Refused(r.code, r.status, r.details);
           return r.data;
         },
@@ -217,7 +275,7 @@ function Builder({
           return () => clearTimeout(t);
         },
       }),
-    [jobId],
+    [place],
   );
   useEffect(() => () => saver.stop(), [saver]);
   // Back online: what waited is sent.
@@ -233,11 +291,11 @@ function Builder({
   }, [unsaved]);
   useEffect(() => {
     let live = true;
-    void quoteClient.rates().then((r) => live && r.ok && setRates(r.data));
+    void place.rates().then((r) => live && r.ok && setRates(r.data));
     return () => {
       live = false;
     };
-  }, []);
+  }, [place]);
 
   const change = (next: Partial<QuoteDraftBody>, nextFees = fees) => {
     const b = { ...body, ...next };
@@ -253,6 +311,9 @@ function Builder({
     });
   const setFee = (n: number, next: DraftFeeOption | null) =>
     change({}, next ? fees.map((f, i) => (i === n ? next : f)) : fees.filter((_, i) => i !== n));
+  // Both people confirmed these, so they stay in the quote as they are.
+  const fixed = (m: QuoteDraftBody['milestones'][number]) =>
+    !!m.milestone_key && draft.confirmed_stages?.includes(m.milestone_key) === true;
   const setStage = (n: number, next: QuoteDraftBody['milestones'][number] | null) =>
     change({
       milestones: next
@@ -262,14 +323,24 @@ function Builder({
 
   const today = todayIst();
   const problemsWith = (d: QuoteDocument | null) =>
-    sendProblems(draft, body, fees, d, reason, today);
+    sendProblems(draft, body, fees, d, reason, today).map((p) =>
+      p.at === 'business' ? { ...p, text: place.details.needed } : p,
+    );
   const problems = problemsWith(doc);
+  // Worked out here while a change is on its way, by the engine Tatva stores it with; then Tatva's.
+  const live = useMemo(
+    () => (unsaved ? liveFigures(draft.gst_registered, body, fees, doc) : null),
+    [unsaved, draft.gst_registered, body, fees, doc],
+  );
+  const taxRows = unsaved ? live?.tax_rows : doc?.tax_rows;
+  const total = unsaved ? live?.total : doc?.totals.total;
   // What keeps the draft from being stored. The connection has no part in it.
   const missing = unsaved ? storeProblems(body, fees)[0] : undefined;
   // With no GSTIN a rate changes nothing. One already chosen stays in reach, to be taken off.
   const noGstin = draft.business_ready && !draft.gst_registered;
   const asksGst = (rate: number | null) => !noGstin || (rate ?? 0) > 0;
   const rooms = [...new Set(body.lines.map((l) => l.room))];
+  const unpriced = body.lines.filter((l) => l.rate_paise === 0).length;
   const priced = new Map(
     (doc?.rooms ?? []).flatMap((r) => r.lines.map((l) => [l.line_id, l.amount.display] as const)),
   );
@@ -293,31 +364,34 @@ function Builder({
       setConfirming(false);
       return;
     }
-    const r = await quoteClient.send(jobId, draft.needs_reason ? reason : '');
+    const r = await place.api.send(draft.needs_reason ? reason : '');
     if (!r.ok) {
       setBusy(false);
       setConfirming(false);
       const why = r.details.reason;
+      const gone = missingStages(r.details);
       setError(
-        why === 'professional_not_verified'
-          ? 'Tatva is still checking your profile. You can send once it is verified.'
-          : why === 'business_details' || why === 'business_details_changed'
-            ? 'Your business details changed. Open them, save, and try again.'
-            : why === 'stages_over_option'
-              ? Q.stagesOverSend(overOptions(r.details))
-              : r.code === 'BLOCKED_TEXT'
-                ? 'Remove phone numbers and links from what you wrote.'
-                : r.code === 'RATE_LIMITED'
-                  ? 'You have sent many quotes this hour. Try again later.'
-                  : 'The quote was not sent. Try again.',
+        gone.length > 0
+          ? B.stageMissing(gone)
+          : why === 'professional_not_verified'
+            ? 'Tatva is still checking your profile. You can send once it is verified.'
+            : why === 'business_details' || why === 'business_details_changed'
+              ? 'Your business details changed. Open them, save, and try again.'
+              : why === 'stages_over_option'
+                ? Q.stagesOverSend(overOptions(r.details))
+                : r.code === 'BLOCKED_TEXT'
+                  ? 'Remove phone numbers and links from what you wrote.'
+                  : r.code === 'RATE_LIMITED'
+                    ? 'You have sent many quotes this hour. Try again later.'
+                    : place.send.failed,
       );
       return;
     }
-    const full = await quoteClient.document(jobId, draft.version);
+    const full = await place.api.document(draft.version);
     setBusy(false);
     setConfirming(false);
     if (full.ok) onSent(full.data);
-    else setError('The quote was sent. Open it from your quotes.');
+    else setError(`${place.send.done(null)}. Go back to open it.`);
   };
   const goTo = (at: string) => {
     const el = document.getElementById(`at-${at}`);
@@ -327,7 +401,7 @@ function Builder({
 
   return (
     <article className={spine.page} aria-labelledby="builder-title">
-      <Link href="/pro/quotes">{B.list}</Link>
+      <Link href={place.back.href}>{place.back.label}</Link>
       <div className={spine.head}>
         <h1 id="builder-title" className="t-title-1">
           {B.title} for {draft.client_name}
@@ -362,10 +436,10 @@ function Builder({
           </button>
         </div>
       ) : null}
-      {draft.version > 1 ? <Sent jobId={jobId} version={draft.version - 1} /> : null}
+      {draft.version > 1 ? <Sent place={place} version={draft.version - 1} /> : null}
       {draft.business_ready ? null : (
         <p id="at-business">
-          <Link href="/pro/quotes/details">{B.detailsNeeded}</Link>
+          <Link href={place.details.href}>{place.details.needed}</Link>
         </p>
       )}
 
@@ -394,6 +468,7 @@ function Builder({
         <AddLine
           rooms={rooms.filter((r): r is string => r !== null)}
           rates={rates}
+          gstMode={body.gst_mode}
           onAdd={(l) => change({ lines: [...body.lines, l] })}
         />
       </section>
@@ -571,6 +646,7 @@ function Builder({
               <input
                 value={m.title}
                 maxLength={120}
+                disabled={fixed(m)}
                 onChange={(e) => setStage(i, { ...m, title: e.target.value })}
               />
             </label>
@@ -593,6 +669,7 @@ function Builder({
                   ? null
                   : { ...m, amount: { basis: 'percent' as const, percent: n } };
               }}
+              disabled={fixed(m)}
               onChange={(next) => setStage(i, next)}
             />
             <label className={styles.field}>
@@ -601,16 +678,21 @@ function Builder({
                 type="date"
                 value={m.planned_date}
                 min={today}
+                disabled={fixed(m)}
                 onChange={(e) => setStage(i, { ...m, planned_date: e.target.value })}
               />
             </label>
-            <button
-              type="button"
-              className={buttonClass('tertiary')}
-              onClick={() => setStage(i, null)}
-            >
-              {B.removeLine(m.title.trim() || `milestone ${i + 1}`)}
-            </button>
+            {fixed(m) ? (
+              <p className={styles.muted}>{B.stageConfirmed}</p>
+            ) : (
+              <button
+                type="button"
+                className={buttonClass('tertiary')}
+                onClick={() => setStage(i, null)}
+              >
+                {B.removeLine(m.title.trim() || `milestone ${i + 1}`)}
+              </button>
+            )}
           </div>
         ))}
         <button
@@ -636,11 +718,11 @@ function Builder({
 
       <section className={styles.summary} aria-labelledby="send-title" data-testid="quote-send">
         <h2 id="send-title" className="t-title-2">
-          {Q.total}{' '}
-          <span className={styles.figure}>{doc && !unsaved ? doc.totals.total.display : ''}</span>
+          {Q.total} <span className={styles.figure}>{total?.display ?? ''}</span>
+          {total && unpriced > 0 ? `, ${B.soFar(unpriced)}` : null}
         </h2>
-        {doc && !unsaved
-          ? doc.tax_rows.map((r) => (
+        {total
+          ? taxRows?.map((r) => (
               <p key={r.rate_percent} className={styles.small}>
                 {Q.taxRow(r.rate_percent, r.taxable.display)}: {r.tax.display}.{' '}
                 {r.cgst && r.sgst
@@ -651,8 +733,8 @@ function Builder({
               </p>
             ))
           : null}
-        {doc && !unsaved && fees.length > 0 ? <p className={styles.small}>{Q.plusFee}</p> : null}
-        {unsaved ? (
+        {total && fees.length > 0 ? <p className={styles.small}>{Q.plusFee}</p> : null}
+        {unsaved && !total ? (
           <p className={styles.muted}>The total shows once your changes are saved.</p>
         ) : null}
         {draft.needs_reason ? (
@@ -664,7 +746,7 @@ function Builder({
         {checked && problems.length > 0 ? (
           <div className={styles.tight}>
             <h3 ref={issues} tabIndex={-1} className="t-title-3">
-              {B.sendCheck}
+              {place.send.check}
             </h3>
             <ul className={styles.rows} data-testid="quote-issues">
               {problems.map((p) => (
@@ -690,17 +772,17 @@ function Builder({
           disabled={busy || !online}
           onClick={() => void ask()}
         >
-          {busy && confirming ? 'Sending' : B.send}
+          {busy && confirming ? place.send.busy : place.send.label}
         </button>
         <p className={styles.small}>{Q.record}</p>
       </section>
       {/* Kept in the page so that closing it hands the focus back to the button. */}
       <Dialog
         open={confirming}
-        title={B.sendTitle(draft.client_name)}
+        title={place.ask(draft.client_name)}
         body={
           confirming
-            ? B.sendBody(
+            ? place.askBody(
                 draft.client_name,
                 draft.version,
                 doc?.totals.total.display ?? '',
@@ -708,8 +790,8 @@ function Builder({
               )
             : null
         }
-        confirmLabel={B.send}
-        confirmLoadingLabel="Sending"
+        confirmLabel={place.send.label}
+        confirmLoadingLabel={place.send.busy}
         submitting={busy}
         onClose={() => setConfirming(false)}
         onConfirm={() => void send()}
@@ -722,10 +804,12 @@ function Builder({
 function Amount<T>({
   label,
   value,
+  disabled,
   read,
   onChange,
 }: {
   label: string;
+  disabled?: boolean;
   value: string;
   read: (typed: string) => T | null;
   onChange: (next: T) => void;
@@ -739,6 +823,7 @@ function Amount<T>({
       <input
         inputMode="decimal"
         value={shown}
+        disabled={disabled}
         aria-invalid={wrong || undefined}
         onChange={(e) => {
           setTyped(e.target.value);
@@ -994,7 +1079,8 @@ function Line({
         />
       </div>
       <div className={styles.row}>
-        <span>{amount ?? ''}</span>
+        {/* A line with no rate has no price: never shown as an amount of nothing. */}
+        <span>{l.rate_paise === 0 ? B.rateNeeded : (amount ?? '')}</span>
         <button type="button" className={buttonClass('tertiary')} onClick={() => onChange(null)}>
           {B.removeLine(l.label.trim() || 'this item')}
         </button>
@@ -1006,10 +1092,12 @@ function Line({
 function AddLine({
   rooms,
   rates,
+  gstMode,
   onAdd,
 }: {
   rooms: string[];
   rates: RateLibrary | null;
+  gstMode: QuoteDraftBody['gst_mode'];
   onAdd: (l: PricedDraftLine) => void;
 }) {
   const [room, setRoom] = useState('');
@@ -1017,7 +1105,7 @@ function AddLine({
     ...new Set([
       ...rooms,
       ...(rates?.project_types ?? []).flatMap((t) =>
-        t.archived ? [] : t.rooms.filter((r) => !r.archived).map((r) => r.name),
+        t.archived ? [] : t.rooms.filter((r) => !r.archived && r.name).map((r) => r.name),
       ),
     ]),
   ];
@@ -1025,9 +1113,13 @@ function AddLine({
     t.archived
       ? []
       : t.rooms.flatMap((r) =>
-          r.archived ? [] : r.items.filter((i) => !i.archived).map((i) => ({ i, room: r.name })),
+          r.archived
+            ? []
+            : r.items.filter((i) => !i.archived).map((i) => ({ i, room: r.name, from: t.name })),
         ),
   );
+  /** A firm's rate file has no rooms. */
+  const own = items.filter((x) => !x.room);
   const add = (l: Partial<PricedDraftLine>, inRoom: string) =>
     onAdd({ ...blankDraftLine(crypto.randomUUID(), inRoom.trim() || null), ...l });
   return (
@@ -1064,7 +1156,11 @@ function AddLine({
                     label: i.name,
                     description: i.description || null,
                     unit: i.unit,
-                    rate_paise: i.rate_paise,
+                    // A rate file is kept before GST; this quote may write its prices with GST.
+                    rate_paise:
+                      !found.room && gstMode === 'inclusive'
+                        ? Math.round((i.rate_paise * (100 + (i.tax_rate_percent ?? 0))) / 100)
+                        : i.rate_paise,
                     pricing_method: i.pricing_method,
                     quantity: i.pricing_method === 'unit' ? 1 : null,
                     tax_treatment: i.tax_treatment,
@@ -1075,11 +1171,23 @@ function AddLine({
               }}
             >
               <option value="">Choose an item</option>
-              {items.map(({ i, room: r }) => (
-                <option key={i.id} value={i.id}>
-                  {r}: {i.name}, {i.rate.display}
-                </option>
-              ))}
+              {own.length > 0 ? (
+                <optgroup label={`${own[0]!.from}, before GST`}>
+                  {own.map(({ i }) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name}, {i.rate.display}
+                      {i.description ? `, ${i.description}` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {items
+                .filter((x) => x.room)
+                .map(({ i, room: r }) => (
+                  <option key={i.id} value={i.id}>
+                    {r}: {i.name}, {i.rate.display}
+                  </option>
+                ))}
             </select>
           </label>
         ) : null}

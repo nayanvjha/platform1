@@ -5,7 +5,13 @@
  */
 
 import type { EditKind, EditRegionRequest, MaskSelection, WorkspaceSegment } from './workspace';
-import type { ElementLock } from './workspace-rr';
+import { CatalogueCategory } from './catalogue';
+import {
+  CATALOGUE_CATEGORY_LABEL,
+  CATALOGUE_MATERIAL_LABEL,
+  type CatalogueCard,
+} from './catalogue-browse';
+import { shopCategoryOf, type ElementLock } from './workspace-rr';
 
 export const OBJECT_VERBS = [
   'remove',
@@ -59,6 +65,20 @@ export const OBJECT_EDIT_COPY = {
   } satisfies Record<ObjectVerb, string>,
   photo: 'Use one of your reference photos',
   noPhoto: 'No photo',
+  products: 'Choose a listed product',
+  /** The maker's photo is theirs, so it is never sent; the words are, and they can be changed. */
+  productsNote:
+    'We put its name and material in your words. Its photo is not sent to Tatva AI, so the result will look similar, not be that exact product.',
+  productSearch: 'Search products',
+  productFind: 'Search',
+  productsLoading: 'Loading products',
+  productsNone: 'No listed products match. Try another word, or type what you want.',
+  /** The same while search is not on: there is no other word to try. */
+  productsNoneHere: 'No listed products for this yet. Type what you want instead.',
+  productsFailed: 'Products could not load. Try again.',
+  productsOffline: 'You are offline. You can still type what you want.',
+  productsMore: 'Show more',
+  productPicked: (name: string) => `Your words now ask for something like "${name}".`,
   preview: 'Preview',
   previewing: 'Making your preview',
   previewNote: 'You see it first. Nothing changes until you press Apply.',
@@ -75,10 +95,11 @@ export const OBJECT_EDIT_COPY = {
   redone: 'Your edit is back.',
   close: 'Close',
   cancel: 'Cancel',
-  locked: 'This part is locked. Unlock it to change it.',
+  locked: 'You chose to keep this part. Take it out of your kept parts to change it.',
   lockedWhole:
-    'You locked a part of this picture, so the whole picture cannot be changed. Mark a smaller area, or unlock the part first.',
-  lockedLight: 'The lighting is locked. Unlock it to change the light.',
+    'You chose to keep a part of this picture, so the whole picture cannot be changed. Mark a smaller area, or take that part out of your kept parts first.',
+  lockedLight:
+    'You chose to keep the lighting. Take it out of your kept parts to change the light.',
   chainFull: 'You have made 20 edits in a row. Start a new version from this one to carry on.',
   startNew: 'Start a new version from this one',
   failed: 'The edit did not work. No edit was used. Try again.',
@@ -90,6 +111,28 @@ export const OBJECT_EDIT_COPY = {
   cost: 'This uses 1 edit.',
   label: 'Tatva AI concept, not measured',
 } as const;
+
+/**
+ * FR-2 ("Replace with"): a listed product as the words of the change: its name and what it is made
+ * of. The maker's name is left out, because the picture is never that maker's product.
+ */
+export function productWords(card: Pick<CatalogueCard, 'name' | 'materials'>): string {
+  const made = card.materials.slice(0, 2).map((m) => CATALOGUE_MATERIAL_LABEL[m].toLowerCase());
+  const words = made.length ? `${card.name}, in ${made.join(' and ')}` : card.name;
+  return words.slice(0, OBJECT_WORDS_MAX).trim();
+}
+
+/** The kind of product a found object is, so the list opens on sofas for a sofa; null shows all. */
+export const productCategoryOf = (label: string | null): CatalogueCategory | null =>
+  label
+    ? shopCategoryOf(
+        label,
+        CatalogueCategory.options.map((category) => ({
+          category,
+          label: CATALOGUE_CATEGORY_LABEL[category],
+        })),
+      )
+    : null;
 
 const clean = (s: string) =>
   s
@@ -171,7 +214,8 @@ export function findObject(
 /** "sofa" as "Sofa", for the chip and the lists. */
 export const objectName = (label: string) => {
   const l = clean(label);
-  return l.charAt(0).toUpperCase() + l.slice(1);
+  // The reading says "tv unit"; TV is written in capitals wherever it stands.
+  return (l.charAt(0).toUpperCase() + l.slice(1)).replace(/\btv\b/gi, 'TV');
 };
 
 export interface ObjectEditDraft {

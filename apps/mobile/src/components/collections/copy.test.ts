@@ -35,6 +35,12 @@ const BEFORE = {
   offlineSave: 'Connect to save or share.',
   offline: "You're offline. Showing what was saved on this phone.",
   noLonger: 'No longer available',
+  // Design Library: the home's covers.
+  rooms: 'Rooms',
+  browse: 'Browse by',
+  allDesigns: 'All designs',
+  search: 'Search all designs',
+  searchHint: 'For example, velvet sofa',
 };
 
 function expectUnchanged() {
@@ -44,9 +50,10 @@ function expectUnchanged() {
   expect(COLLECTIONS.filtersCount(0)).toBe('Filters');
   expect(COLLECTIONS.filtersCount(2)).toBe('Filters (2)');
   expect(COLLECTIONS.listFor('Kitchens')).toBe('Designs in Kitchens');
+  expect(COLLECTIONS.searchIn('Kitchens')).toBe('Search in Kitchens');
   expect(COLLECTIONS.designs(12)).toBe('12 designs');
   expect(Object.keys(COLLECTIONS).sort()).toEqual(
-    [...Object.keys(BEFORE), 'filtersCount', 'listFor', 'designs'].sort(),
+    [...Object.keys(BEFORE), 'filtersCount', 'listFor', 'designs', 'showAll', 'searchIn'].sort(),
   );
 }
 

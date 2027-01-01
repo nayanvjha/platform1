@@ -13,7 +13,8 @@ export function Chips<T extends string | number>({
   label,
   disabled = false,
 }: {
-  items: readonly (readonly [T, string])[];
+  /** The value, its words and, for a colour or finish, the colour itself. */
+  items: readonly (readonly [T, string, string?])[];
   value: T | null;
   onChange: (v: T) => void;
   /** What is being chosen, for a screen reader. */
@@ -22,7 +23,7 @@ export function Chips<T extends string | number>({
 }) {
   return (
     <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {items.map(([id, words]) => {
+      {items.map(([id, words, hex]) => {
         const on = id === value;
         return (
           <Pressable
@@ -38,6 +39,7 @@ export function Chips<T extends string | number>({
               pressed && !on && styles.pressed,
             ]}
           >
+            {hex ? <View style={[styles.dot, { backgroundColor: hex }]} /> : null}
             <Text
               variant="label"
               style={{
@@ -62,6 +64,8 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: TAP,
     minWidth: TAP,
+    flexDirection: 'row',
+    gap: space[8],
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: size.chipPadX,
@@ -70,6 +74,13 @@ const styles = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: color.borderDefault,
     backgroundColor: color.surfaceRaised,
+  },
+  dot: {
+    width: space[16],
+    height: space[16],
+    borderRadius: radius.ctl,
+    borderWidth: size.hairline,
+    borderColor: color.borderDefault,
   },
   on: { backgroundColor: color.selectedBg, borderColor: color.selectedBg },
   pressed: { borderColor: color.borderStrong },

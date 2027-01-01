@@ -18,19 +18,21 @@ const ROW_EN = {
   /** M-01 row of a blocked conversation (trust-safety 333; neutral on both faces, D-P10-16). */
   blocked: 'Blocked',
   newEnquiry: 'Enquiry',
+  /** UX-02 FR-2: beside the count on a row with something unread. */
+  unread: 'New',
   waiting: (age: string) => `Waiting ${age}`,
   callLink: 'Call link',
   /** Screen-reader name of a row (51.1 note). */
   a11y: (
     name: string,
-    verified: boolean,
+    standing: 'verified' | 'sample' | 'none',
     unread: number,
     time: string,
     tag: string | null = null,
   ) =>
     [
       name,
-      verified ? 'verified' : null,
+      standing === 'none' ? null : standing,
       tag,
       unread > 0 ? `${unread} unread` : null,
       `last message ${time}`,
@@ -48,18 +50,19 @@ export const ROW = localised({
     closed: 'बंद',
     blocked: 'ब्लॉक किया गया',
     newEnquiry: 'पूछताछ',
+    unread: 'नया',
     waiting: (age: string) => `इंतज़ार: ${age}`,
     callLink: 'कॉल लिंक',
     a11y: (
       name: string,
-      verified: boolean,
+      standing: 'verified' | 'sample' | 'none',
       unread: number,
       time: string,
       tag: string | null = null,
     ) =>
       [
         name,
-        verified ? 'सत्यापित' : null,
+        standing === 'verified' ? 'सत्यापित' : standing === 'sample' ? 'नमूना' : null,
         tag,
         unread > 0 ? `${unread} अनपढ़े` : null,
         `आख़िरी संदेश ${time}`,
@@ -84,6 +87,7 @@ export const BUBBLE = {
   copyText: 'Copy text', // PROPOSED
   copied: 'Copied', // PROPOSED
   enquirySent: (first: string) => `Sent. ${first} has been notified.`,
+  enquirySentSample: 'Sent. This is a sample profile. Nobody will answer.',
   /** 079 V5: a plan sent into the thread, shown as the version that was sent. */
   planTitle: (title: string, version: number) => `Plan ${title}, version ${version}`,
   planOpen: 'Open',
@@ -131,8 +135,8 @@ export const BOARD_PICKER = {
   title: 'Choose a board', // PROPOSED
   loading: 'Loading your boards', // PROPOSED
   emptyTitle: 'You have no boards yet.', // PROPOSED
-  emptyBody: 'Make one in Canvas, then share it here.', // PROPOSED
-  toCanvas: 'Go to Canvas', // PROPOSED
+  emptyBody: 'Save a few ideas to a board, then share it here.', // PROPOSED
+  toCanvas: 'Go to Ideas', // PROPOSED
 } as const;
 
 /** System lines (D-P9-23); `name` is the professional's first name for the homeowner. */
@@ -171,6 +175,7 @@ export const FOOTER = {
 export const HEADER = {
   formerMember: 'Former member',
   noLonger: 'No longer on Tatva',
+  sample: 'Sample profile. Nobody will answer.',
 } as const;
 
 export const PHONE_NOTICE = {
@@ -333,11 +338,11 @@ export const CONTACT_P9 = localised({
 
 /** M-01 Inbox, both faces (tatva-messaging-homeowner, tatva-messaging-professional, global states). */
 const INBOX_EN = {
-  title: 'Messages',
+  title: 'Inbox',
   all: 'All',
   newEnquiries: (n: number | null) => (n ? `New enquiries ${n > 99 ? '99+' : n}` : 'New enquiries'),
-  emptyHomeTitle: 'No messages yet',
-  emptyHomeBody: 'Find a professional and message them from their profile.',
+  emptyHomeTitle: 'Nothing here yet',
+  emptyHomeBody: 'Messages from professionals and updates on your projects appear here.',
   discover: 'Find a professional',
   emptyProTitle: 'No conversations yet',
   emptyProVerified: 'Enquiries from homeowners appear here.',
@@ -369,11 +374,11 @@ const INBOX_EN = {
 export const INBOX = localised({
   en: INBOX_EN,
   hi: {
-    title: 'संदेश',
+    title: 'इनबॉक्स',
     all: 'सभी',
     newEnquiries: (n: number | null) => (n ? `नई पूछताछ ${n > 99 ? '99+' : n}` : 'नई पूछताछ'),
-    emptyHomeTitle: 'अभी कोई संदेश नहीं',
-    emptyHomeBody: 'कोई प्रोफ़ेशनल खोजें और उनकी प्रोफ़ाइल से उन्हें संदेश भेजें।',
+    emptyHomeTitle: 'अभी यहाँ कुछ नहीं',
+    emptyHomeBody: 'प्रोफ़ेशनल के संदेश और आपके प्रोजेक्ट के अपडेट यहाँ दिखेंगे।',
     discover: 'प्रोफ़ेशनल खोजें',
     emptyProTitle: 'अभी कोई बातचीत नहीं',
     emptyProVerified: 'घर के मालिकों की पूछताछ यहाँ दिखेगी।',
@@ -502,6 +507,9 @@ export const THREAD = {
   failedHome: "We couldn't load this conversation", // PROPOSED
   failedPro: 'We could not load this conversation',
   failedBody: 'Check your connection and try again.',
+  wrongSide: (to: string) => `This conversation is on your ${to} side`,
+  wrongSideBody: 'You can switch back from the menu at any time.',
+  wrongSideFailed: "We couldn't switch roles. Try again.",
   tryAgain: 'Try again',
   failedCode: 'TVA-MSG-504',
   suspendedTitle: 'Your account is suspended',

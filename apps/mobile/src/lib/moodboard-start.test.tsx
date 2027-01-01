@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BoardCanvasSwitch } from '@/components/canvas/BoardCanvasSwitch';
+import { ApiError } from '@/lib/api';
 import { MOODBOARD as W } from '@/components/moodboards/copy';
 import { MoodboardCard } from '@/components/moodboards/MoodboardCard';
 import { MoodboardStartSheet } from '@/components/moodboards/MoodboardStartSheet';
@@ -18,12 +19,17 @@ const D = '00000000-0000-4000-8000-0000000000d1';
 const mockOpened = jest.fn();
 const mockEditor = jest.fn();
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 const mockProjects = jest.fn<Promise<unknown>, []>();
 const mockMake = jest.fn<Promise<unknown>, [string]>();
 const mockCreate = jest.fn<Promise<unknown>, unknown[]>();
 let mockOn: string[] = [];
 jest.mock('expo-router', () => ({
-  router: { push: (...a: unknown[]) => mockPush(...a) as unknown, back: jest.fn() },
+  router: {
+    push: (...a: unknown[]) => mockPush(...a) as unknown,
+    replace: (...a: unknown[]) => mockReplace(...a) as unknown,
+    back: jest.fn(),
+  },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'key-1' }));
 jest.mock('@/lib/features', () => ({
@@ -117,6 +123,30 @@ describe('New moodboard', () => {
     expect(mockCreate.mock.calls[0]!.slice(0, 2)).toEqual([W.untitled, 'p1']);
   });
 
+  // MB-01 FR-1 with MB-08: the row is there only while Tatva AI suggestions are on.
+  it('"With Tatva AI" makes a page that opens on the Tatva AI brief, and is absent while it is off', async () => {
+    const row = `${W.withAi}. ${W.withAiLine}`;
+    for (const on of [[], ['mvx_moodboard_assist'], ['canvas_interior_tools']]) {
+      mockOn = ['canvas_phone', 'mvx_moodboard_entry', ...on];
+      await start();
+      await screen.findByLabelText(`${W.blank}. ${W.blankLine}`);
+      expect(screen.queryByLabelText(row)).toBeNull();
+      screen.unmount();
+    }
+    // The starting brief is not asked first: the Tatva AI brief asks for the room itself.
+    mockOn = ['mvx_moodboard_brief', 'mvx_moodboard_assist', 'canvas_interior_tools'];
+    await start();
+    fireEvent.press(await screen.findByLabelText(row));
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/canvases/[id]',
+        params: { id: D, assist: '1' },
+      }),
+    );
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(mockCreate.mock.calls[0]!.slice(0, 2)).toEqual([W.untitled, 'p1']);
+  });
+
   it('with no home yet, one is named here once and the moodboard goes there', async () => {
     mockProjects.mockResolvedValue({ data: [] });
     mockMake.mockResolvedValue({ id: 'p9', name: 'My home' });
@@ -179,6 +209,13 @@ describe('an old link to a board page', () => {
     fireEvent.press(screen.getByText(W.openIt));
     await waitFor(() => expect(mockOpened).toHaveBeenCalledWith({ id: D }));
   });
+
+  it("a board that is gone or someone else's goes to its own page, which says so", async () => {
+    fromBoard.mockRejectedValueOnce(new ApiError('BOARD_NOT_FOUND', 404, 'r'));
+    inPhone(<BoardCanvasSwitch boardId="b1" />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/boards/b1'));
+    expect(mockEditor).not.toHaveBeenCalled();
+  });
 });
 
 it('a card says when a picture on it was made with Tatva AI', () => {
@@ -219,10 +256,11 @@ it('AC-4: no words on the moodboard screens say canvas', () => {
     const code = readFileSync(f, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/(^|\s)\/\/.*$/gm, '');
-    // A sentence or a title: "canvas" beside a space, or a capital "Canvas" alone in quotes.
+    // A sentence or a title: "canvas" beside a space, or a capital "Canvas" alone in quotes. An
+    // arrow (`=>`) is not the end of a tag, so what follows it is code.
     const words = [
       ...code.matchAll(/(['"`])((?:(?!\1)[^\n\\]|\\.)*)\1/g),
-      ...code.matchAll(/(>)([^<>{}]+)</g),
+      ...code.matchAll(/(?<!=)(>)([^<>{}]+)</g),
     ].map((m) => m[2]!);
     for (const w of words)
       if (/(^|\s)canvas(es)?([\s.,?!]|$)/i.test(w.trim()) && (/\s/.test(w.trim()) || /^C/.test(w)))

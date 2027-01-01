@@ -1,4 +1,5 @@
 import {
+  CONSULTATION_DAYS_AHEAD,
   CONSULTATION_MODE_LABELS,
   CONSULTATION_TIMELINE_LABELS,
   ConsultationCreated,
@@ -7,6 +8,7 @@ import {
   type ConsultationCreate,
   type ConsultationMode,
   type ConsultationPart,
+  consultationPartsLeft,
   type ConsultationRespond,
   type ConsultationTimeline,
   ConsultationWindow as ConsultationWindowSchema,
@@ -152,10 +154,20 @@ export const CONSULT_COPY = {
   timesHelper: 'Up to three. Optional.',
   addTime: 'Add a time',
   day: 'Day',
+  anotherDay: 'Another date',
+  dayRange: `Choose a day from today, at most ${CONSULTATION_DAYS_AHEAD} days ahead.`,
   part: 'Part of the day',
   remove: 'Remove',
   message: 'Your message',
   messageHelper: 'Optional. Up to 500 characters. Do not put a phone number here.',
+  fromNotes: (used: number, total: number) =>
+    used < total
+      ? `The first ${used} of your ${total} moodboard notes fit here. Change anything before you send.`
+      : 'From your moodboard notes. Change anything before you send.',
+  notesKept: 'Your message from before is still here.',
+  notesUse: 'Use my moodboard notes instead',
+  notesFailed: 'Your moodboard notes did not load.',
+  notesRetry: 'Load the notes again',
   newToTatva: 'New to Tatva. No reply time yet.',
   sharedNothing: 'Nothing from your project is shared unless you tick it.',
   sharedOff: 'Nothing from your project is shared. Only these answers are sent.',
@@ -214,7 +226,8 @@ export const ROOM_OPTIONS: { value: string; label: string }[] = [
   ['pooja', 'Pooja room'],
   ['foyer', 'Foyer'],
   ['utility', 'Utility'],
-  ['other', 'Other'],
+  // One value for both: a home done as a whole has no room of its own.
+  ['other', 'Whole home, or other'],
 ].map(([value, label]) => ({ value: value!, label: label! }));
 
 export const BUDGET_OPTIONS = BUDGET_BANDS.map((b) => ({ value: b.id, label: b.label }));
@@ -230,11 +243,18 @@ export const PART_OPTIONS: { value: ConsultationPart; label: string }[] = [
   { value: 'evening', label: 'Evening' },
 ];
 
+/** The parts of a day still to come, for the part picker (all of them until a day is picked). */
+export const partOptions = (day: string | null) =>
+  day ? PART_OPTIONS.filter((o) => consultationPartsLeft(day).includes(o.value)) : PART_OPTIONS;
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** The next seven days, as the choices for a time window: Today, Tomorrow, then the weekday. */
+/** Today as this phone reads it. */
+export const todayHere = (from: Date = new Date()) => ymd(from);
+
+/** The next seven days in words, for a window's label: Today, Tomorrow, then the weekday. */
 export function dayOptions(from: Date = new Date()): { value: string; label: string }[] {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
@@ -347,7 +367,8 @@ export function answerProblem(err: unknown): string {
 }
 
 /** Where the request stands, in words, for the side that reads it. */
-export function statusLine(r: ConsultationRequest, pro: boolean): string {
+export function statusLine(r: ConsultationRequest, pro: boolean, sample = false): string {
+  if (sample && r.status === 'requested') return 'Sent to a sample profile. Nobody will answer.';
   switch (r.status) {
     case 'requested':
       return pro ? 'Waiting for your answer' : 'Waiting for their answer';
@@ -361,4 +382,20 @@ export function statusLine(r: ConsultationRequest, pro: boolean): string {
     case 'declined':
       return 'Declined';
   }
+}
+
+/** HZ-10 section 6: what the client answered, one label and value to a line. An answer left out is not named. */
+export function requestFacts(r: ConsultationRequest): { label: string; value: string }[] {
+  const named = (list: readonly { value: string; label: string }[], id: string) =>
+    list.find((o) => o.value === id)?.label;
+  const facts: [string, string | null | undefined][] = [
+    ['Room', named(ROOM_OPTIONS, r.room_type)],
+    ['Area', r.area_sqft ? `About ${r.area_sqft} sq ft` : null],
+    ['Budget', named(BUDGET_OPTIONS, r.budget_band)],
+    ['Start', CONSULTATION_TIMELINE_LABELS[r.timeline]],
+    ['Pincode', r.pincode],
+    ['Meet', CONSULTATION_MODE_LABELS[r.mode]],
+    ['Times asked for', r.windows.map((w) => windowLabel(w)).join('\n')],
+  ];
+  return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }

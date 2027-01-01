@@ -12,6 +12,23 @@ No runtime dependency: plain TypeScript here, a small store in the app.
 | App binding | `apps/mobile/src/lib/i18n.ts` | Active locale (stored choice, else phone language), `setLocaleOverride`, `useLocale`, `localised()`. |
 | Worked example | `apps/mobile/src/components/collections/copy.ts` | The first `copy.ts` on the convention. |
 
+## The shared catalogue (UX-09)
+
+Words used by more than one screen or surface live in `packages/contracts/src/copy/`, one file per
+namespace (`nav`, `create`, `home`, `states`, `labels`). Add new shared words there, not in a new
+table. Each entry is `'home.start.title': { en, hi?, notes?, review, reviewed_by?, reviewed_on?, long? }`.
+
+- Read them with `t(id, params)`: `@/lib/t` on the phone; on the website, `createT` from
+  `@tatva/contracts/copy` over only the namespaces the page shows (`@tatva/contracts/copy/states`).
+  Never import `@tatva/contracts/copy/all` on the website: it is the whole catalogue.
+- Hindi shows only when it is `reviewed`, or when the person chose Hindi in a preview build.
+- `node scripts/lint-copy.mjs` checks each entry: English there, placeholders the same in both
+  languages, at most 140 characters unless `long`, a promise word only in a `reviewed` entry, and
+  no `reviewed` without a name and a day.
+- `node scripts/copy-extract.mjs --hindi` counts the Hindi by namespace.
+
+Tables on `localised()` that have not moved keep working as below.
+
 ## The convention for a `copy.ts`
 
 Keep the export name and shape; wrap the words in `localised({ en: ... })`:

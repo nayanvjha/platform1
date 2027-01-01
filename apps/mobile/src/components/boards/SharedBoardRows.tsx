@@ -1,4 +1,4 @@
-import type { AddBoardItem, SharedWithMe } from '@tatva/contracts';
+import type { AddBoardItem, RoomType, SharedWithMe } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
@@ -14,6 +14,7 @@ export const SHARED_ROWS = {
   from: (owner: string) => `${owner}'s board`,
   adding: 'Adding',
   added: 'Added',
+  addedTo: (section: string) => `Added to ${section}`,
   already: 'Already on this board',
   full: 'This board is full',
   gone: 'You can no longer add to this board',
@@ -29,9 +30,19 @@ type RowState = 'adding' | 'added' | 'already' | 'full' | 'gone' | 'failed';
  * Nothing shows with no such board or when the list cannot be read: the member's own boards are
  * the sheet. Give it a `key` per item, so the words start fresh.
  */
-export function SharedBoardRows({ item, offline }: { item: AddBoardItem; offline: boolean }) {
+export function SharedBoardRows({
+  item,
+  offline,
+  room = null,
+}: {
+  item: AddBoardItem;
+  offline: boolean;
+  /** PT-04 FR-4: the room whose section it is filed in, while sections are on. */
+  room?: RoomType | null;
+}) {
   const [boards, setBoards] = useState<SharedWithMe['data']>([]);
   const [states, setStates] = useState<Readonly<Record<string, RowState>>>({});
+  const [filed, setFiled] = useState<Readonly<Record<string, string>>>({});
   // One key per board, kept for a retry, so a lost answer never adds the idea twice.
   const keys = useRef(new Map<string, string>());
 
@@ -55,9 +66,17 @@ export function SharedBoardRows({ item, offline }: { item: AddBoardItem; offline
     keys.current.set(id, key);
     mark(id, 'adding');
     let next: RowState;
+    let section: string | null = null;
     try {
       const r = await boardsApi.addMemberItem(id, item, key);
       next = r.already_present ? 'already' : 'added';
+      if (room && !r.already_present) {
+        // It is on the board either way; without a section it stays unsorted.
+        section = await boardsApi.fileInRoom(id, r.item.id, room).then(
+          (f) => f.section.name,
+          () => null,
+        );
+      }
     } catch (err) {
       const kind = boardProblemOf(err).kind;
       next =
@@ -69,8 +88,11 @@ export function SharedBoardRows({ item, offline }: { item: AddBoardItem; offline
               ? 'gone'
               : 'failed';
     }
+    if (section) setFiled((cur) => ({ ...cur, [id]: section }));
     mark(id, next);
-    AccessibilityInfo.announceForAccessibility(SHARED_ROWS[next]);
+    AccessibilityInfo.announceForAccessibility(
+      section ? SHARED_ROWS.addedTo(section) : SHARED_ROWS[next],
+    );
   }
 
   if (boards.length === 0) return null;
@@ -81,7 +103,12 @@ export function SharedBoardRows({ item, offline }: { item: AddBoardItem; offline
       </Text>
       {boards.map((b) => {
         const s = states[b.board_id];
-        const line = s ? SHARED_ROWS[s] : SHARED_ROWS.from(b.owner_name);
+        const at = filed[b.board_id];
+        const line = !s
+          ? SHARED_ROWS.from(b.owner_name)
+          : s === 'added' && at
+            ? SHARED_ROWS.addedTo(at)
+            : SHARED_ROWS[s];
         return (
           <ListRow
             key={b.board_id}

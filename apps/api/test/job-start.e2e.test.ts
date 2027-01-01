@@ -6,15 +6,17 @@ import {
   FEE_OPTION_REQUIRED,
   HEADER,
   JobQuoteCompare,
+  missingStages,
   Project,
   ProjectActivityPage,
   ProjectEventCardPayload,
   ProQuoteList,
   QuoteDocument,
+  QuoteDraft,
   quoteUnstagedLine,
   StartChecklist,
 } from '@tatva/contracts';
-import { canonicalJson, estimateSnapshot } from '@tatva/core';
+import { canonicalJson, estimateSnapshot, MILESTONE_CONFIRM_WORDING_VERSION } from '@tatva/core';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -36,6 +38,8 @@ let homeId: string;
 let third: typeof pro;
 let fourth: typeof pro;
 let fifth: typeof pro;
+let sixth: typeof pro;
+let seventh: typeof pro;
 
 const API = '/api/v1';
 const as = (token: string, features = '') => {
@@ -111,14 +115,15 @@ const profileOf = (business_name: string) => ({
   payment_instructions: '',
 });
 
-/** A job of `who` with the one homeowner, on their home project. */
+/** A job of `who` with the homeowner (`owner` unless said), on their home project. */
 async function job(
   who: typeof pro,
   body: object,
   fees: object | null,
   home: string | null = homeId,
+  asker = owner,
 ) {
-  const chat = (await k.enquire(owner.token, who.proId)).conversation.id;
+  const chat = (await k.enquire(asker.token, who.proId)).conversation.id;
   await as(who.token)
     .post(`/conversations/${chat}/messages`, { body: 'Hello.', client_msg_id: randomUUID() })
     .expect(201);
@@ -126,7 +131,7 @@ async function job(
     .post(`/conversations/${chat}/projects`, { title: 'Kitchen' })
     .expect(201);
   const id = (made.body as { id: string }).id;
-  await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${owner.userId}`;
+  await h.db.sql`UPDATE users SET active_role = 'homeowner' WHERE id = ${asker.userId}`;
   await h.db.sql`UPDATE projects SET home_project_id = ${home} WHERE id = ${id}`;
   await as(who.token).put(`/projects/${id}/estimates/draft/priced`, body).expect(200);
   if (fees)
@@ -179,6 +184,8 @@ beforeAll(async () => {
   third = await k.verifiedPro('Third Pro');
   fourth = await k.verifiedPro('Fourth Pro');
   fifth = await k.verifiedPro('Fifth Pro');
+  sixth = await k.verifiedPro('Sixth Pro');
+  seventh = await k.verifiedPro('Seventh Pro');
   owner = await k.homeowner('Asha Rao', 'homeowner');
   const [home] = await h.db.sql<{ id: string }[]>`
     INSERT INTO home_projects (owner_user_id, name) VALUES (${owner.userId}, 'Flat') RETURNING id`;
@@ -189,6 +196,8 @@ beforeAll(async () => {
     [third, 'Third Studio'],
     [fourth, 'Fourth Studio'],
     [fifth, 'Fifth Studio'],
+    [sixth, 'Sixth Studio'],
+    [seventh, 'Seventh Studio'],
   ] as const)
     await as(who.token).put('/pro/quote-profile', profileOf(name)).expect(200);
 });
@@ -267,6 +276,13 @@ describe('accepting a quote starts the job once (INT-06)', () => {
     expect(JSON.stringify(other.body)).toContain('already_accepted');
     expect(await stagesOf(id)).toEqual(b!.stages!.map((s) => s.paise));
     expect((await document(id)).chosen_fee_option_id).toBe(b!.fee_option_id);
+    // The professional's list shows what was agreed, and no option is left to choose.
+    const [accepted] = await sentReads(CLIENT_FEATURE.quoteFees);
+    expect(accepted).toMatchObject({
+      status: 'accepted',
+      total: { paise: 500_000 + b!.total.paise },
+    });
+    expect(accepted).not.toHaveProperty('fee_options');
 
     // The records hold the amount agreed and name the option; the quote's total is labelled as such.
     const agreed = {
@@ -387,6 +403,111 @@ describe('fixed stages against the amount agreed', () => {
     expect(kept.payload).toMatchObject({ unstaged_paise: 5_000, note: words });
     const started = await as(owner.token).get(`/projects/${id}/start-checklist`).expect(200);
     expect(StartChecklist.parse(started.body).unstaged!.paise).toBe(5_000);
+  });
+});
+
+describe('a confirmed stage stays in every later version (INT-06 AC-2)', () => {
+  const NEW = { title: 'New stage', planned_date: later(30) };
+  // A homeowner of their own, so these enquiries do not use up the daily limit of the others.
+  let asker: typeof owner;
+  beforeAll(async () => {
+    asker = await k.homeowner('Kiran Shah', 'homeowner');
+  });
+  const opened = async (who: typeof pro, id: string) =>
+    QuoteDraft.parse(
+      (
+        await as(who.token, CLIENT_FEATURE.confirmedStages)
+          .get(`/projects/${id}/estimates/draft/priced`)
+          .expect(200)
+      ).body,
+    );
+  const save = (who: typeof pro, id: string, milestones: object[]) =>
+    as(who.token).put(`/projects/${id}/estimates/draft/priced`, {
+      ...quote(500_000, []),
+      milestones,
+    });
+  const resend = (who: typeof pro, id: string) =>
+    as(who.token).post(`/projects/${id}/estimates/draft/send`, { change_reason: 'New plan' });
+  const accept = (id: string, version: number) =>
+    as(asker.token).post(`/projects/${id}/estimates/${version}/accept`, {
+      version,
+      total_paise: 500_000,
+    });
+  /** An accepted job of 5,000 rupees whose first of two stages is confirmed by both people. */
+  const started = async (who: typeof pro) => {
+    const id = await job(who, quote(500_000, [40, 60]), null, null, asker);
+    await send(who, id).expect(200);
+    await accept(id, 1).expect(200);
+    const [m] = await h.db.sql<{ id: string; milestone_key: string }[]>`
+      SELECT id, milestone_key FROM project_milestones WHERE project_id = ${id} ORDER BY seq LIMIT 1`;
+    const step = `/projects/${id}/milestones/${m!.id}`;
+    await as(who.token).post(`${step}/start`).expect(200);
+    await as(who.token).post(`${step}/submit`).expect(200);
+    await as(asker.token)
+      .post(`${step}/confirm`, { wording_version: MILESTONE_CONFIRM_WORDING_VERSION })
+      .expect(200);
+    return { id, key: m!.milestone_key };
+  };
+
+  it('refuses a version that leaves it out, by name, and sums to the total when it is there', async () => {
+    const { id, key } = await started(sixth);
+    const first = await opened(sixth, id);
+    expect(first.confirmed_stages).toEqual([key]);
+    // An installed app parses the draft strictly, so it is never sent the new field.
+    const plain = await as(sixth.token).get(`/projects/${id}/estimates/draft/priced`).expect(200);
+    expect(plain.body).not.toHaveProperty('confirmed_stages');
+
+    for (const stages of [[{ ...NEW, amount: { basis: 'percent', percent: 100 } }], []]) {
+      await save(sixth, id, stages).expect(200);
+      const refused = await resend(sixth, id).expect(400);
+      expect(missingStages(refused.body.error.details)).toEqual(['Stage 1']);
+    }
+    // Opened again, the draft holds it, at the amount both people agreed.
+    // With no document, so the builder stores it before it sends.
+    const reopened = await opened(sixth, id);
+    expect(reopened.document).toBeNull();
+    const again = reopened.body.milestones;
+    expect(again).toMatchObject([
+      { milestone_key: key, amount: { basis: 'fixed', amount_paise: 200_000 } },
+    ]);
+    // Its amount cannot be changed from the builder either.
+    const changed = { ...again[0]!, amount: { basis: 'fixed', amount_paise: 1 } };
+    const rest = { ...NEW, amount: { basis: 'fixed', amount_paise: 300_000 } };
+    await save(sixth, id, [changed, rest]).expect(200);
+    expect((await opened(sixth, id)).document).not.toBeNull();
+    await resend(sixth, id).expect(200);
+    await accept(id, 2).expect(200);
+    expect(await stagesOf(id)).toEqual([200_000, 300_000]);
+  });
+
+  it('cannot accept a version already sent without it, and the next one starts with it', async () => {
+    const { id, key } = await started(seventh);
+    await save(seventh, id, [
+      { ...(await opened(seventh, id)).body.milestones[0]! },
+      { ...NEW, amount: { basis: 'fixed', amount_paise: 300_000 } },
+    ]).expect(200);
+    await resend(seventh, id).expect(200);
+    // As a version sent before the check: without the confirmed stage, its own stages fill the total.
+    await h.db.sql`ALTER TABLE project_estimate_milestones DISABLE TRIGGER USER`;
+    await h.db.sql`DELETE FROM project_estimate_milestones
+                    WHERE project_id = ${id} AND version = 2 AND milestone_key = ${key}`;
+    await h.db.sql`UPDATE project_estimate_milestones SET agreed_amount_paise = 500_000
+                    WHERE project_id = ${id} AND version = 2`;
+    await h.db.sql`ALTER TABLE project_estimate_milestones ENABLE TRIGGER USER`;
+    const refused = await accept(id, 2).expect(409);
+    expect(refused.body.error.details).toEqual({ reason: 'stages_over_option', options: [] });
+    expect(await stagesOf(id)).toEqual([200_000, 300_000]);
+
+    const next = (await opened(seventh, id)).body.milestones;
+    expect(next.map((m) => m.milestone_key === key)).toEqual([true, false]);
+    // A draft copied from that version, before the builder saves its stages, has it too.
+    await as(seventh.token)
+      .put(`/projects/${id}/estimates/draft/fee-options`, { options: [] })
+      .expect(200);
+    const kept = await h.db.sql<{ seq: number; milestone_key: string }[]>`
+      SELECT seq, milestone_key FROM project_estimate_milestones
+       WHERE project_id = ${id} AND version = 3 ORDER BY seq`;
+    expect(kept.map((m) => m.milestone_key === key)).toEqual([true, false]);
   });
 });
 

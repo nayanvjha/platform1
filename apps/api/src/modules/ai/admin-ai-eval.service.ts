@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { candidateName, outputRef } from '@tatva/ai';
 import {
   RoomEvalCaseResult,
   type AdminEvalNextPair,
@@ -22,9 +23,9 @@ import { DB, STORAGE } from '../../infra/infra.module';
  */
 
 export const PAIR_LINK_TTL_S = 300;
-const ROOM_SETS = 'room-image/%';
+export const ROOM_SETS = 'room-image/%';
 
-interface EvalRow {
+export interface EvalRow {
   id: string;
   capability: string;
   set_version: string;
@@ -72,20 +73,12 @@ export function dedupeEvalRows<R extends EvalRow>(rows: readonly R[]): R[] {
   });
 }
 
-/** An opaque, stable ref for one stored output (never the provider or the storage key). */
-export function outputRef(rowId: string, caseId: string, index: number): string {
-  return createHash('sha256')
-    .update(`eval-output:${rowId}:${caseId}:${index}`)
-    .digest('hex')
-    .slice(0, 20);
-}
-
 /** Left or right per rater and pair: random-looking, but stable when the page reloads. */
 export function leftIsA(staffId: string, pairKey: string): boolean {
   return (createHash('sha256').update(`${staffId}:${pairKey}`).digest()[0]! & 1) === 0;
 }
 
-const typeOf = (key: string) =>
+export const typeOf = (key: string) =>
   key.endsWith('.jpg') ? 'image/jpeg' : key.endsWith('.webp') ? 'image/webp' : 'image/png';
 
 /** Pure: the pairs of one run inside its group (other providers' rows, or two outputs of one row). */
@@ -144,6 +137,11 @@ export class AdminAiEvalService {
         FROM ai_eval_runs WHERE id = ${id}::uuid AND set_version LIKE ${ROOM_SETS}`;
     if (!rows[0]) throw new ApiError('NOT_FOUND');
     return rows[0];
+  }
+
+  /** Every run of the comparison round a run belongs to. */
+  async round(id: string): Promise<EvalRow[]> {
+    return this.group(await this.row(id));
   }
 
   private async group(run: EvalRow): Promise<EvalRow[]> {
@@ -287,11 +285,13 @@ export class AdminAiEvalService {
     const of = (ref: string) => {
       const row = owner.get(ref);
       if (!row) return null;
-      const k = `${row.provider}:${row.model_id}`;
+      // AI-11: one model at two sizes is two candidates, so the matrix id is the key.
+      const k = candidateName(row);
+      const plain = `${row.provider}:${row.model_id}`;
       if (!tally.has(k))
         tally.set(k, {
           provider: row.provider,
-          model_id: row.model_id,
+          model_id: k === plain ? row.model_id : `${row.model_id} (${k})`,
           wins: 0,
           losses: 0,
           ties: 0,

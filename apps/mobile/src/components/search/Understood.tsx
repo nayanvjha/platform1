@@ -2,13 +2,16 @@ import {
   SearchParseResult,
   type NotUnderstoodReason,
   type ParsedChip,
+  type ScopeChip,
   type SearchParseSurface,
+  type SearchScope,
 } from '@tatva/contracts';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { api, ApiError, NetworkError } from '@/lib/api';
 import { featureOn, useFeatures } from '@/lib/features';
+import { searchV2On } from '@/lib/search-scope';
 import { shortDate } from '@/lib/sign-in-flow';
 import { size, space } from '@/theme';
 import { Button } from '../Button';
@@ -32,7 +35,10 @@ export interface Understanding {
  * Android back puts the filters away first, then leaves the screen.
  */
 export function useUnderstanding(surface: SearchParseSurface) {
-  const on = featureOn(useFeatures(), 'smc_nl_search');
+  const features = useFeatures();
+  const on = featureOn(features, 'smc_nl_search');
+  // PT-06: with a scope the answer also says which words a budget band came from (`scope_chips`).
+  const scope: SearchScope | null = surface === 'ideas' && searchV2On(features) ? 'ideas' : null;
   const [reading, setReading] = useState(false);
   const [understanding, setUnderstanding] = useState<Understanding | null>(null);
   const turn = useRef(0);
@@ -59,7 +65,7 @@ export function useUnderstanding(surface: SearchParseSurface) {
     api
       .request('/search/parse', {
         method: 'POST',
-        body: { q: text, surface },
+        body: { q: text, surface, ...(scope ? { scope } : {}) },
         schema: SearchParseResult,
         screenId: surface === 'ideas' ? 'C-03' : 'ST-03',
       })
@@ -92,6 +98,12 @@ const LEFT_OUT: readonly (readonly [NotUnderstoodReason, string])[] = [
   ['amount', C.amount],
   ['not_used_here', C.notHere],
 ];
+
+/** The words a budget band came from, when the server said them (PT-06 FR-7). */
+export function budgetWords(chip: ParsedChip, scoped: readonly ScopeChip[] = []): string | null {
+  if (chip.kind !== 'budget') return null;
+  return scoped.find((c) => c.key === 'budget' && c.value === chip.slug)?.words ?? null;
+}
 
 /** The filters above the results, each removable, what was left out, and "Show results". */
 export function Understood({
@@ -128,13 +140,15 @@ export function Understood({
       </Text>
       <ChipRow
         chips={chips}
-        noteOf={(c) =>
-          c.source === 'tatva_ai'
+        noteOf={(c) => {
+          const said = budgetWords(c, result.scope_chips);
+          if (said) return C.fromSaid(said);
+          return c.source === 'tatva_ai'
             ? C.fromTatvaAi
             : c.source === 'amount_band'
               ? C.fromAmount
-              : C.fromWords
-        }
+              : C.fromWords;
+        }}
         onRemove={onRemove}
         onClearAll={onClear}
         disabled={disabled}

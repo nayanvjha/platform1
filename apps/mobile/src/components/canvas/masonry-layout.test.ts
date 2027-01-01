@@ -1,5 +1,6 @@
 import { breakpoint } from '@/theme';
 import {
+  batchColumns,
   CAPTION_RESERVE,
   MASONRY_GAP,
   MASONRY_OUTER,
@@ -152,5 +153,40 @@ describe('distribute (shortest column first)', () => {
       const { placed } = distribute(items, n, columnWidth(w, n));
       expect(placed.every((p) => p.column >= 0 && p.column < n)).toBe(true);
     }
+  });
+});
+
+describe('batchColumns', () => {
+  // A long feed of mixed shapes, the same every run.
+  const feed = Array.from({ length: 220 }, (_, i) => ({
+    id: `i${i}`,
+    aspect: [3 / 4, 1, 4 / 3, 0.8, 1.2][(i * 7 + (i % 11)) % 5]!,
+  }));
+  const W = 170;
+  const height = (col: { item: { aspect: number } }[]) =>
+    col.reduce((sum, p) => sum + W / p.item.aspect + CAPTION_RESERVE + MASONRY_GAP, 0);
+
+  it('holds every item once, in server order, with its place in the whole feed', () => {
+    const rows = batchColumns(feed, 2, W, CAPTION_RESERVE);
+    const all = rows.flatMap((cols) => cols.flat().sort((a, b) => a.index - b.index));
+    expect(all.map((p) => p.index)).toEqual(feed.map((_, i) => i));
+    expect(all.every((p) => p.item === feed[p.index])).toBe(true);
+    expect(rows.every((cols) => cols.flat().length <= 24)).toBe(true);
+  });
+
+  it('never leaves a blank as tall as a picture between two rows', () => {
+    const gaps = batchColumns(feed, 2, W, CAPTION_RESERVE)
+      .slice(0, -1)
+      .map((cols) => Math.abs(height(cols[0]!) - height(cols[1]!)));
+    expect(Math.max(...gaps)).toBeLessThan(W / 2);
+  });
+
+  it('does not move what is drawn when the next page comes', () => {
+    const at = (n: number) => batchColumns(feed.slice(0, n), 2, W, CAPTION_RESERVE);
+    const [before, after] = [at(60), at(80)];
+    expect(after.slice(0, before.length - 1)).toEqual(before.slice(0, -1));
+    before
+      .at(-1)!
+      .forEach((col, c) => expect(after[before.length - 1]![c]!.slice(0, col.length)).toEqual(col));
   });
 });

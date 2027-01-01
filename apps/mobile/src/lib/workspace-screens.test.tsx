@@ -17,6 +17,7 @@ import WorkspaceIndexRoute from '@/app/ai/workspace/index';
 import WorkspaceProjectRoute from '@/app/ai/workspace/[projectId]';
 import { openHref } from '@/components/ai/RunRow';
 import { AiHub } from '@/components/ai/AiHub';
+import { startedRuns } from '@/components/ai-workspace/workspace-model';
 import { WorkspaceSheet } from '@/components/ai-workspace/WorkspaceSheet';
 import { NOT_SET_UP } from '@/components/NotSetUp';
 import { RoomRedesign } from '@/components/ai/RoomRedesign';
@@ -30,6 +31,7 @@ import {
   WS_AUTO_STYLE,
   WS_PROJECT,
   wsConcept,
+  wsEdit,
   wsId,
   wsProject,
   wsRun,
@@ -494,6 +496,43 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByRole('button', { name: 'Generating' })).toBeTruthy();
   });
 
+  it('generating: a run just started here is not greeted as one reopened', async () => {
+    const run = wsRun({ concept: 1, of: 3 });
+    startedRuns.add(run.run_id);
+    serve({ project: wsProject({ runs: [run] }) });
+    await openProject();
+    expect(screen.getByTestId('ws-stage-line').props.children).toBe('Making concept 1 of 3');
+    expect(screen.queryByText('A design you started is still being made.')).toBeNull();
+    startedRuns.delete(run.run_id);
+  });
+
+  it('AI-10: the first progress line comes with the press, before the server has answered', async () => {
+    let answer: (run: unknown) => void = () => undefined;
+    const failed = wsRun({
+      status: 'failed',
+      stage: 'failed',
+      error_code: 'PROVIDER_UNAVAILABLE',
+      use_returned: true,
+    });
+    serve(
+      { project: wsProject({ runs: [failed] }) },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      },
+    );
+    await openProject();
+    expect(screen.queryByTestId('ws-stage-starting')).toBeNull();
+    await press(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByTestId('ws-stage-starting')).toBeTruthy();
+    expect(screen.getByText('Reading your choices')).toBeTruthy();
+    answer(wsRun({ run_id: wsId(23), status: 'queued', stage: 'queued' }));
+    await flush();
+    expect(screen.queryByTestId('ws-stage-starting')).toBeNull();
+  });
+
   it('saving: the stage says Saving your design', async () => {
     serve({ project: wsProject({ runs: [wsRun({ stage: 'saving', concepts: [wsConcept(1)] })] }) });
     await openProject();
@@ -589,6 +628,116 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     expect(screen.getByText('The result did not pass our checks.')).toBeTruthy();
     expect(screen.queryByText('Nothing was used up.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('AI-02 held: the card says why, Try again asks for a new design, Change what stays opens it', async () => {
+    const sent: unknown[] = [];
+    serve(
+      {
+        project: wsProject({
+          runs: [
+            wsRun({
+              status: 'failed',
+              stage: 'failed',
+              of: 1,
+              error_code: 'IMAGE_GATE_HELD',
+              use_returned: true,
+              held_count: 1,
+              held_reason: 'window_moved',
+            }),
+          ],
+        }),
+      },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: (opts) => {
+          sent.push(opts?.body);
+          return Promise.reject(new ApiError('AI_DISABLED', 503, 'r', { reason: 'not_set_up' }));
+        },
+      },
+    );
+    await openProject();
+    expect(screen.getByText(/This one moved your window, so we did not show it\./)).toBeTruthy();
+    expect(screen.queryByTestId('ws-failure')).toBeNull();
+    await press(screen.getByTestId('ws-held-again'));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ regenerate: true });
+    // "What stays" is inside More options, folded until it is asked for.
+    expect(screen.queryByRole('radio', { name: 'Strict' })).toBeNull();
+    await press(screen.getByTestId('ws-held-stays'));
+    expect(screen.getByRole('radio', { name: 'Strict' })).toBeTruthy();
+  });
+
+  it('AI-02 held: one "Try again", and Generate keeps its name under the card', async () => {
+    serve({
+      project: wsProject({
+        runs: [
+          wsRun({
+            status: 'failed',
+            stage: 'failed',
+            error_code: 'IMAGE_GATE_HELD',
+            use_returned: true,
+            held_count: 1,
+          }),
+        ],
+      }),
+    });
+    await openProject();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+  });
+
+  it('Generate with the choices just used asks once more, for a new design', async () => {
+    const done = wsRun({ status: 'done', stage: 'done', of: 1, concepts: [wsConcept(1)] });
+    const sent: { regenerate: boolean; key: string | undefined }[] = [];
+    let lost = true;
+    serve(
+      { project: wsProject({ runs: [done] }) },
+      {
+        [`POST /workspace/projects/${WS_PROJECT}/generations`]: (opts) => {
+          const { regenerate } = opts?.body as { regenerate: boolean };
+          sent.push({ regenerate, key: opts?.idempotencyKey });
+          // The server takes the same choices for a double press and answers with the ended run.
+          if (!regenerate) return Promise.resolve(done);
+          if (lost) {
+            lost = false;
+            return Promise.reject(new ApiError('INTERNAL_ERROR', 502, 'r'));
+          }
+          return Promise.resolve(wsRun({ run_id: '0190aaaa-0000-7000-8000-0000000000f2' }));
+        },
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-generate'));
+    expect(sent.map((s) => s.regenerate)).toEqual([false, true]);
+    // The answer about the new design was lost: pressing again sends it under the same key.
+    await press(screen.getByTestId('ws-generate'));
+    expect(sent.map((s) => s.regenerate)).toEqual([false, true, false, true]);
+    expect(sent[3]!.key).toBeTruthy();
+    expect(sent[3]!.key).toBe(sent[1]!.key);
+    expect(sent[0]!.key).not.toBe(sent[1]!.key);
+  });
+
+  it('AI-02 part held: the design that kept the room shows, with a line about the other', async () => {
+    serve({
+      project: wsProject({
+        runs: [
+          wsRun({
+            status: 'done',
+            stage: 'done',
+            of: 2,
+            held_count: 1,
+            held_reason: 'layout_changed',
+            concepts: [wsConcept(1)],
+          }),
+        ],
+      }),
+    });
+    await openProject();
+    // Said once, beside the looks, and it stays.
+    expect(screen.getByTestId('ws-part-held')).toHaveTextContent(
+      '1 option was not shown because it changed your room.',
+    );
+    expect(screen.queryByTestId('ws-held')).toBeNull();
+    expect(screen.queryByText('Concept 2 could not be made')).toBeNull();
   });
 
   it('not set up (feature): the not-set-up note in the canvas, Generate off, settings still work', async () => {
@@ -689,6 +838,17 @@ describe('project states (03-FLOWS-AND-STATES)', () => {
     await openProject();
     expect(screen.getByTestId('ws-paused')).toBeTruthy();
     expect(generateLine()).toBe('Paused for now');
+  });
+
+  it('the name of a design stands at its beginning, not at its end', async () => {
+    serve();
+    await openProject();
+    // A long name shows its beginning until the field is being typed in.
+    expect(screen.getByTestId('ws-title').props.selection).toEqual({ start: 0, end: 0 });
+    fireEvent(screen.getByTestId('ws-title'), 'focus');
+    expect(screen.getByTestId('ws-title').props.selection).toBeUndefined();
+    fireEvent(screen.getByTestId('ws-title'), 'blur');
+    expect(screen.getByTestId('ws-title').props.selection).toEqual({ start: 0, end: 0 });
   });
 
   it('offline: the cached project read-only, Generate off', async () => {
@@ -1084,6 +1244,15 @@ describe('RR-4: the result row', () => {
     expect(screen.queryByTestId('ws-refine')).toBeNull();
   });
 
+  it('More holds "Report this design", which opens the shared Report sheet (PT-10 FR-1)', async () => {
+    serve({ project: wsProject({ runs: [done()] }) });
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByRole('button', { name: 'Report this design' }));
+    expect(screen.getAllByRole('radio').length).toBeGreaterThan(2);
+    expect(screen.getByRole('button', { name: 'Send report' })).toBeTruthy();
+  });
+
   it('Change one part and All versions sit in More (nothing removed)', async () => {
     const v = wsVersion(1, { is_current: true });
     serve({
@@ -1387,6 +1556,23 @@ describe('RoomRedesign poll fix (front-end audit 8.1)', () => {
     await wait(8000, 7);
     expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
     jest.useRealTimers();
+  });
+
+  it('a professional is told the design is on the homeowner side, not that the connection failed', async () => {
+    const runId = wsId(23);
+    serve(
+      { flags: { ai: 'on', ai_redesign: 'on' } },
+      {
+        [`GET /rooms/redesigns/${runId}`]: () =>
+          Promise.reject(new ApiError('ROLE_REQUIRED', 403, 'r', { required_role: 'homeowner' })),
+      },
+    );
+    show(<RoomRedesign runId={runId} />);
+    await flush();
+    expect(screen.getByText('This design is on your homeowner side')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch to homeowner' })).toBeTruthy();
+    expect(screen.queryByText('We could not open this design')).toBeNull();
+    expect(calls('GET', `/rooms/redesigns/${runId}`)).toHaveLength(1);
   });
 
   it('a design that could not be read is read again when the connection returns', async () => {
@@ -1972,6 +2158,46 @@ describe('RR-5: chat first on the phone', () => {
     expect(sent[0]![1]!.body).toMatchObject({ text: 'Make the sofa beige' });
   });
 
+  it('PT-10 FR-1: an edited look can be reported, saved, shared and deleted', async () => {
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false });
+    const v2 = wsVersion(2, {
+      kind: 'ai_edit',
+      made_with_ai: true,
+      source_version_id: v1.id,
+      run_id: wsId(77),
+      is_current: true,
+    });
+    serve(
+      {
+        project: wsProject({ versions: [v1, v2], current_version_id: v2.id, runs: [] }),
+        flags: {
+          ai: 'on',
+          ai_workspace: 'on',
+          ai_redesign: 'on',
+          sharing: 'on',
+          mvx_ai_save_share: 'on',
+        },
+      },
+      {
+        [`GET /ai/runs/${wsId(77)}`]: () =>
+          Promise.resolve({ outputs: [{ id: wsId(78), file_id: v2.file_id }] }),
+      },
+    );
+    await openProject();
+    await press(screen.getByTestId('ws-more'));
+    await press(screen.getByTestId('ws-save-share-open'));
+    expect(screen.getByTestId('ws-saveshare-remove')).toBeTruthy();
+    expect(screen.getByTestId('ws-saveshare-share')).toBeTruthy();
+    // A moodboard starts from an idea's own picture, so an edited look does not offer it.
+    expect(screen.queryByTestId('ws-saveshare-moodboard')).toBeNull();
+    // The thumbs under the picture have read the run already; Report reads it again, at the press.
+    const reads = calls('GET', `/ai/runs/${wsId(77)}`).length;
+    await press(screen.getByText('Report this design'));
+    await flush();
+    expect(calls('GET', `/ai/runs/${wsId(77)}`)).toHaveLength(reads + 1);
+    expect(screen.getByText('Report this Tatva AI design')).toBeTruthy();
+  });
+
   it('a picture in the thread shows that version on the canvas', async () => {
     const v1 = wsVersion(1, { kind: 'original', made_with_ai: false, is_current: true });
     const v2 = wsVersion(2, { kind: 'ai_edit', source_version_id: v1.id });
@@ -2001,6 +2227,79 @@ describe('RR-5: chat first on the phone', () => {
     // RR-6: the first design after the original photo is "Version 1" (the strip says the same).
     await press(screen.getByTestId('ws-chat-picture'));
     expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+  });
+
+  it('AI-08: a design opens on the edited version in use, not on the first look', async () => {
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false });
+    const v2 = wsVersion(2, {
+      kind: 'ai_edit',
+      source_version_id: v1.id,
+      is_current: true,
+      created_at: '2026-11-25T10:00:00.000Z',
+    });
+    serve({
+      project: wsProject({ versions: [v1, v2], current_version_id: v2.id, runs: [done()] }),
+    });
+    await openProject();
+    expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+    expect(screen.queryByTestId('ws-keep')).toBeNull();
+  });
+
+  it('AI-08: a change made from the chat comes onto the canvas when it is ready', async () => {
+    jest.useFakeTimers();
+    const v1 = wsVersion(1, { kind: 'original', made_with_ai: false, is_current: true });
+    // Dated before the looks, so only "made from the chat" can bring it onto the canvas.
+    const v2 = wsVersion(2, {
+      kind: 'ai_edit',
+      source_version_id: v1.id,
+      created_at: '2026-11-20T10:00:00.000Z',
+    });
+    const asked = wsTurn(2, { action: { kind: 'edit', edit_id: wsId(200) } });
+    let n = 0;
+    serve({
+      project: () =>
+        n++ === 0
+          ? wsProject({
+              chat_state: 'on',
+              versions: [v1],
+              current_version_id: v1.id,
+              runs: [done()],
+              turns: [{ ...asked, status: 'queued' }],
+              edits: [wsEdit({ base_version_id: v1.id })],
+            })
+          : wsProject({
+              chat_state: 'on',
+              versions: [
+                { ...v1, is_current: false },
+                { ...v2, is_current: true },
+              ],
+              current_version_id: v2.id,
+              runs: [done()],
+              turns: [asked],
+              edits: [
+                wsEdit({
+                  base_version_id: v1.id,
+                  status: 'done',
+                  stage: 'done',
+                  result_version_id: v2.id,
+                }),
+              ],
+            }),
+    });
+    await openProject();
+    expect(screen.queryByRole('button', { name: 'Compare with previous' })).toBeNull();
+    const sheet = () => screen.getByTestId('ws-sheet-handle');
+    for (let n = 0; n < 3 && sheet().props.accessibilityLabel !== 'Show fewer settings'; n++)
+      await press(sheet());
+    expect(sheet().props.accessibilityLabel).toBe('Show fewer settings');
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    await flush();
+    expect(screen.getByRole('button', { name: 'Compare with previous' })).toBeTruthy();
+    // The sheet the change was asked from comes off the new picture.
+    expect(sheet().props.accessibilityLabel).toBe('Show more settings');
+    jest.useRealTimers();
   });
 });
 
@@ -2484,7 +2783,11 @@ describe('AHS-P06.6 guided photo designs on the phone', () => {
           },
         },
         {
-          [gens]: () => {
+          [gens]: (opts) => {
+            // Step two asks for something else, so the server makes another run for it.
+            if (!(opts?.body as { photo_pass?: string }).photo_pass) {
+              return Promise.resolve(wsRun({ run_id: '0190aaaa-0000-7000-8000-0000000000f3' }));
+            }
             const run = finished ? done : wsRun();
             project = { ...project, runs: [run], versions: finished ? [wsVersion(1)] : [] };
             return Promise.resolve(run);

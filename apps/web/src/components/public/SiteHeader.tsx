@@ -2,11 +2,20 @@ import { Icon } from '@tatva/icons/web';
 import { buttonClass } from '@tatva/ui-web';
 import Link from 'next/link';
 import type { SiteFeatures } from '@/lib/site-features';
-import { createItems, HELP_ITEM, navItems, signInItem, START_DESIGNING } from '@/lib/site-nav';
+import {
+  accountItem,
+  createItems,
+  HELP_ITEM,
+  navItems,
+  signInItem,
+  START_DESIGNING,
+} from '@/lib/site-nav';
 import { HeaderCreate } from './HeaderCreate';
 import { AiNavLink } from '../ai-helpers/AiNavLink';
+import { SearchLink } from '../site/SearchLink';
 import { Wordmark } from '../Wordmark';
 import { SiteNavSheet } from './SiteNavSheet';
+import { SignInNavLink } from './SignInNavLink';
 import { SiteNavLink } from './SiteNavLink';
 import { HeaderInboxBell } from './HeaderInboxBell';
 import styles from './site-nav.module.css';
@@ -19,6 +28,7 @@ import styles from './site-nav.module.css';
 export function SiteHeader({ features }: { features: SiteFeatures }) {
   const items = navItems(features);
   const signIn = signInItem(features);
+  const account = accountItem(features);
   // SMC-16: with navigation V3 on, Help leaves the bar for a "?" icon but stays in the menu sheet.
   const v3 = features.navV3 === true;
   const sheetItems = v3 ? [...items, HELP_ITEM] : items;
@@ -64,14 +74,12 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
           ) : null}
           {signIn ? (
             <span className={styles.from1024Inline}>
-              <SiteNavLink
-                item="sign_in"
+              <SignInNavLink
+                signIn={signIn}
+                account={account}
                 placement="header"
-                href={signIn.href}
                 className={styles.link}
-              >
-                {signIn.label}
-              </SiteNavLink>
+              />
             </span>
           ) : null}
           {v3 ? (
@@ -91,7 +99,9 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
           <span className={styles.wide}>
             {v3 ? <HeaderCreate items={createItems(features)} signedOut={start} /> : start}
           </span>
-          {features.editorial || features.productSearch ? (
+          {features.editorial && features.searchV2 ? (
+            <SearchLink className={styles.narrowIcon} />
+          ) : features.editorial || features.productSearch ? (
             <Link
               href={features.editorial ? '/search' : '/products/search'}
               className={styles.narrowIcon}
@@ -110,7 +120,12 @@ export function SiteHeader({ features }: { features: SiteFeatures }) {
                   : styles.narrow
             }
           >
-            <SiteNavSheet items={sheetItems} signIn={signIn} start={START_DESIGNING} />
+            <SiteNavSheet
+              items={sheetItems}
+              signIn={signIn}
+              account={account}
+              start={START_DESIGNING}
+            />
           </span>
         </div>
       </div>

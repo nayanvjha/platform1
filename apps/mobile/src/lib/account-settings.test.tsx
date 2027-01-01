@@ -119,7 +119,7 @@ describe('A-09 homeowner', () => {
     expect(await screen.findByLabelText('Your locality, Sector 56')).toBeTruthy();
     for (const name of [
       'Your details',
-      'Join as a professional, Create a profile, add your work and get verified by Tatva',
+      'Work with Tatva as a professional, Create a profile, add your work and get verified by Tatva',
       'Privacy and consent',
       'Help and support, opens the Tatva website',
       'Changed your number?',
@@ -180,6 +180,41 @@ describe('A-09 homeowner', () => {
       }
     }
     expect(mockPush.mock.calls).toEqual(Array(4).fill(['/account/decisions']));
+    act(() => resetFeatures());
+  });
+
+  it('UX-07 FR-8: a professional reaches every job from Account, a homeowner is not shown it', async () => {
+    const answer = (words: boolean) => ({
+      'GET /app/features': () =>
+        Promise.resolve({
+          flags: words ? { mvx_project_words: { state: 'on', missing: [] } } : {},
+        }),
+      'GET /projects?limit=1': () => Promise.resolve({ data: [], next_cursor: null }),
+    });
+    for (const [words, label] of [
+      [true, 'All jobs'],
+      [false, 'All client projects'],
+    ] as const) {
+      serve(proMe, answer(words));
+      await act(() => refreshFeatures());
+      const { unmount } = show(<AccountScreen />);
+      fireEvent.press(await screen.findByLabelText(label));
+      expect(mockPush).toHaveBeenLastCalledWith('/pro/records');
+      unmount();
+    }
+    // Jobs switched off for this account: the list answers 404 and the row leaves.
+    serve(proMe, {
+      'GET /projects?limit=1': () => Promise.reject(new ApiError('NOT_FOUND', 404, 'r')),
+    });
+    const off = show(<AccountScreen />);
+    await waitFor(() => expect(screen.queryByTestId('row-all-jobs')).toBeNull());
+    off.unmount();
+    mockRequest.mockClear();
+    serve(baseMe);
+    show(<AccountScreen />);
+    await screen.findByText('Priya Malhotra');
+    expect(screen.queryByTestId('row-all-jobs')).toBeNull();
+    expect(mockRequest.mock.calls.some(([p]) => p.startsWith('/projects'))).toBe(false);
     act(() => resetFeatures());
   });
 
@@ -611,7 +646,9 @@ describe('A-07 role switch sheet', () => {
   it('single role: "Join as a professional" adds the role and opens P-01', async () => {
     serve(baseMe);
     show(<AccountScreen />);
-    fireEvent.press(await screen.findByRole('button', { name: /^Join as a professional,/ }));
+    fireEvent.press(
+      await screen.findByRole('button', { name: /^Work with Tatva as a professional,/ }),
+    );
     expect(screen.getByRole('radio', { name: 'Homeowner' })).toBeChecked();
     expect(
       screen.getByText('Set up a profile, add a project and send documents for verification.'),

@@ -1,3 +1,4 @@
+import { OnboardingAnswers } from './onboarding-homeowner';
 import { PlanBrief, PlanSummary } from './plan';
 import { HomeRequirements, Lock, PlanConversationTurn } from './plan-requirements';
 import { z } from './zod';
@@ -61,6 +62,11 @@ export const HomeProjectDetail = z
     requirements: HomeRequirements.nullable(),
     design: HomeProjectDesign.nullable(),
     plans: z.array(HomeProjectPlan),
+    /**
+     * UX-05 AC-5: the answers given at onboarding. `GET` only, for the owner and editors, and only
+     * for a client that lists `onboarding_answers`: this object is strict. Absent when none is kept.
+     */
+    onboarding_answers: OnboardingAnswers.optional(),
   })
   .strict();
 export type HomeProjectDetail = z.infer<typeof HomeProjectDetail>;

@@ -22,7 +22,22 @@ beforeAll(async () => {
   board = b!.id;
   const [note] = await temp.sql<{ id: string }[]>`
     INSERT INTO board_items (board_id, kind, note_text, added_by_user_id) VALUES (${board}, 'note', 'Brass handles', ${owner}) RETURNING id`;
+  const [colour] = await temp.sql<{ id: string }[]>`
+    INSERT INTO board_items (board_id, kind, swatch, added_by_user_id)
+    VALUES (${board}, 'colour_swatch', '{"hex":"#C8A27A","name":"Beige"}'::jsonb, ${owner}) RETURNING id`;
   const placements = [
+    {
+      id: 'p0',
+      kind: 'item',
+      item_id: colour!.id,
+      x: 300,
+      y: 20,
+      w: 90,
+      h: 90,
+      crop: null,
+      keep_proportions: true,
+      caption: true,
+    },
     {
       id: 'p1',
       kind: 'item',
@@ -87,7 +102,7 @@ describe('J-56', () => {
     const r = await runCanvasBoardMigration(temp.sql);
     expect(r).toMatchObject({
       documents: 1,
-      elements: 3,
+      elements: 4,
       skipped_placements: [{ board_id: board, placement_ids: ['p3'] }],
     });
     const [d] = await temp.sql<{ id: string; kind: string; title: string }[]>`
@@ -103,12 +118,30 @@ describe('J-56', () => {
       }[]
     >`
       SELECT type, w, h, parent_id, props FROM canvas_elements WHERE document_id = ${d!.id} ORDER BY z`;
-    expect(els.map((e) => e.type)).toEqual(['frame', 'image', 'text']);
+    expect(els.map((e) => e.type)).toEqual(['frame', 'swatch', 'sticky', 'text']);
+    // A colour and a note keep what they hold; neither becomes an empty picture.
+    expect(els[1]!.props).toEqual({ hex: '#c8a27a', name: 'Beige' });
+    expect(els[2]!.props).toEqual({ text: 'Brass handles' });
     expect([els[0]!.w, els[0]!.h]).toEqual([842, 595]);
-    expect(els[2]!.props).toMatchObject({ text: 'Our kitchen', font: 'display' });
+    expect(els[3]!.props).toMatchObject({ text: 'Our kitchen', font: 'display' });
     expect(
       await temp.sql`SELECT version, placements, updated_at FROM board_canvases WHERE board_id = ${board}`,
     ).toEqual(before);
     expect((await runCanvasBoardMigration(temp.sql)).documents).toBe(0);
+  });
+
+  it('leaves a board with a picture for its owner to open, where its Tatva AI mark is checked', async () => {
+    const [b] = await temp.sql<{ id: string }[]>`
+      INSERT INTO boards (owner_user_id, name) VALUES (${owner}, 'With a picture') RETURNING id`;
+    const [f] = await temp.sql<{ id: string }[]>`
+      INSERT INTO files (id, owner_user_id, purpose, storage_key, mime, size_bytes, upload_completed_at)
+      VALUES (gen_random_uuid(), ${owner}, 'board_photo', 'test/one.jpg', 'image/jpeg', 10, now()) RETURNING id`;
+    await temp.sql`
+      INSERT INTO board_items (board_id, kind, file_id, added_by_user_id) VALUES (${b!.id}, 'own_photo', ${f!.id}, ${owner})`;
+    await temp.sql`INSERT INTO board_canvases (board_id, version, placements) VALUES (${b!.id}, 1, '[]'::jsonb)`;
+    expect((await runCanvasBoardMigration(temp.sql)).documents).toBe(0);
+    expect(
+      await temp.sql`SELECT 1 FROM canvas_documents WHERE source_board_id = ${b!.id}`,
+    ).toHaveLength(0);
   });
 });

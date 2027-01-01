@@ -44,6 +44,8 @@ import {
   isVerifiedNow,
   ntf26DedupeKey,
   ntf26EstimateViewed,
+  ntf56DedupeKey,
+  ntf56JobStarted,
   screenText,
 } from '@tatva/core';
 import {
@@ -285,7 +287,8 @@ export class ProjectRecordService {
   /**
    * W4.02: no block between the pair and both people still members, whatever the state. Handover
    * writes (request, withdraw, line checks, the homeowner's snag) check their own state on top; estimate
-   * and milestone writes keep `assertWritable`, so they stay refused during handover (D-S2-4201).
+   * and milestone writes keep `assertWritable`, so they stay refused during handover (D-S2-4201),
+   * except the homeowner's confirm of a milestone already sent: accepting the handover waits on it.
    */
   assertLive(row: ProjectRow) {
     if (row.blocked) throw state('frozen');
@@ -300,7 +303,8 @@ export class ProjectRecordService {
     return toProject(fresh, me, await loadEstimates(runner, row.id, side));
   }
 
-  private async draftOf(runner: Runner, projectId: string): Promise<EstimateRow | null> {
+  /** Also used for a firm's outside jobs. */
+  async draftOf(runner: Runner, projectId: string): Promise<EstimateRow | null> {
     const [d] = (await runner.execute(sql`
       SELECT version FROM project_estimates WHERE project_id = ${projectId} AND status = 'draft'`)) as unknown as {
       version: number;
@@ -867,6 +871,11 @@ export class ProjectRecordService {
           FROM project_estimate_lines WHERE project_id = ${projectId} AND version = ${base.version}`);
       await copyMilestones(tx, projectId, base.version, version);
       await copyPricing(tx, projectId, base.version, version);
+      // A new version starts from the scope of the version it is made from.
+      await tx.execute(sql`
+        INSERT INTO lab_estimate_scopes (project_id, version, scope)
+        SELECT project_id, ${version}, scope FROM lab_estimate_scopes
+         WHERE project_id = ${projectId} AND version = ${base.version}`);
     } else {
       await tx.execute(sql`
         INSERT INTO project_estimates (project_id, version) VALUES (${projectId}, ${version})`);
@@ -1089,138 +1098,149 @@ export class ProjectRecordService {
         current_version: number;
       }[];
       if (!plan) throw noPlan();
-      const planVersion = body.plan_version ?? Number(plan.current_version);
-      const [stored] = (await tx.execute(sql`
-        SELECT scene, created_at FROM home_plan_versions
-         WHERE plan_id = ${plan.id} AND version = ${planVersion}`)) as unknown as {
-        scene: unknown;
-        created_at: string | Date;
-      }[];
-      if (!stored) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
-      const parsed = PlanSceneAny.safeParse(stored.scene);
-      if (!parsed.success) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
-      const scene = upgradePlan(parsed.data);
-      // PS-02 (FR-5): a plan never scaled gives no size, so it cannot be the basis of a quotation.
-      if ((await this.flags.isOn('mvx_plan_scale_gate')) && !scaleKnown(scene))
-        throw new ApiError('INVALID_STATE', { reason: 'plan_not_scaled' });
-      const boq = planBoq(scene, {
-        generated_at: new Date(stored.created_at).toISOString(),
-        plan_id: plan.id,
-        version: planVersion,
-        units: 'metric',
-      });
-
-      const specOf = await this.planSpecText(tx, plan.id);
-
-      // Rates: a published card's item of the same category and unit, low or high.
-      let items: {
-        category: string;
-        unit: string;
-        low_paise: number;
-        high_paise: number;
-        item_code: string;
-      }[] = [];
-      if (body.rate_card_id && body.band) {
-        items = (await tx.execute(sql`
-          SELECT i.category, i.unit, i.low_paise::int AS low_paise, i.high_paise::int AS high_paise,
-                 i.item_code
-            FROM rate_card_items i JOIN rate_cards c ON c.id = i.card_id
-           WHERE c.id = ${body.rate_card_id} AND c.status = 'published' AND c.withdrawn_at IS NULL
-           ORDER BY i.item_code`)) as unknown as typeof items;
-        if (items.length === 0) throw new ApiError('NOT_FOUND', { reason: 'no_rate_card' });
-      }
-      const rateOf = (category: string, unit: string) => {
-        const it = items.find((i) => i.category === category && i.unit === unit);
-        if (!it) return 0;
-        return Number(body.band === 'high' ? it.high_paise : it.low_paise);
-      };
-
-      const version = await this.ensureDraft(tx, row.id);
-      const current = await this.estimateOut(tx, row.id, version);
-      const filled = new Set(
-        current.lines.flatMap((l) =>
-          l.source?.kind === 'plan' && l.source.plan_version === planVersion
-            ? [l.source.boq_line_id]
-            : [],
-        ),
-      );
-      const skipped: FillFromPlanSkip[] = [];
-      const added: LineIn[] = [];
-      const units = new Set<string>(QuotationUnit.options);
-      const all = [
-        ...boq.rooms.flatMap((r) => r.lines.map((l) => ({ l, room: r.room_name }))),
-        ...boq.home_lines.map((l) => ({ l, room: null as string | null })),
-      ];
-      for (const { l, room } of all) {
-        if (l.category === 'area' || l.category === 'schedule') continue;
-        if (filled.has(l.id)) {
-          skipped.push({ boq_line_id: l.id, item: l.item, reason: 'already_filled' });
-          continue;
-        }
-        if (!(l.quantity > 0)) {
-          skipped.push({ boq_line_id: l.id, item: l.item, reason: 'zero_quantity' });
-          continue;
-        }
-        if (!units.has(l.unit)) {
-          skipped.push({ boq_line_id: l.id, item: l.item, reason: 'unit' });
-          continue;
-        }
-        const finish = l.surface_ref ? specOf.get(l.surface_ref) : undefined;
-        const spec: LineSpec | null =
-          finish || l.caution
-            ? {
-                ...(finish ? { finish } : {}),
-                ...(l.caution
-                  ? { note: 'Measured from an estimate: measure before ordering' }
-                  : {}),
-              }
-            : null;
-        added.push({
-          line_key: randomUUID(),
-          room: room ? room.trim().slice(0, 60) || null : null,
-          kind: 'item',
-          label: l.item.trim().slice(0, 120) || 'Item',
-          quantity: Math.min(1_000_000, Math.round(l.quantity * 100) / 100),
-          unit: l.unit,
-          rate_paise: rateOf(l.category, l.unit),
-          spec,
-          source: {
-            kind: 'plan',
-            plan_id: plan.id,
-            plan_version: planVersion,
-            boq_line_id: l.id,
-            caution: l.caution,
-            rate_card_id: body.rate_card_id && body.band ? body.rate_card_id : null,
-            band: body.rate_card_id && body.band ? body.band : null,
-          },
-        });
-      }
-      if (current.lines.length + added.length > ESTIMATE_LINES_MAX)
-        throw new ApiError('ESTIMATE_INCOMPLETE', {
-          reason: 'too_many_lines',
-          lines: current.lines.length + added.length,
-          max: ESTIMATE_LINES_MAX,
-        });
-      for (const l of added) screenLine(l);
-      await this.writeLines(tx, row.id, version, [...this.asInputs(current.lines), ...added], {
-        payment_terms: current.payment_terms,
-        gst_mode: current.gst_mode,
-        gst_rate_percent: current.gst_rate_percent,
-      });
-      await this.history(tx, row.id, 'project_updated', actor.userId, {
-        change: 'estimate_filled_from_plan',
-        plan_id: plan.id,
-        plan_version: planVersion,
-        lines: added.length,
-      });
-      return {
-        estimate: await this.estimateOut(tx, row.id, version),
-        plan_id: plan.id,
-        plan_version: planVersion,
-        added: added.length,
-        skipped,
-      };
+      return this.fillDraftFromPlan(tx, actor, row.id, plan, body);
     });
+  }
+
+  /**
+   * The fill itself, for a job and a plan the caller has checked (also a firm's outside job).
+   */
+  async fillDraftFromPlan(
+    tx: Tx,
+    actor: UserActor,
+    jobId: string,
+    plan: { id: string; current_version: number },
+    body: FillFromPlan,
+  ): Promise<FillFromPlanResult> {
+    const planVersion = body.plan_version ?? Number(plan.current_version);
+    const [stored] = (await tx.execute(sql`
+      SELECT scene, created_at FROM home_plan_versions
+       WHERE plan_id = ${plan.id} AND version = ${planVersion}`)) as unknown as {
+      scene: unknown;
+      created_at: string | Date;
+    }[];
+    if (!stored) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
+    const parsed = PlanSceneAny.safeParse(stored.scene);
+    if (!parsed.success) throw new ApiError('NOT_FOUND', { reason: 'no_plan_version' });
+    const scene = upgradePlan(parsed.data);
+    // PS-02 (FR-5): a plan never scaled gives no size, so it cannot be the basis of a quotation.
+    if ((await this.flags.isOn('mvx_plan_scale_gate')) && !scaleKnown(scene))
+      throw new ApiError('INVALID_STATE', { reason: 'plan_not_scaled' });
+    const boq = planBoq(scene, {
+      generated_at: new Date(stored.created_at).toISOString(),
+      plan_id: plan.id,
+      version: planVersion,
+      units: 'metric',
+    });
+
+    const specOf = await this.planSpecText(tx, plan.id);
+
+    // Rates: a published card's item of the same category and unit, low or high.
+    let items: {
+      category: string;
+      unit: string;
+      low_paise: number;
+      high_paise: number;
+      item_code: string;
+    }[] = [];
+    if (body.rate_card_id && body.band) {
+      items = (await tx.execute(sql`
+        SELECT i.category, i.unit, i.low_paise::int AS low_paise, i.high_paise::int AS high_paise,
+               i.item_code
+          FROM rate_card_items i JOIN rate_cards c ON c.id = i.card_id
+         WHERE c.id = ${body.rate_card_id} AND c.status = 'published' AND c.withdrawn_at IS NULL
+         ORDER BY i.item_code`)) as unknown as typeof items;
+      if (items.length === 0) throw new ApiError('NOT_FOUND', { reason: 'no_rate_card' });
+    }
+    const rateOf = (category: string, unit: string) => {
+      const it = items.find((i) => i.category === category && i.unit === unit);
+      if (!it) return 0;
+      return Number(body.band === 'high' ? it.high_paise : it.low_paise);
+    };
+
+    const version = await this.ensureDraft(tx, jobId);
+    const current = await this.estimateOut(tx, jobId, version);
+    const filled = new Set(
+      current.lines.flatMap((l) =>
+        l.source?.kind === 'plan' && l.source.plan_version === planVersion
+          ? [l.source.boq_line_id]
+          : [],
+      ),
+    );
+    const skipped: FillFromPlanSkip[] = [];
+    const added: LineIn[] = [];
+    const units = new Set<string>(QuotationUnit.options);
+    const all = [
+      ...boq.rooms.flatMap((r) => r.lines.map((l) => ({ l, room: r.room_name }))),
+      ...boq.home_lines.map((l) => ({ l, room: null as string | null })),
+    ];
+    for (const { l, room } of all) {
+      if (l.category === 'area' || l.category === 'schedule') continue;
+      if (filled.has(l.id)) {
+        skipped.push({ boq_line_id: l.id, item: l.item, reason: 'already_filled' });
+        continue;
+      }
+      if (!(l.quantity > 0)) {
+        skipped.push({ boq_line_id: l.id, item: l.item, reason: 'zero_quantity' });
+        continue;
+      }
+      if (!units.has(l.unit)) {
+        skipped.push({ boq_line_id: l.id, item: l.item, reason: 'unit' });
+        continue;
+      }
+      const finish = l.surface_ref ? specOf.get(l.surface_ref) : undefined;
+      const spec: LineSpec | null =
+        finish || l.caution
+          ? {
+              ...(finish ? { finish } : {}),
+              ...(l.caution ? { note: 'Measured from an estimate: measure before ordering' } : {}),
+            }
+          : null;
+      added.push({
+        line_key: randomUUID(),
+        room: room ? room.trim().slice(0, 60) || null : null,
+        kind: 'item',
+        label: l.item.trim().slice(0, 120) || 'Item',
+        quantity: Math.min(1_000_000, Math.round(l.quantity * 100) / 100),
+        unit: l.unit,
+        rate_paise: rateOf(l.category, l.unit),
+        spec,
+        source: {
+          kind: 'plan',
+          plan_id: plan.id,
+          plan_version: planVersion,
+          boq_line_id: l.id,
+          caution: l.caution,
+          rate_card_id: body.rate_card_id && body.band ? body.rate_card_id : null,
+          band: body.rate_card_id && body.band ? body.band : null,
+        },
+      });
+    }
+    if (current.lines.length + added.length > ESTIMATE_LINES_MAX)
+      throw new ApiError('ESTIMATE_INCOMPLETE', {
+        reason: 'too_many_lines',
+        lines: current.lines.length + added.length,
+        max: ESTIMATE_LINES_MAX,
+      });
+    for (const l of added) screenLine(l);
+    await this.writeLines(tx, jobId, version, [...this.asInputs(current.lines), ...added], {
+      payment_terms: current.payment_terms,
+      gst_mode: current.gst_mode,
+      gst_rate_percent: current.gst_rate_percent,
+    });
+    await this.history(tx, jobId, 'project_updated', actor.userId, {
+      change: 'estimate_filled_from_plan',
+      plan_id: plan.id,
+      plan_version: planVersion,
+      lines: added.length,
+    });
+    return {
+      estimate: await this.estimateOut(tx, jobId, version),
+      plan_id: plan.id,
+      plan_version: planVersion,
+      added: added.length,
+      skipped,
+    };
   }
 
   /** W3.06/W3.07: the specification code text per BOQ surface ref (W3.01 lines of the plan). */
@@ -1271,9 +1291,10 @@ export class ProjectRecordService {
         JOIN home_plan_versions v ON v.plan_id = p.id AND v.version = p.current_version
        WHERE p.id = ${planId} AND p.deleted_at IS NULL
          AND EXISTS (SELECT 1 FROM projects j
-                      JOIN professionals pr ON pr.id = j.professional_id
+                      LEFT JOIN professionals pr ON pr.id = j.professional_id
                       WHERE j.id = ${jobId}
-                        AND NOT ${sql.raw(blockedBetweenSql('j.homeowner_user_id', 'pr.user_id'))})
+                        AND (j.kind = 'external' OR (pr.id IS NOT NULL
+                          AND NOT ${sql.raw(blockedBetweenSql('j.homeowner_user_id', 'pr.user_id'))})))
          AND ${jobReadsPlan(jobId)}`)) as unknown as {
       current_version: number;
       scene: unknown;
@@ -1295,6 +1316,7 @@ export class ProjectRecordService {
     return {
       version,
       boq,
+      scene,
       /** PS-02: the plan has no scale now, so nothing may be compared with or taken from it. */
       unscaled,
       specOf: (l: BoqLine) => (l.surface_ref ? (spec.get(l.surface_ref) ?? null) : null),
@@ -1333,7 +1355,8 @@ export class ProjectRecordService {
       const { row } = await this.project(tx, actor, id);
       const e = await loadEstimate(tx, row.id, version);
       if (!e) throw new ApiError('NOT_FOUND');
-      return this.stalenessOf(tx, row.id, await loadLines(tx, row.id, version));
+      const lines = await loadLines(tx, row.id, version);
+      return this.stalenessOf(tx, row.id, lines);
     });
   }
 
@@ -1356,55 +1379,61 @@ export class ProjectRecordService {
       const { row, side } = await this.project(tx, actor, id, { lock: true });
       if (side !== 'professional') throw new ApiError('FORBIDDEN');
       this.assertWritable(row);
-      const version = await this.ensureDraft(tx, row.id);
-      const current = await this.estimateOut(tx, row.id, version);
-      const first = current.lines.find((l) => l.source?.kind === 'plan');
-      if (!first || first.source?.kind !== 'plan')
-        throw new ApiError('NOT_FOUND', { reason: 'no_plan_lines' });
-      const planId = first.source.plan_id;
-      const now = await this.planNow(tx, row.id, planId);
-      if (!now) throw new ApiError('NOT_FOUND', { reason: 'plan_unavailable' });
-      if (now.unscaled) throw new ApiError('INVALID_STATE', { reason: 'plan_not_scaled' });
-      const byId = new Map<string, BoqLine>();
-      for (const r of now.boq.rooms) for (const l of r.lines) byId.set(l.id, l);
-      for (const l of now.boq.home_lines) byId.set(l.id, l);
-      const fromVersions = new Set<number>();
-      const lines: LineIn[] = [];
-      for (const l of this.asInputs(current.lines)) {
-        const src = l.source;
-        if (src?.kind !== 'plan' || src.plan_id !== planId) {
-          lines.push(l);
-          continue;
-        }
-        fromVersions.add(src.plan_version);
-        const b = byId.get(src.boq_line_id);
-        if (!b || !(b.quantity > 0) || !QuotationUnit.safeParse(b.unit).success) continue;
-        const code = now.specOf(b);
-        lines.push({
-          ...l,
-          label: b.item.trim().slice(0, 120) || l.label,
-          quantity: Math.min(1_000_000, Math.round(b.quantity * 100) / 100),
-          unit: b.unit,
-          spec:
-            code || l.spec
-              ? { ...(l.spec ?? {}), ...(code ? { finish: code } : { finish: null }) }
-              : null,
-          source: { ...src, plan_version: now.version, caution: b.caution },
-        });
-      }
-      await this.writeLines(tx, row.id, version, lines, {
-        payment_terms: current.payment_terms,
-        gst_mode: current.gst_mode,
-        gst_rate_percent: current.gst_rate_percent,
-      });
-      await this.history(tx, row.id, 'project_updated', actor.userId, {
-        change: 'estimate_recalculated_from_plan',
-        plan_id: planId,
-        from_plan_versions: [...fromVersions].sort((x, y) => x - y),
-        to_plan_version: now.version,
-      });
-      return this.estimateOut(tx, row.id, version);
+      return this.recalculateDraft(tx, actor, row.id);
     });
+  }
+
+  /** The recalculation itself, for a job the caller has checked (also a firm's). */
+  async recalculateDraft(tx: Tx, actor: UserActor, jobId: string): Promise<Estimate> {
+    const version = await this.ensureDraft(tx, jobId);
+    const current = await this.estimateOut(tx, jobId, version);
+    const first = current.lines.find((l) => l.source?.kind === 'plan');
+    if (!first || first.source?.kind !== 'plan')
+      throw new ApiError('NOT_FOUND', { reason: 'no_plan_lines' });
+    const planId = first.source.plan_id;
+    const now = await this.planNow(tx, jobId, planId);
+    if (!now) throw new ApiError('NOT_FOUND', { reason: 'plan_unavailable' });
+    if (now.unscaled) throw new ApiError('INVALID_STATE', { reason: 'plan_not_scaled' });
+    const byId = new Map<string, BoqLine>();
+    for (const r of now.boq.rooms) for (const l of r.lines) byId.set(l.id, l);
+    for (const l of now.boq.home_lines) byId.set(l.id, l);
+    const fromVersions = new Set<number>();
+    const lines: LineIn[] = [];
+    for (const l of this.asInputs(current.lines)) {
+      const src = l.source;
+      if (src?.kind !== 'plan' || src.plan_id !== planId) {
+        lines.push(l);
+        continue;
+      }
+      fromVersions.add(src.plan_version);
+      const b = byId.get(src.boq_line_id);
+      if (!b || !(b.quantity > 0) || !QuotationUnit.safeParse(b.unit).success) continue;
+      const code = now.specOf(b);
+      const label = b.item.trim().slice(0, 120) || l.label;
+      lines.push({
+        ...l,
+        label,
+        quantity: Math.min(1_000_000, Math.round(b.quantity * 100) / 100),
+        unit: b.unit,
+        spec:
+          code || l.spec
+            ? { ...(l.spec ?? {}), ...(code ? { finish: code } : { finish: null }) }
+            : null,
+        source: { ...src, plan_version: now.version, caution: b.caution },
+      });
+    }
+    await this.writeLines(tx, jobId, version, lines, {
+      payment_terms: current.payment_terms,
+      gst_mode: current.gst_mode,
+      gst_rate_percent: current.gst_rate_percent,
+    });
+    await this.history(tx, jobId, 'project_updated', actor.userId, {
+      change: 'estimate_recalculated_from_plan',
+      plan_id: planId,
+      from_plan_versions: [...fromVersions].sort((x, y) => x - y),
+      to_plan_version: now.version,
+    });
+    return this.estimateOut(tx, jobId, version);
   }
 
   /**
@@ -1463,6 +1492,33 @@ export class ProjectRecordService {
     });
   }
 
+  /**
+   * What every draft needs before it stops being one: items, a rate on each, a reason from version 2
+   * and milestones that fit the total. Returns the lines and the reason (empty for version 1). Also
+   * used for a firm's outside jobs.
+   */
+  async assertComplete(
+    tx: Tx,
+    projectId: string,
+    draft: Pick<EstimateRow, 'version' | 'total_paise'>,
+    changeReason: string | undefined,
+  ): Promise<{ lines: EstimateLine[]; reason: string }> {
+    const lines = await loadLines(tx, projectId, draft.version);
+    if (lines.length === 0) throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'empty' });
+    const unpriced = lines.filter((l) => l.rate_paise === 0).map((l) => l.line_no);
+    if (unpriced.length > 0) {
+      throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'unpriced', line_nos: unpriced });
+    }
+    const reason = draft.version >= 2 ? (changeReason?.trim() ?? '') : '';
+    if (draft.version >= 2 && !reason) {
+      throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'change_reason' });
+    }
+    screen(reason);
+    // W4.04: the milestones keep their rules against the final total and the send date.
+    await assertSendable(tx, projectId, draft.version, Number(draft.total_paise));
+    return { lines, reason };
+  }
+
   // -------------------------------------------------------------------------------------------
   // POST /projects/{id}/estimates/draft/send
 
@@ -1480,19 +1536,7 @@ export class ProjectRecordService {
       if (!draft) throw state('no_draft');
       if (row.accepted_estimate_version === null)
         await assertProfessionalVerified(tx, row.professional_id);
-      const lines = await loadLines(tx, row.id, draft.version);
-      if (lines.length === 0) throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'empty' });
-      const unpriced = lines.filter((l) => l.rate_paise === 0).map((l) => l.line_no);
-      if (unpriced.length > 0) {
-        throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'unpriced', line_nos: unpriced });
-      }
-      const reason = draft.version >= 2 ? (body.change_reason?.trim() ?? '') : '';
-      if (draft.version >= 2 && !reason) {
-        throw new ApiError('ESTIMATE_INCOMPLETE', { reason: 'change_reason' });
-      }
-      screen(reason);
-      // W4.04: the milestones keep their rules against the final total and the send date.
-      await assertSendable(tx, row.id, draft.version, Number(draft.total_paise));
+      const { lines, reason } = await this.assertComplete(tx, row.id, draft, body.change_reason);
       const [sent] = (await tx.execute(sql`
         SELECT count(*)::int AS n, ${sql.raw('to_char(min(sent_at) AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\')')} AS oldest
           FROM project_estimates WHERE project_id = ${row.id} AND sent_at > now() - interval '1 hour'`)) as unknown as {
@@ -1502,7 +1546,7 @@ export class ProjectRecordService {
       if (Number(sent?.n ?? 0) >= limit) throw this.rateLimited(sent?.oldest ?? null, HOUR_S);
 
       // INT-04: a priced quote gets its number, validity and business details as it is sent.
-      if (studio) await stampPricedSend(tx, row.professional_id, row.id, draft.version);
+      if (studio) await stampPricedSend(tx, row, row.id, draft.version);
 
       // An older version still waiting on the homeowner is withdrawn: only the newest can be answered.
       await tx.execute(sql`
@@ -1734,14 +1778,14 @@ export class ProjectRecordService {
       // FD-2026-12-23-C: the priced work plus the chosen fee.
       const total = quoteTotal + (option?.total_paise ?? 0);
       let agreed: AgreedRecord | undefined;
+      const stages = await stagesAgainst(tx, row.id, version, total);
+      // A quote sent before this was refused at sending: said, never scaled or capped.
+      if (stages.over)
+        throw new ApiError('PROJECT_STATE', {
+          reason: 'stages_over_option',
+          options: option ? [option.title] : [],
+        });
       if (studio) {
-        const stages = await stagesAgainst(tx, row.id, version, total);
-        // A quote sent before this was refused at sending: said, never scaled or capped.
-        if (option && stages.over)
-          throw new ApiError('PROJECT_STATE', {
-            reason: 'stages_over_option',
-            options: [option.title],
-          });
         agreed = {
           total_paise: total,
           ...(option
@@ -1789,6 +1833,16 @@ export class ProjectRecordService {
         NTF.estimateAccepted(homeownerNameOf(row).name, row.title, row.id, change),
         `ntf73:${eventId}`,
       );
+      // INT-08 FR-5: the job started, for both. The professional just heard; this is the homeowner's.
+      if (!change && (await this.flags.isOn('mvx_journey_notices')))
+        await this.notify(
+          tx,
+          row,
+          'homeowner',
+          me,
+          ntf56JobStarted(proNameOf(row), row.title, row.id),
+          ntf56DedupeKey(row.id),
+        );
       await this.events.write(tx, { userId: me, role: 'homeowner' }, 'estimate_accepted', {
         project_id: row.id,
         version,

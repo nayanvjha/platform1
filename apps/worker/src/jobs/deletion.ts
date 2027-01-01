@@ -1,7 +1,9 @@
 import { FORMER_PROFESSIONAL_NAME, projectEventFallbackText } from '@tatva/contracts';
 import { APPROVAL_FORMER_MEMBER } from '@tatva/core';
-import { LIBRARY_HOLDER_USER_ID } from '@tatva/db';
+import { LIBRARY_HOLDER_USER_ID, setSqlScope } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
 import type { Sql, TransactionSql } from 'postgres';
+import { eraseFirm, runFirmDeletions } from './firm-erasure';
 
 /**
  * J-10 deletion (07 §9.2), every 15 minutes: erases accounts whose grace period has ended.
@@ -23,9 +25,15 @@ const BATCH = 20;
 
 export interface DeletionResult {
   erased: number;
+  /** Firms whose own deletion was due. */
+  firms?: number;
 }
 
-export async function runDeletion(sql: Sql): Promise<DeletionResult> {
+export async function runDeletion(
+  sql: Sql,
+  ledger?: Pick<Storage, 'write'>,
+): Promise<DeletionResult> {
+  const firms = await runFirmDeletions(sql, ledger);
   const due = await sql<{ id: string; user_id: string }[]>`
     UPDATE data_requests SET status = 'processing', started_at = now()
     WHERE id IN (
@@ -54,7 +62,7 @@ export async function runDeletion(sql: Sql): Promise<DeletionResult> {
            WHERE id = ${request.id}`;
         return;
       }
-      await eraseUser(tx, request.user_id);
+      await eraseUser(tx, request.user_id, ledger);
       await tx`
         UPDATE data_requests SET status = 'completed', completed_at = now()
         WHERE id = ${request.id}`;
@@ -64,7 +72,7 @@ export async function runDeletion(sql: Sql): Promise<DeletionResult> {
       erased += 1;
     });
   }
-  return { erased };
+  return { erased, ...(firms > 0 ? { firms } : {}) };
 }
 
 /** The verification part of step 3 (D-P7-16), before the profile becomes a tombstone. */
@@ -263,10 +271,101 @@ export async function closePortfolioConsents(tx: TransactionSql, userId: string)
   }
 }
 
+/**
+ * A firm's clients, jobs, plans and quotes are the firm's, not the person's. When the
+ * last owner's account goes, the longest-serving person who already works on them becomes owner: a
+ * manager, else an estimator, else a designer. A viewer only reads, so is never made one. With nobody
+ * left the firm and all its private data are erased. This runs before the person's own files, exports
+ * and links go, so the firm's own stay with whoever carries it on.
+ */
+export async function handOverFirms(
+  tx: TransactionSql,
+  userId: string,
+  ledger?: Pick<Storage, 'write'>,
+): Promise<void> {
+  const firms = await tx<{ firm_id: string }[]>`
+    SELECT f.id AS firm_id FROM firms f
+     WHERE EXISTS (SELECT 1 FROM firm_members m WHERE m.firm_id = f.id AND m.user_id = ${userId})
+        OR EXISTS (SELECT 1 FROM projects p JOIN project_estimate_exports x ON x.project_id = p.id
+                    WHERE p.firm_id = f.id AND x.requested_by_user_id = ${userId})
+     ORDER BY f.id FOR UPDATE`;
+  for (const { firm_id } of firms) {
+    const [heir] = await tx<{ id: string; user_id: string; role: string }[]>`
+      SELECT m.id, m.user_id, m.role FROM firm_members m JOIN users u ON u.id = m.user_id
+       WHERE m.firm_id = ${firm_id} AND m.status = 'active' AND m.user_id <> ${userId}
+         AND m.role <> 'viewer' AND u.deleted_at IS NULL
+       ORDER BY array_position(ARRAY['owner', 'manager', 'estimator', 'designer'], m.role),
+                m.responded_at, m.created_at, m.id LIMIT 1`;
+    const [owner] = await tx`
+      SELECT 1 FROM firm_members WHERE firm_id = ${firm_id} AND status = 'active' AND role = 'owner'
+         AND user_id <> ${userId} LIMIT 1`;
+    if (!heir) {
+      await eraseFirm(tx, firm_id, ledger);
+      continue;
+    }
+    if (!owner) await tx`UPDATE firm_members SET role = 'owner' WHERE id = ${heir.id}`;
+    await tx`
+      UPDATE files SET owner_user_id = ${heir.user_id}
+       WHERE owner_user_id = ${userId} AND deleted_at IS NULL
+         AND id IN (SELECT x.file_id FROM project_estimate_exports x
+                      JOIN projects p ON p.id = x.project_id WHERE p.firm_id = ${firm_id})`;
+    await tx`
+      UPDATE project_estimate_exports SET requested_by_user_id = ${heir.user_id}
+       WHERE requested_by_user_id = ${userId}
+         AND project_id IN (SELECT id FROM projects WHERE firm_id = ${firm_id})`;
+    await tx`
+      UPDATE project_estimate_shares SET created_by_user_id = ${heir.user_id}
+       WHERE created_by_user_id = ${userId}
+         AND project_id IN (SELECT id FROM projects WHERE firm_id = ${firm_id})`;
+  }
+  // The professional profile becomes a tombstone below, and its rates go, so no firm keeps the link.
+  await tx`UPDATE firms SET professional_id = NULL
+            WHERE professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId})`;
+  await tx`UPDATE firms SET created_by_user_id = NULL WHERE created_by_user_id = ${userId}`;
+  await tx`DELETE FROM firm_members WHERE user_id = ${userId}`;
+  await tx`UPDATE firm_members SET invited_by_user_id = NULL WHERE invited_by_user_id = ${userId}`;
+  await tx`UPDATE firm_job_approvals SET recorded_by_user_id = NULL
+            WHERE recorded_by_user_id = ${userId}`;
+  // The firm's Tatva Intelligence projects, versions and rate book stay (0463), without the name.
+  await tx`UPDATE intelligence_versions SET created_by_user_id = NULL WHERE created_by_user_id = ${userId}`;
+  await tx`UPDATE intelligence_item_rates SET created_by_user_id = NULL WHERE created_by_user_id = ${userId}`;
+  await tx`UPDATE intelligence_projects
+              SET created_by_user_id = nullif(created_by_user_id, ${userId}::uuid),
+                  updated_by_user_id = nullif(updated_by_user_id, ${userId}::uuid)
+            WHERE ${userId}::uuid IN (created_by_user_id, updated_by_user_id)`;
+  await tx`UPDATE intelligence_rate_books SET updated_by_user_id = NULL WHERE updated_by_user_id = ${userId}`;
+  // Its rate versions stay too (0466): the firm's quotes were made with them.
+  await tx`UPDATE firm_rate_books
+              SET created_by_user_id = nullif(created_by_user_id, ${userId}::uuid),
+                  withdrawn_by_user_id = nullif(withdrawn_by_user_id, ${userId}::uuid)
+            WHERE ${userId}::uuid IN (created_by_user_id, withdrawn_by_user_id)`;
+  // What was timed, checked and recorded stays the firm's, without the person.
+  await tx`UPDATE firm_timings SET started_by_user_id = NULL WHERE started_by_user_id = ${userId}`;
+  await tx`UPDATE firm_timing_events SET user_id = NULL WHERE user_id = ${userId}`;
+  await tx`UPDATE firm_quote_checks SET checked_by_user_id = NULL WHERE checked_by_user_id = ${userId}`;
+  await tx`UPDATE firm_actuals SET recorded_by_user_id = NULL WHERE recorded_by_user_id = ${userId}`;
+  await tx`UPDATE firm_proposals SET created_by_user_id = NULL WHERE created_by_user_id = ${userId}`;
+  // What the firm allowed and asked for stays, without who pressed the button.
+  await tx`UPDATE firm_permissions SET decided_by_user_id = NULL WHERE decided_by_user_id = ${userId}`;
+  await tx`UPDATE firm_exports SET requested_by_user_id = NULL WHERE requested_by_user_id = ${userId}`;
+  await tx`UPDATE firm_deletions
+              SET requested_by_user_id = nullif(requested_by_user_id, ${userId}::uuid),
+                  cancelled_by_user_id = nullif(cancelled_by_user_id, ${userId}::uuid)
+            WHERE ${userId}::uuid IN (requested_by_user_id, cancelled_by_user_id)`;
+}
+
 /** 07 §9.2 steps 2 to 7 and 9 for the tables built so far; consents stay as proof (07 §9.1 KEEP). */
-async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
+async function eraseUser(
+  tx: TransactionSql,
+  userId: string,
+  ledger?: Pick<Storage, 'write'>,
+): Promise<void> {
+  // The person's name stands on rows of every firm they worked in, also ones they have left.
+  const [mine] = await tx<{ firms: string[] }[]>`SELECT tatva_firms_of_person(${userId}) AS firms`;
+  await setSqlScope(tx, { firmIds: mine!.firms });
   await closeConversations(tx, userId);
   await closePortfolioConsents(tx, userId);
+  await handOverFirms(tx, userId, ledger);
   // Step 3 (P4 part): the professional row becomes a tombstone (07 §3.5.2: id, user, primary
   // category and verification state kept; display name literally "Former member"); the slug was
   // built from the person's name, so it is replaced. Links to categories, services and localities
@@ -363,6 +462,12 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
      WHERE business_snapshot IS NOT NULL AND project_id IN
        (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
          WHERE pr.user_id = ${userId})`;
+  // The notes they wrote beside what a quote includes. What it includes stays.
+  await tx`
+    UPDATE lab_estimate_scopes SET scope = lab_scope_without_notes(scope)
+     WHERE project_id IN
+       (SELECT p.id FROM projects p JOIN professionals pr ON pr.id = p.professional_id
+         WHERE pr.user_id = ${userId})`;
   // And every PDF drawn from their quotes, whoever asked for it: it prints the same details.
   await tx`
     UPDATE files SET deleted_at = coalesce(deleted_at, now()) WHERE id IN
@@ -431,6 +536,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM conversation_looks WHERE conversation_id IN
              (SELECT id FROM conversations WHERE homeowner_user_id = ${userId}
                  OR professional_id IN (SELECT id FROM professionals WHERE user_id = ${userId}))`;
+  // INT-03 (0476): what they asked staff to look for, with the note.
+  await tx`DELETE FROM look_requests WHERE user_id = ${userId}`;
   // HZ-09 (0271): the structured facts of the consultation requests the person sent (area, budget,
   // pincode, note). The first message stays with the conversation as any message does (KEEP).
   await tx`DELETE FROM consultation_requests WHERE requested_by_user_id = ${userId}`;
@@ -524,10 +631,14 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
             WHERE owner_user_id = ${userId}`;
   await tx`DELETE FROM publication_items
             WHERE publication_id IN (SELECT id FROM publications WHERE owner_user_id = ${userId})`;
+  await tx`UPDATE publication_proofs
+              SET display_name = 'Former member', title = 'Former board', items = '[]'::jsonb
+            WHERE publication_id IN (SELECT id FROM publications WHERE owner_user_id = ${userId})`;
   await tx`DELETE FROM boards WHERE owner_user_id = ${userId}`;
   // PT-05 (0220): their places on other members' boards go; activity lines keep the change but no
   // longer name them (the subject id in `detail` is dropped with it).
   await tx`DELETE FROM board_members WHERE user_id = ${userId} OR invited_by = ${userId}`;
+  await tx`DELETE FROM board_number_invites WHERE invited_by = ${userId}`;
   // PT-05 (0404): their comments there keep their rows with no words and no author, as moodboard comments.
   await tx`
     UPDATE board_comments SET body = NULL, deleted_at = coalesce(deleted_at, now()), author_user_id = NULL
@@ -539,7 +650,9 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`DELETE FROM plan_room_links WHERE owner_user_id = ${userId}`;
   // EC-018 (0065): links and conversation shares the person made, and any approval naming them, go
   // first (they also cascade with the projects deleted just below).
-  await tx`DELETE FROM redesign_shares WHERE created_by = ${userId}`;
+  // AI-12 FR-5 (0412): and what other people sent to them, with the note.
+  await tx`
+    DELETE FROM redesign_shares WHERE created_by = ${userId} OR recipient_user_id = ${userId}`;
   // P2.5 design parity (0140): what the person shared into an enquiry goes (items by cascade; the
   // board and plan conversation shares it points at go with their own rows).
   await tx`DELETE FROM enquiry_project_shares WHERE shared_by = ${userId}`;
@@ -686,6 +799,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE project_milestone_date_changes SET changed_by_user_id = NULL
      WHERE changed_by_user_id = ${userId}`;
+  // Rooms they showed a professional go (0461), also from conversations that are kept.
+  await tx`DELETE FROM room_shares WHERE owner_user_id = ${userId}`;
   // AHS-P02.4 (0129): geometry previews the person asked for, on any plan, go (derived and rebuilt
   // on demand from the plan's own spec); the rest go with their plans just below.
   await tx`DELETE FROM geometry_jobs WHERE requested_by = ${userId}`;
@@ -719,6 +834,8 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
   // G-24: the credit history goes before the runs it names, then the balance.
   await tx`DELETE FROM credit_ledger WHERE user_id = ${userId}`;
   await tx`DELETE FROM credit_accounts WHERE user_id = ${userId}`;
+  // 0478: the money was spent, so the row stays, without whose it was.
+  await tx`UPDATE ai_credit_calls SET user_id = NULL, project = NULL WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_runs WHERE user_id = ${userId}`;
   await tx`DELETE FROM ai_usage WHERE user_id = ${userId}`;
   // EC-017 (D-EC-1710): the person's "Ask the supplier" enquiries go whole (messages cascade). A
@@ -800,6 +917,7 @@ async function eraseUser(tx: TransactionSql, userId: string): Promise<void> {
     SET status = 'deleted',
         deleted_at = now(),
         phone = NULL,
+        google_sub = NULL,
         name = NULL,
         email = NULL,
         email_verified_at = NULL,

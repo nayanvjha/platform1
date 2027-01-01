@@ -1,4 +1,5 @@
 import {
+  CONSULTATION_DAYS_AHEAD,
   CONSULTATION_MODE_LABELS,
   CONSULTATION_TIMELINE_LABELS,
   type ConsultationRequest,
@@ -15,7 +16,9 @@ export const CONSULT_COPY = {
   lookRemove: 'Remove the look',
   title: 'Request a consultation',
   intro: (name: string) => `Tell ${name} about the room once. They can answer in one reply.`,
+  introSample: 'Fill in the form to see how a request works.',
   newToTatva: 'New to Tatva. No reply time yet.',
+  sampleNote: 'This is a sample profile, for trying Tatva. Nobody will answer it.',
   room: 'Room',
   area: 'Area in square feet (optional)',
   budget: 'Budget',
@@ -24,10 +27,18 @@ export const CONSULT_COPY = {
   noLocality: 'Not chosen',
   pincode: 'Pincode (optional)',
   fromProject: 'From your project',
+  fromNotes: (used: number, total: number) =>
+    used < total
+      ? `The first ${used} of your ${total} moodboard notes fit here. Change anything before you send.`
+      : 'From your moodboard notes. Change anything before you send.',
+  notesUse: 'Use my moodboard notes instead',
+  notesFailed: 'Your moodboard notes did not load.',
+  notesRetry: 'Load the notes again',
   prefilled: 'What your project already knows is filled in. Change anything you like.',
   mode: 'How would you like to meet',
   times: 'Times that suit you (up to three, optional)',
   day: 'Day',
+  anotherDay: 'Another date',
   part: 'Part of the day',
   addTime: 'Add a time',
   remove: 'Remove',
@@ -66,7 +77,7 @@ export const CONSULT_COPY = {
   notAccepting: 'This professional is not taking new requests right now.',
   self: 'This is your own profile.',
   role: 'Switch to your homeowner profile in the Tatva app to send a request.',
-  pastDay: 'Choose a day from today.',
+  pastDay: `Choose a day from today, at most ${CONSULTATION_DAYS_AHEAD} days ahead.`,
   sameTime: 'Choose a different time for each.',
   notAvailable: 'Consultation requests are not open yet.',
   signIn: 'Sign in to send a request. Your answers are kept in this tab.',
@@ -141,7 +152,7 @@ export const ROOM_LABELS: Record<RoomType, string> = {
   pooja: 'Pooja room',
   foyer: 'Foyer',
   utility: 'Utility',
-  other: 'Something else',
+  other: 'Whole home, or something else',
 };
 
 export const PART_LABELS = {
@@ -223,7 +234,8 @@ export function requestFacts(r: ConsultationRequest): string[] {
 }
 
 /** Where the request stands, for the side that reads it. */
-export function requestStatus(r: ConsultationRequest, pro: boolean): string {
+export function requestStatus(r: ConsultationRequest, pro: boolean, sample = false): string {
+  if (sample && r.status === 'requested') return 'Sent to a sample profile. Nobody will answer.';
   switch (r.status) {
     case 'requested':
       return pro ? 'Waiting for your answer' : 'Waiting for their answer';
@@ -243,10 +255,12 @@ export function counterpartName(d: ConversationDetail): string {
 }
 
 /**
- * FR-6 and AC-6: 12 seconds between refreshes, so a reply shows within 15 of being posted. After ten
- * minutes with nothing new and nobody touching the page it is 60.
+ * How long until the next refresh. 4 seconds while the thread is in use, so a reply sent in the app shows
+ * here within 5 (UX-08, INT-08); 12 after two quiet minutes (FR-6 and AC-6: within 15 of being posted);
+ * 60 after ten minutes with nothing new and nobody touching the page.
  */
-export const refreshDelay = (quietMs: number) => (quietMs >= 10 * 60_000 ? 60_000 : 12_000);
+export const refreshDelay = (quietMs: number) =>
+  quietMs >= 10 * 60_000 ? 60_000 : quietMs >= 2 * 60_000 ? 12_000 : 4_000;
 
 /**
  * A room design sent into the conversation arrives as words with its address. Only Tatva's own

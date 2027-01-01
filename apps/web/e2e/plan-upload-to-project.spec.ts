@@ -193,7 +193,7 @@ test.describe('Upload a plan into a project (PS-06)', () => {
     ]);
     const posts = await stubAccount(page);
     await page.goto(`${ON}/studio/plan?upload=1&project=${PROJECT}`, { waitUntil: 'load' });
-    const dialog = page.getByRole('dialog', { name: 'Upload a floor plan' });
+    const dialog = page.getByRole('dialog', { name: 'Upload your plan' });
     await expect(dialog).toBeVisible({ timeout: 60_000 });
     await dialog.getByLabel('Plan file').setInputFiles({
       name: 'TEST-plan.png',

@@ -11,9 +11,49 @@ import { COMMENT_WORDS as W } from './comments-copy';
 
 const POP_MS = 150;
 
+interface Spot {
+  left: number;
+  top: number;
+}
+const apart = (a: Spot, b: Spot) =>
+  Math.abs(a.left - b.left) >= MINI_TARGET || Math.abs(a.top - b.top) >= MINI_TARGET;
+
+/**
+ * Where each pin is drawn. Pins on items near each other shared part of their touch area, and a tap on
+ * the middle of one opened the other (RMX3782, 27 Dec 2026). The first keeps its place; the next moves
+ * by the least that clears the others and stays on the screen. In a crowd with no such place it keeps
+ * its own, so a pin never stands far from its item.
+ */
+export function spotsOf(at: readonly Spot[], area: { w: number; h: number }): Spot[] {
+  const placed: Spot[] = [];
+  for (const own of at) {
+    const near = placed.filter((o) => !apart(own, o));
+    const free = near
+      .flatMap((o) => [
+        { left: own.left, top: o.top + MINI_TARGET },
+        { left: o.left - MINI_TARGET, top: own.top },
+        { left: o.left + MINI_TARGET, top: own.top },
+        { left: own.left, top: o.top - MINI_TARGET },
+      ])
+      .filter(
+        (c) =>
+          c.left >= 0 &&
+          c.top >= 0 &&
+          c.left + MINI_TARGET <= area.w &&
+          c.top + MINI_TARGET <= area.h &&
+          placed.every((o) => apart(c, o)),
+      );
+    const moved = (c: Spot) => Math.abs(c.left - own.left) + Math.abs(c.top - own.top);
+    placed.push(
+      free.reduce<Spot | null>((a, b) => (a && moved(a) <= moved(b) ? a : b), null) ?? own,
+    );
+  }
+  return placed;
+}
+
 /**
  * MB-07 FR-2: a pin on each item or spot with comments. Pins keep their size while the page zooms, and
- * the space between them stays the page's.
+ * the space between them stays the page's, but for pins that would cover each other (`spotsOf`).
  */
 export function CommentPins({
   pins,
@@ -26,25 +66,21 @@ export function CommentPins({
   area: { w: number; h: number };
   onOpen: (pin: Pin) => void;
 }) {
+  // Fully on the screen even for something at its edge.
+  const inside = (at: number, max: number) =>
+    Math.max(0, Math.min(at - MINI_TARGET / 2, max - MINI_TARGET));
+  const shown = pins
+    .map((pin) => ({ pin, x: v.x + pin.x * v.scale, y: v.y + pin.y * v.scale }))
+    .filter(({ x, y }) => x >= 0 && y >= 0 && x <= area.w && y <= area.h);
+  const spots = spotsOf(
+    shown.map(({ x, y }) => ({ left: inside(x, area.w), top: inside(y, area.h) })),
+    area,
+  );
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="comment-pins">
-      {pins.map((p) => {
-        const x = v.x + p.x * v.scale;
-        const y = v.y + p.y * v.scale;
-        if (x < 0 || y < 0 || x > area.w || y > area.h) return null;
-        // Fully on the screen even for something at its edge.
-        const inside = (at: number, max: number) =>
-          Math.max(0, Math.min(at - MINI_TARGET / 2, max - MINI_TARGET));
-        return (
-          <PinMark
-            key={p.key}
-            pin={p}
-            left={inside(x, area.w)}
-            top={inside(y, area.h)}
-            onPress={() => onOpen(p)}
-          />
-        );
-      })}
+      {shown.map(({ pin }, i) => (
+        <PinMark key={pin.key} pin={pin} {...spots[i]!} onPress={() => onOpen(pin)} />
+      ))}
     </View>
   );
 }

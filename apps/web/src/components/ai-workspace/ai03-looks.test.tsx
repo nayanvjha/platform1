@@ -4,6 +4,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seriousViolations } from '@/components/plan-studio/a11y/axe-check';
+import { VastuSection } from './FineTuneMemory';
 import { LooksPicker, PresetNote, VastuFacing, BudgetFeel, useRoomOptions } from './Looks';
 import { LooksPage } from './LooksPage';
 import type { WorkspaceCtx } from './WorkspaceFrame';
@@ -145,7 +146,14 @@ function Options() {
   return control ? (
     <>
       <BudgetFeel control={control} disabled={false} />
-      <VastuFacing control={control} disabled={false} />
+      <VastuSection
+        on
+        vastu={{ lines: [], footer: 'f' }}
+        onChange={() => undefined}
+        disabled={false}
+        guided={control.options?.vastu}
+        facing={<VastuFacing control={control} disabled={false} />}
+      />
     </>
   ) : null;
 }
@@ -175,11 +183,15 @@ describe('AI-03 web presets and room options', () => {
     await draw(<Options />);
     expect(host.textContent).not.toMatch(/₹|\bRs\b/);
     expect(q('[data-vastu-note]')!.textContent).toMatch(/guidance, not certification/);
+    expect(host.textContent).toContain('No common Vastu guidance');
     await step(() => button('Mid').click());
     expect(save).toHaveBeenLastCalledWith('p1', { budget_band: 'mid' });
     await step(() => button('North-east').click());
     expect(save).toHaveBeenLastCalledWith('p1', { wall_facing: 'ne' });
     expect(q('[data-vastu-lines]')!.textContent).toBe('TEST FIXTURE line');
+    // One answer: the room's own lines take the place of the general ones.
+    expect(host.textContent).not.toContain('No common Vastu guidance');
+    expect(q('[data-vastu-note]')!.textContent).toBe('TEST FIXTURE note');
     await step(() => button('Premium').click());
     expect(q('[data-budget-feel]')!.textContent).toContain('could not be saved');
   });

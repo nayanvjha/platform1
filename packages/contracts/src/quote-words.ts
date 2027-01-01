@@ -3,7 +3,7 @@ import { formatInr } from './quotation-engine';
 import { FEE_OPTION_REQUIRED, type Money, type QuoteDocument } from './quotation-studio';
 
 /** "running ft", never the stored "running_ft". Words already plain are left as they are. */
-const unitWords = (unit: string): string =>
+export const unitWords = (unit: string): string =>
   (QUOTATION_UNIT_LABEL as Record<string, string | undefined>)[unit] ?? unit;
 
 /**
@@ -70,20 +70,23 @@ export const QUOTE_WORDS = Object.freeze({
     `The milestones come to more than ${options.map((o) => `"${o}"`).join(' and ') || 'a fee option'}. Change the milestones or that option, then send.`,
   /** To the homeowner, for a quote sent before that was refused. */
   stagesOverAccept: (option: string) =>
-    `The milestones come to more than "${option}", so it cannot be accepted. Ask for a new version.`,
+    `The milestones come to more than ${option ? `"${option}"` : 'the total'}, so it cannot be accepted. Ask for a new version.`,
   toAgree: (amount: string) => `Amount you will agree: ${amount}`,
   agreedTotal: 'Agreed total',
   agreedParts: (work: string, option: string, fee: string) =>
     `${work} for the quote and ${fee} for ${option}`,
   milestonesNote: 'Records only. Tatva does not handle this money.',
   terms: 'Terms',
-  paymentTerms: 'Payment terms you both agreed',
+  /** Also read before the quote is accepted, so it never says they are agreed. */
+  paymentTerms: 'Payment terms',
   shoppingEmpty: 'This quote has no items to buy.',
   shoppingHelp: 'Items named in this quote, with their quantity. Tatva does not sell them.',
   compareOpen: 'Compare with another quote',
   compareTitle: 'Compare quotes',
   comparePick: 'Choose two or three quotes for this project.',
   compareNone: 'A second quote for this project is needed before you can compare.',
+  /** Someone the home is shared with: the figures are not theirs to read. */
+  compareNotYours: 'Only the person who received these quotes can compare them.',
   compareFirst: 'First quote chosen. The others are measured against it.',
   compareMax: 'You can compare three quotes at a time.',
   noRoomInQuote: 'Not in this quote',

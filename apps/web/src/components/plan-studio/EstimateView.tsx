@@ -12,6 +12,7 @@ import {
   type TradeGroup,
   type ViewBands,
 } from '@tatva/design';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { createContext, useContext, useId, useState } from 'react';
 import type { QuotesState } from '@/lib/plan-quotes';
 import { printBoq } from './boq-print';
@@ -209,6 +210,11 @@ export function EstimateView({
   return (
     <Bands.Provider value={bands}>
       <div className={styles.estimate} data-testid="estimate-view">
+        {view.empty ? null : (
+          <div>
+            <HonestyLabel kind="estimate" />
+          </div>
+        )}
         {bands.state === 'ready' ? (
           <div className={styles.checksScreening} role="note" data-testid="estimate-bands-note">
             <p>{bands.under_line}</p>

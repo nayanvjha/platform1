@@ -6,9 +6,16 @@ import {
   type FlagEnv,
   type ProviderFeatures,
 } from '@tatva/contracts';
-import { AnthropicAdapter, ANTHROPIC_ADAPTER, ANTHROPIC_FEATURES } from './anthropic';
+import {
+  AnthropicAdapter,
+  ANTHROPIC_ADAPTER,
+  ANTHROPIC_FEATURES,
+  ANTHROPIC_TESTERS_ADAPTER,
+} from './anthropic';
+import type { CreditDesk } from './credit';
 import { FakeAdapter, FAKE_FEATURES } from './fake';
 import { FalAdapter, FAL_ADAPTER, FAL_FEATURES } from './fal';
+import type { FirmGuard } from './firm-guard';
 import { GeminiAdapter, GEMINI_ADAPTER, GEMINI_FEATURES } from './gemini';
 import { OpenAiImageAdapter, OPENAI_IMAGE_ADAPTER, OPENAI_IMAGE_FEATURES } from './openai-image';
 import { AiRegistry, featuresAllow } from './registry';
@@ -27,6 +34,7 @@ export const FAKE_ADAPTER = 'fake';
  */
 export const REAL_ADAPTERS: readonly string[] = [
   ANTHROPIC_ADAPTER,
+  ANTHROPIC_TESTERS_ADAPTER,
   GEMINI_ADAPTER,
   OPENAI_IMAGE_ADAPTER,
   FAL_ADAPTER,
@@ -36,6 +44,7 @@ export const REAL_ADAPTERS: readonly string[] = [
 export const ADAPTER_FEATURES: Readonly<Record<string, ProviderFeatures>> = {
   [FAKE_ADAPTER]: FAKE_FEATURES,
   [ANTHROPIC_ADAPTER]: ANTHROPIC_FEATURES,
+  [ANTHROPIC_TESTERS_ADAPTER]: ANTHROPIC_FEATURES,
   [GEMINI_ADAPTER]: GEMINI_FEATURES,
   [OPENAI_IMAGE_ADAPTER]: OPENAI_IMAGE_FEATURES,
   [FAL_ADAPTER]: FAL_FEATURES,
@@ -49,6 +58,8 @@ export function adapterAllowedFor(name: string, capability: AiCapability): boole
 /** Provider keys from the environment (Railway variables). Only presence is ever reported. */
 export interface AiKeys {
   ANTHROPIC_API_KEY?: string | undefined;
+  /** Live Tatva AI for testers: a key of another organization, so another credit. */
+  ANTHROPIC_TESTER_API_KEY?: string | undefined;
   /** AI3-01: capabilities on native structured output (comma list or `all`; default none). */
   ANTHROPIC_NATIVE_SCHEMA?: string | undefined;
   /** Wall Studio: Gemini image edits (room_redesign, plan_render). */
@@ -62,6 +73,7 @@ export interface AiKeys {
 function realAdapterNames(keys: AiKeys): string[] {
   return [
     ...(keys.ANTHROPIC_API_KEY ? [ANTHROPIC_ADAPTER] : []),
+    ...(keys.ANTHROPIC_TESTER_API_KEY ? [ANTHROPIC_TESTERS_ADAPTER] : []),
     ...(keys.GEMINI_API_KEY ? [GEMINI_ADAPTER] : []),
     ...(keys.OPENAI_API_KEY ? [OPENAI_IMAGE_ADAPTER] : []),
     ...(keys.FAL_KEY ? [FAL_ADAPTER] : []),
@@ -85,6 +97,14 @@ export function aiAdapters(appEnv: FlagEnv, keys: AiKeys = {}): AiProvider[] {
           }),
         ]
       : []),
+    ...(keys.ANTHROPIC_TESTER_API_KEY
+      ? [
+          new AnthropicAdapter(keys.ANTHROPIC_TESTER_API_KEY, fetch, {
+            nativeSchema: keys.ANTHROPIC_NATIVE_SCHEMA,
+            name: ANTHROPIC_TESTERS_ADAPTER,
+          }),
+        ]
+      : []),
     ...(keys.GEMINI_API_KEY ? [new GeminiAdapter(keys.GEMINI_API_KEY)] : []),
     ...(keys.OPENAI_API_KEY ? [new OpenAiImageAdapter(keys.OPENAI_API_KEY)] : []),
     ...(keys.FAL_KEY ? [new FalAdapter(keys.FAL_KEY)] : []),
@@ -103,7 +123,9 @@ export function createAiRegistry(
   appEnv: FlagEnv,
   keys: AiKeys = {},
   adapters = aiAdapters(appEnv, keys),
+  guard?: Omit<FirmGuard, 'offline'>,
+  desk?: CreditDesk,
 ): AiRegistry {
   if (adapters.some((a) => a.name === FAKE_ADAPTER)) assertFakeAllowed(appEnv);
-  return new AiRegistry(adapters);
+  return new AiRegistry(adapters, guard && { ...guard, offline: FAKE_ADAPTER }, desk);
 }

@@ -57,6 +57,23 @@ describe('Ideas search chips (MB-5, D-MB5-02 to D-MB5-05)', () => {
     expect(r.text).toBe('teak');
     expect(r.residual).toBe('');
   });
+  it('reads everyday style words (PT-06 AC-3), the longest name first', () => {
+    const styled = buildSearchDictionary([
+      ...entries,
+      { kind: 'style', slug: 'modern-indian', name: 'Modern Indian' },
+      { kind: 'style', slug: 'scandinavian', name: 'Scandinavian' },
+      { kind: 'style', slug: 'mid-century-modern', name: 'Mid-century Modern' },
+    ]);
+    const styles = (q: string) => extractChips(q, styled).styles;
+    expect(styles('modern living room')).toEqual(['warm-modern']);
+    expect(styles('modern indian kitchen')).toEqual(['modern-indian']);
+    expect(styles('midcentury modern lounge')).toEqual(['mid-century-modern']);
+    expect(styles('minimalist bedroom')).toEqual(['minimal']);
+    expect(styles('scandi study')).toEqual(['scandinavian']);
+    // Not in this library, so the word stays plain text; "luxury" is a budget word.
+    expect(styles('classic hall')).toEqual([]);
+    expect(styles('luxury bedroom')).toEqual([]);
+  });
   it('4 keeps "3bhk" as residual text', () => {
     expect(run('3bhk living room').residual).toBe('3bhk');
   });

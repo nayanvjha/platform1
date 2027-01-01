@@ -9,6 +9,7 @@ import {
   type BoardSectionCreate,
   type BoardSectionPatch,
   type BoardSections,
+  type BoardViewerRole,
   type FiledItem,
   type FileItemInRoom,
   type RoomType,
@@ -32,6 +33,7 @@ import { CatalogueBrowseService } from '../catalogue/catalogue-browse.service';
 import type { Runner } from '../conversations/conversation-views';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { BoardAccess } from './board-access';
+import { likedAspectsOf, textArray } from './boards-search.service';
 import { itemColumns, itemJoins, loadItems, toItem, type ItemRow } from './views';
 
 interface SectionRow {
@@ -59,8 +61,10 @@ const words = (slug: string) => {
 
 /**
  * SMC-01: the sections of a board, search inside it and what it is about. The checks are those of
- * every board route (`BoardAccess`), after the `smc_board_sections` switch. Every change answers the
- * whole list again. No text a person wrote is logged or echoed in an error.
+ * every board route (`BoardAccess`), after the `smc_board_sections` switch. PT-05 FR-7: while
+ * `mvx_board_collab` is on, anyone on the board reads its sections and an editor manages them, but an
+ * editor moves only the items they added. Every change answers the whole list again. No text a person
+ * wrote is logged or echoed in an error.
  */
 @Injectable()
 export class BoardSectionsService {
@@ -80,12 +84,29 @@ export class BoardSectionsService {
     await this.flags.assertOn('smc_board_sections');
   }
 
+  /** The caller's role on the board; a collaborator counts only while `mvx_board_collab` is on. */
+  private async roleOn(
+    runner: Runner,
+    me: string,
+    boardId: string,
+    min: BoardViewerRole,
+  ): Promise<BoardViewerRole> {
+    const collab = await this.flags.isOn('mvx_board_collab');
+    return (await this.access.accessible(runner, me, boardId, min, collab)).role;
+  }
+
+  /** The same for a write, read under the board's lock, so a role just taken away does not count. */
+  private async lockedRole(tx: Tx, me: string, boardId: string): Promise<BoardViewerRole> {
+    await tx.execute(sql`SELECT 1 FROM boards WHERE id = ${boardId} FOR UPDATE`);
+    return this.roleOn(tx, me, boardId, 'editor');
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Reads
 
   async list(actor: UserActor, boardId: string): Promise<BoardSections> {
     await this.assertOn();
-    await this.access.owned(this.db, actor.userId, boardId);
+    await this.roleOn(this.db, actor.userId, boardId, 'viewer');
     return this.view(this.db, actor.userId, boardId);
   }
 
@@ -169,16 +190,15 @@ export class BoardSectionsService {
   // ---------------------------------------------------------------------------------------------
   // Changes
 
-  /** One change to the caller's own board, under its lock; answers the list as it now is. */
+  /** One change by the owner or an editor, under the board's lock; answers the list as it now is. */
   private async change(
     actor: UserActor,
     boardId: string,
-    work: (tx: Tx) => Promise<void>,
+    work: (tx: Tx, role: BoardViewerRole) => Promise<void>,
   ): Promise<BoardSections> {
     await this.assertOn();
     return this.db.transaction(async (tx) => {
-      await this.access.owned(tx, actor.userId, boardId, true);
-      await work(tx);
+      await work(tx, await this.lockedRole(tx, actor.userId, boardId));
       await this.access.touch(tx, boardId);
       return this.view(tx, actor.userId, boardId);
     });
@@ -190,6 +210,7 @@ export class BoardSectionsService {
       throw new ApiError('VALIDATION_FAILED', { field: 'name', rule: 'name_taken' });
   }
 
+  /** FR-7: at most 12. A board that already has more keeps them and gets no new one. */
   private checkRoom(count: number): void {
     if (count > BOARD_SECTIONS_MAX)
       throw new ApiError('VALIDATION_FAILED', { field: 'sections', rule: 'too_many' });
@@ -213,7 +234,7 @@ export class BoardSectionsService {
       const add = (await this.rooms(tx, actor.userId, boardId)).filter(
         (r) => !taken.has(r.name.toLowerCase()),
       );
-      this.checkRoom(now.length + add.length);
+      if (add.length > 0) this.checkRoom(now.length + add.length);
       for (const [i, room] of add.entries())
         await tx.execute(sql`
           INSERT INTO board_sections (board_id, name, room_type, sort_order)
@@ -256,12 +277,52 @@ export class BoardSectionsService {
   }
 
   move(actor: UserActor, boardId: string, body: BoardItemsMove) {
-    return this.change(actor, boardId, async (tx) => {
+    return this.change(actor, boardId, async (tx, role) => {
       const to = body.section_id;
-      if (to !== null && !(await this.sections(tx, boardId)).some((s) => s.id === to))
-        throw new ApiError('NOT_FOUND');
+      const section = to ? (await this.sections(tx, boardId)).find((s) => s.id === to) : null;
+      if (section === undefined) throw new ApiError('NOT_FOUND');
+      await this.checkMine(tx, actor.userId, boardId, role, body.item_ids);
       await this.place(tx, boardId, body);
+      if (section) await this.nameSection(tx, actor.userId, boardId, body.item_ids, section);
     });
+  }
+
+  /** PT-05 FR-1: an editor moves only the items they added; another's reads as not found. */
+  private async checkMine(
+    tx: Tx,
+    me: string,
+    boardId: string,
+    role: BoardViewerRole,
+    itemIds: readonly string[],
+  ): Promise<void> {
+    if (role === 'owner') return;
+    const [row] = (await tx.execute(sql`
+      SELECT count(*)::int AS n FROM board_items
+       WHERE board_id = ${boardId} AND added_by_user_id = ${me}
+         AND id IN (SELECT jsonb_array_elements_text(${JSON.stringify(itemIds)}::jsonb)::uuid)`)) as unknown as {
+      n: number;
+    }[];
+    if (row?.n !== itemIds.length) throw new ApiError('NOT_FOUND');
+  }
+
+  /**
+   * PT-05 FR-8: the "Recent" line of an item its adder has just filed names the section. The first
+   * filing counts; moving it about later does not rewrite what happened.
+   */
+  private async nameSection(
+    tx: Tx,
+    me: string,
+    boardId: string,
+    itemIds: readonly string[],
+    section: { id: string; name: string },
+  ): Promise<void> {
+    await tx.execute(sql`
+      UPDATE board_activity
+         SET detail = detail || jsonb_build_object('section_id', ${section.id}::text,
+                                                   'section_name', ${section.name}::text)
+       WHERE board_id = ${boardId} AND actor_user_id = ${me} AND kind = 'items_added'
+         AND detail->>'section_id' IS NULL
+         AND detail->>'item_id' IN (SELECT jsonb_array_elements_text(${JSON.stringify(itemIds)}::jsonb))`);
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -282,10 +343,10 @@ export class BoardSectionsService {
     );
   }
 
-  /** GET /boards/{id}/sections/suggest (PT-04 FR-1, FR-4): owner only, 404 while off. */
+  /** GET /boards/{id}/sections/suggest (PT-04 FR-1, FR-4): the owner or an editor, 404 while off. */
   async suggestFor(actor: UserActor, boardId: string, room: RoomType): Promise<SectionSuggestion> {
     await this.assertSaveV2();
-    await this.access.owned(this.db, actor.userId, boardId);
+    await this.roleOn(this.db, actor.userId, boardId, 'editor');
     const now = await this.sections(this.db, boardId);
     const hit = this.roomSection(now, room);
     if (hit) return { section: { id: hit.id, name: hit.name }, create_name: null };
@@ -302,12 +363,13 @@ export class BoardSectionsService {
   async fileInRoom(actor: UserActor, boardId: string, body: FileItemInRoom): Promise<FiledItem> {
     await this.assertSaveV2();
     return this.db.transaction(async (tx) => {
-      await this.access.owned(tx, actor.userId, boardId, true);
+      const role = await this.lockedRole(tx, actor.userId, boardId);
       const now = await this.sections(tx, boardId);
       let hit = this.roomSection(now, body.room_type);
       let created = false;
       if (!(await this.places(tx, boardId)).some((p) => p.id === body.item_id))
         throw new ApiError('NOT_FOUND');
+      await this.checkMine(tx, actor.userId, boardId, role, [body.item_id]);
       if (!hit) {
         this.checkRoom(now.length + 1);
         const name = ROOM_LABEL[body.room_type];
@@ -319,6 +381,7 @@ export class BoardSectionsService {
         created = true;
       }
       await this.place(tx, boardId, { item_ids: [body.item_id], section_id: hit.id });
+      await this.nameSection(tx, actor.userId, boardId, [body.item_id], hit);
       await this.access.touch(tx, boardId);
       return { section: { id: hit.id, name: hit.name }, created };
     });
@@ -366,7 +429,8 @@ export class BoardSectionsService {
   // Search and facets
 
   /**
-   * Items of this board that match everything asked for. A board holds few items, so the text is a
+   * Items of this board that match everything asked for. The words may be in a note, a name, a title,
+   * the item's section or what was liked about it (PT-06 FR-8). A board holds few items, so the text is a
    * plain search inside the board and needs no index.
    */
   async search(
@@ -385,7 +449,10 @@ export class BoardSectionsService {
                  : sql`(concat_ws(E'\n', i.note_text, i.label_text, i.item_note, i.swatch->>'name',
                                   i.snapshot->>'title', i.snapshot->>'professional_name') ILIKE ${like}
                         OR EXISTS (SELECT 1 FROM catalogue_products p
-                                    WHERE p.id = i.product_id AND p.name ILIKE ${like}))`
+                                    WHERE p.id = i.product_id AND p.name ILIKE ${like})
+                        OR EXISTS (SELECT 1 FROM board_sections s
+                                    WHERE s.id = i.section_id AND s.name ILIKE ${like})
+                        OR i.liked_aspects && ${textArray(likedAspectsOf(body.q!))})`
              } AS said
         FROM board_items i WHERE i.board_id = ${boardId}
        ORDER BY i.sort_order, i.created_at, i.id`)) as unknown as {

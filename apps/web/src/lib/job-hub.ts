@@ -3,11 +3,15 @@ import {
   SITE_VISIT_STEP_PREFIX,
   type IssueStatus,
   type Milestone,
+  type MilestoneOwner,
+  type MilestoneOwnerRef,
   type MilestoneStatus,
   type ProjectActivityItem,
   type ProjectEventKind,
   type ProjectRef,
+  type ProjectSide,
 } from '@tatva/contracts';
+import { WORKSPACE_PATH } from '@/components/ai-workspace/paths';
 
 /** INT-06 (`mvx_job_start`): the job's page on the web, with the phone's own words. */
 export const HUB = {
@@ -41,6 +45,21 @@ export const HUB = {
   submitNote: 'Note for your client (optional)',
   more: 'Show more',
   moved: (from: string, to: string, why: string) => `Moved from ${from} to ${to}: ${why}`,
+  // QA-05: who looks after a milestone; it is not part of what was agreed.
+  owner: 'Who looks after it',
+  ownerHelp: 'You can both see this and change it. It does not change what you agreed.',
+  ownerNone: 'Nobody yet',
+  ownerYou: 'You',
+  ownerHidden: 'Someone on the home project',
+  ownerChoose: 'Choose a person',
+  ownerChange: 'Change the person',
+  ownerSave: 'Save',
+  ownerCancel: 'Keep as it is',
+  ownerSaved: 'Saved.',
+  ownerLeft: 'That person is no longer on this project. Choose someone else.',
+  ownerStale: 'This milestone changed meanwhile. It now shows what is current.',
+  ownerFailed: 'That did not go through. Try again.',
+  ownersFailed: 'The list of people did not load. Try again.',
   phoneOnly: 'Reminders are for your phone. Turn them on in the Tatva app.',
 } as const;
 
@@ -54,6 +73,19 @@ export const MILESTONE_WORD: Record<MilestoneStatus, string> = {
 };
 export const milestoneWord = (m: Pick<Milestone, 'status'>, mine: boolean) =>
   m.status === 'submitted' && !mine ? 'Submitted' : MILESTONE_WORD[m.status];
+
+/** Who looks after it, from the reader's side. */
+export function ownerWord(owner: MilestoneOwner | null, mine: ProjectSide): string {
+  if (owner === null) return HUB.ownerNone;
+  if (owner.ref === mine) return HUB.ownerYou;
+  return owner.name ?? HUB.ownerHidden;
+}
+export const ownerRole = (ref: MilestoneOwnerRef) =>
+  ref === 'homeowner'
+    ? 'Homeowner'
+    : ref === 'professional'
+      ? 'Professional on this job'
+      : 'On the home project';
 
 export const ISSUE_WORD: Record<IssueStatus, string> = {
   open: 'Open',
@@ -122,7 +154,7 @@ export function activityLine(i: ProjectActivityItem): string {
   return `${who} ${WHAT[i.kind](i)}`;
 }
 
-/** Where a record opens on the web; null when only the phone has a page for it. */
+/** Where a record opens on the web; null when it has no page of its own. */
 export function refWebHref(ref: ProjectRef, projectId: string): string | null {
   const home = `/projects/${encodeURIComponent(projectId)}`;
   switch (ref.kind) {
@@ -145,6 +177,7 @@ export function refWebHref(ref: ProjectRef, projectId: string): string | null {
     case 'concepts':
       return `${home}#assets-title`;
     case 'memory':
-      return null;
+      // As on the phone: "What Tatva remembers" is read, and removed, beside each design's chat.
+      return WORKSPACE_PATH;
   }
 }

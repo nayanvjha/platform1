@@ -4,6 +4,7 @@ import {
   SavedSearch,
   SavedSearchList,
   type DirectoryMinRating,
+  type SpineProject,
   type Style,
 } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
@@ -14,6 +15,7 @@ import { NoContent } from '@/lib/auth';
 import { directoryBody, fromSavedQuery, NO_FILTERS, type Filters } from '@/lib/discovery';
 import { featureOn, useFeatures } from '@/lib/features';
 import { ideasApi } from '@/lib/ideas';
+import { spineApi } from '@/lib/project-spine';
 import { Button } from '../Button';
 import { Checkbox, Radio } from '../Choice';
 import { FilterChip } from '../Display';
@@ -21,7 +23,7 @@ import { Text } from '../Text';
 import { TextField } from '../TextField';
 
 /** At most three styles in one search (the server's limit). */
-const STYLE_LIMIT = 3;
+export const STYLE_LIMIT = 3;
 const RATINGS: (DirectoryMinRating | null)[] = [null, 3, 4, 4.5];
 
 /**
@@ -146,15 +148,26 @@ function KeptSearches({
 }) {
   const [saved, setSaved] = useState<SavedSearch[] | null>(null);
   const [name, setName] = useState('');
+  /** The member's own projects; empty while projects are off or cannot be read. */
+  const [projects, setProjects] = useState<SpineProject[]>([]);
+  const [project, setProject] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     if (!visible) return;
     let live = true;
     api
-      .request('/me/saved-searches', { schema: SavedSearchList })
+      .request('/me/saved-searches?include=project', { schema: SavedSearchList })
       .then((r) => live && setSaved(r.searches))
       .catch(() => live && setProblem('Could not load your saved searches.'));
+    void (async () => {
+      try {
+        const r = await spineApi.projects();
+        if (live) setProjects(r.data.filter((p) => p.role === 'owner' && p.invite_id === null));
+      } catch {
+        // No project list: a search is saved without one.
+      }
+    })();
     return () => {
       live = false;
     };
@@ -166,11 +179,17 @@ function KeptSearches({
     try {
       const made = await api.request('/me/saved-searches', {
         method: 'POST',
-        body: { name: name.trim(), query: directoryBody(null, draft) },
+        body: {
+          name: name.trim(),
+          // The city belongs to the project, not to a kept search.
+          query: directoryBody(null, { ...draft, city: null }),
+          ...(project ? { home_project_id: project } : {}),
+        },
         schema: SavedSearch,
       });
       setSaved((s) => [made, ...(s ?? [])]);
       setName('');
+      setProject(null);
     } catch (e) {
       setProblem(
         e instanceof ApiError && e.status === 409
@@ -196,14 +215,21 @@ function KeptSearches({
     <Group title="Saved searches">
       {(saved ?? []).map((s) => (
         <View key={s.id} style={css.row}>
-          <Button
-            label={s.name}
-            variant="tertiary"
-            size="sm"
-            fullWidth={false}
-            accessibilityLabel={`Use saved search ${s.name}`}
-            onPress={() => onChange({ ...NO_FILTERS, ...fromSavedQuery(s.query) })}
-          />
+          <View style={css.kept}>
+            <Button
+              label={s.name}
+              variant="tertiary"
+              size="sm"
+              fullWidth={false}
+              accessibilityLabel={`Use saved search ${s.name}${s.home_project ? `, for ${s.home_project.name}` : ''}`}
+              onPress={() => onChange({ ...NO_FILTERS, ...fromSavedQuery(s.query) })}
+            />
+            {s.home_project ? (
+              <Text variant="caption" tone="secondary" numberOfLines={1}>
+                {`For ${s.home_project.name}`}
+              </Text>
+            ) : null}
+          </View>
           <Button
             label="Delete"
             variant="tertiary"
@@ -220,6 +246,24 @@ function KeptSearches({
         onChangeText={setName}
         maxLength={SAVED_SEARCH_NAME_MAX}
       />
+      {projects.length > 0 ? (
+        <>
+          <Text variant="caption" tone="secondary">
+            For a project (optional)
+          </Text>
+          <View style={css.chips} accessibilityRole="radiogroup">
+            {projects.map((p) => (
+              <FilterChip
+                key={p.id}
+                single
+                label={p.name}
+                selected={project === p.id}
+                onPress={() => setProject(project === p.id ? null : p.id)}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
       {problem ? (
         <Text variant="caption" tone="secondary" accessibilityLiveRegion="polite">
           {problem}
@@ -251,5 +295,6 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 const css = StyleSheet.create({
   group: { gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
+  kept: { flexShrink: 1, alignItems: 'flex-start' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

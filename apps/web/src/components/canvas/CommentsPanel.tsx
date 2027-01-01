@@ -2,6 +2,7 @@
 
 import type { CanvasPerson, CanvasThread } from '@tatva/contracts';
 import { useEffect, useState } from 'react';
+import { ReportBlock } from '@/components/community/ReportBlock';
 import { webEvent } from '@/lib/web-events';
 import {
   createThread,
@@ -179,6 +180,7 @@ export function CommentsPanel({
             isOwner={isOwner}
             focused={focus === t.id}
             after={after}
+            onReported={onChanged}
           />
         ))}
       </ol>
@@ -196,6 +198,7 @@ function ThreadItem({
   isOwner,
   focused,
   after,
+  onReported,
 }: {
   thread: CanvasThread;
   n: number;
@@ -203,6 +206,8 @@ function ThreadItem({
   isOwner: boolean;
   focused: boolean;
   after: (ok: boolean, words: string, status?: number) => void;
+  /** MB-07: a reported or blocked comment has left this person's list. */
+  onReported: () => void;
 }) {
   const [reply, setReply] = useState('');
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
@@ -265,6 +270,15 @@ function ThreadItem({
                   >
                     Remove
                   </button>
+                ) : null}
+                {c.body && !c.mine && c.author_name ? (
+                  <ReportBlock
+                    target={{ type: 'canvas_comment', id: c.id }}
+                    block={{ canvas_comment_id: c.id }}
+                    name={c.author_name}
+                    onBlocked={onReported}
+                    onReportedClose={onReported}
+                  />
                 ) : null}
               </>
             )}

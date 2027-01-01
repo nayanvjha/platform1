@@ -92,10 +92,20 @@ export const RAW_SVG_EXEMPT = new Set([
   'apps/web/src/components/plan-studio/ExportDialog.tsx',
   // W3.05: the panel layout preview is a scaled drawing of the pieces, not an icon.
   'apps/web/src/components/plan-studio/PanelTool.tsx',
+  // Google's own mark, whose shape and colours its branding rules fix.
+  'apps/web/src/components/plan-studio/account/ContinueWithGoogle.tsx',
+  // One bedroom: the room from above, its openings and the wardrobe's front are scaled drawings.
+  'apps/web/src/components/room/PlaceOpenings.tsx',
+  'apps/web/src/components/room-view/RoomPlan.tsx',
+  'apps/web/src/components/room-view/WardrobeFront.tsx',
+  'apps/mobile/src/components/room/Room3D.tsx',
+  'apps/mobile/src/components/room/RoomPlan.tsx',
   // W3.04: the wardrobe front view is a scaled drawing of the sections, not an icon.
   'apps/web/src/components/plan-studio/WardrobeConfigurator.tsx',
   'apps/web/src/components/plan-studio/GetDrawingsDialog.tsx',
   'apps/web/src/components/plan-studio/PlanThumb.tsx',
+  // PS-03: the sketch shows which wall of the floor to measure, not an icon.
+  'apps/mobile/src/components/plans/SiteWallSketch.tsx',
   'apps/web/src/components/plan-studio/SelectedThingCard.tsx',
   'apps/web/src/components/plan-studio/canvas/SiteLayer.tsx',
   'apps/web/src/components/plan-studio/conversation/pictures.tsx',

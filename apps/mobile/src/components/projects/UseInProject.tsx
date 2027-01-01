@@ -7,7 +7,8 @@ import {
   type AiSelectionWrite,
 } from '@tatva/contracts';
 import { Icon } from '@tatva/icons/native';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { ApiError } from '@/lib/api';
 import { aiSelectionsApi } from '@/lib/ai-selections';
@@ -90,27 +91,36 @@ export function UseInProject({
   const [sheet, setSheet] = useState<'project' | 'room' | null>(null);
   const [ask, setAsk] = useState<{ room: string; yes: () => void } | null>(null);
   const inFlight = useRef(false);
+  const writes = useRef(0);
   const reduced = useReducedMotion();
   const [pop] = useState(() => new Animated.Value(1));
 
   const take = (t: AiSelectionTarget) => {
     setTarget(t);
     setRooms(t.rooms);
-    if (t.project && t.selection)
-      setMine({ projectId: t.project.id, name: t.project.name, at: t.selection });
-  };
-  useEffect(() => {
-    let live = true;
-    aiSelectionsApi.target(versionId).then(
-      (t) => {
-        if (live) take(t);
-      },
-      () => undefined, // The press asks again and says so if it fails.
+    setMine(
+      t.project && t.selection
+        ? { projectId: t.project.id, name: t.project.name, at: t.selection }
+        : null,
     );
-    return () => {
-      live = false;
-    };
-  }, [versionId]);
+  };
+  // Read each time the page comes to the front: the picture may have left the project elsewhere.
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      const before = writes.current;
+      aiSelectionsApi.target(versionId).then(
+        (t) => {
+          // A press since then knows better than this answer.
+          if (live && before === writes.current) take(t);
+        },
+        () => undefined, // The press asks again and says so if it fails.
+      );
+      return () => {
+        live = false;
+      };
+    }, [versionId]),
+  );
 
   const settle = (w: AiSelectionWrite) => {
     const at = w.list.selections.find((x) => x.id === w.selection_id);
@@ -125,6 +135,7 @@ export function UseInProject({
   const write = async (send: (replace: boolean) => Promise<AiSelectionWrite>, replace = false) => {
     if (inFlight.current) return;
     inFlight.current = true;
+    writes.current += 1;
     setBusy(true);
     setNote(null);
     try {

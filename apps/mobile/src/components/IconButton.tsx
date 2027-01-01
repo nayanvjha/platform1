@@ -103,7 +103,8 @@ const styles = StyleSheet.create({
     borderColor: color.borderDefault,
   },
   toggled: { backgroundColor: color.surfaceSelected },
-  pressed: { backgroundColor: color.bgSubtle },
+  // A step darker than the page and a card, so the press shows on both.
+  pressed: { backgroundColor: color.bgSunken },
   boxedDisabled: { backgroundColor: color.bgSubtle, borderColor: color.bgSubtle },
   // Up and out from the corner, so the icon under a wide count ("9+") can still be recognised.
   badge: { position: 'absolute', top: -space[4], right: -space[4] },

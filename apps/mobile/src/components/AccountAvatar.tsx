@@ -7,6 +7,7 @@ import type { AppBarAction, AppBarProps } from './AppBar';
 import { Avatar } from './Display';
 import { RootBarContext } from './nav/RootBarContext';
 import { useBellAction } from './notifications/useBellAction';
+import { t } from '@/lib/t';
 
 /**
  * The header avatar (Amendment A, kit appbar `avatar`, D4): a professional's bar has five tabs
@@ -25,7 +26,7 @@ export function AccountButton({ name }: { name: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Account"
+      accessibilityLabel={t('nav.tab.account')}
       onPress={() => router.push('/account')}
       hitSlop={space[2]}
       style={({ pressed }) => [styles.target, pressed && styles.pressed]}

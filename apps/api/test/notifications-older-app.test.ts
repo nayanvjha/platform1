@@ -41,15 +41,17 @@ const added: InAppCopy[] = [
   NTF.reviewDecided('remove', 'TEST job', id),
   NTF.reviewDisputeDecided('publish', 'TEST job', id),
   NTF.boardInvited('Asha'),
+  NTF.designSent('Asha', true, id),
 ];
 
 describe('new notice ids in an older app', () => {
-  it('cover the five ids added since the baseline', () => {
+  it('cover the six ids added since the baseline', () => {
     expect(added.map((n) => n.code).sort()).toEqual([
       'NTF-42',
       'NTF-60',
       'NTF-61',
       'NTF-62',
+      'NTF-63',
       'NTF-65',
     ]);
   });

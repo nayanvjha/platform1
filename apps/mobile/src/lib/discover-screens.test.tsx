@@ -264,6 +264,22 @@ const eventsSent = async () => {
 };
 
 describe('H-30 Discover', () => {
+  it('with a sample in the list, nothing on the page calls everyone verified', async () => {
+    onList = () => {
+      const page = list(3) as { data: { is_sample: boolean }[] };
+      return { ...page, data: page.data.map((c, i) => ({ ...c, is_sample: i === 0 })) };
+    };
+    show(<DiscoverScreen />);
+    await flush();
+    expect(screen.getByText('Professionals in Gurugram')).toBeTruthy();
+    expect(screen.queryByText(/^Verified professionals|^Only verified/)).toBeNull();
+    expect(
+      screen.getByText(
+        'Profiles marked Sample are examples and do not reply. Everyone else is verified.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('guest: the verified list for all of Gurugram, the trades, and the ordering line', async () => {
     show(<DiscoverScreen />);
     await flush();
@@ -505,7 +521,7 @@ describe('H-30 Discover', () => {
       pathname: '/discover/results',
       params: { focus: '1', locality: SECTOR56.id },
     });
-    fireEvent.press(screen.getByRole('link', { name: 'Pro 1, Carpenter, verified' }));
+    fireEvent.press(screen.getByRole('link', { name: 'Pro 1, Carpenter, verified Aug 2026' }));
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: '/professionals/[slug]',
       params: { slug: 'pro-1', from: 'H-30' },

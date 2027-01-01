@@ -35,6 +35,7 @@ import {
   type WorkspaceProject,
 } from '@tatva/contracts';
 import { uuidV4 } from '@tatva/core';
+import { HonestyLabel } from '@/components/states/StateKit';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import type { WorkspaceProjectHook } from '@/lib/workspace';
@@ -58,6 +59,7 @@ import { MaskEditor, useMaskHistory, type MaskTool } from './MaskEditor';
 import { PROPOSAL_COPY } from './proposal';
 import { t } from './workspace-copy';
 import { versionName } from './workspace-model';
+import { ReplaceProducts } from './ReplaceProducts';
 import { WsButton, WsChips, WsNote, WsSection, WsText } from './ws-kit';
 
 const NONE = 'none';
@@ -69,6 +71,8 @@ export interface ObjectEditPieces {
   overlay: ReactNode;
   settings: (openFull?: () => void) => ReactNode;
   footer: ReactNode;
+  /** Changes when the panel has something to show: a chosen object, or what a move did. */
+  raise: string | null;
 }
 
 export function useObjectEdit({
@@ -80,9 +84,14 @@ export function useObjectEdit({
   onCompare,
   editsLeft,
   locks,
+  products = false,
+  productSearch = false,
   onMore,
 }: {
-  ws: Pick<WorkspaceProjectHook, 'startEdit' | 'startSegments' | 'select' | 'restore' | 'branch'>;
+  ws: Pick<
+    WorkspaceProjectHook,
+    'startEdit' | 'startSegments' | 'select' | 'restore' | 'removeVersion' | 'branch'
+  >;
   online: boolean;
   withConsent: (run: () => void) => void;
   askConsent: (run: () => void, onCancel?: () => void) => void;
@@ -91,6 +100,10 @@ export function useObjectEdit({
   /** The server's edit allowance, when it is known. */
   editsLeft: { remaining: number; limit: number } | null;
   locks: WorkspaceLocks | null;
+  /** The product catalogue is on, so "Replace with" can name a listed product. */
+  products?: boolean;
+  /** Product search is on too, so the list has a search box. */
+  productSearch?: boolean;
   /** The full editor (add something, the light, keep parts), for what this screen does not do. */
   onMore: (version: RedesignVersion) => void;
 }): {
@@ -153,7 +166,14 @@ export function useObjectEdit({
   function pieces(p: WorkspaceProject): ObjectEditPieces {
     const version = p.versions.find((v) => v.id === trail[at]) ?? null;
     if (!version)
-      return { open: false, canvas: null, overlay: null, settings: () => null, footer: null };
+      return {
+        open: false,
+        canvas: null,
+        overlay: null,
+        settings: () => null,
+        footer: null,
+        raise: null,
+      };
 
     const segView = segmentsView(p.segments, version.id);
     const items = segView === 'ready' ? (p.segments?.items ?? []) : [];
@@ -276,6 +296,16 @@ export function useObjectEdit({
           setSaid(C.applied);
         },
       );
+    /** AI-05 FR-3: Discard takes the preview away, so it does not stand among the versions. */
+    const discard = () =>
+      made &&
+      void move(
+        () => ws.removeVersion(made),
+        () => {
+          showOn(version.id);
+          clearDraft();
+        },
+      );
     const step = (to: number, line: string) => {
       const id = trail[to];
       if (id)
@@ -319,14 +349,18 @@ export function useObjectEdit({
       />
     );
 
-    const verbs = (
+    const verbs = (openFull?: () => void) => (
       <WsSection title={only ? objectName(only) : selection ? C.marked : C.title}>
         <WsChips
           testID="object-verbs"
           label={C.title}
           options={OBJECT_VERBS.map((v) => ({ value: v, label: C.verbs[v] }))}
           value={verb ?? (NONE as ObjectVerb)}
-          onChange={(v) => choose(() => setVerb(v))}
+          onChange={(v) => {
+            choose(() => setVerb(v));
+            // The words box is under these, out of reach on a half-open sheet.
+            if (v !== 'remove') openFull?.();
+          }}
         />
         {verb && verb !== 'remove' ? (
           <>
@@ -342,6 +376,16 @@ export function useObjectEdit({
               style={s.input}
             />
           </>
+        ) : null}
+        {verb === 'replace' && products ? (
+          <ReplaceProducts
+            key={only ?? NONE}
+            object={only}
+            words={words}
+            online={online}
+            search={productSearch}
+            onPick={(line) => choose(() => setWords(line))}
+          />
         ) : null}
         {verb === 'replace' && refs.length > 0 ? (
           <WsChips
@@ -360,6 +404,8 @@ export function useObjectEdit({
 
     const picker = (openFull?: () => void) => (
       <>
+        {/* First, so the four actions are in sight as soon as an object is chosen. */}
+        {selection ? verbs(openFull) : null}
         <WsText variant="small" tone="secondary">
           {C.intro}
         </WsText>
@@ -410,7 +456,6 @@ export function useObjectEdit({
             ) : null}
           </>
         )}
-        {selection ? verbs : null}
         <WsButton
           testID="object-more"
           label={C.more}
@@ -477,6 +522,7 @@ export function useObjectEdit({
             testID="object-note"
             tone="danger"
             title={note}
+            body={note === C.locked || note === C.lockedWhole ? t('ws.lock.where') : undefined}
             action={
               chainFull ? (
                 <WsButton
@@ -491,7 +537,9 @@ export function useObjectEdit({
             }
           />
         ) : null}
-        {locked ? <WsNote testID="object-locked" title={C.locked} /> : null}
+        {locked ? (
+          <WsNote testID="object-locked" title={C.locked} body={t('ws.lock.where')} />
+        ) : null}
         {edit && editFailed(edit) ? (
           <WsNote
             testID="object-failed"
@@ -504,18 +552,14 @@ export function useObjectEdit({
             <WsText variant="body" live>
               {objectEditDone(watched.draft)}
             </WsText>
-            <WsText variant="caption" tone="secondary">
-              {C.label}
-            </WsText>
+            <HonestyLabel kind="ai_concept" />
             <WsButton
               testID="object-discard"
               label={C.discard}
               variant="secondary"
               small
-              onPress={() => {
-                showOn(version.id);
-                clearDraft();
-              }}
+              disabled={moving || !online}
+              onPress={discard}
             />
             <WsButton
               testID="object-again"
@@ -591,7 +635,8 @@ export function useObjectEdit({
         </View>
       ) : null;
 
-    return { open: true, canvas: running ? null : canvas, overlay, settings, footer };
+    const raise = said ? `said ${at} ${said}` : only ? `object ${only}` : null;
+    return { open: true, canvas: running ? null : canvas, overlay, settings, footer, raise };
   }
 
   return { start, pieces };

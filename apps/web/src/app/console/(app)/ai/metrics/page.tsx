@@ -1,11 +1,12 @@
 import {
   AdminAiEnvelope,
+  AdminAiFeedback,
   AdminAiMetrics,
   AdminAiMetricsQuery,
   AiCapability,
 } from '@tatva/contracts';
 import type { Metadata } from 'next';
-import { EnvelopeFacts, MetricsTables } from '@/components/admin/ai/MetricsTables';
+import { EnvelopeFacts, FeedbackFacts, MetricsTables } from '@/components/admin/ai/MetricsTables';
 import styles from '@/components/admin/console.module.css';
 import { PageHeader } from '@/components/admin/PageHeader';
 import { PageState } from '@/components/admin/PageState';
@@ -48,10 +49,12 @@ export default async function AiMetricsPage({
     provider: param(sp.provider) || undefined,
   });
   const query: AdminAiMetricsQuery = parsed.success ? parsed.data : window;
-  const [res, envelope] = await Promise.all([
+  const [res, envelope, feedback] = await Promise.all([
     adminGet(hrefWith('/ai/metrics', query), AdminAiMetrics),
     // AI-10: the spend guard; an API without the route answers an error and the section is left out.
     adminGet('/ai/envelope', AdminAiEnvelope),
+    // AI-11: members' thumbs. It always covers the last 7 days, whatever the filters say.
+    adminGet('/ai/feedback', AdminAiFeedback),
   ]);
   if (!res.ok && res.status === 401) await signInAgain(res.ended ?? null);
   return (
@@ -99,6 +102,13 @@ export default async function AiMetricsPage({
         </p>
       ) : null}
       {envelope.ok ? <EnvelopeFacts e={envelope.data} /> : null}
+      {feedback.ok ? (
+        <FeedbackFacts f={feedback.data} />
+      ) : (
+        <p className="t-small" role="alert">
+          We couldn&apos;t load the thumbs-up rate. Reload the page to try again.
+        </p>
+      )}
       {res.ok ? (
         res.data.totals.runs === 0 ? (
           <p className="t-body">{AI_ADMIN_COPY.metricsEmpty}</p>

@@ -13,17 +13,48 @@ import {
   saveTarget,
   type Filters,
 } from '@/lib/collections';
-import { space } from '@/theme';
+import { size, space } from '@/theme';
 import { Button } from '../Button';
 import { FilterChip } from '../Display';
 import { MasonryGrid, type MasonryStatus } from '../canvas/MasonryGrid';
 import { useSaveToBoard } from '../canvas/SaveToBoard';
 import { BottomSheet } from '../Overlays';
+import { SearchField } from '../SearchField';
 import { Text } from '../Text';
 import { collectionItem } from './CollectionTile';
 import { COLLECTIONS } from './copy';
 
 const EMPTY_FACETS: CollectionFacets = { nodes: [], style: [], colour: [], material: [] };
+
+/** The words being typed stay here, so the pictures below are not drawn again at every letter. */
+function ListSearch({
+  title,
+  q,
+  find,
+  onSearch,
+}: {
+  title: string;
+  q: string;
+  find: boolean;
+  onSearch: (q: string) => void;
+}) {
+  const [text, setText] = useState(q);
+  return (
+    <SearchField
+      value={text}
+      onChangeText={(v) => {
+        setText(v);
+        // Clearing the field brings the whole listing back.
+        if (!v && q) onSearch('');
+      }}
+      label={COLLECTIONS.searchIn(title)}
+      placeholder={COLLECTIONS.searchHint}
+      maxLength={100}
+      autoFocus={find && !q}
+      onSubmit={() => onSearch(text.trim())}
+    />
+  );
+}
 
 /**
  * G-08 tasks 4 and 6: one listing (node, child or named collection). Children as chips under the
@@ -36,11 +67,14 @@ export function CollectionList({
   collection,
   title,
   initial,
+  find = false,
   returnTo,
 }: {
   collection: CollectionSummary;
   title: string;
   initial: Filters;
+  /** Opened from the search field on the collections home: the keyboard is up. */
+  find?: boolean;
   returnTo: string;
 }) {
   const flags = useAppFlags();
@@ -88,7 +122,8 @@ export function CollectionList({
 
   const apply = (next: Filters) => {
     for (const k of Object.keys(next) as (keyof Filters)[])
-      if (JSON.stringify(next[k]) !== JSON.stringify(filters[k]))
+      // What was typed is not a filter, and it is never sent to analytics.
+      if (k !== 'q' && JSON.stringify(next[k]) !== JSON.stringify(filters[k]))
         track(
           'collection_filter_applied',
           { filter: k === 'real_projects_only' ? 'real_only' : k },
@@ -136,6 +171,16 @@ export function CollectionList({
           {COLLECTIONS.offline}
         </Text>
       ) : null}
+      <ListSearch
+        key={filters.q ?? ''}
+        title={title}
+        q={filters.q ?? ''}
+        find={find}
+        onSearch={(q) => {
+          if (q === (filters.q ?? '')) return;
+          apply(q ? { ...filters, q } : removeChip(filters, 'q', filters.q ?? ''));
+        }}
+      />
       {facets.nodes.length ? (
         <ScrollView
           horizontal
@@ -222,7 +267,7 @@ export function CollectionList({
         }}
         emptyVariant="empty"
         emptyReason="no_results"
-        filtered={filterCount(filters) > 0}
+        filtered={filterCount(filters) > 0 || Boolean(filters.q)}
         onEmptyAction={() => apply({})}
       />
       <BottomSheet
@@ -300,7 +345,11 @@ export function CollectionList({
             ))}
           </View>
         </View>
-        <Button label={COLLECTIONS.clear} variant="tertiary" onPress={() => setDraft({})} />
+        <Button
+          label={COLLECTIONS.clear}
+          variant="tertiary"
+          onPress={() => setDraft((d) => (d.q ? { q: d.q } : {}))}
+        />
       </BottomSheet>
       {saver.sheet}
     </>
@@ -308,7 +357,8 @@ export function CollectionList({
 }
 
 const styles = StyleSheet.create({
-  header: { gap: space[12], paddingBottom: space[12] },
+  // The list runs edge to edge, so its header brings the page's own side margin.
+  header: { gap: space[12], paddingBottom: space[12], paddingHorizontal: size.gutter },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   group: { gap: space[8], marginBottom: space[16] },
 });

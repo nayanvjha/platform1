@@ -34,7 +34,7 @@ vi.mock('@/lib/member-api', () => ({
   memberFetch: (path: string, schema: unknown, init?: Init) => memberFetch(path, schema, init),
 }));
 const { JobDecisions } = await import('./JobDecisions');
-const { CompareTable } = await import('./QuoteCompare');
+const { CompareTable, QuoteCompare } = await import('./QuoteCompare');
 const { BrainPanel } = await import('./BrainPanel');
 const { ProjectJourney } = await import('./ProjectJourney');
 
@@ -250,7 +250,7 @@ describe('a quote on the job page (INT-05)', () => {
     await draw();
     expect(button(QUOTE_WORDS.accept)!.disabled).toBe(true);
     expect(host.querySelector('#quote-hold')?.textContent).toContain(
-      QUOTE_WORDS.expiredAsk('Ankit'),
+      QUOTE_WORDS.expiredAsk('Ankit Sharma'),
     );
     doc = no(500);
     act(() => root.render(null));
@@ -289,6 +289,24 @@ describe('a quote on the job page (INT-05)', () => {
     expect(host.textContent).toContain(QUOTE_WORDS.noRoomInQuote);
     expect(host.textContent).not.toMatch(/\bbest\b|recommend/i);
     expect(host.querySelectorAll('th[scope=col]').length).toBe(2);
+  });
+
+  it.each([404, 500])('answered %i, it offers a retry only when one can help', async (status) => {
+    const jobs = ['Ankit', 'Meera'].map((name, i) => ({
+      id: `job-${i}`,
+      title: 'Kitchen',
+      status: 'proposed',
+      professional_name: name,
+    }));
+    memberFetch.mockImplementation((path) =>
+      Promise.resolve(path.endsWith('/jobs') ? ok({ data: jobs }) : no(status)),
+    );
+    act(() => root.render(<QuoteCompare projectId={HOME} first="job-0" />));
+    await settle();
+    await press(host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1]);
+    const theirs = status === 404;
+    expect(host.textContent.includes(QUOTE_WORDS.compareNotYours)).toBe(theirs);
+    expect(!!button('Retry')).toBe(!theirs);
   });
 });
 
@@ -451,6 +469,36 @@ describe('the project page (INT-07)', () => {
     expect(button(PANEL_WORDS.keepA)).toBeUndefined();
   });
 
+  it('"Tatva remembers" opens the designs where the lines are kept (FR-4)', async () => {
+    const remembered = (count: number) => ({ ...panel(true), remembered: { count } });
+    memberFetch.mockImplementation(() => Promise.resolve(ok(remembered(2))));
+    const followed: string[] = [];
+    const draw = () =>
+      root.render(
+        <BrainPanel
+          projectId={HOME}
+          thread={false}
+          onFollow={(href) => followed.push(href)}
+          onClose={() => {}}
+        />,
+      );
+    act(draw);
+    await settle();
+    const link = [...host.querySelectorAll('a')].find(
+      (a) => a.textContent === PANEL_WORDS.remembers(2),
+    )!;
+    expect(link.getAttribute('href')).toBe('/studio/ai/workspace');
+    link.addEventListener('click', (e) => e.preventDefault());
+    act(() => link.click());
+    expect(followed).toEqual(['/studio/ai/workspace']);
+    // Nothing remembered: no line and no link.
+    act(() => root.render(null));
+    memberFetch.mockImplementation(() => Promise.resolve(ok(remembered(0))));
+    act(draw);
+    await settle();
+    expect(host.textContent).not.toContain('Tatva remembers');
+  });
+
   it('names each step, marks the current one and links to its record', async () => {
     const stages = JOURNEY_STAGE_KEYS.map((key, i) => ({
       key,
@@ -472,7 +520,7 @@ describe('the project page (INT-07)', () => {
 
   it('opens a job on its own page', () => {
     expect(refWebHref({ kind: 'quote', id: JOB }, HOME)).toBe(`/projects/${HOME}/jobs/${JOB}`);
-    expect(refWebHref({ kind: 'memory', id: null }, HOME)).toBeNull();
+    expect(refWebHref({ kind: 'memory', id: null }, HOME)).toBe('/studio/ai/workspace');
   });
 });
 

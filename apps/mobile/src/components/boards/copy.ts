@@ -108,6 +108,16 @@ export const BOARDS = {
   textBlocked: 'Remove phone numbers and links from the name or description, then save again.',
   boardFull: 'This board is full.',
   emptyBody: 'Save ideas to it, or add a note or a colour.',
+  /** PT-04 section 6: three ways to start an empty board. PROPOSED. */
+  starters: {
+    title: 'Three ways to start',
+    ideas: 'Find ideas',
+    ideasHint: 'Save photos of real homes to this board.',
+    photo: 'Add my photo',
+    photoHint: "It goes on this board's canvas.",
+    room: 'Describe my room',
+    roomHint: 'Tell Tatva AI what you want and see it take shape.',
+  },
   shareEmpty: 'Add something to the board before sharing it.',
   paletteTitle: 'Colours on this board',
   sharedWithBanner: (name: string) => `Shared with ${name} in Messages.`,

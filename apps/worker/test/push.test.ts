@@ -1,3 +1,4 @@
+import { unreadNoticeCount } from '@tatva/db';
 import { createTempDatabase } from '@tatva/db/testing';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -67,7 +68,7 @@ async function queued(
     INSERT INTO notification_deliveries (notification_id, channel, template_version, status, next_attempt_at,
                                          device_id, push_title, push_body)
     VALUES (${n!.id}, 'push', 1, 'queued', now(), ${deviceId}, 'You are verified',
-            'Your profile is now visible to homeowners in Gurugram.')
+            'Open Tatva to see what homeowners see.')
     RETURNING id`;
   return { notificationId: n!.id, deliveryId: d!.id };
 }
@@ -163,6 +164,7 @@ describe('payload (D-P11-24)', () => {
     body: 'Sent you a message.',
     link: '/messages/7f1c2b8e-6c1a-4c55-9a4b-0d7a1a2b3c4d',
     priority: 'normal' as const,
+    unread: 3,
   };
 
   it('gives Android and iPhone the same copy and data, differing only in transport fields', () => {
@@ -172,6 +174,7 @@ describe('payload (D-P11-24)', () => {
       body: 'Sent you a message.',
       data: { v: 1, n: input.notificationId, code: 'NTF-17', link: input.link },
       sound: 'default',
+      badge: 3,
       ttl: 86_400,
       priority: 'high',
       channelId: 'messages',
@@ -183,6 +186,7 @@ describe('payload (D-P11-24)', () => {
       body: 'Sent you a message.',
       data: { v: 1, n: input.notificationId, code: 'NTF-17', link: input.link },
       sound: 'default',
+      badge: 3,
       ttl: 86_400,
       priority: 'high',
       interruptionLevel: 'active',
@@ -223,6 +227,34 @@ describe('ntf-push', () => {
       expect((await runPushDelivery(temp.sql, fake, deliveryId)).outcome).toBe('skipped');
     }
     expect(fake.sent.map((m) => m.channelId ?? m.interruptionLevel)).toEqual(['account', 'active']);
+  });
+
+  it("the badge is the bell's unread count when the push goes, on both phones (INT-08 FR-9)", async () => {
+    const fake = new FakePushProvider();
+    const u = await member();
+    const other = await member();
+    const badges: number[] = [];
+    for (const platform of ['android', 'ios'] as const) {
+      const dev = await device(u, platform, `ExponentPushToken[test-badge-${seq}]`);
+      const { deliveryId } = await queued(u, dev);
+      // Somebody else's unread notice, and one of their own without a push, which the bell counts.
+      await temp.sql`
+        INSERT INTO notifications (user_id, event_code, event_group, priority, title)
+        VALUES (${other}, 'NTF-10', 'verification', 'high', 'Not theirs'),
+               (${u}, 'NTF-10', 'verification', 'high', 'Only in the app')`;
+      await runPushDelivery(temp.sql, fake, deliveryId);
+      badges.push(fake.sent.at(-1)!.badge);
+      expect(badges.at(-1)).toBe(
+        await unreadNoticeCount((text, params) => temp.sql.unsafe(text, params as never[]), u),
+      );
+    }
+    expect(badges).toEqual([2, 4]);
+    // Read in between: the next push brings the smaller number.
+    await temp.sql`UPDATE notifications SET read_at = now() WHERE user_id = ${u}`;
+    const [dev] = await temp.sql<{ id: string }[]>`SELECT id FROM devices WHERE user_id = ${u}`;
+    const { deliveryId } = await queued(u, dev!.id);
+    await runPushDelivery(temp.sql, fake, deliveryId);
+    expect(fake.sent.at(-1)!.badge).toBe(1);
   });
 
   it('a block added after the notice suppresses at send time (NQA-06)', async () => {

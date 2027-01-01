@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { BrandMark, type IconName } from '@tatva/icons/native';
 import { useContext, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { t } from '@/lib/t';
 import { color, size, space } from '@/theme';
 import { IconButton } from './IconButton';
 import { RootBarContext } from './nav/RootBarContext';
@@ -94,7 +95,7 @@ export function AppBar({
   subtitle,
   back = true,
   onBack = goBack,
-  backLabel = 'Back',
+  backLabel = t('states.denied.back'),
   onClose = goBack,
   closeLabel = 'Close',
   actions = [],
@@ -148,6 +149,8 @@ export function AppBar({
       accessibilityState={{ disabled: !!action.disabled, busy: !!action.loading }}
       disabled={action.disabled || action.loading}
       onPress={action.onPress}
+      // Drawn at 44, touched over 48.
+      hitSlop={space[2]}
       style={styles.textAction}
       testID={action.testID}
     >

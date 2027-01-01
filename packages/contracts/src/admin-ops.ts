@@ -583,12 +583,38 @@ export const AdminReportTarget = z.discriminatedUnion('type', [
       held: z.boolean(),
     })
     .strict(),
+  /** PT-10: a page a member published. Staff see what anyone with the link saw. */
+  z
+    .object({
+      type: z.literal('publication'),
+      publication_id: id,
+      page: z.enum(['board', 'ai_concept']),
+      title: z.string(),
+      display_name: z.string(),
+      /** The published notes, colours and labels, in words; a concept has its picture instead. */
+      items: z.array(z.string()),
+      file_id: id.nullable(),
+      withdrawn: z.boolean(),
+      held: z.boolean(),
+    })
+    .strict(),
   /** PT-05: a comment on a shared board. Staff see the words and their state, never the board. */
   z
     .object({
       type: z.literal('board_comment'),
       comment_id: id,
       board_id: id,
+      body: z.string().nullable(),
+      removed: z.boolean(),
+      held: z.boolean(),
+    })
+    .strict(),
+  /** MB-07: a comment on a moodboard. Staff see the words and their state, never the moodboard. */
+  z
+    .object({
+      type: z.literal('canvas_comment'),
+      comment_id: id,
+      document_id: id,
       body: z.string().nullable(),
       removed: z.boolean(),
       held: z.boolean(),
@@ -748,6 +774,10 @@ export const AdminRestore = z
       'photo_answer',
       // PT-05: a held or hidden comment on a shared board.
       'board_comment',
+      // MB-07: a held or hidden comment on a moodboard.
+      'canvas_comment',
+      // PT-10: a held or hidden published page.
+      'publication',
     ]),
     target_id: id,
     report_id: id.optional(),

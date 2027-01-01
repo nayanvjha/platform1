@@ -16,8 +16,18 @@ export const DETAIL = {
   // Maker card
   makerLine: (business: string | null, trade: string) =>
     business ? `${business}, ${trade}` : trade,
-  makerLabel: (name: string, business: string | null, trade: string, verified = true) =>
-    [name, business, trade, verified ? 'verified' : null].filter(Boolean).join(', '),
+  makerLabel: (
+    name: string,
+    business: string | null,
+    trade: string,
+    verified = true,
+    facts: readonly string[] = [],
+  ) => [name, business, trade, verified ? 'verified' : null, ...facts].filter(Boolean).join(', '),
+  /** The first two areas a professional works in, and how many more there are. */
+  areas: (names: readonly string[]) =>
+    names.length > 2
+      ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+      : names.join(', '),
   verified: 'Verified by Tatva',
   verifiedLabel: 'Verified by Tatva. See what was checked',
   // Find link: "in Gurugram" when the project names no area (C-02 Minimal project).

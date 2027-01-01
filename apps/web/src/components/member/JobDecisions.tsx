@@ -21,18 +21,21 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   JOB_COPY as C,
-  firstName,
+  professionalName,
   openDecisions,
   REOPEN_REASON_MIN,
   type Decision,
 } from '@/lib/job-decisions';
 import { ESTIMATE_COPY } from '@/lib/job-estimate';
 import { memberFetch } from '@/lib/member-api';
+import { useProjectRead } from '@/lib/project-context';
 import { signInFor } from '@/lib/member-shell';
 import { inr } from '@/lib/project-record-admin';
 import { JobEstimate } from './JobEstimate';
 import { JobHub, JobStarted } from './JobHub';
+import { READS_OWNER } from './MilestoneOwner';
 import { QuotePdfButton } from './ProQuotes';
+import { jobQuote } from './quote-client';
 import { AgreedAmounts, QuoteView } from './QuoteView';
 import quoteStyles from './quote.module.css';
 import styles from './spine.module.css';
@@ -72,9 +75,12 @@ type Sheet =
  */
 export function JobBreadcrumb({
   projectHref,
+  projectName,
   professionalName,
 }: {
   projectHref: string;
+  /** The project's own name; the plain word until it is read. */
+  projectName?: string | null;
   professionalName: string | null | undefined;
 }) {
   return (
@@ -85,13 +91,18 @@ export function JobBreadcrumb({
         </li>
         <li aria-hidden="true">/</li>
         <li>
-          <Link href={projectHref}>{projectWord('project').singular}</Link>
+          <Link href={projectHref}>{projectName || projectWord('project').singular}</Link>
         </li>
         <li aria-hidden="true">/</li>
         <li aria-current="page">{jobTitle(professionalName)}</li>
       </ol>
     </nav>
   );
+}
+
+/** UX-07 FR-6: the project's own name for the breadcrumb; null until it is read, or when it cannot be. */
+function useProjectName(id: string | null): string | null {
+  return useProjectRead(id).context?.project.name ?? null;
 }
 
 /** INT-06 AC-4: what the other person does shows within 5 seconds while the page is open. */
@@ -125,6 +136,7 @@ export function JobDecisions({
   const [refresh, setRefresh] = useState(0);
   const [option, setOption] = useState<string | null>(null);
   const back = `/projects/${projectId}`;
+  const projectName = useProjectName(projectWords ? projectId : null);
   const base = `/projects/${jobId}`;
 
   /** Reads the job, its milestones and its issues; null after sending a signed-out person away. */
@@ -139,7 +151,7 @@ export function JobDecisions({
     const sent = p.data.current_estimate?.status === 'sent' ? p.data.current_estimate : null;
     const version = p.data.current_estimate?.version;
     const [m, i, st, q] = await Promise.all([
-      memberFetch(`${base}/milestones`, MilestoneList),
+      memberFetch(`${base}/milestones`, MilestoneList, { headers: READS_OWNER }),
       memberFetch(`${base}/issues`, IssueList),
       // As the phone: a version whose plan changed cannot be accepted (the API refuses it too).
       sent ? memberFetch(`${base}/estimates/${sent.version}/staleness`, EstimateStaleness) : null,
@@ -182,7 +194,7 @@ export function JobDecisions({
     let live = true;
     const read = async () => {
       if (window.document.visibilityState !== 'visible') return;
-      const r = await memberFetch(`${base}/milestones`, MilestoneList);
+      const r = await memberFetch(`${base}/milestones`, MilestoneList, { headers: READS_OWNER });
       if (!live || !r.ok || JSON.stringify(r.data.data) === JSON.stringify(shown)) return;
       const next = await fetchJob();
       if (!live || next?.kind !== 'ready') return;
@@ -235,7 +247,7 @@ export function JobDecisions({
     if (quotes && r.code === 'BLOCKED_TEXT') return setError(Q.reasonBlocked);
     if (r.code === 'ESTIMATE_STALE' && state.kind === 'ready') {
       close();
-      const who = firstName(state.project.professional_name);
+      const who = professionalName(state.project.professional_name);
       setNotice(
         r.details.reason === 'plan_changed'
           ? ESTIMATE_COPY.planChangedBody(who)
@@ -249,7 +261,9 @@ export function JobDecisions({
       r.details.reason === 'professional_not_verified' &&
       state.kind === 'ready'
     ) {
-      setError(ESTIMATE_COPY.notVerified(firstName(state.project.professional_name), projectWords));
+      setError(
+        ESTIMATE_COPY.notVerified(professionalName(state.project.professional_name), projectWords),
+      );
       return;
     }
     setError(C.error);
@@ -286,7 +300,7 @@ export function JobDecisions({
     );
 
   const { project } = state;
-  const first = firstName(project.professional_name);
+  const first = professionalName(project.professional_name);
   const open = openDecisions(project, state.milestones, state.issues);
   const approver = project.homeowner.display_name;
   const planStale = state.planStale?.stale ? state.planStale : null;
@@ -326,7 +340,9 @@ export function JobDecisions({
       {project.my_side === 'professional' ? (
         <Link href={`/pro/quotes/${encodeURIComponent(jobId)}`}>{QUOTE_BUILDER_WORDS.revise}</Link>
       ) : null}
-      {quote.status === 'draft' ? null : <QuotePdfButton jobId={jobId} version={quote.version} />}
+      {quote.status === 'draft' ? null : (
+        <QuotePdfButton api={jobQuote(jobId)} version={quote.version} />
+      )}
       {quote.version > 1 ? (
         <details className={quoteStyles.tight}>
           <summary>All versions of this quote</summary>
@@ -423,7 +439,11 @@ export function JobDecisions({
   return (
     <article className={styles.page} aria-labelledby="job-title">
       {projectWords ? (
-        <JobBreadcrumb projectHref={back} professionalName={project.professional_name} />
+        <JobBreadcrumb
+          projectHref={back}
+          projectName={projectName}
+          professionalName={project.professional_name}
+        />
       ) : null}
       <div className={styles.head}>
         <div>

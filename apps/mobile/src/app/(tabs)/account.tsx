@@ -1,5 +1,6 @@
 import {
   ACCESSIBILITY_COPY,
+  FIRM_WORDS,
   HomeownerProfile,
   Me,
   ProfessionalSelf,
@@ -40,6 +41,8 @@ import { usePlanViewerEnabled } from '@/lib/plans';
 import { featureOn, useFeatures } from '@/lib/features';
 import { SPINE_COPY, spineOn } from '@/lib/project-spine';
 import { PLAN_APP } from '@/components/plans/copy';
+import { useRecordCopy } from '@/components/project-record/job-words-copy';
+import { useProjects } from '@/lib/project-record';
 import { onSafetyChange, safetyApi } from '@/lib/safety';
 import { NoContent, useAuth } from '@/lib/auth';
 import { useIsOffline } from '@/lib/connection';
@@ -226,9 +229,24 @@ function AccountSettings({ me }: { me: Me }) {
   ) : null;
   // G-10: Projects and Library rows, behind `features.project_spine` (the five tabs are unchanged).
   const features = useFeatures();
+  const firms = featureOn(features, 'lab_firms');
   const checklistOn = featureOn(features, 'mvx_pro_completeness');
   const quotesOn = featureOn(features, 'quotation_studio');
   const spine = spineOn(features);
+  // UX-07 FR-8: every job, reachable from Account. The list's own read says whether jobs are on
+  // (404 while they are off); not knowing keeps the row, since that page has its own error state.
+  const jobs = useProjects(1, 'PR-13', attempt, pro);
+  const { LIST: jobsCopy } = useRecordCopy();
+  const jobsRow =
+    pro && jobs.kind !== 'off' ? (
+      <ListRow
+        key="all-jobs"
+        title={jobsCopy.accountRow}
+        dense
+        onPress={() => router.push('/pro/records')}
+        testID="row-all-jobs"
+      />
+    ) : null;
   // S-26 (SMC-29): beside Notification preferences, in both looks of this page.
   const accessibilityRow = featureOn(features, 'smc_accessibility_settings') ? (
     <ListRow
@@ -410,13 +428,18 @@ function AccountSettings({ me }: { me: Me }) {
   ) : null;
 
   // What the member has made stays apart from settings; the group goes when every row is switched off.
+  const firmRow = firms ? (
+    <ListRow key="firm" title={FIRM_WORDS.title} dense={pro} onPress={() => router.push('/firm')} />
+  ) : null;
   const workGroup =
-    aiDesignsRow || roomDesignsRow || homePlansRow || spineRows ? (
+    jobsRow || aiDesignsRow || roomDesignsRow || homePlansRow || spineRows || firmRow ? (
       <RowGroup title="Your work">
+        {jobsRow}
         {spineRows}
         {aiDesignsRow}
         {roomDesignsRow}
         {homePlansRow}
+        {firmRow}
       </RowGroup>
     ) : null;
 
@@ -602,7 +625,7 @@ function AccountSettings({ me }: { me: Me }) {
         {dual ? null : (
           <RowGroup title="Role">
             <ListRow
-              title="Join as a professional"
+              title="Work with Tatva as a professional"
               supporting="Create a profile, add your work and get verified by Tatva"
               onPress={() => setRoleSheet(true)}
             />

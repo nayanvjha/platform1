@@ -27,12 +27,16 @@ export interface PayloadInput {
   body: string;
   link: string | null;
   priority: Priority;
+  /** The member's unread notices when the push goes (`unreadNoticeCount`). */
+  unread: number;
 }
 
 /**
  * One message per device (P11.2-3, D-P11-24). Android and iPhone get the same title, body and
- * data `{v: 1, n, code, link}`; only the transport fields differ. No badge number is sent (none is
- * specified) and nothing personal beyond the copy fixed when the notice was written (NQA-09).
+ * data `{v: 1, n, code, link}`; only the transport fields differ. The badge is the same unread count
+ * as the bell (INT-08 FR-9, D-MVX-INT08-01; D-P11-24 sent none). Expo passes it to an iPhone only;
+ * on Android the count is the bell's, in the app. Nothing personal goes beyond the copy fixed when
+ * the notice was written (NQA-09).
  */
 export function buildPushMessage(input: PayloadInput): PushMessage {
   const entry = PUSH_CODES[input.code];
@@ -43,6 +47,7 @@ export function buildPushMessage(input: PayloadInput): PushMessage {
     body: input.body,
     data: { v: 1, n: input.notificationId, code: input.code, link: input.link },
     sound: 'default',
+    badge: Math.max(0, input.unread),
     ttl: TTL_SECONDS[input.priority],
     priority: entry.channel === 'messages' || HIGH.has(input.code) ? 'high' : 'normal',
   };

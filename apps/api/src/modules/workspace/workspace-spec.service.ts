@@ -29,6 +29,7 @@ import { currentRequestId } from '../../common/request-context';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB, EXPORT_JOBS, STORAGE } from '../../infra/infra.module';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { ConceptProductsService } from './concept-products';
 import { ownProject, type ProjectRow } from './workspace-sql';
 
@@ -230,7 +231,7 @@ export class WorkspaceSpecService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
-       WHERE v.id = ${versionId} AND v.project_id = ${projectId}
+       WHERE v.id = ${versionId} AND v.project_id = ${projectId} AND v.deleted_at IS NULL
          AND r.project_id = ${projectId} AND r.user_id = ${userId}
        LIMIT 1`;
     return row ?? null;
@@ -247,7 +248,8 @@ export class WorkspaceSpecService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
-       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}`;
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}`;
     return row ?? null;
   }
 
@@ -259,6 +261,7 @@ export class WorkspaceSpecService {
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
        WHERE r.project_id = ${projectId} AND r.user_id = ${userId} AND o.file_id IS NOT NULL
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}
        ORDER BY a.created_at DESC, o.variant_index, o.id
        LIMIT 1`;
     return row ?? null;
@@ -325,7 +328,7 @@ export class WorkspaceSpecService {
       // The version row is locked, so two presses at once give one export (as J-41's image route).
       const [version] = await tx<{ id: string }[]>`
         SELECT v.id FROM redesign_versions v
-         WHERE v.project_id = ${project.id}
+         WHERE v.project_id = ${project.id} AND v.deleted_at IS NULL
          ORDER BY (v.id = ${project.current_version_id}::uuid) DESC NULLS LAST, v.number DESC
          LIMIT 1
            FOR UPDATE OF v`;

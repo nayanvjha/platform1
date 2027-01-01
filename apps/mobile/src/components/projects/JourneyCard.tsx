@@ -28,7 +28,11 @@ const enc = encodeURIComponent;
 const RAIL_FROM = 768;
 
 /** How a step with nothing in it begins: an existing screen, or nothing while its switch is off. */
-function start(step: JourneyStepKey, f: Features): { label: string; href: string } | null {
+function start(
+  step: JourneyStepKey,
+  f: Features,
+  projectId: string,
+): { label: string; href: string } | null {
   switch (step) {
     case 'discover':
       return featureOn(f, 'inspiration_feed')
@@ -39,7 +43,7 @@ function start(step: JourneyStepKey, f: Features): { label: string; href: string
     case 'design':
       return featureOn(f, 'plan_generation') ? { label: 'Draw a plan', href: '/plans' } : null;
     case 'specify':
-      return { label: 'Find a professional', href: '/discover/results' };
+      return { label: 'Find a professional', href: `/discover/results?project=${enc(projectId)}` };
     case 'execute':
       return null;
   }
@@ -110,7 +114,7 @@ export function JourneyCard({
       {rail ? null : <ProjectStages steps={steps} testID="journey-marks" />}
       <View style={rail ? styles.rail : undefined}>
         {steps.map((s) => {
-          const first = canEdit ? start(s.key, features) : null;
+          const first = canEdit ? start(s.key, features, id) : null;
           return (
             <View
               key={s.key}

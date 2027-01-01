@@ -1,4 +1,4 @@
-import type { EnquiryLookInput, LookResults } from '@tatva/contracts';
+import { LOOK_WIDENED_LINE, type EnquiryLookInput, type LookResults } from '@tatva/contracts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import styles from '@/app/site/professionals/professionals.module.css';
@@ -10,15 +10,18 @@ export function LookConsult({
   slug,
   name,
   look,
+  concept,
 }: {
   slug: string;
   name: string;
   look: EnquiryLookInput | null;
+  /** AI-12 FR-9: the member's own Tatva AI picture, to go with the request. */
+  concept?: string;
 }) {
   return (
     <Link
       className={styles.more}
-      href={enquireHref(slug, look)}
+      href={enquireHref(slug, look, null, concept)}
       aria-label={`Request a consultation with ${name}`}
     >
       Request a consultation
@@ -33,12 +36,15 @@ export function LookView({
   cityPicker,
   more,
   action,
+  need,
 }: {
   data: LookResults;
   results: LookResults['results'];
   cityPicker: ReactNode;
   more: ReactNode;
   action?: (card: CardRow) => ReactNode;
+  /** FR-8: "Tell us what you need", shown only when nobody fits. */
+  need?: ReactNode;
 }) {
   const rows: CardRow[] = results.map((r) => ({ ...r.card, why: r.reasons }));
   return (
@@ -51,12 +57,20 @@ export function LookView({
         <p className={styles.meta}>Styles: {data.applied.styles.map((s) => s.name).join(', ')}</p>
       ) : null}
       {cityPicker}
+      {data.widened ? (
+        <p role="status">
+          {LOOK_WIDENED_LINE} Added: {data.widened.cities.map((c) => c.name).join(', ')}.
+        </p>
+      ) : null}
       {data.unmatched.includes('style') ? (
         <p>Nobody listed here has published work in this style yet.</p>
       ) : null}
       {data.unmatched.includes('budget_band') ? <p>Nobody here lists this budget yet.</p> : null}
       {rows.length === 0 ? (
-        <p>No professionals to suggest for this look yet. Nothing is shown that does not fit.</p>
+        <>
+          <p>No professionals to suggest for this look yet. Nothing is shown that does not fit.</p>
+          {need}
+        </>
       ) : (
         <>
           <details className={styles.ordering}>

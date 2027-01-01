@@ -15,8 +15,12 @@ export default async function MemberSaved() {
   return (
     <SavedPage
       boards={f.boardCollab === true}
+      ideas={f.ideas}
+      products={f.products}
       files={f.projectSpine}
       professionals={professionals}
+      toProject={f.journey && f.projectSpine}
+      ideasOn={f.ideas && f.saveV2 === true}
     />
   );
 }

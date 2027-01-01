@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { designSlug } from '@tatva/contracts';
+import { CLIENT_FEATURE, designSlug } from '@tatva/contracts';
 import type {
   CollectionDetailResponse,
   CollectionFacets,
@@ -23,6 +23,7 @@ import type { DbHandle } from '@tatva/db';
 import type { Redis } from 'ioredis';
 import { decodeCursor, encodeCursor, inputHash } from '../../common/pagination/cursor';
 import { ApiError } from '../../common/errors/api-error';
+import { clientHasFeature } from '../../common/request-context';
 import { ENV, type Env } from '../../config/env';
 import { DB, VALKEY } from '../../infra/infra.module';
 import { declaredAiField } from '../files/declared-ai';
@@ -34,6 +35,7 @@ import {
   facetQuery,
   filtersFrom,
   itemsQuery,
+  photoCredit,
   type ItemFilters,
   type Position,
 } from './collections.query';
@@ -70,6 +72,7 @@ interface ItemRow {
   portfolio_image_id?: string | null;
   room_size?: string | null;
   style_title?: string | null;
+  picture?: CollectionItemCard['picture'] | null;
   k1: number;
   k2: number;
   k3: number;
@@ -273,7 +276,7 @@ export class CollectionsService {
               ? `Photo: ${r.professional_name}`
               : null
             : r.attribution_text
-              ? `Photo: ${r.attribution_text.replace(/^Photo:\s*/i, '')}`
+              ? photoCredit(r.attribution_text)
               : null,
       source,
       pinned: r.pinned,
@@ -284,6 +287,8 @@ export class CollectionsService {
       chips: [r.room_size ? `${r.room_size} · Estimated` : null, r.style_title ?? null].filter(
         (c): c is string => Boolean(c),
       ),
+      // Installed apps parse a card strictly, so only a client that asks is sent this key.
+      ...(r.picture && clientHasFeature(CLIENT_FEATURE.cardPicture) ? { picture: r.picture } : {}),
     };
   }
 
@@ -429,16 +434,28 @@ export class CollectionsService {
 
   // ---- G-07: home, views, save ------------------------------------------------------------------
 
-  private cardsSql(where: string, order: string, limit: number) {
+  /**
+   * One row per design (its newest item), the newest designs first; never cut before ordering. The
+   * card's own details are read last, only for the rows that are kept: read for every design they
+   * took two seconds at 1,300 designs.
+   */
+  private cardsSql(where: string, limit: number) {
     return `
-      SELECT DISTINCT ON (v.design_id) v.item_id, v.design_id, v.title, v.file_id, v.made_with_ai, v.source_kind,
+      SELECT v.item_id, v.design_id, v.title, v.file_id, v.made_with_ai, v.source_kind,
              v.pinned, v.attribution_text, v.professional_id,${CARD_COLUMNS},
              v.published_at, 0 AS k1, 0 AS k2, 0 AS k3
-        FROM collection_items_visible v
-        JOIN collections c ON c.id = v.collection_id
-       WHERE ${where}
-       ORDER BY v.design_id, ${order}
-       LIMIT ${Math.max(1, Math.min(48, limit)) * 4}`;
+        FROM (
+          SELECT * FROM (
+            SELECT DISTINCT ON (v.design_id) v.*
+              FROM collection_items_visible v
+              JOIN collections c ON c.id = v.collection_id
+             WHERE ${where}
+             ORDER BY v.design_id, v.published_at DESC
+          ) d
+           ORDER BY d.published_at DESC, d.item_id
+           LIMIT ${Math.max(1, Math.min(48, limit)) * 4}
+        ) v
+       ORDER BY v.published_at DESC, v.item_id`;
   }
 
   private async cards(
@@ -448,7 +465,7 @@ export class CollectionsService {
     sortKey: (r: ItemRow & { published_at: string }) => number,
   ) {
     const rows = await this.db.sql.unsafe<(ItemRow & { published_at: string })[]>(
-      this.cardsSql(where, 'v.published_at DESC', limit),
+      this.cardsSql(where, limit),
       params as never[],
     );
     return rows
@@ -481,14 +498,22 @@ export class CollectionsService {
     const rows = await this.db.sql.unsafe<
       { path: string; title: string; item_count: number; views: number }[]
     >(
-      `SELECT n.kind || '/' || n.slug AS path, n.title, count(DISTINCT v.design_id)::int AS item_count,
-              (SELECT count(*)::int FROM design_views dv WHERE dv.day > current_date - 30 AND dv.design_id IN (
-                 SELECT v2.design_id FROM collection_items_visible v2 JOIN collection_item_nodes c2 ON c2.item_id = v2.item_id
-                  WHERE c2.node_id = n.id OR c2.node_id IN (SELECT id FROM taxonomy_nodes WHERE parent_id = n.id))) AS views
-         FROM taxonomy_nodes n
-         JOIN collection_item_nodes cin ON cin.node_id = n.id OR cin.node_id IN (SELECT id FROM taxonomy_nodes WHERE parent_id = n.id)
-         JOIN collection_items_visible v ON v.item_id = cin.item_id
-        WHERE n.kind = $1 AND n.parent_id IS NULL AND n.status = 'live'
+      // The visible designs are read once and shared: reading them again for every node took about 0.6 s a family.
+      `WITH shown AS MATERIALIZED (SELECT item_id, design_id FROM collection_items_visible),
+       tagged AS MATERIALIZED (
+         SELECT DISTINCT n.id, s.design_id
+           FROM taxonomy_nodes n
+           JOIN taxonomy_nodes m ON m.id = n.id OR m.parent_id = n.id
+           JOIN collection_item_nodes cin ON cin.node_id = m.id
+           JOIN shown s ON s.item_id = cin.item_id
+          WHERE n.kind = $1 AND n.parent_id IS NULL AND n.status = 'live'),
+       seen AS (SELECT design_id, count(*) AS n FROM design_views
+                 WHERE day > current_date - 30 GROUP BY design_id)
+       SELECT n.kind || '/' || n.slug AS path, n.title, count(*)::int AS item_count,
+              coalesce(sum(seen.n), 0)::int AS views
+         FROM tagged t
+         JOIN taxonomy_nodes n ON n.id = t.id
+         LEFT JOIN seen ON seen.design_id = t.design_id
         GROUP BY n.id
         ORDER BY n.position`,
       [kind],
@@ -519,6 +544,16 @@ export class CollectionsService {
       const n = items.length || tiles.length;
       if (n >= need(key)) out.push({ key, title, items, tiles, href });
     };
+    // First on the page: people come here for the curated sets. Every live editorial collection as a tile; shown from one collection unless a minimum is stored.
+    const editorial = await this.editorialTiles();
+    if (editorial.length >= (min.collections ?? 1))
+      out.push({
+        key: 'collections',
+        title: 'Curated collections',
+        items: [],
+        tiles: editorial,
+        href: null,
+      });
     const trending = JSON.parse(
       (await this.valkey.get(TRENDING_KEY).catch(() => null)) ?? '[]',
     ) as string[];
@@ -539,16 +574,6 @@ export class CollectionsService {
       [],
       null,
     );
-    // Every live editorial collection as a tile; shown from one collection unless a minimum is stored.
-    const editorial = await this.editorialTiles();
-    if (editorial.length >= (min.collections ?? 1))
-      out.push({
-        key: 'collections',
-        title: 'Collections',
-        items: [],
-        tiles: editorial,
-        href: null,
-      });
     push(
       'editors_picks',
       "Editor's picks",

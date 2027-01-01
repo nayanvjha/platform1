@@ -1,17 +1,13 @@
-import {
-  JOURNEY_STAGE_LABEL,
-  JOURNEY_STATE_WORD,
-  JOURNEY_WORDS as W,
-  type JourneyStage,
-  type JourneyStageState,
-  type ProjectRef,
-} from '@tatva/contracts';
+import { type JourneyStage, type JourneyStageState, type ProjectRef } from '@tatva/contracts';
 import { Icon, type IconName } from '@tatva/icons/native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { countWords, stageName, stateWord } from '@/lib/journey-words';
+import { catalogued, orServer, t } from '@/lib/t';
 import { color, size, space } from '@/theme';
 import { Button } from '../Button';
 import { Text } from '../Text';
+import { useLocale } from '@/lib/i18n';
 
 const ICON: Record<JourneyStageState, IconName> = {
   done: 'status-success',
@@ -25,6 +21,21 @@ const INK: Record<JourneyStageState, string> = {
   todo: color.textTertiary,
   skipped: color.textTertiary,
 };
+const W = catalogued({
+  title: 'journey.steps.title',
+  step: (n: number, of: number, name: string, state: string) =>
+    t('journey.steps.step', { n, of, name, state }),
+  notNeeded: 'journey.steps.not_needed',
+  notNeededFor: (name: string) => t('journey.steps.not_needed_for', { name }),
+  needed: 'journey.steps.needed',
+  neededFor: (name: string) => t('journey.steps.needed_for', { name }),
+});
+/** Read aloud: the open step is "current" in English, as before. */
+const spoken = (state: JourneyStageState) =>
+  state === 'current'
+    ? orServer('current', () => stateWord(state))
+    : stateWord(state).toLowerCase();
+
 /** From this width the steps stand side by side. */
 const ROW_FROM = 768;
 
@@ -48,11 +59,12 @@ export function JourneyStepper({
   onOpen: (ref: ProjectRef) => void;
   onMark: (stage: JourneyStage, needed: boolean) => void;
 }) {
+  useLocale();
   const wide = useWindowDimensions().width >= ROW_FROM;
   const current = stages.find((s) => s.state === 'current');
   const mark = (s: JourneyStage) => {
     if (!canSkip || s.state === 'done') return null;
-    const name = JOURNEY_STAGE_LABEL[s.key];
+    const name = stageName(s.key);
     const skipped = s.state === 'skipped';
     return (
       <Button
@@ -74,7 +86,7 @@ export function JourneyStepper({
       </Text>
       <View style={wide ? styles.row : undefined} accessibilityRole="list">
         {stages.map((s, i) => {
-          const name = JOURNEY_STAGE_LABEL[s.key];
+          const name = stageName(s.key);
           const now = s.state === 'current';
           const link = s.link;
           return (
@@ -83,8 +95,8 @@ export function JourneyStepper({
                 accessible
                 accessibilityRole={link ? 'button' : undefined}
                 accessibilityLabel={[
-                  W.step(i + 1, stages.length, name, now ? 'current' : JOURNEY_STATE_WORD[s.state]),
-                  ...s.counts,
+                  W.step(i + 1, stages.length, name, spoken(s.state)),
+                  ...s.counts.map(countWords),
                 ].join(', ')}
                 disabled={!link}
                 onPress={link ? () => onOpen(link) : undefined}
@@ -95,7 +107,7 @@ export function JourneyStepper({
                 <View style={styles.words}>
                   <Text variant={now ? 'title3' : 'label'}>{name}</Text>
                   <Text variant="small" tone="secondary">
-                    {[JOURNEY_STATE_WORD[s.state], ...s.counts].join('. ')}
+                    {[stateWord(s.state), ...s.counts.map(countWords)].join('. ')}
                   </Text>
                 </View>
               </Pressable>

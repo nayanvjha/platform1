@@ -1,8 +1,8 @@
 import { LastOpened, type SetLastOpened, type SpineProject } from '@tatva/contracts';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
 import { api } from './api';
-import { featureOn, useFeatures } from './features';
+import { featureOn, useFeatures, type Features } from './features';
 import { readCache, writeCache } from './offline-cache';
 import { spineApi } from './project-spine';
 import { useReloadOnReturn } from './reload-on-return';
@@ -37,6 +37,25 @@ export function latestOf(list: readonly SpineProject[]): { id: string; name: str
   return { id: top.id, name: top.name };
 }
 
+/**
+ * PT-04 FR-1: the project a save is most likely for: the one opened last (INT-08) when
+ * they may edit it, else the one that changed last among those they may. A project they only look at
+ * cannot hold their board. A failed read is no project, never an error.
+ */
+export async function currentProjectId(
+  features: Features,
+  projects: Promise<{ data: readonly SpineProject[] }>,
+): Promise<string | null> {
+  const [opened, list] = await Promise.all([
+    featureOn(features, LAST) ? lastOpenedApi.read().catch(() => null) : null,
+    projects.catch(() => null),
+  ]);
+  const editable = (list?.data ?? []).filter((p) => p.role === 'owner' || p.role === 'editor');
+  const last = opened?.last?.project_id;
+  if (last && (list === null || editable.some((p) => p.id === last))) return last;
+  return latestOf(editable)?.id ?? null;
+}
+
 const CACHE_KEY = 'latest-project';
 const Saved = z
   .object({ id: z.string(), name: z.string(), jobId: z.string().nullish() })
@@ -53,25 +72,46 @@ export function useLatestProject(active: boolean): LatestProject | null {
 }
 
 /** The same read, also saying whether it has answered, so "no project" is told from "not yet". */
-export function useLatestProjectLoad(active: boolean): {
+export function useLatestProjectLoad(
+  active: boolean,
+  /** Home's next-step card: the project last seen on this phone stands until the server answers. */
+  savedFirst = false,
+): {
   latest: LatestProject | null;
   loaded: boolean;
   failed: boolean;
+  /** Reads again after a failure (UX-04 FR-3); `loaded` is false until it answers. */
+  retry: () => void;
 } {
   const remembers = featureOn(useFeatures(), LAST);
-  const [returns, setReturns] = useState(0);
-  // Back on Home from another project: that one is now where they left off.
-  useReloadOnReturn(() => {
-    if (remembers) setReturns((n) => n + 1);
-  });
   const [state, setState] = useState<{
     latest: LatestProject | null;
     loaded: boolean;
     failed: boolean;
   }>({ latest: null, loaded: false, failed: false });
+  const [returns, setReturns] = useState(0);
+  // Back on Home from another project: that one is now where they left off. With no project known,
+  // the member may have just started their first.
+  const none = state.latest === null;
+  useReloadOnReturn(() => {
+    if (remembers || none) setReturns((n) => n + 1);
+  });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setState({ latest: null, loaded: false, failed: false });
+    setAttempt((n) => n + 1);
+  }, []);
   useEffect(() => {
     if (!active) return;
     let live = true;
+    if (savedFirst)
+      void readCache(CACHE_KEY, Saved).then((saved) => {
+        // Only a known project: "no project yet" is said by the server, never by an old copy.
+        if (live && saved?.value)
+          setState((was) =>
+            was.loaded ? was : { latest: saved.value, loaded: true, failed: false },
+          );
+      });
     Promise.resolve()
       .then(() =>
         Promise.all([
@@ -98,6 +138,6 @@ export function useLatestProjectLoad(active: boolean): {
     return () => {
       live = false;
     };
-  }, [active, remembers, returns]);
-  return state;
+  }, [active, remembers, returns, attempt, savedFirst]);
+  return { ...state, retry };
 }

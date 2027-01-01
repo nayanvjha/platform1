@@ -78,11 +78,12 @@ import {
   pollSignature,
   sameDraft,
   withoutPreferences,
+  answeredWithOld,
 } from '@/components/ai-workspace/workspace-model';
 import { api, ApiError, NetworkError } from './api';
 import type { RequestOptions } from './api/client';
 import { useIsOffline } from './connection';
-import { readCache, writeCache } from './offline-cache';
+import { dropCache, readCache, writeCache } from './offline-cache';
 
 /**
  * ARD 04B: the AI Redesign workspace on the phone (code name `workspace`, D-ARD-01). The routes are
@@ -739,6 +740,14 @@ export const workspaceApi = {
     if (r.ok) keys.release(action);
     return r;
   },
+  /** AI-12 FR-10: deletes one version; the answer is what is left. */
+  removeVersion: (versionId: string, o: Opts = {}) =>
+    call(`/rooms/versions/${enc(versionId)}`, {
+      method: 'DELETE',
+      schema: RedesignVersionList,
+      screenId: WS_SCREEN.versions,
+      signal: o.signal,
+    }),
   /** ARD 10: Branch adds a `copy` to the same project and makes it current. */
   branch: async (versionId: string, o: Opts = {}) => {
     const action = `ws-branch:${versionId}`;
@@ -878,6 +887,7 @@ export function useWorkspaceProjects() {
 
   const remove = useCallback(async (id: string) => {
     const r = await workspaceApi.remove(id);
+    if (r.ok) dropCache(projectCacheKey(id));
     if (r.ok && alive.current) setItems((list) => list.filter((x) => x.id !== id));
     return r;
   }, []);
@@ -925,6 +935,11 @@ export interface WorkspaceProjectHook {
   /** Why it could not be opened, while `status` is `failed`; the words come from it. */
   failure: WsFailure | null;
   project: WorkspaceProject | null;
+  /**
+   * The copy kept from the last visit, while the server is still being asked (AI-08: the picture
+   * and strip within 1.5 s). For looking only; null as soon as there is an answer.
+   */
+  saved: WorkspaceProject | null;
   /** When the project on screen is the offline copy: when it was saved (read-only). */
   cachedAt: string | null;
   draft: WorkspaceSettings;
@@ -943,6 +958,8 @@ export interface WorkspaceProjectHook {
   ) => Promise<WsResult<WorkspaceRun>>;
   keep: (outputId: string) => Promise<WsResult<WorkspaceProject>>;
   restore: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
+  /** AI-12 FR-10: deletes one version; its picture leaves the results too. */
+  removeVersion: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
   /** ARD 10: Branch (a copy in the same project, made current and selected). */
   branch: (versionId: string) => Promise<WsResult<RedesignVersionList>>;
   /** ARD 10: rename with `label`. */
@@ -1029,6 +1046,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   const [failure, setFailure] = useState<WsFailure | null>(null);
   const [project, setProject] = useState<WorkspaceProject | null>(null);
   const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ of: string; copy: WorkspaceProject } | null>(null);
   const [draft, setDraftState] = useState<WorkspaceSettings>({});
   const draftRef = useRef<WorkspaceSettings>({});
   const setDraft = useCallback((d: WorkspaceSettings) => {
@@ -1126,13 +1144,13 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       failures.current = 0;
       setCachedAt(null);
       apply(r.data);
-      writeCache(projectCacheKey(projectId), r.data);
       schedule();
       return;
     }
     if (r.status === 404) {
       projectRef.current = null;
       setProject(null);
+      dropCache(projectCacheKey(projectId));
       setStatus('not_found');
       setRefreshBoth('idle');
       return;
@@ -1195,6 +1213,24 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       live.clear();
     };
   }, [read]);
+
+  // The copy kept for next time follows every change made here, so a version deleted a moment ago
+  // is not in it. The offline copy is never written back as new.
+  useEffect(() => {
+    if (project && project.id === projectId && cachedAt === null)
+      writeCache(projectCacheKey(projectId), project);
+  }, [project, projectId, cachedAt]);
+
+  // The copy from the last visit, for the wait on the first answer.
+  useEffect(() => {
+    let here = true;
+    void readCache(projectCacheKey(projectId), ProjectPayload).then((kept) => {
+      if (here && kept) setSaved({ of: projectId, copy: kept.value });
+    });
+    return () => {
+      here = false;
+    };
+  }, [projectId]);
 
   // Background or inactive: no timers and no read in flight. Active again: read at once.
   useEffect(() => {
@@ -1360,7 +1396,14 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
   );
   const generate = useCallback(
     (body: GenerateConceptsRequest, pressId: string) =>
-      startRun(body, (signal) => workspaceApi.generate(projectId, body, pressId, { signal })),
+      startRun(body, async (signal) => {
+        const before = projectRef.current?.runs ?? [];
+        const r = await workspaceApi.generate(projectId, body, pressId, { signal });
+        if (!r.ok || !answeredWithOld(before, body, r.data)) return r;
+        const again = { ...body, regenerate: true };
+        // Its own key, kept until it succeeds: pressing again after a lost answer pays only once.
+        return workspaceApi.generate(projectId, again, `${pressId}:new`, { signal });
+      }),
     [projectId, startRun],
   );
   // T2 lock elements: the locked route saves the draft with the run too, so the same path follows.
@@ -1399,6 +1442,27 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
       if (!alive.current) return r;
       if (r.ok) withVersions(r.data);
       else if (r.code === 'DESIGN_VERSION_CONFLICT') reload();
+      return r;
+    },
+    [write, withVersions, reload],
+  );
+
+  const removeVersion = useCallback(
+    async (versionId: string) => {
+      const r = await write((signal) => workspaceApi.removeVersion(versionId, { signal }));
+      const p = projectRef.current;
+      if (!r.ok || !alive.current || !p) return r;
+      // The picture leaves the results with its version; the read that follows brings the rest.
+      projectRef.current = {
+        ...p,
+        runs: p.runs.map((x) => ({
+          ...x,
+          concepts: x.concepts.filter((c) => c.version_id !== versionId),
+        })),
+      };
+      withVersions(r.data);
+      select(null);
+      reload();
       return r;
     },
     [write, withVersions, reload],
@@ -1685,6 +1749,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     project,
     failure,
     cachedAt,
+    saved: status === 'loading' && saved?.of === projectId ? saved.copy : null,
     draft,
     refresh,
     save,
@@ -1697,6 +1762,7 @@ export function useWorkspaceProject(projectId: string): WorkspaceProjectHook {
     generateKeeping,
     keep,
     restore,
+    removeVersion,
     branch,
     rename,
     startReading,

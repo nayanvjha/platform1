@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { AiCapabilityLive } from './ai';
 import {
   AI_FAILURE_COPY,
   AI_USAGE_COPY,
+  AI_GATE_COPY,
   allowanceLine,
   costLine,
   limitLine,
+  partHeldLine,
   runFailureLine,
   usageLine,
 } from './ai-usage-copy';
@@ -14,6 +17,10 @@ import {
 const entry = { capability: 'room_redesign', limit: 10, remaining: 7 } as const;
 
 describe('AI-10 allowance words', () => {
+  it('names what every counted allowance is for', () => {
+    for (const c of AiCapabilityLive.options) expect(AI_USAGE_COPY.nouns[c], c).toBeDefined();
+  });
+
   it('says what is left, and all of it used, with the day more frees up', () => {
     expect(allowanceLine(entry, '14 Jan')).toBe('7 of 10 designs left. More free up on 14 Jan.');
     expect(limitLine(entry, '14 Jan')).toBe(
@@ -48,9 +55,14 @@ describe('AI-10 allowance words', () => {
 
   it('says what a run used', () => {
     const run = { run_id: 'x', capability: 'room_redesign', at: '', uses: 1 } as const;
-    expect(usageLine({ ...run, use: 'used' })).toBe('Used 1');
+    expect(usageLine({ ...run, use: 'used' })).toBe('Used 1 design');
     expect(usageLine({ ...run, use: 'returned' })).toBe('No design was used');
     expect(usageLine({ ...run, use: 'pending' })).toBe('Being made');
+    // Counted apart from the designs left, so it says so.
+    const edit = { ...run, capability: 'room_edit' } as const;
+    expect(usageLine({ ...edit, use: 'used' })).toBe('Used 1 edit');
+    expect(usageLine({ ...edit, uses: 3, use: 'used' })).toBe('Used 3 edits');
+    expect(usageLine({ ...edit, use: 'returned' })).toBe('No edit was used');
   });
 
   it('names no price, plan, pack or payment, never bare "AI", and has no em dash', () => {
@@ -98,5 +110,32 @@ describe('AI-10 changed screens', () => {
       .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
     expect(source.length).toBeGreaterThan(100);
     expect(source.split('\n').filter((line) => PAY.test(line))).toEqual([]);
+  });
+});
+
+describe('AI-02: a design that changed the room', () => {
+  const held = { status: 'failed', error_code: 'IMAGE_GATE_HELD', use_returned: true };
+
+  it('says what moved, that nothing was used and what to do next', () => {
+    expect(runFailureLine({ ...held, held_count: 1, held_reason: 'window_moved' })).toBe(
+      'This one moved your window, so we did not show it. No design was used. Try again, or change what stays.',
+    );
+    expect(runFailureLine({ ...held, held_count: 3 })).toMatch(/^None of the designs kept/);
+    expect(runFailureLine({ ...held, use_returned: false })).not.toMatch(/No design was used/);
+    expect(partHeldLine(1)).toBe('1 option was not shown because it changed your room.');
+    expect(partHeldLine(2)).toBe('2 options were not shown because they changed your room.');
+  });
+
+  it('shows no number, no percent sign, no long dash and no bare AI', () => {
+    const words = (v: unknown): string[] =>
+      typeof v === 'string'
+        ? [v]
+        : typeof v === 'function'
+          ? [(v as (s: string) => string)('walls')]
+          : Object.values(v as object).flatMap(words);
+    for (const w of words(AI_GATE_COPY)) {
+      expect(w).not.toMatch(/[\d%\u2013\u2014]/);
+      expect(w).not.toMatch(/(?<!Tatva )\bAI\b/);
+    }
   });
 });

@@ -40,6 +40,10 @@ const files = [
   '../../app/record/[id]/activity.tsx',
   // Design parity P2.17 approvals inbox (screen 073).
   'approvals-copy.ts',
+  // Its words, in the copy catalogue (UX-09).
+  '../../../../../packages/contracts/src/copy/job.ts',
+  '../../../../../packages/contracts/src/copy/quote.ts',
+  '../quotes/quote-copy.ts',
   'ApprovalsInboxScreen.tsx',
   '../../lib/approvals-inbox.ts',
   '../../app/approvals.tsx',

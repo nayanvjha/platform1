@@ -95,6 +95,14 @@ async function moodboard(owner: string, pictures: { file: string; w: number; h: 
   }
   return { id: d!.id, items };
 }
+async function swatches(owner: string, documentId: string, hexes: string[], hidden = false) {
+  for (const [i, hex] of hexes.entries()) {
+    await h.db.sql`
+      INSERT INTO canvas_elements (document_id, type, z, x, y, w, h, props, hidden, created_by)
+      VALUES (${documentId}, 'swatch', ${100 + i}, ${i * 10}, 0, 10, 10,
+              ${JSON.stringify({ hex })}::text::jsonb, ${hidden}, ${owner})`;
+  }
+}
 const reading = ReferenceAnalysis.parse({
   palette: ['#aa8866', '#ffffff'],
   materials: ['oak'],
@@ -354,6 +362,9 @@ describe('AI-07 from a moodboard', () => {
         { file: mine[2]!, w: 300, h: 300 },
         { file: mine[3]!, w: 200, h: 200 },
       ]);
+      const colours = [`#AA886${i}`, '#ffffff', `#1f2a3${i}`];
+      await swatches(ho.userId, doc.id, colours);
+      await swatches(ho.userId, doc.id, ['#00ff00'], true);
       const p = await newProject(ho);
       const taken = WorkspaceProject.parse((await board(ho.token, p.id, doc.id).expect(201)).body);
       expect(taken.references.map((r) => r.source?.id)).toEqual(doc.items.slice(2));
@@ -364,8 +375,20 @@ describe('AI-07 from a moodboard', () => {
         .send({ settings: { preservation: 'flexible' }, concepts: 1 })
         .expect(202);
       const [run] = await h.db.sql<
-        { params: { controls: { references: { reference_id: string; file_id: string }[] } } }[]
+        {
+          params: {
+            moodboard_document_ids?: string[];
+            moodboard_palettes?: unknown;
+            controls: { references: { reference_id: string; file_id: string }[] };
+          };
+        }[]
       >`SELECT params FROM ai_runs WHERE id = ${WorkspaceRun.parse(res.body).run_id}`;
+      // QA-03 FR-2: the run says which moodboard the design came from.
+      expect(run!.params.moodboard_document_ids).toEqual([doc.id]);
+      // And the colours its picker showed, as the server read them: the hidden one is not shown.
+      expect(run!.params.moodboard_palettes).toEqual([
+        { document_id: doc.id, colours: colours.map((c) => c.toLowerCase()) },
+      ]);
       const sent = run!.params.controls.references;
       expect(sent.map((r) => r.reference_id).sort()).toEqual(
         taken.references.map((r) => r.id).sort(),
@@ -376,6 +399,64 @@ describe('AI-07 from a moodboard', () => {
       await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
       await h.valkey.flushdb();
     }
+  });
+
+  it('a design with no moodboard behind it names none (QA-03 FR-2)', async () => {
+    const p = await newProject(ho);
+    await add(ho.token, p.id, await file(ho.userId)).expect(201);
+    await h.db.sql`UPDATE workspace_references SET analysis_status = 'ready',
+                   analysis = ${JSON.stringify(reading)}::text::jsonb WHERE project_id = ${p.id}`;
+    const res = await api('post', `/workspace/projects/${p.id}/generations`, ho.token)
+      .send({ settings: { preservation: 'flexible' }, concepts: 1 })
+      .expect(202);
+    const [run] = await h.db.sql<{ params: { controls: { references: object[] } } }[]>`
+      SELECT params FROM ai_runs WHERE id = ${WorkspaceRun.parse(res.body).run_id}`;
+    expect(run!.params.controls.references).toHaveLength(1);
+    expect(run!.params).not.toHaveProperty('moodboard_document_ids');
+    expect(run!.params).not.toHaveProperty('moodboard_palettes');
+    await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
+    await h.valkey.flushdb();
+  });
+
+  it('keeps a press sent twice one run when the moodboard changes in between (QA-03 FR-2)', async () => {
+    const doc = await moodboard(ho.userId, [{ file: await file(ho.userId), w: 100, h: 100 }]);
+    await swatches(ho.userId, doc.id, ['#aa8866']);
+    const p = await newProject(ho);
+    await board(ho.token, p.id, doc.id).expect(201);
+    await h.db.sql`UPDATE workspace_references SET analysis_status = 'ready',
+                   analysis = ${JSON.stringify(reading)}::text::jsonb WHERE project_id = ${p.id}`;
+    const press = async () =>
+      WorkspaceRun.parse(
+        (
+          await api('post', `/workspace/projects/${p.id}/generations`, ho.token)
+            .send({ settings: { preservation: 'flexible' }, concepts: 1 })
+            .expect((r) => expect([200, 202]).toContain(r.status))
+        ).body,
+      ).run_id;
+    const first = await press();
+    await swatches(ho.userId, doc.id, ['#123456']);
+    expect(await press()).toBe(first);
+    await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
+    await h.valkey.flushdb();
+  });
+
+  it('records no colours of a moodboard the member can no longer open (QA-03 FR-2)', async () => {
+    const doc = await moodboard(ho.userId, [{ file: await file(ho.userId), w: 100, h: 100 }]);
+    await swatches(ho.userId, doc.id, ['#aa8866']);
+    const p = await newProject(ho);
+    await board(ho.token, p.id, doc.id).expect(201);
+    await h.db.sql`UPDATE workspace_references SET analysis_status = 'ready',
+                   analysis = ${JSON.stringify(reading)}::text::jsonb WHERE project_id = ${p.id}`;
+    await h.db
+      .sql`UPDATE canvas_documents SET owner_user_id = ${other.userId} WHERE id = ${doc.id}`;
+    const res = await api('post', `/workspace/projects/${p.id}/generations`, ho.token)
+      .send({ settings: { preservation: 'flexible' }, concepts: 1 })
+      .expect(202);
+    const [run] = await h.db.sql<{ params: object }[]>`
+      SELECT params FROM ai_runs WHERE id = ${WorkspaceRun.parse(res.body).run_id}`;
+    expect(run!.params).not.toHaveProperty('moodboard_palettes');
+    await h.db.sql`UPDATE ai_runs SET status = 'cancelled' WHERE user_id = ${ho.userId}`;
+    await h.valkey.flushdb();
   });
 
   it("is refused for somebody else's moodboard and for one with nothing usable", async () => {

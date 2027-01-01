@@ -1,23 +1,25 @@
 import { TaxonomyKind, type TaxonomyNode } from '@tatva/contracts';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { CollectionsGate } from '@/components/collections/CollectionsGate';
+import { CoverGrid } from '@/components/collections/CoverGrid';
 import { ErrorState, Skeleton } from '@/components/States';
-import { Text } from '@/components/Text';
 import { track } from '@/lib/analytics';
-import { FAMILY_TITLES, loadTree } from '@/lib/collections';
-import { color, space } from '@/theme';
+import { FAMILY_TITLES, loadCovers, loadTree } from '@/lib/collections';
+import { space } from '@/theme';
 
 /** G-08 COL-02: a family's live nodes; deep link `tatva://collections/{family}`. */
 export default function FamilyRoute() {
   const { family = '' } = useLocalSearchParams<{ family: string }>();
   const kind = TaxonomyKind.safeParse(family);
   const [nodes, setNodes] = useState<TaxonomyNode[] | null>(null);
+  const [covers, setCovers] = useState<ReadonlyMap<string, string>>(new Map());
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!kind.success) return;
+    void loadCovers().then(setCovers);
     loadTree().then(
       (t) => {
         setNodes(t.data.filter((n) => n.kind === kind.data));
@@ -41,17 +43,10 @@ export default function FamilyRoute() {
           />
         ) : null}
         {!failed && !nodes ? <Skeleton preset="row" /> : null}
-        {(nodes ?? []).map((n) => (
-          <Pressable
-            key={n.id}
-            accessibilityRole="link"
-            style={styles.row}
-            onPress={() => router.push(`/collections/${n.path}`)}
-          >
-            <Text variant="title3">{n.title}</Text>
-            {n.description ? <Text tone="secondary">{n.description}</Text> : null}
-          </Pressable>
-        ))}
+        <CoverGrid
+          entries={(nodes ?? []).map((n) => ({ path: n.path, title: n.title }))}
+          covers={covers}
+        />
       </ScrollView>
     </CollectionsGate>
   );
@@ -59,11 +54,4 @@ export default function FamilyRoute() {
 
 const styles = StyleSheet.create({
   body: { padding: space[16], gap: space[12] },
-  row: {
-    minHeight: 56,
-    padding: space[16],
-    borderWidth: 1,
-    borderColor: color.borderDefault,
-    gap: space[4],
-  },
 });

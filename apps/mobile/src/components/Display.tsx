@@ -2,6 +2,7 @@ import { Icon, type IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View, type ViewProps } from 'react-native';
 import { useFailedPhoto } from '@/lib/failed-photo';
+import { useScreenReader } from '@/lib/use-screen-reader';
 import {
   color,
   elevation,
@@ -221,16 +222,19 @@ export function Badge({
  */
 export function VerifiedBadge({
   compact = false,
+  since,
   onPress,
 }: {
   compact?: boolean;
+  /** QA-04 FR-6: the month Tatva verified them, "Aug 2026", where no line beside it says so. */
+  since?: string | null;
   onPress?: () => void;
 }) {
   const content = (
     <View style={[styles.verified, !compact && styles.verifiedPill]}>
       <Icon name="verified" size={size.iconSm} color={color.verifiedIcon} />
       <Text variant="small" style={styles.verifiedText}>
-        Verified
+        {since ? `Verified, ${since}` : 'Verified'}
       </Text>
     </View>
   );
@@ -275,6 +279,8 @@ export const STATUS: Record<string, { tone: Tone; icon: IconName; label: string 
   'file.clean': { tone: 'success', icon: 'status-success', label: 'Ready' },
   'file.blocked': { tone: 'danger', icon: 'status-scan-blocked', label: 'Blocked' },
   'portfolio.draft': { tone: 'neutral', icon: 'edit', label: 'Draft' },
+  /** A draft whose client has the request (HZ-04 section 6, P-13 cards only). */
+  'portfolio.waiting': { tone: 'info', icon: 'status-pending', label: 'Waiting for client' },
   'portfolio.published': { tone: 'success', icon: 'status-success', label: 'Published' },
   /** Published by an owner who is not public yet (pro-portfolio PILL.pubnp, P-13 cards only). */
   'portfolio.published_not_public': {
@@ -347,6 +353,9 @@ const INITIALS: Record<AvatarSize, number> = {
   xl: space[24] + space[4] + space[2],
 };
 
+/** A photo's address without the signature that changes on every read. */
+const samePhoto = (uri?: string | null) => uri?.split('?')[0] ?? null;
+
 /**
  * Avatar (06 §12.23, kit): photo, or up to two initials on the neutral fill; falls back to
  * initials if the image fails. Avatar 24 (xs) never prints initials, which would fall below
@@ -364,6 +373,13 @@ export function Avatar({
   loading?: boolean;
 }) {
   const [failed, setFailed] = useFailedPhoto<boolean>(false);
+  // Every read signs a photo's address again. The photo on screen stays, instead of loading once more
+  // under the initials, until it is another photo or the address it came from fails.
+  const [shown, setShown] = useState(uri);
+  if (uri !== shown && (failed || samePhoto(uri) !== samePhoto(shown))) {
+    setShown(uri);
+    if (failed) setFailed(false);
+  }
   const d = size.avatar[sz];
   const initials = name
     .split(/\s+/)
@@ -408,7 +424,7 @@ export function Avatar({
           {letters}
         </View>
         <Image
-          source={{ uri }}
+          source={{ uri: shown ?? uri }}
           accessibilityLabel={name}
           onError={() => setFailed(true)}
           style={[frame, StyleSheet.absoluteFill]}
@@ -472,11 +488,14 @@ export function FilterChip({
   onPress,
   single = false,
   disabled = false,
+  spoken,
   testID,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** Read out in place of the label, where two rows hold the same words. */
+  spoken?: string;
   single?: boolean;
   /** The page says why (061: offline). */
   disabled?: boolean;
@@ -493,7 +512,7 @@ export function FilterChip({
       }}
       // Only when it is: React Native widens the spoken state as soon as the prop is given.
       {...(disabled ? { disabled } : {})}
-      accessibilityLabel={label}
+      accessibilityLabel={spoken ?? label}
       onPress={onPress}
       // Drawn at 44; the gap between chips leaves room for a 48 touch area.
       hitSlop={space[2]}
@@ -543,39 +562,61 @@ export function Tabs<T extends string>({
     const x = at.current[value];
     if (x !== undefined) row.current?.scrollTo({ x: Math.max(0, x - space[48]), animated: true });
   }, [value]);
+  // TalkBack stops on a tab that is partly off the row without scrolling it in (27 Dec), so with a
+  // screen reader on the tabs that do not fit go to a second line instead.
+  const reader = useScreenReader();
+  const each = tabs.map((t) => {
+    const active = t.key === value;
+    return (
+      <Pressable
+        key={t.key}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        onPress={() => onChange(t.key)}
+        hitSlop={{ left: space[8], right: space[8] }}
+        testID={testID ? `${testID}-${t.key}` : undefined}
+        onLayout={(e) => {
+          at.current[t.key] = e.nativeEvent.layout.x;
+        }}
+        style={styles.tab}
+      >
+        {({ pressed }) => (
+          <>
+            <Text variant="label" tone={active || pressed ? 'primary' : 'secondary'}>
+              {t.label}
+            </Text>
+            {/* Under the finger at once: what the tab opens can take a moment to draw. */}
+            <View style={[styles.tabLine, (active || pressed) && styles.tabLineOn]} />
+          </>
+        )}
+      </Pressable>
+    );
+  });
+  if (reader)
+    return (
+      <View
+        accessibilityRole="tablist"
+        accessibilityLabel={label}
+        testID={testID}
+        style={[styles.tabsRow, styles.tabs, tabs.length > 4 && styles.tabsMany, styles.tabsWrap]}
+      >
+        {each}
+      </View>
+    );
   return (
     <ScrollView
       ref={row}
       horizontal
       showsHorizontalScrollIndicator={false}
+      // Under a search box the keyboard is up: without this the first press only closes it.
+      keyboardShouldPersistTaps="handled"
       accessibilityRole="tablist"
       accessibilityLabel={label}
       testID={testID}
       style={styles.tabsRow}
       contentContainerStyle={[styles.tabs, tabs.length > 4 && styles.tabsMany]}
     >
-      {tabs.map((t) => {
-        const active = t.key === value;
-        return (
-          <Pressable
-            key={t.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={() => onChange(t.key)}
-            hitSlop={{ left: space[8], right: space[8] }}
-            testID={testID ? `${testID}-${t.key}` : undefined}
-            onLayout={(e) => {
-              at.current[t.key] = e.nativeEvent.layout.x;
-            }}
-            style={styles.tab}
-          >
-            <Text variant="label" tone={active ? 'primary' : 'secondary'}>
-              {t.label}
-            </Text>
-            <View style={[styles.tabLine, active && styles.tabLineOn]} />
-          </Pressable>
-        );
-      })}
+      {each}
     </ScrollView>
   );
 }
@@ -679,6 +720,7 @@ const styles = StyleSheet.create({
     borderBottomColor: color.borderSubtle,
   },
   tabs: { flexDirection: 'row', gap: space[24] },
+  tabsWrap: { flexWrap: 'wrap', rowGap: 0 },
   // Five or six tabs sit closer, so they fit a phone before they have to scroll.
   tabsMany: { gap: space[16] },
   // With half of the smallest gap on each side, even "3D" is touched over 48.

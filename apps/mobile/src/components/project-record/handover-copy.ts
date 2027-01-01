@@ -5,6 +5,7 @@ import type {
   HandoverResult,
   ProjectExportStage,
 } from '@tatva/contracts';
+import { t } from '@/lib/t';
 
 /**
  * Copy for the structured handover (Scenario 2 W4.02, PR-06) and the handover pack. Rules as
@@ -22,7 +23,9 @@ const linesInWords = (n: number) => `${countInWords(n)} ${n === 1 ? 'line' : 'li
 
 export const HANDOVER = {
   title: 'Handover',
-  open: 'Handover',
+  get open() {
+    return t('job.hub.handover');
+  },
   openSub: 'Check what was agreed against what was done',
   loading: 'Loading handover',
   failedTitle: 'Handover could not load',
@@ -44,15 +47,26 @@ export const HANDOVER = {
   },
   // PR-01
   rowSub: {
-    active: 'Ask for handover once the work is done',
-    activeHome: 'What was agreed, checked line by line at the end',
-    handover: 'Check what was agreed against what was done',
-    closed: 'The check and the pack for your records',
+    get active() {
+      return t('job.hub.handover_pro');
+    },
+    get activeHome() {
+      return t('job.hub.handover_home');
+    },
+    get handover() {
+      return t('job.hub.handover_now');
+    },
+    get closed() {
+      return t('job.hub.handover_closed');
+    },
   },
-  needsTitle: 'Handover to review',
-  needsBody: (first: string) =>
-    `${first} has finished and asked for handover. Check each line and add a snag if something is not right.`,
-  needsAction: 'Review handover',
+  get needsTitle() {
+    return t('job.hub.handover_needs');
+  },
+  needsBody: (first: string) => t('job.hub.handover_needs_body', { first }),
+  get needsAction() {
+    return t('job.hub.handover_see');
+  },
   // The professional asks for handover
   requestIntro: (first: string) =>
     `When the work is done and every snag is accepted, ask for handover. ${first} sees each line you check.`,
@@ -184,6 +198,7 @@ export const HANDOVER = {
   packRetry: 'Try again',
   packLimited: 'You have made the most packs allowed today. Try again tomorrow.',
   packOpenFailed: 'The pack could not be opened. Try again.',
+  packGone: 'The file for this pack is no longer available. Make it again below.',
   // W4.03 the homeowner accepts handover, which closes the job
   acceptTitle: 'Accept handover',
   acceptIntro: (first: string) =>

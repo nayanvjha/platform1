@@ -39,6 +39,8 @@ import {
   AiChecksSetting,
   AiMaxActiveRunsSetting,
   AiReaperSetting,
+  AiCreditsSetting,
+  AiModelsSetting,
   AiWorkflowsContextSetting,
   AiWorkspaceSettings,
   AiTimeoutsSetting,
@@ -598,6 +600,8 @@ export const SETTING = {
   mvxPlanScaleGateFeatures: { key: 'features.mvx_plan_scale_gate', schema: FeatureSwitchSetting },
   /** PT-05: collaborative boards (seed 242). */
   mvxBoardCollabFeatures: { key: 'features.mvx_board_collab', schema: FeatureSwitchSetting },
+  /** PT-05 FR-6: a board's link opens on the web (seed 538). */
+  mvxBoardLinkViewFeatures: { key: 'features.mvx_board_link_view', schema: FeatureSwitchSetting },
   /** PT-10: moderation v2, the privacy report reason (seed 377). */
   mvxModerationV2Features: { key: 'features.mvx_moderation_v2', schema: FeatureSwitchSetting },
   /** PT-10 part 2: public rights notices and counter-notices (seed 378). */
@@ -759,4 +763,46 @@ export const SETTING = {
     key: 'features.mvx_ai_references',
     schema: FeatureSwitchSetting,
   },
+  /** AI-02: hold back a design that changed the room (seed 539); a founder gate, D-AIB-08. */
+  mvxAiGateBlockingFeatures: {
+    key: 'features.mvx_ai_gate_blocking',
+    schema: FeatureSwitchSetting,
+  },
+  /** One bedroom, and what can be done with it (seed 530). */
+  labRoomPageFeatures: { key: 'features.lab_room_page', schema: FeatureSwitchSetting },
+  labRoomSaveFeatures: { key: 'features.lab_room_save', schema: FeatureSwitchSetting },
+  labRoomLooksFeatures: { key: 'features.lab_room_looks', schema: FeatureSwitchSetting },
+  labRoomWalkFeatures: { key: 'features.lab_room_walk', schema: FeatureSwitchSetting },
+  labSendRoomFeatures: { key: 'features.lab_send_room', schema: FeatureSwitchSetting },
+  labQuoteCheckFeatures: { key: 'features.lab_quote_check', schema: FeatureSwitchSetting },
+  /** A firm, its people, clients and jobs (seed 531, all off). */
+  labFirmsFeatures: { key: 'features.lab_firms', schema: FeatureSwitchSetting },
+  labFirmSupportFeatures: { key: 'features.lab_firm_support', schema: FeatureSwitchSetting },
+  labFirmRatesFeatures: { key: 'features.lab_firm_rates', schema: FeatureSwitchSetting },
+  labClientRoomsFeatures: { key: 'features.lab_client_rooms', schema: FeatureSwitchSetting },
+  labFirmTodayFeatures: { key: 'features.lab_firm_today', schema: FeatureSwitchSetting },
+  labFirmSiteFeatures: { key: 'features.lab_firm_site', schema: FeatureSwitchSetting },
+  labFirmPrivacyFeatures: { key: 'features.lab_firm_privacy', schema: FeatureSwitchSetting },
+  labFirmExportsFeatures: { key: 'features.lab_firm_exports', schema: FeatureSwitchSetting },
+  labCostSheetFeatures: { key: 'features.lab_cost_sheet', schema: FeatureSwitchSetting },
+  labProposalFeatures: { key: 'features.lab_proposal', schema: FeatureSwitchSetting },
+  labPilotMeasureFeatures: { key: 'features.lab_pilot_measure', schema: FeatureSwitchSetting },
+  labActualsFeatures: { key: 'features.lab_actuals', schema: FeatureSwitchSetting },
+  /** Days after which the words of a firm's AI requests are emptied. */
+  aiFirmTextDays: { key: 'ai.firm_text_days', schema: z.number().int().min(1).max(365) },
+  /** No row until someone decides how long backups are kept; the page then says so. */
+  backupDays: { key: 'deletion.backup_days', schema: z.number().int().min(0).max(3650) },
+  /** Continue with Google on the web sign-in page (seed 533). */
+  googleSignin: { key: 'features.google_signin', schema: FeatureSwitchSetting },
+  /** Tatva AI on a person's own room, for named testers (seed 534). */
+  labRoomTalkFeatures: { key: 'features.lab_room_talk', schema: FeatureSwitchSetting },
+  /** A realistic picture of a planned bedroom, for named testers (seed 537). */
+  labRoomPictureFeatures: { key: 'features.lab_room_picture', schema: FeatureSwitchSetting },
+  /** Three designs for the look of a planned bedroom (seed 540). */
+  labRoomDesignsFeatures: { key: 'features.lab_room_designs', schema: FeatureSwitchSetting },
+  /** Furniture, walls and ceiling designed for a planned bedroom (seed 541). */
+  labRoomFurnishFeatures: { key: 'features.lab_room_furnish', schema: FeatureSwitchSetting },
+  /** Seed 535: the credit of each provider account, and the results a model is chosen by. */
+  aiCredits: { key: 'ai.credits', schema: AiCreditsSetting },
+  aiModels: { key: 'ai.models', schema: AiModelsSetting },
 } as const;

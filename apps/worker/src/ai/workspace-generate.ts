@@ -15,7 +15,7 @@ import {
   type AiRunStatus,
   type ConceptChecks,
   type ConceptDesign,
-  type ImageConcept,
+  type GateReason,
   type ImageEditRequest,
   type ProviderFeatures,
   type StructuredRequest,
@@ -91,17 +91,30 @@ import {
   type CompilerFragmentsV3,
   type JsonSchema,
   type ResolvedRoute,
+  openingsFromReading,
 } from '@tatva/ai';
-import { storeAiOutput } from '../media/ai-output';
+import { storeAiOutput, storeHeldPicture } from '../media/ai-output';
 import {
   checkOutput,
-  copiedReference,
+  copiesReference,
   DEFAULT_OUTPUT_CHECKS,
   DEFAULT_REFERENCE_COPY_HAMMING,
   perceptualHash,
+  referencePrint,
+  type ReferencePrint,
   pixelBaseOf,
 } from './output-checks';
-import { tryPreservation } from './preservation-checks';
+import { preservationSetting, tryPreservation } from './preservation-checks';
+import {
+  gateMode,
+  linesTell,
+  pictureCeiling,
+  retryFits,
+  runOutputGate,
+  type GateResult,
+} from './output-gate';
+import { STRONGER_KEEP_LINE, guardLines, promisesRoom, structureGuard } from './structure-guard';
+import { testBytes, testOpenings, testOutputs } from './test-pictures';
 import { FitRefusal, fitImageRequest } from './fit-request';
 import { aiSettings, jsonValue, pgArray, readSetting } from './settings';
 import { moderateStored, type RunDeps } from './run';
@@ -117,7 +130,10 @@ import { moderateStored, type RunDeps } from './run';
  *    (`spec.source = 'controls'`). The spec is stored in `workspace_specs` and linked to the run.
  * 2. One `editImage` call per concept, compiled by compiler v2 with its own direction, in parallel up
  *    to the number of concepts (one at a time when `ai.concurrency.room_redesign` is 1); inputs re-signed for every attempt.
- * 3. Inline output checks per concept; a failure discards that concept with `CHECK_FAILED`.
+ * 3. Inline output checks per concept; a failure discards that concept with `CHECK_FAILED`. AI-02:
+ *    then the gate (output-gate.ts) says whether the design kept the room. While it blocks, a
+ *    drifted picture is drawn once more within the ceiling, and held (never stored as an output) if
+ *    it drifts again.
  * 4. Store (untagged master plus tagged display), then an unkept `ai_redesign` version.
  * 5. Finish through J-30's single finish path (use returned when nothing was stored).
  */
@@ -584,51 +600,6 @@ async function readRoomFacts(
   }
 }
 
-/** Test hook (`params.test_output`, local and test only): what a concept's bytes become. */
-async function testBytes(
-  kind: unknown,
-  concept: ImageConcept,
-  inputBytes: Buffer | null,
-  referenceBytes: Buffer | null = null,
-): Promise<ImageConcept> {
-  const sharp = (await import('sharp')).default;
-  // ARD 08: the concept comes back as the first reference picture (the copy check must catch it).
-  if (kind === 'reference' && referenceBytes) {
-    const meta = await sharp(referenceBytes).metadata();
-    return {
-      bytes: referenceBytes,
-      mime: 'image/jpeg',
-      width: meta.width ?? concept.width,
-      height: meta.height ?? concept.height,
-    };
-  }
-  if (kind === 'blank') {
-    const bytes = await sharp({
-      create: { width: concept.width, height: concept.height, channels: 3, background: '#808080' },
-    })
-      .png()
-      .toBuffer();
-    return { ...concept, bytes, mime: 'image/png' };
-  }
-  if (kind === 'square') {
-    const bytes = await sharp(Buffer.from(concept.bytes))
-      .resize(800, 800, { fit: 'fill' })
-      .png()
-      .toBuffer();
-    return { bytes, mime: 'image/png', width: 800, height: 800 };
-  }
-  if (kind === 'input' && inputBytes) {
-    const meta = await sharp(inputBytes).metadata();
-    return {
-      bytes: inputBytes,
-      mime: 'image/jpeg',
-      width: meta.width ?? concept.width,
-      height: meta.height ?? concept.height,
-    };
-  }
-  return concept;
-}
-
 interface ConceptOutcome {
   stored: boolean;
   code?: AiRunErrorCode;
@@ -638,6 +609,8 @@ interface ConceptOutcome {
   cost: number;
   notes: string[];
   seed: number | null;
+  /** AI-02: the picture changed the room and was held back. */
+  held?: GateReason;
 }
 
 const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -886,6 +859,18 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
            params = params || ${JSON.stringify({ spec_id: specId, description_dropped: said.dropped, brief_source: brief.source })}::jsonb
      WHERE id = ${runId}`;
 
+  // AI-02: the gate looks at photos of rooms only, and only while the checks are on.
+  const preservationOn = await preservationSetting(sql);
+  const gateSetting = spec.base_kind ? null : preservationOn;
+  const mode = gateSetting ? await gateMode(sql, gateSetting) : 'report';
+  const blocking = gateSetting !== null && mode === 'block';
+  // FR-1: what must stay is said in the instruction only while a drifted picture is held back.
+  const guard = blocking && promisesRoom(spec) ? structureGuard(reading) : null;
+  const keepWords = guard ? guardLines(guard).join('\n') : '';
+  if (guard) await ctx.event('structure_guard', Date.now(), guard.source, { detail: { guard } });
+  const ceiling = blocking ? await pictureCeiling(sql) : 0;
+  let retriesLeft = blocking ? (gateSetting.max_auto_retries ?? 1) : 0;
+
   // The input display, read once for the "not the input" check.
   let inputBytes: Buffer | null = null;
   let inputHash: bigint | null = null;
@@ -924,9 +909,9 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
     }
   }
 
-  // ARD 08 (task 16): the perceptual hash of every reference picture the spec uses, for the copy
-  // check. A picture that cannot be read is skipped (logged), never a failed run.
-  const refHashes: bigint[] = [];
+  // ARD 08 (task 16), AI-07: what every reference picture the spec uses is recognised by (also
+  // mirrored and slightly cropped), for the copy check. A picture that cannot be read is skipped (logged), never a failed run.
+  const refPrints: ReferencePrint[] = [];
   let firstRefBytes: Buffer | null = null;
   const refFileIds = spec.references
     .map((r) => r.file_id)
@@ -941,7 +926,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
         const v = jsonValue<Record<string, string> | null>(f.variants) ?? {};
         const bytes = await deps.storage.read(v.display ?? f.storage_key, 30 * 1024 * 1024);
         firstRefBytes ??= bytes;
-        refHashes.push(await perceptualHash(bytes));
+        refPrints.push(await referencePrint(bytes));
       } catch {
         deps.log.warn({ run_id: runId }, 'workspace reference not read for the copy check');
       }
@@ -951,10 +936,7 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
 
   const baseSeed =
     typeof params.seed === 'number' && Number.isInteger(params.seed) ? params.seed : null;
-  const testOutput =
-    ctx.allowTestHooks && params.test_output && typeof params.test_output === 'object'
-      ? (params.test_output as Record<string, unknown>)
-      : {};
+  const testOutput = await testOutputs(sql, ctx.allowTestHooks, params.test_output);
   let storedCount = 0;
   const versionIds: string[] = [];
   // One design's pictures are asked for together, so three take as long as the slowest, not as long as
@@ -964,19 +946,28 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
 
   const runConcept = async (i: number): Promise<ConceptOutcome> => {
     const out: ConceptOutcome = { stored: false, tokensIn: 0, cost: 0, notes: [], seed: null };
-    const [c] = await sql<{ cancel_requested_at: unknown }[]>`
-      SELECT cancel_requested_at FROM ai_runs WHERE id = ${runId}`;
-    if (c?.cancel_requested_at) return { ...out, code: 'CANCELLED' };
+    const cancelled = async () => {
+      const [c] = await sql<{ cancel_requested_at: unknown }[]>`
+        SELECT cancel_requested_at FROM ai_runs WHERE id = ${runId}`;
+      return !!c?.cancel_requested_at;
+    };
+    if (await cancelled()) return { ...out, code: 'CANCELLED' };
     const compiledI = compiled[i]!;
     const seed = baseSeed !== null && features.seed ? (baseSeed + i) % 2_147_483_648 : undefined;
     const modelFor = (p: AiProvider) =>
       p === route.fallback ? (route.fallbackModelId ?? route.modelId) : route.modelId;
-    let req: ImageEditRequest | undefined;
-    let callDetail: Record<string, unknown> | undefined;
-    try {
-      await ctx.progress({ stage: 'concept', concept: i + 1, of: n });
+    /** One drawing of this concept; its tokens and cost count whatever becomes of the picture. */
+    const draw = async (again: boolean) => {
+      let req: ImageEditRequest | undefined;
+      let callDetail: Record<string, unknown> | undefined;
+      await ctx.progress({
+        stage: 'concept',
+        concept: i + 1,
+        of: n,
+        ...(again ? { again: true } : {}),
+      });
       const { result, provider } = await ctx.attempt(
-        `generate:${i + 1}`,
+        again ? `generate_again:${i + 1}` : `generate:${i + 1}`,
         async (p) => {
           // Fresh links for every attempt (backend audit 7.5).
           const images = await ctx.resolveImages(compiledI.imageRoles.length);
@@ -984,7 +975,9 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
             capability: 'room_redesign',
             model_id: modelFor(p),
             prompt_version: ctx.promptVersion,
-            instruction: compiledI.instruction,
+            instruction: [compiledI.instruction, keepWords, again ? STRONGER_KEEP_LINE : '']
+              .filter(Boolean)
+              .join('\n'),
             images: images.map((img, k) => ({
               ...img,
               role: compiledI.imageRoles[k] ?? 'product',
@@ -1007,41 +1000,135 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
         },
         () => callDetail,
       );
+      const paise = req ? provider.estimate('editImage', req).paise : 0;
       out.provider = provider;
       out.model = result.model_id;
       out.tokensIn += result.usage.tokens_in;
-      out.cost += req ? provider.estimate('editImage', req).paise : 0;
+      out.cost += paise;
       out.notes.push(...result.notes);
       out.seed = result.seed_used;
-      let concept = result.concepts[0];
-      if (!concept) return { ...out, code: 'EMPTY_OUTPUT' };
-      if (testOutput[String(i + 1)])
-        concept = await testBytes(testOutput[String(i + 1)], concept, inputBytes, firstRefBytes);
+      const first = result.concepts[0];
+      if (!first) return null;
+      const stand = testOutput[again ? `${i + 1}:again` : String(i + 1)];
+      const concept = stand ? await testBytes(stand, first, inputBytes, firstRefBytes) : first;
+      return { concept, result, provider, req, paise, stand };
+    };
+    type Drawn = NonNullable<Awaited<ReturnType<typeof draw>>>;
 
+    /** The output checks of one drawing; null when it cannot be used. */
+    const inspect = async (d: Drawn, again: boolean): Promise<ConceptChecks | null> => {
       await ctx.progress({ stage: 'checking', concept: i + 1, of: n });
       const checkAt = Date.now();
       const checked = await checkOutput(
-        concept.bytes,
+        d.concept.bytes,
         {
           width: photo.width,
           height: photo.height,
           phash: inputHash,
           lockedBase: pixelBaseOf(lockedBase, controls.job, inputBytes),
-          requestedAspect: aspectRatioOf(req?.output?.aspect),
+          requestedAspect: aspectRatioOf(d.req?.output?.aspect),
         },
         spec.preservation,
         checksSetting,
       );
-      const copied = copiedReference(checked.phash, refHashes, copyHamming);
+      const copied = await copiesReference(d.concept.bytes, refPrints, copyHamming);
       const checks: ConceptChecks =
-        refHashes.length > 0 ? { ...checked.checks, copied_reference: copied } : checked.checks;
+        refPrints.length > 0 ? { ...checked.checks, copied_reference: copied } : checked.checks;
       const ok = checked.ok && !copied;
       await ctx.event(`check:${i + 1}`, checkAt, ok ? 'ok' : 'CHECK_FAILED', {
         detail: { checks },
       });
       // AI-07: the run says why, so the member reads that it was too close to their picture.
-      if (copied) out.notes.push('copied_reference');
-      if (!ok) return { ...out, code: 'CHECK_FAILED' };
+      if (copied && !again) out.notes.push('copied_reference');
+      return ok ? checks : null;
+    };
+
+    /** AI-02 FR-3: whether this drawing kept the room; null while the checks are off. */
+    const judge = async (d: Drawn): Promise<GateResult | null> => {
+      if (!gateSetting) return null;
+      return runOutputGate(deps, {
+        runId,
+        photo: inputBytes,
+        picture: d.concept.bytes,
+        // No free step finds the openings of a new picture yet, so only the photo's are known.
+        openings: testOpenings(d.stand) ?? {
+          before: reading && promisesRoom(spec) ? openingsFromReading(reading) : null,
+          after: null,
+        },
+        linesTell: linesTell(spec),
+        setting: gateSetting,
+        mode,
+      });
+    };
+    /** FR-9: every verdict is recorded with its numbers and thresholds version. */
+    const record = (g: GateResult, at: number, attempt: number, heldFileId?: string) =>
+      ctx.event(`gate:${i + 1}`, at, g.gate.verdict, {
+        detail: {
+          attempt,
+          preservation: g.block,
+          ...(heldFileId ? { held_file_id: heldFileId } : {}),
+        },
+      });
+
+    try {
+      let made = await draw(false);
+      if (!made) return { ...out, code: 'EMPTY_OUTPUT' };
+      let checks = await inspect(made, false);
+      if (!checks) return { ...out, code: 'CHECK_FAILED' };
+      let gateAt = Date.now();
+      let gated = await judge(made);
+      let attempt = 1;
+      if (blocking && gated?.gate.verdict === 'drifted') {
+        // FR-5: one more drawing for the whole run, only while the run stays within its ceiling.
+        const fits = retryFits({
+          briefPaise: brief.cost,
+          picturePaise: made.paise,
+          pictures: n,
+          ceilingPaise: ceiling,
+        });
+        if (retriesLeft > 0 && fits) {
+          retriesLeft -= 1;
+          await record(gated, gateAt, attempt);
+          if (await cancelled()) return { ...out, code: 'CANCELLED' };
+          try {
+            const second = await draw(true);
+            const secondChecks = second && (await inspect(second, true));
+            if (second && secondChecks) {
+              made = second;
+              checks = secondChecks;
+              gateAt = Date.now();
+              gated = await judge(second);
+              attempt = 2;
+            }
+          } catch (err) {
+            // The second drawing did not come: the first one is held, unless the member cancelled.
+            if (ctx.mapError(err).code === 'CANCELLED') throw err;
+          }
+        }
+        if (gated?.gate.verdict === 'drifted') {
+          let heldFileId: string | undefined;
+          try {
+            heldFileId = await storeHeldPicture(deps, {
+              runId,
+              ownerUserId: ctx.userId,
+              concept: made.concept,
+              sourceFileId: photo.file_id,
+            });
+          } catch (err) {
+            // Without its copy for staff the design is still not shown, and says why.
+            if (ctx.mapError(err).code === 'CANCELLED') throw err;
+            deps.log.warn({ run_id: runId }, 'held design not kept');
+          }
+          await record(gated, gateAt, attempt, heldFileId);
+          return {
+            ...out,
+            code: 'IMAGE_GATE_HELD',
+            held: gated.gate.reason ?? 'layout_changed',
+          };
+        }
+      }
+      if (gated) await record(gated, gateAt, attempt);
+      const { concept, result, provider } = made;
 
       await ctx.progress({ stage: 'saving', concept: i + 1, of: n });
       const storeAt = Date.now();
@@ -1056,15 +1143,18 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
       });
       await moderateStored(deps, runId, saved, `moderating:${i + 1}`, ctx.event);
       const direction = spec.directions[i];
-      // AHS-P06.7: I-01 over the whole frame against the input (staff only; off unless the
-      // `ai.checks` preservation mode is `report` and `ahs_photo_tools` is on; never refuses).
-      const preservation = inputBytes
-        ? await tryPreservation(
-            deps,
-            { base: inputBytes, provider: Buffer.from(concept.bytes), compared_with: 'input' },
-            runId,
-          )
-        : null;
+      // AHS-P06.7, AI-02: the measures and the gate's verdict (`withoutQuality` drops them; the API
+      // sends the words of the verdict to a client that can read them).
+      const preservation =
+        gated?.block ??
+        (preservationOn && inputBytes
+          ? await tryPreservation(
+              deps,
+              { base: inputBytes, provider: Buffer.from(concept.bytes), compared_with: 'input' },
+              runId,
+              preservationOn,
+            )
+          : null);
       const withStaff = preservation ? { ...checks, preservation } : checks;
       await sql`
         UPDATE ai_run_outputs SET concept_label = ${direction?.label ?? null}, seed_used = ${result.seed_used},
@@ -1100,12 +1190,14 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   const versionAt = Date.now();
   await ctx.event('version', versionAt, 'ok', { detail: { versions: versionIds.length } });
 
+  const held = outcomes.flatMap((o) => (o.held ? [o.held] : []));
   const used = outcomes.find((o) => o.provider)?.provider ?? route.primary;
   const totals = {
     output: {
       notes: [...new Set(outcomes.flatMap((o) => o.notes))],
       seed_used: outcomes.map((o) => o.seed),
       brief_source: brief.source,
+      ...(held.length ? { held: { count: held.length, reason: held[0] } } : {}),
     },
     provider: used.name,
     model: outcomes.find((o) => o.model)?.model ?? route.modelId,
@@ -1120,11 +1212,11 @@ export async function runWorkspaceGeneration(ctx: WorkspaceRunContext) {
   if (codes.includes('CANCELLED'))
     return ctx.finish({ status: 'cancelled', error_code: 'CANCELLED', ...totals });
   const policy = codes.includes('POLICY_BLOCKED');
+  // A fault of the service says more than a failed check; a held design more than a discarded one.
   const code: AiRunErrorCode = policy
     ? 'POLICY_BLOCKED'
-    : codes.every((c) => c === 'CHECK_FAILED')
-      ? 'CHECK_FAILED'
-      : (codes.find((c) => c !== 'CHECK_FAILED') ?? 'INTERNAL');
+    : (codes.find((c) => c !== 'CHECK_FAILED' && c !== 'IMAGE_GATE_HELD') ??
+      (held.length ? 'IMAGE_GATE_HELD' : 'CHECK_FAILED'));
   // Some stored: the run ends failed with outputs (clients show "n of m were made"), the use kept.
   // None stored: failed (or blocked); J-30's finish returns the use once (D-ARD-12).
   return ctx.finish({

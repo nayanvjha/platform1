@@ -225,6 +225,8 @@ describe('HZ-05 the job review card', () => {
     await features();
     wrap(<JobReviewCard projectId={JOB} jobTitle="Kitchen" offline={false} />);
     await flush();
+    expect(screen.getByText(REVIEW_COPY.fromClient)).toBeTruthy();
+    expect(screen.queryByText(REVIEW_COPY.askTitle)).toBeNull();
     fireEvent.changeText(screen.getByTestId('review-reply'), 'Thank you.');
     fireEvent.press(screen.getByTestId('review-reply-send'));
     await flush();
@@ -277,6 +279,21 @@ describe('HZ-05 reviews on the profile', () => {
     await flush();
     expect(screen.getByText('4.3 (3 reviews)')).toBeTruthy();
     expect(screen.getByLabelText('4 stars, 2')).toBeTruthy();
+  });
+
+  it('shows the tick answers only as counts, never on one review (HZ-05 FR-2)', async () => {
+    const counted = {
+      ...summary(3, 4.3),
+      answer_counts: { on_time: 3, on_budget: 2, clean_site: 0 },
+    };
+    routes({ page: { summary: counted, data: [publicReview()], next_cursor: null } });
+    await features();
+    wrap(<ProfileReviews slug="kavya" />);
+    await flush();
+    expect(screen.getByText('On time: 3 · Kept to budget: 2')).toBeTruthy();
+    // The one review shown ticked "On time"; it is not said beside that homeowner's words.
+    expect(screen.queryByText('On time')).toBeNull();
+    expect(screen.queryByText(/Clean site/)).toBeNull();
   });
 });
 

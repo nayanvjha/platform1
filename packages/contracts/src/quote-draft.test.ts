@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   blankDraftLine,
   draftSaver,
+  keepConfirmed,
   lineTaxFrom,
   lineTaxValue,
+  liveFigures,
   paiseAsText,
   paiseFromText,
   saveRefusal,
@@ -13,6 +15,7 @@ import {
   type DraftSaveState,
   type QuoteDraftBody,
 } from './quote-draft';
+import { formatInr } from './quotation-engine';
 import type { QuoteDocument } from './quotation-studio';
 
 /** INT-05 FR-3, FR-4 and FR-10. Every name and figure is a TEST FIXTURE. */
@@ -33,6 +36,54 @@ const stage = (title: string, planned_date: string, percent: number) => ({
   title,
   planned_date,
   amount: { basis: 'percent' as const, percent },
+});
+
+describe('liveFigures (INT-05 FR-3)', () => {
+  const kitchen = { ...line, quantity: 2, rate_paise: 50_050, tax_rate_percent: 18 };
+  const tiles = {
+    ...withMethod({ ...line, line_key: 'tiles', label: 'Tiles' }, 'area'),
+    length: 10,
+    width: 12.5,
+    rate_paise: 8_000,
+    tax_rate_percent: 5,
+    discount: { kind: 'percent' as const, percent: 10 },
+  };
+  const stored = { business: { gstin: '06ABCDE1234F1Z5' } } as unknown as QuoteDocument;
+  const quote = (state: string | null) =>
+    body({ lines: [kitchen, tiles], place_of_supply_state_code: state });
+
+  it('gives items, GST rows, total and fee options, as the engine prices them', () => {
+    const fee = {
+      title: 'Design',
+      basis: { method: 'fixed' as const, amount_paise: 100_000 },
+      tax: { treatment: 'taxable' as const, rate_percent: 18 },
+      scope: '',
+      deliverables: '',
+      exclusions: '',
+    };
+    const live = liveFigures(true, quote('06'), [fee], stored)!;
+    // Kitchen 2 x 500.50 = 1,001.00. Tiles 125 x 80 = 10,000 less 10% = 9,000.00.
+    expect([...live.amounts.values()]).toEqual([formatInr(100_100), formatInr(900_000)]);
+    expect(live.tax_rows.map((r) => [r.rate_percent, r.tax.paise, r.igst])).toEqual([
+      [5, 45_000, null],
+      [18, 18_018, null],
+    ]);
+    // 10,001.00 + 450.00 + 180.18 = 10,631.18, to the rupee.
+    expect(live.total.paise).toBe(1_063_100);
+    expect(live.fees[0]!.paise).toBe(118_000);
+    expect(liveFigures(true, quote('27'), [], stored)!.tax_rows[0]!.igst!.paise).toBe(45_000);
+  });
+
+  it('gives none while one would be a guess', () => {
+    expect(liveFigures(true, body({ lines: [] }), [], stored)).toBeNull();
+    // Registered, and the state is not known on this device yet.
+    expect(liveFigures(true, quote('06'), [], null)).toBeNull();
+    expect(liveFigures(false, body({ lines: [{ ...line, quantity: 0 }] }), [], null)).toBeNull();
+    // Without a GSTIN there is nothing to wait for.
+    expect(
+      liveFigures(false, body({ lines: [{ ...line, quantity: 3 }] }), [], null)!.total.paise,
+    ).toBe(300);
+  });
 });
 
 describe('quote draft', () => {
@@ -69,9 +120,11 @@ describe('quote draft', () => {
 
   it('says why Tatva refused a save, from the rules it names', () => {
     const issues = (rule: string) => ({ issues: [{ path: '$.milestones', rule }] });
-    expect(saveRefusal('VALIDATION_FAILED', issues('amounts_over_total'))).toBe(
-      'The milestones come to more than the total.',
-    );
+    // The job's own rule, and the pricing engine's two for the same thing.
+    for (const rule of ['amounts_over_total', 'sum_over_payable', 'percent_over_100'])
+      expect(saveRefusal('VALIDATION_FAILED', issues(rule))).toMatch(
+        /^The milestones come to more than the total\./,
+      );
     expect(saveRefusal('VALIDATION_FAILED', issues('dates_out_of_order'))).toMatch(/date before/);
     expect(saveRefusal('BLOCKED_TEXT')).toMatch(/^Remove phone numbers/);
     expect(saveRefusal('PROJECT_STATE', { issues: [null] })).toMatch(/^Tatva could not save/);
@@ -105,6 +158,53 @@ describe('quote draft', () => {
     expect(storeProblems(body({ lines: [area] }), [])[0]?.at).toBe(`line:${K}`);
     const stages = [stage('A', '2027-01-01', 60), stage('B', '2027-02-01', 41)];
     expect(storeProblems(body({ milestones: stages }), [])[0]?.text).toContain('100%');
+  });
+
+  it('keeps a confirmed stage: put back in a kept copy, its passed date no reason to wait', () => {
+    const done = { ...stage('Done', '2026-01-01', 40), milestone_key: K };
+    const next = stage('Next', '2099-02-01', 60);
+    const draft = { body: body({ milestones: [done, next] }), confirmed_stages: [K] };
+    expect(keepConfirmed([next], draft)).toEqual([done, next]);
+    expect(keepConfirmed([done, next], draft)).toEqual([done, next]);
+    expect(keepConfirmed([next], { body: draft.body })).toEqual([next]);
+    const texts = (confirmed_stages?: string[]) =>
+      sendProblems(
+        { business_ready: true, needs_reason: false, confirmed_stages },
+        draft.body,
+        [],
+        null,
+        '',
+        '2026-12-27',
+      ).map((p) => p.text);
+    expect(texts([K])).toEqual([]);
+    expect(texts()).toEqual(['Done: this date has passed.']);
+  });
+
+  it('says once that many lines charge GST without a GSTIN, and leads to the business details', () => {
+    const ids = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+    const of = (n: number) =>
+      sendProblems(
+        { business_ready: true, needs_reason: false },
+        body({ lines: ids.slice(0, n).map((line_key) => ({ ...line, line_key })) }),
+        [],
+        {
+          issues: ids.slice(0, n).map((line_id) => ({
+            code: 'tax_on_unregistered_supplier' as const,
+            line_id,
+            message: 'Add your GSTIN before charging GST.',
+          })),
+        },
+        '',
+        '2026-12-23',
+      );
+    expect(of(3)).toEqual([
+      {
+        at: 'business',
+        text: '3 lines charge GST. Add your GSTIN first, or take GST off those lines.',
+      },
+    ]);
+    // One line still names itself and opens itself.
+    expect(of(1).map((p) => p.at)).toEqual([`line:${ids[0]}`]);
   });
 
   it('lists what is open before a send, each with its place', () => {

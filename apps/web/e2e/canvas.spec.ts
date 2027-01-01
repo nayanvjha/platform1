@@ -93,6 +93,8 @@ test('performance: pan and zoom a 2,000-element document (frames per second reco
   test.setTimeout(120_000);
   await page.goto(`${BASE}/canvas/${PERF}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Large board' })).toBeVisible();
+  // It opens showing all of it, so smaller than life; a small one in view is left alone.
+  await expect(page.getByText('100%', { exact: true })).toHaveCount(0);
   const stage = page.getByTestId('canvas-stage');
   await stage.hover();
   const fps = async (action: () => Promise<void>) => {

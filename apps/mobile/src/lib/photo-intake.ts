@@ -88,6 +88,8 @@ export interface IntakeOptions {
   retryMs?: number;
   /** AHS-P08.5: the long edge the photo is resized to before it is sent (default 3,000 px). */
   maxEdge?: number;
+  /** AI-01: the size the phone aims for before it is sent. */
+  aimBytes?: number;
 }
 
 /** Upload, check and save one photo. The steps and their order are AI-02's, unchanged. */
@@ -102,6 +104,7 @@ export async function intakePhoto(
     const up = await uploadFile(picked, 'ai_input', {
       signal,
       ...(o.maxEdge ? { maxEdge: o.maxEdge } : {}),
+      ...(o.aimBytes ? { aimBytes: o.aimBytes } : {}),
       onCreated: o.onCreated,
       onProgress: (p) => {
         progress = p;

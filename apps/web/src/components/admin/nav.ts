@@ -56,6 +56,15 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         roles: ['ops'],
       },
       {
+        // INT-03 FR-8: what homeowners need when nobody fits their look.
+        href: '/look-requests',
+        label: 'Look requests',
+        icon: 'inbox',
+        screen: 'ADM-21',
+        phase: 'INT-03',
+        roles: ['ops', 'support'],
+      },
+      {
         // Held images (MVP-D-064) as their own queue while every upload waits for staff (D-RW-04).
         href: '/images',
         label: 'Image review',
@@ -381,6 +390,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: 'score',
         screen: 'ADM-G25-1',
         phase: 'G-25',
+        roles: ['ops'],
+      },
+      {
+        href: '/ai/budgets',
+        label: 'Tatva AI budgets',
+        icon: 'score',
+        screen: 'ADM-CREDIT',
+        phase: 'CREDIT-1',
         roles: ['ops'],
       },
       {

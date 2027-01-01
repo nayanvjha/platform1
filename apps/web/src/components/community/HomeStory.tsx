@@ -97,7 +97,7 @@ export function HomeStoryFollow() {
   return (
     <div className={styles.follow}>
       <div className={styles.actions}>
-        <FollowButton professional={story.state.professional} following={story.state.following} />
+        <FollowButton target={story.state.professional} following={story.state.following} />
       </div>
       <p className={styles.muted}>{HOMES.followPrivate}</p>
       <ReportBlock

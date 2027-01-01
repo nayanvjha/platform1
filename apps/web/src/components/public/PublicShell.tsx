@@ -1,3 +1,4 @@
+import { OfflineBanner } from '@tatva/ui-web/states/OfflineBanner';
 import type { ReactNode } from 'react';
 import { siteFeatures } from '@/lib/site-features';
 import { SiteFooter } from './SiteFooter';
@@ -18,6 +19,7 @@ export async function PublicShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <SiteHeader features={features} />
+      <OfflineBanner />
       <main id="content" className={`${styles.column} ${styles.main}`} tabIndex={-1}>
         {children}
       </main>

@@ -193,9 +193,11 @@ describe('M-01 homeowner', () => {
     onList = () => page([row(1, { unread_count: 2 }), row(2), row(3, { status: 'declined' })]);
     show();
     await flush();
-    expect(screen.getByText('Messages')).toBeTruthy();
+    expect(screen.getByText('Inbox')).toBeTruthy();
     expect(screen.getByText('Message 1')).toBeTruthy();
     expect(screen.getByText('Declined')).toBeTruthy();
+    // Only the row with something unread says so in a word.
+    expect(screen.getAllByText('New')).toHaveLength(1);
     expect(screen.queryByRole('radio', { name: 'All' })).toBeNull();
     expect(badge()).toBe('1');
     const q = new URLSearchParams(lists()[0]![0].split('?')[1]);
@@ -218,12 +220,12 @@ describe('M-01 homeowner', () => {
     expect(style.some((s) => s.backgroundColor !== undefined)).toBe(false);
   });
 
-  it('first run: "No messages yet" with Find a professional', async () => {
+  it('first run: "Nothing here yet" with Find a professional', async () => {
     show();
     await flush();
-    expect(screen.getByText('No messages yet')).toBeTruthy();
+    expect(screen.getByText('Nothing here yet')).toBeTruthy();
     expect(
-      screen.getByText('Find a professional and message them from their profile.'),
+      screen.getByText('Messages from professionals and updates on your projects appear here.'),
     ).toBeTruthy();
     await press('Find a professional');
     expect(mockNavigate).toHaveBeenCalledWith('/');
@@ -570,8 +572,8 @@ describe('Hindi (P3.1, screen 117)', () => {
     await setLocaleOverride('hi');
     show();
     await flush();
-    expect(screen.getByText('संदेश')).toBeTruthy();
-    expect(screen.getByText('अभी कोई संदेश नहीं')).toBeTruthy();
+    expect(screen.getByText('इनबॉक्स')).toBeTruthy();
+    expect(screen.getByText('अभी यहाँ कुछ नहीं')).toBeTruthy();
     await press('प्रोफ़ेशनल खोजें');
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
@@ -591,11 +593,11 @@ describe('Hindi (P3.1, screen 117)', () => {
     await setLocaleOverride('hi');
     show();
     await flush();
-    expect(screen.getByText('संदेश')).toBeTruthy();
+    expect(screen.getByText('इनबॉक्स')).toBeTruthy();
     await act(async () => {
       await setLocaleOverride('en');
     });
-    expect(screen.getByText('Messages')).toBeTruthy();
-    expect(screen.getByText('No messages yet')).toBeTruthy();
+    expect(screen.getByText('Inbox')).toBeTruthy();
+    expect(screen.getByText('Nothing here yet')).toBeTruthy();
   });
 });

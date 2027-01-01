@@ -48,6 +48,7 @@ export function FactsSheet({
       onClose={onClose}
       title={FACTS.title}
       tabletPanel
+      quick
       footer={<Button label={FACTS.close} variant="secondary" onPress={onClose} />}
     >
       {state === 'failed' ? (

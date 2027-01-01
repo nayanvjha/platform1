@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  CLIENT_FEATURE,
   SHORTLIST_CLAIM_LABELS,
   SHORTLIST_COMPARE_MAX,
   SHORTLIST_COMPARE_MIN,
@@ -9,6 +10,7 @@ import {
   type ShortlistCompare,
   type ShortlistCompareColumn,
   type ShortlistEntry,
+  type ShortlistFaces,
   type ShortlistList,
   type ShortlistPut,
 } from '@tatva/contracts';
@@ -18,11 +20,14 @@ import {
   cardMedianReplySql,
   professionalPublicSql,
 } from '@tatva/db';
+import type { Storage } from '@tatva/storage';
 import { sql } from 'drizzle-orm';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import type { Tx } from '../../common/database/transaction';
 import { ApiError } from '../../common/errors/api-error';
-import { DB } from '../../infra/infra.module';
+import { clientHasFeature } from '../../common/request-context';
+import { DB, STORAGE } from '../../infra/infra.module';
+import { loadCards } from '../discovery/cards';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { projectAccess, projectRoleCan } from './project-access';
 import { cardAverage } from '../reviews/aggregate';
@@ -74,6 +79,7 @@ export async function takeSavedProfessionals(tx: Tx, me: string, projectId: stri
 export class ShortlistService {
   constructor(
     @Inject(DB) private readonly handle: DbHandle,
+    @Inject(STORAGE) private readonly storage: Storage,
     private readonly features: FeatureFlagsService,
   ) {}
 
@@ -150,6 +156,43 @@ export class ShortlistService {
       entries: rows.map((r) => this.entryOf(r, false)),
       limit: SHORTLIST_LIMIT,
       can_edit: true,
+    };
+  }
+
+  /** Section 6: the photo and rating of who is on the list now, for anyone who may read it. */
+  async faces(actor: UserActor, projectId: string): Promise<ShortlistFaces> {
+    return this.facesOf(actor, (await this.list(actor, projectId)).entries);
+  }
+
+  async savedFaces(actor: UserActor): Promise<ShortlistFaces> {
+    return this.facesOf(actor, (await this.saved(actor)).entries);
+  }
+
+  /** The same cover and the same held-back average as a card in the directory. */
+  private async facesOf(actor: UserActor, entries: ShortlistEntry[]): Promise<ShortlistFaces> {
+    const ids = entries.filter((e) => e.available).map((e) => e.professional_id);
+    if (ids.length === 0) return { faces: [] };
+    const [cards, reviewsOn, stats] = await Promise.all([
+      loadCards(this.handle.sql, this.storage, ids, actor.userId),
+      this.features.isOn('mvx_reviews'),
+      this.handle.sql<{ professional_id: string; review_count: number; avg: number | null }[]>`
+        SELECT professional_id, review_count, rating_avg::float8 AS avg
+          FROM professional_review_stats WHERE professional_id = ANY(${ids}::uuid[])`,
+    ]);
+    const card = new Map(cards.map((c) => [c.id, c]));
+    const samples = clientHasFeature(CLIENT_FEATURE.shortlistSample);
+    const stat = new Map(stats.map((s) => [s.professional_id, s]));
+    return {
+      faces: ids.map((id) => {
+        const s = stat.get(id);
+        return {
+          professional_id: id,
+          photo: card.get(id)?.cover ?? null,
+          rating_avg: reviewsOn ? cardAverage(s?.review_count, s?.avg) : null,
+          review_count: reviewsOn ? (s?.review_count ?? 0) : null,
+          ...(samples ? { is_sample: card.get(id)?.is_sample ?? false } : {}),
+        };
+      }),
     };
   }
 

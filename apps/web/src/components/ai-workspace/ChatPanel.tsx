@@ -109,6 +109,8 @@ export function ChatPanel({
   /** AI-08: the proposal a Make it or Not now is in flight for (a ref, so a double press is one). */
   const deciding = useRef<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  /** AI-08: the answer to a proposal that did not get through, for its own Try again. */
+  const [lostAnswer, setLostAnswer] = useState<{ turnId: string; yes: boolean } | null>(null);
   /** AI-08: one nonce per proposal, so a resend after a lost answer is the same press. */
   const confirmNonce = useRef(new Map<string, string>());
 
@@ -131,6 +133,7 @@ export function ChatPanel({
     lastDraft.current = draft;
     setSending(draft.text);
     setRefusal(null);
+    setLostAnswer(null);
     // AI-08: a new picture or an edit comes back as a proposal; only Make it spends.
     const r = await send({ ...draft, nonce: nonce.current.key, hold_spend: true });
     setSending(null);
@@ -158,6 +161,8 @@ export function ChatPanel({
   }
 
   function retry() {
+    // What failed was the answer to a proposal: that is sent again, not a message.
+    if (lostAnswer) return onDecide(lostAnswer.turnId, lostAnswer.yes);
     const d = lastDraft.current;
     if (d) withConsent(() => void doSend(d));
   }
@@ -168,6 +173,7 @@ export function ChatPanel({
     deciding.current = turnId;
     setDecidingId(turnId);
     setRefusal(null);
+    setLostAnswer(null);
     let n = confirmNonce.current.get(turnId);
     if (!n) {
       n = newNonce();
@@ -179,6 +185,7 @@ export function ChatPanel({
     if (r.ok) return;
     const why = chatRefusalOf(r);
     setRefusal(why);
+    setLostAnswer({ turnId, yes });
     if (why.kind === 'consent') onConsentNeeded?.();
   }
 
@@ -324,7 +331,7 @@ export function ChatPanel({
       {refusal?.kind === 'send_failed' ? (
         <div className={styles.dialogFields} data-chat-state="send_failed">
           <p className={styles.error} role="alert">
-            {t('ws.chat.send_failed')}
+            {t(lostAnswer ? 'ws.chat.answer_failed' : 'ws.chat.send_failed')}
           </p>
           <div>
             <button type="button" className={styles.iconButton} disabled={!online} onClick={retry}>

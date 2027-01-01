@@ -146,7 +146,10 @@ export function ReviewForm({
   );
 }
 
-/** One review card: stars, date, "Verified job", body, ticks, the reply indented, "Edited". */
+/**
+ * One review card: stars, date, "Verified job", body, the reply indented, "Edited". The tick answers
+ * are not on it: they show only as counts, in `ReviewSummaryBlock` (HZ-05 FR-2).
+ */
 export function ReviewCard({
   review,
   onReport,
@@ -155,9 +158,6 @@ export function ReviewCard({
   /** HZ-05: "Report this review", offered to a signed-in member who is not the author or the professional. */
   onReport?: (review: PublicReview) => void;
 }) {
-  const ticks = (Object.keys(REVIEW_ANSWER_LABELS) as (keyof ReviewAnswers)[]).filter(
-    (k) => review.answers[k],
-  );
   return (
     <View style={styles.card} testID={`review-${review.id}`}>
       <Stack gap={8}>
@@ -167,11 +167,6 @@ export function ReviewCard({
         </Row>
         {review.title ? <Text variant="title3">{review.title}</Text> : null}
         <Text variant="body">{review.body}</Text>
-        {ticks.length ? (
-          <Text variant="small" tone="secondary">
-            {ticks.map((k) => REVIEW_ANSWER_LABELS[k]).join(' · ')}
-          </Text>
-        ) : null}
         <Text variant="caption" tone="tertiary">
           {[
             review.author_label,
@@ -203,9 +198,15 @@ export function ReviewCard({
   );
 }
 
-/** "4.6 (12 reviews)" or "New on Tatva" with the count, and bars with text counts. */
+/**
+ * "4.6 (12 reviews)" or "New on Tatva" with the count, bars with text counts, and how many
+ * homeowners ticked each answer.
+ */
 export function ReviewSummaryBlock({ summary }: { summary: ReviewSummary }) {
   const n = summary.review_count;
+  const ticked = (Object.keys(REVIEW_ANSWER_LABELS) as (keyof ReviewAnswers)[]).filter(
+    (k) => summary.answer_counts[k] > 0,
+  );
   return (
     <Stack gap={8} testID="review-summary">
       <Text variant="title3">
@@ -217,7 +218,12 @@ export function ReviewSummaryBlock({ summary }: { summary: ReviewSummary }) {
         ? ([5, 4, 3, 2, 1] as const).map((s) => {
             const c = summary.distribution[String(s) as '1'];
             return (
-              <Row key={s} gap={8} accessible accessibilityLabel={`${s} stars, ${c}`}>
+              <Row
+                key={s}
+                gap={8}
+                accessible
+                accessibilityLabel={`${s === 1 ? '1 star' : `${s} stars`}, ${c}`}
+              >
                 <Text variant="small" style={styles.barLabel}>
                   {s}
                 </Text>
@@ -232,6 +238,16 @@ export function ReviewSummaryBlock({ summary }: { summary: ReviewSummary }) {
             );
           })
         : null}
+      {ticked.length ? (
+        <Stack gap={4} testID="review-answer-counts">
+          <Text variant="label">{REVIEW_COPY.answersTitle}</Text>
+          <Text variant="small" tone="secondary">
+            {ticked
+              .map((k) => `${REVIEW_ANSWER_LABELS[k]}: ${summary.answer_counts[k]}`)
+              .join(' · ')}
+          </Text>
+        </Stack>
+      ) : null}
     </Stack>
   );
 }

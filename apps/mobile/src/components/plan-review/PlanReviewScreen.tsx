@@ -1,8 +1,15 @@
-import { planGateRefusalOf, type PlanGateRefusal } from '@tatva/contracts';
+import {
+  planFindingCounts,
+  planFindingsLine,
+  planGateRefusalOf,
+  type PlanCommentAnchor,
+  type PlanDetail,
+  type PlanGateRefusal,
+  type PlanThread,
+} from '@tatva/contracts';
 import { GateNotice } from '@/components/plans/GateNotice';
-import type { PlanCommentAnchor, PlanDetail, PlanThread } from '@tatva/contracts';
 import { designApprovalWording } from '@tatva/core';
-import type { Point } from '@tatva/design';
+import { planGate, type Point } from '@tatva/design';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -15,6 +22,7 @@ import { PlanLabel } from '@/components/plans/PlanLabel';
 import { PlanView2D } from '@/components/plans/PlanView2D';
 import { ApiError, NetworkError } from '@/lib/api';
 import { useLoad } from '@/lib/design';
+import { useIsOffline } from '@/lib/connection';
 import { featureOn, useFeatures } from '@/lib/features';
 import {
   changeLines,
@@ -99,6 +107,8 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
   const levels = useMemo(() => [...scene.levels].sort((a, b) => a.order - b.order), [scene]);
   const [levelId, setLevelId] = useState(levels[0]!.id);
   const scaleGate = featureOn(features, 'mvx_plan_scale_gate');
+  const gateOn = featureOn(features, 'mvx_plan_approval_gate');
+  const offline = useIsOffline();
   const rows = useMemo(() => roomRows(scene, units, [], { scaleGate }), [scene, units, scaleGate]);
   const [selectedRoom, setSelectedRoom] = useState<string | null>(null);
 
@@ -209,6 +219,23 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
     }
   };
 
+  /** Said at the press, from the findings the plan came with; the server still decides. */
+  const askApprove = () => {
+    if (offline) return setProblem(PLAN_REVIEW.needsConnection);
+    // A second press asks the server, in case the findings kept with the plan are out of date.
+    const gate = gateOn && !refusal ? planGate(detail.findings) : null;
+    if (!gate || gate.open) return setDeciding('approve');
+    setProblem(null);
+    setRefusal({
+      reason: 'plan_has_errors',
+      transition: 'version_approval',
+      version,
+      rule_ids: [...new Set(gate.blockers.map((b) => b.rule_id))],
+      blockers: gate.blockers.slice(0, 5),
+      more: gate.more + Math.max(0, gate.blockers.length - 5),
+    });
+  };
+
   // "Ask for changes": the words go on the plan as a whole-plan comment, then the version is
   // recorded as `rejected` in the approvals record. If the decision fails, the comment stays and
   // the dialog stays open; sending again records only the decision.
@@ -272,7 +299,7 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
               <Button
                 label={PLAN_REVIEW.approve(version)}
                 size="md"
-                onPress={() => setDeciding('approve')}
+                onPress={askApprove}
                 testID="review-approve"
               />
             </View>
@@ -287,6 +314,9 @@ function Review({ detail, reloadPlan }: { detail: PlanDetail; reloadPlan: () => 
         {PLAN_REVIEW.heading(version)}
       </Text>
       <PlanLabel detail={detail} />
+      <Text variant="body" testID="review-findings">
+        {planFindingsLine(planFindingCounts(detail.findings))}
+      </Text>
       {summary ? (
         summary.note ? (
           <View style={styles.quote} testID="review-note">

@@ -19,6 +19,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { localised } from '@/lib/i18n';
+import { useOnFrontScreen } from '@/lib/nav-focus';
 import { useQuickSlide } from '@/lib/quick-slide';
 import { SheetReveal, type Revealed } from '@/lib/sheet-reveal';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -30,6 +32,8 @@ import { Text } from './Text';
 import { TurnModal } from './TurnModal';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const CLOSE = localised({ en: { close: 'Close' }, hi: { close: 'बंद करें' } });
 
 /**
  * BottomSheet (06 §12.33): grab handle, title, close button (drag is never the only way out),
@@ -135,7 +139,12 @@ export function BottomSheet({
               <Text variant="title3" accessibilityRole="header" style={styles.flex}>
                 {title}
               </Text>
-              <IconButton icon="close" label="Close" onPress={onClose} disabled={!dismissible} />
+              <IconButton
+                icon="close"
+                label={CLOSE.close}
+                onPress={onClose}
+                disabled={!dismissible}
+              />
             </View>
           )}
           <ScrollView
@@ -274,10 +283,21 @@ export function Dialog({
   );
 }
 
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+  /**
+   * Called when the message is really on the screen. A deletion that relies on "Undo" starts counting
+   * here, so nothing goes for good behind a message nobody was shown.
+   */
+  onShown?: () => void;
+}
+
 interface ToastMessage {
   id: number;
   text: string;
-  action?: { label: string; onPress: () => void };
+  /** One, or two ("Undo" and "See board", PT-04 FR-6), which then sit under the words. */
+  action?: ToastAction | readonly [ToastAction, ToastAction];
   /** How long it stays; the default is the 4 s token. "Hidden. Undo" keeps 6 s (TC-6a). */
   durationMs?: number;
 }
@@ -289,6 +309,63 @@ export function Toast({ text }: { text: string }) {
       <Text variant="small" tone="onInverse" style={styles.flex}>
         {text}
       </Text>
+    </View>
+  );
+}
+
+function ToastSurface({
+  text,
+  action,
+  onDone,
+}: {
+  text: string;
+  action: ToastMessage['action'];
+  onDone: () => void;
+}) {
+  const button = (a: ToastAction, onPress: () => void) => (
+    <Pressable
+      key={a.label}
+      accessibilityRole="button"
+      accessibilityLabel={a.label}
+      onPress={onPress}
+      style={styles.toastAction}
+    >
+      <Text variant="small" tone="onInverse" style={styles.toastActionText}>
+        {a.label}
+      </Text>
+    </Pressable>
+  );
+  const two = action && 'length' in action ? action : null;
+  const shown = useRef(action);
+  useEffect(() => {
+    for (const a of [shown.current ?? []].flat()) a.onShown?.();
+  }, []);
+  return (
+    <View
+      style={[styles.toast, two && styles.toastTall]}
+      accessibilityRole="text"
+      accessibilityLiveRegion="polite"
+    >
+      <Text variant="small" tone="onInverse" style={two ? undefined : styles.flex}>
+        {text}
+      </Text>
+      {two ? (
+        // Either choice settles it, so the toast leaves with the press.
+        <View style={styles.toastActions}>
+          {two.map((a) =>
+            button(a, () => {
+              onDone();
+              a.onPress();
+            }),
+          )}
+        </View>
+      ) : action && !('length' in action) ? (
+        // Pressed, it has done its work: "Discarded." must not stay over a row that is back.
+        button(action, () => {
+          onDone();
+          action.onPress();
+        })
+      ) : null}
     </View>
   );
 }
@@ -307,7 +384,11 @@ const ToastOverSheetContext = createContext<{
 function useToastOverSheet(visible: boolean): ReactNode {
   const layer = useContext(ToastOverSheetContext);
   const hold = layer?.hold;
-  useEffect(() => (visible && hold ? hold() : undefined), [visible, hold]);
+  // A sheet left open on a page that another page now covers is not on the screen. It draws the
+  // message for itself, but must not keep the page in front from drawing it.
+  const front = useOnFrontScreen();
+  const holds = visible && front;
+  useEffect(() => (holds && hold ? hold() : undefined), [holds, hold]);
   return visible ? (layer?.current ?? null) : null;
 }
 
@@ -344,17 +425,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       duration: fade.current,
       useNativeDriver: true,
     }).start();
-    const t = setTimeout(
-      () => {
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: fade.current,
-          useNativeDriver: true,
-        }).start(() => setQueue((q) => q.slice(1)));
-      },
-      current.durationMs ?? (current.action ? ACTION_TOAST_MS : motion.toast),
-    );
-    return () => clearTimeout(t);
+    const stays = current.durationMs ?? (current.action ? ACTION_TOAST_MS : motion.toast);
+    // The clock ends a message, never the fade: a fade whose end is not reported (its view went
+    // away, the app was in the background) would leave this one first in line for good.
+    const fades = setTimeout(() => {
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: fade.current,
+        useNativeDriver: true,
+      }).start();
+    }, stays);
+    const ends = setTimeout(() => {
+      setQueue((q) => (q[0]?.id === current.id ? q.slice(1) : q));
+    }, stays + fade.current);
+    return () => {
+      clearTimeout(fades);
+      clearTimeout(ends);
+    };
   }, [current, opacity]);
 
   const [sheets, setSheets] = useState(0);
@@ -366,23 +453,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     () =>
       current ? (
         <Animated.View style={[styles.toastFade, { opacity }]} pointerEvents="box-none">
-          <View style={styles.toast} accessibilityRole="text" accessibilityLiveRegion="polite">
-            <Text variant="small" tone="onInverse" style={styles.flex}>
-              {current.text}
-            </Text>
-            {current.action ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={current.action.label}
-                onPress={current.action.onPress}
-                style={styles.toastAction}
-              >
-                <Text variant="small" tone="onInverse" style={styles.toastActionText}>
-                  {current.action.label}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
+          <ToastSurface
+            key={current.id}
+            text={current.text}
+            action={current.action}
+            onDone={() => setQueue((q) => (q[0]?.id === current.id ? q.slice(1) : q))}
+          />
         </Animated.View>
       ) : null,
     [current, opacity],
@@ -489,6 +565,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginVertical: -space[12],
     marginRight: -space[8],
+  },
+  // Two actions: the words take the whole width and the actions sit under them.
+  toastTall: { flexDirection: 'column', alignItems: 'stretch', gap: space[4] },
+  toastActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: space[24],
+    paddingTop: space[12],
+    paddingRight: space[8],
   },
   toastActionText: { fontFamily: FONT.textMedium, textDecorationLine: 'underline' },
   toast: {

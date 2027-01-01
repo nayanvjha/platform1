@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { MEMBER_SEEN_TTL_S, memberSeenKey } from '@tatva/core';
 import { type DbHandle, schema } from '@tatva/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
@@ -18,6 +19,9 @@ export interface ResolvedSession {
 const CACHE_TTL_S = 300;
 const LAST_SEEN_EVERY_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
+/** How long a return from Google stands as proof that the person at the browser is the member. */
+const GOOGLE_PROOF_S = 600;
+const googleProofKey = (sessionId: string) => `google-proof:${sessionId}`;
 
 /**
  * Member sessions (08 §1.2 with the native amendment MVP-D-114): an opaque 256-bit token held in
@@ -140,6 +144,27 @@ export class SessionService {
     await this.cacheDelete(rows.map((r) => r.tokenHash));
   }
 
+  /** Ends the session a browser already held when somebody signs in on it (session fixation). */
+  async endPlanted(token: string | null | undefined): Promise<void> {
+    const planted = token ? await this.resolve(token) : null;
+    if (planted) await this.revoke(planted.sessionId, 'rotation');
+  }
+
+  /** Notes that this session began with a return from Google just now. */
+  async noteGoogleProof(token: string): Promise<void> {
+    const session = await this.resolve(token);
+    if (!session) return;
+    // Without the note the member is only asked to go to Google again.
+    await this.valkey
+      .set(googleProofKey(session.sessionId), '1', 'EX', GOOGLE_PROOF_S)
+      .catch(() => undefined);
+  }
+
+  /** Uses up the note, once. A role switch starts a new session, which never has one. */
+  async takeGoogleProof(sessionId: string): Promise<boolean> {
+    return (await this.valkey.getdel(googleProofKey(sessionId)).catch(() => null)) === '1';
+  }
+
   /** Revokes every live session of a user; returns how many were revoked. */
   async revokeAll(userId: string, reason: string, tx?: Tx): Promise<number> {
     const runner = tx ?? this.db.db;
@@ -160,6 +185,16 @@ export class SessionService {
       .from(schema.sessions)
       .where(eq(schema.sessions.userId, userId));
     await this.cacheDelete(rows.map((r) => r.tokenHash));
+  }
+
+  /**
+   * INT-08 FR-5: when the member last asked for anything, so a finished Tatva AI run is announced only
+   * to someone who had left. A time and nothing else, gone after ten minutes. It never delays a request.
+   */
+  markSeen(userId: string): void {
+    void this.valkey
+      .set(memberSeenKey(userId), String(Date.now()), 'EX', MEMBER_SEEN_TTL_S)
+      .catch(() => undefined);
   }
 
   private async cacheGet(hash: string): Promise<ResolvedSession | null> {

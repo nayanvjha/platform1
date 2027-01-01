@@ -1,10 +1,14 @@
 import {
+  formatInr,
+  keepConfirmed,
+  missingStages,
   overOptions,
   blankDraftLine,
   draftSaver,
   GST_STATE_CHOICES,
   lineTaxFrom,
   lineTaxValue,
+  liveFigures,
   QUOTE_BUILDER_WORDS as B,
   QUOTE_WORDS as Q,
   saveRefusal,
@@ -68,7 +72,7 @@ type Open =
 /**
  * INT-05 FR-3 to FR-5, FR-9 and FR-10 (switch `quotation_studio`): the professional builds, checks
  * and sends one job's quote. What is typed is kept on the phone until Tatva has it, and the page says
- * which of the two is true. Every figure shown is the server's.
+ * which of the two is true. Until then the figures come from the engine the server uses, on the phone.
  */
 export function QuoteBuilderScreen({ id }: { id: string }) {
   const [open, setOpen] = useState<Open | 'failed' | null>(null);
@@ -165,7 +169,9 @@ function Builder({
 }) {
   const offline = useIsOffline();
   const toast = useToast();
-  const [body, setBody] = useState<QuoteDraftBody>(kept?.body ?? draft.body);
+  const [body, setBody] = useState<QuoteDraftBody>(() =>
+    kept ? { ...kept.body, milestones: keepConfirmed(kept.body.milestones, draft) } : draft.body,
+  );
   const [fees, setFees] = useState<DraftFeeOption[]>(kept?.fees ?? draft.fee_options);
   const [doc, setDoc] = useState<QuoteDocument | null>(draft.document);
   const [state, setState] = useState<DraftSaveState>(kept ? 'unsaved' : 'clean');
@@ -276,6 +282,9 @@ function Builder({
     });
   const setFee = (n: number, next: DraftFeeOption | null) =>
     change({}, next ? fees.map((f, i) => (i === n ? next : f)) : fees.filter((_, i) => i !== n));
+  // Both people confirmed these, so they stay in the quote as they are.
+  const fixed = (m: QuoteDraftBody['milestones'][number] | undefined) =>
+    !!m?.milestone_key && draft.confirmed_stages?.includes(m.milestone_key) === true;
   const setStage = (n: number, next: QuoteDraftBody['milestones'][number] | null) =>
     change({
       milestones: next
@@ -296,9 +305,22 @@ function Builder({
   // What keeps the draft from being stored. The connection has no part in it.
   const missing = unsaved ? storeProblems(body, fees)[0] : undefined;
   const rooms = [...new Set(body.lines.map((l) => l.room))];
-  const amounts = new Map(
-    (doc?.rooms ?? []).flatMap((r) => r.lines.map((l) => [l.line_id, l.amount.display] as const)),
+  // Worked out here while a change is on its way, by the engine Tatva stores it with; then Tatva's.
+  // A new version opens with items and nothing stored yet, so its figures are worked out here too.
+  const working = unsaved || (!doc && body.lines.length > 0);
+  const live = useMemo(
+    () => (working ? liveFigures(registered, body, fees, doc) : null),
+    [working, registered, body, fees, doc],
   );
+  const amounts = working
+    ? live?.amounts
+    : new Map(
+        (doc?.rooms ?? []).flatMap((r) =>
+          r.lines.map((l) => [l.line_id, l.amount.display] as const),
+        ),
+      );
+  const taxRows = working ? live?.tax_rows : doc?.tax_rows;
+  const total = working ? live?.total : doc?.totals.total;
   const close = () => setPart(null);
   // With no GSTIN a rate changes nothing. One already chosen stays in reach, to be taken off.
   const asksGst = (rate: number | null) => registered || !ready || (rate ?? 0) > 0;
@@ -329,18 +351,21 @@ function Builder({
       router.replace(jobHref(id, ['estimate', sent.version]));
     } catch (e) {
       const why = e instanceof ApiError ? e.details.reason : undefined;
+      const gone = e instanceof ApiError ? missingStages(e.details) : [];
       setError(
-        why === 'business_details' || why === 'business_details_changed'
-          ? 'Your business details changed. Open them, save, and try again.'
-          : why === 'stages_over_option'
-            ? Q.stagesOverSend(e instanceof ApiError ? overOptions(e.details) : [])
-            : why === 'professional_not_verified'
-              ? 'Tatva is still checking your profile. You can send once it is verified.'
-              : e instanceof ApiError && e.code === 'BLOCKED_TEXT'
-                ? 'Remove phone numbers and links from what you wrote.'
-                : e instanceof ApiError && e.code === 'RATE_LIMITED'
-                  ? 'You have sent many quotes this hour. Try again later.'
-                  : 'The quote was not sent. Try again.',
+        gone.length > 0
+          ? B.stageMissing(gone)
+          : why === 'business_details' || why === 'business_details_changed'
+            ? 'Your business details changed. Open them, save, and try again.'
+            : why === 'stages_over_option'
+              ? Q.stagesOverSend(e instanceof ApiError ? overOptions(e.details) : [])
+              : why === 'professional_not_verified'
+                ? 'Tatva is still checking your profile. You can send once it is verified.'
+                : e instanceof ApiError && e.code === 'BLOCKED_TEXT'
+                  ? 'Remove phone numbers and links from what you wrote.'
+                  : e instanceof ApiError && e.code === 'RATE_LIMITED'
+                    ? 'You have sent many quotes this hour. Try again later.'
+                    : 'The quote was not sent. Try again.',
       );
       setTop((n) => n + 1);
     } finally {
@@ -360,7 +385,17 @@ function Builder({
   const stageAt = part?.startsWith('stage:') ? Number(part.slice(6)) : -1;
   const fee = fees[feeAt];
   const stage = body.milestones[stageAt];
-  const done = <Button label="Done" onPress={close} />;
+  // The page's total is behind the sheet: this one follows each edit while it is being made.
+  const done = (
+    <>
+      {total && (part === 'details' || line) ? (
+        <View testID="sheet-total">
+          <AmountRow label={Q.total} value={total.display} strong />
+        </View>
+      ) : null}
+      <Button label="Done" onPress={close} />
+    </>
+  );
   const sheetTitle =
     part === 'add'
       ? B.addLine
@@ -374,6 +409,8 @@ function Builder({
               ? 'Milestone'
               : null;
 
+  /** A refused save: the line under the bar says why and stays in view, so the page does not repeat it. */
+  const refused = state === 'failed' ? error : null;
   return (
     <PushedScreen
       title={B.title}
@@ -382,11 +419,11 @@ function Builder({
       topOn={top}
       banner={
         <View style={styles.state} accessibilityLiveRegion="polite" testID="save-state">
-          <Text variant="small" tone="secondary">
+          <Text variant="small" tone={refused && !missing ? 'danger' : 'secondary'}>
             {missing
               ? B.notSavedMissing(missing.text)
-              : state === 'failed' && error
-                ? B.notSavedMissing(error)
+              : refused
+                ? B.notSavedMissing(refused)
                 : state === 'saving' && !offline
                   ? B.saving
                   : unsaved
@@ -445,7 +482,7 @@ function Builder({
           ))}
         </View>
       ) : null}
-      {error ? (
+      {error && !(refused && !missing) ? (
         <Text variant="body" tone="danger" accessibilityRole="alert">
           {error}
         </Text>
@@ -480,7 +517,7 @@ function Builder({
                 <Row
                   key={l.line_key}
                   title={l.label.trim() || 'Item with no name'}
-                  value={unsaved ? '' : (amounts.get(l.line_key!) ?? '')}
+                  value={amounts?.get(l.line_key!) ?? ''}
                   onPress={() => setPart(`line:${l.line_key}`)}
                 />
               ))}
@@ -497,7 +534,7 @@ function Builder({
           <Row
             key={i}
             title={f.title.trim() || `Option ${i + 1}`}
-            value={unsaved ? '' : (doc?.fee_options[i]?.total.display ?? '')}
+            value={(working ? live?.fees[i] : doc?.fee_options[i]?.total)?.display ?? ''}
             onPress={() => setPart(`fee:${i}`)}
           />
         ))}
@@ -541,6 +578,7 @@ function Builder({
             value={[
               m.amount.basis === 'percent' ? `${m.amount.percent}%` : '',
               m.planned_date ? dateInWords(m.planned_date) : '',
+              fixed(m) ? B.stageConfirmedShort : '',
             ]
               .filter(Boolean)
               .join(', ')}
@@ -569,16 +607,16 @@ function Builder({
           value={body.valid_until ? Q.validUntil(dateInWords(body.valid_until)) : ''}
           onPress={() => setPart('details')}
         />
-        {doc && !unsaved ? (
+        {total ? (
           <>
-            {doc.tax_rows.map((r) => (
+            {taxRows?.map((r) => (
               <AmountRow
                 key={r.rate_percent}
                 label={Q.taxRow(r.rate_percent, r.taxable.display)}
                 value={r.tax.display}
               />
             ))}
-            <AmountRow label={Q.total} value={doc.totals.total.display} strong />
+            <AmountRow label={Q.total} value={total.display} strong />
             {fees.length > 0 ? (
               <Text variant="small" tone="secondary">
                 {Q.plusFee}
@@ -784,7 +822,17 @@ function Builder({
             />
           </View>
         ) : null}
-        {stage ? (
+        {stage && fixed(stage) ? (
+          <View style={styles.sheet} testID="stage-confirmed">
+            <Text variant="label">{stage.title}</Text>
+            {stage.amount.basis === 'fixed' ? (
+              <Text variant="body">{formatInr(stage.amount.amount_paise)}</Text>
+            ) : null}
+            <Text variant="small" tone="secondary">
+              {B.stageConfirmed}
+            </Text>
+          </View>
+        ) : stage ? (
           <View style={styles.sheet} key={stageAt}>
             <TextField
               label="Name"

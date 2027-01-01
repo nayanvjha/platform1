@@ -1,9 +1,18 @@
 'use client';
 
-import type { ConsultationRequest, ConversationDetail, Message } from '@tatva/contracts';
+import {
+  SENT_DESIGN_COPY,
+  aiConceptLabelLine,
+  redesignReceivedPath,
+  type ConsultationRequest,
+  type ConversationDetail,
+  type Message,
+} from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../plan-studio/studio.module.css';
 import { DECLINE_REASON_LABEL } from '@tatva/core';
+import { SentRoom } from '@/components/room/SentRoom';
 import { ReportBlock } from '@/components/community/ReportBlock';
 import { AnswerForm } from './AnswerForm';
 import { ThreadLook } from './LookCard';
@@ -24,19 +33,22 @@ import {
  * HZ-09 FR-6 (web): the one conversation thread. The consultation request sits at the top with where
  * it stands, then the messages, then the reply box. Call links open, plans open on the web, a board or
  * brief is named; anything else reads as its plain line. Read and reply only; other inbox features stay with UX-08. Refreshes
- * every 12 seconds while the tab is visible, every 60 once the page has been left alone (`refreshDelay`),
+ * every 4 seconds while the tab is visible and in use, slower once the page is left alone (`refreshDelay`),
  * and at once when the person comes back to it.
  */
 export function ThreadPage({
   conversationId,
   plans = false,
   look = false,
+  rooms = false,
 }: {
   conversationId: string;
   /** The web plan pages are on, so a plan sent here can be opened. */
   plans?: boolean;
   /** `mvx_look_search` is on: show the look sent with the request. */
   look?: boolean;
+  /** Show whether a room was sent here. */
+  rooms?: boolean;
 }) {
   const [msgs, setMsgs] = useState<Message[] | 'loading' | 'failed' | 'gone'>('loading');
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
@@ -152,6 +164,8 @@ export function ThreadPage({
 
   const name = detail ? counterpartName(detail) : null;
   const pro = detail?.counterpart.kind === 'homeowner';
+  const sample =
+    detail?.counterpart.kind === 'professional' && detail.counterpart.standing === 'sample';
   // PT-10: report or block the other person here, or report one message under it. Read again after.
   const canReport = detail !== null && !detail.counterpart.is_former_member;
   const onChanged = () => void refresh();
@@ -165,6 +179,7 @@ export function ThreadPage({
   return (
     <div className={styles.accountPage} data-testid="thread">
       <h1 className={styles.display}>{name ?? CONSULT_COPY.threadTitle}</h1>
+      {sample ? <p data-testid="thread-sample">{CONSULT_COPY.sampleNote}</p> : null}
       {canReport ? (
         <ReportBlock
           target={{ type: 'user', conversation_id: conversationId }}
@@ -177,7 +192,7 @@ export function ThreadPage({
       {request ? (
         <section aria-labelledby="request-title" data-testid="consult-card">
           <h2 id="request-title">{CONSULT_COPY.cardTitle}</h2>
-          <p data-testid="consult-status">{requestStatus(request, pro)}</p>
+          <p data-testid="consult-status">{requestStatus(request, pro, sample)}</p>
           <ul className={styles.list}>
             {requestFacts(request).map((f) => (
               <li key={f}>{f}</li>
@@ -199,6 +214,7 @@ export function ThreadPage({
         </section>
       ) : null}
       {look ? <ThreadLook conversationId={conversationId} /> : null}
+      {rooms ? <SentRoom conversationId={conversationId} /> : null}
       {msgs === 'loading' ? <p className={styles.muted}>{CONSULT_COPY.loading}</p> : null}
       {msgs === 'failed' ? (
         <div role="alert">
@@ -225,7 +241,12 @@ export function ThreadPage({
                   {m.sender === 'me' ? 'You' : (name ?? CONSULT_COPY.them)}
                 </span>
               )}
-              <MessageLine message={m} conversationId={conversationId} plans={plans} />
+              <MessageLine
+                message={m}
+                conversationId={conversationId}
+                plans={plans}
+                senderName={name ?? CONSULT_COPY.them}
+              />
               {canReport && m.sender === 'counterpart' && !m.hidden ? (
                 <ReportBlock
                   target={{ type: 'message', id: m.id }}
@@ -297,10 +318,13 @@ function MessageLine({
   message: m,
   conversationId,
   plans,
+  senderName,
 }: {
   message: Message;
   conversationId: string;
   plans: boolean;
+  /** The other person, as the thread names them. */
+  senderName: string;
 }) {
   if (m.hidden) return <p className={styles.muted}>{CONSULT_COPY.hidden}</p>;
   // PT-10 FR-3: the reader's reported message shows the line in place of its words.
@@ -345,6 +369,34 @@ function MessageLine({
           : CONSULT_COPY.noLongerShared}
       </p>
     );
+  if (m.kind === 'redesign' && m.redesign) {
+    // AI-12 FR-5: who it is from, that it is a Tatva AI concept, and the label with the picture's date.
+    const d = m.redesign;
+    return (
+      <div data-testid="card-redesign">
+        <p>
+          <strong>
+            {m.sender === 'me'
+              ? SENT_DESIGN_COPY.mine(d.made_with_ai)
+              : SENT_DESIGN_COPY.from(senderName, d.made_with_ai)}
+          </strong>
+        </p>
+        <p>
+          {d.title}, {SENT_DESIGN_COPY.version(d.version_number)}
+        </p>
+        {d.made_with_ai && d.made_at ? (
+          <p>
+            <HonestyLabel kind="ai_concept" line={aiConceptLabelLine(d.made_at)} />
+          </p>
+        ) : null}
+        {d.shared ? (
+          <a href={redesignReceivedPath(conversationId, d.share_id)}>{CONSULT_COPY.openDesign}</a>
+        ) : (
+          <p className={styles.muted}>{SENT_DESIGN_COPY.stopped}</p>
+        )}
+      </div>
+    );
+  }
   if (m.kind === 'project_share' && m.project_share)
     return (
       <div data-testid="card-project">

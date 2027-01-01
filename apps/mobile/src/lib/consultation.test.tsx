@@ -1,25 +1,32 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { consultationDays } from '@tatva/contracts';
 import type React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Chip from '@/components/projects/ProjectChip';
 import { ConsultationCard } from '@/components/messaging/ConsultationCard';
 import { ConsultationScreen } from '@/components/messaging/ConsultationScreen';
+import { DayChoice } from '@/components/messaging/DayChoice';
 import { RequestConsultation } from '@/components/messaging/RequestConsultation';
 import { ToastProvider } from '@/components/Overlays';
+import { MONTH_NAMES } from '@/components/project-record/milestone-copy';
 import { ApiError } from '@/lib/api';
 import type * as ApiModule from '@/lib/api';
 import type * as ConsultationModule from '@/lib/consultation';
 import {
   answerProblem,
   CONSULT_ANSWER,
+  CONSULT_COPY,
   consultationDrafts,
   consultationIssues,
   dayOptions,
   EMPTY_DRAFT,
   pincodeOk,
   readDraft,
+  partOptions,
+  todayHere,
   windowLabel,
 } from '@/lib/consultation';
+import { setCacheScope } from './offline-cache';
 import { forgetOwnProjects, forgetProjectContext } from '@/lib/project-context';
 import { isReturnPath, signInFlow } from '@/lib/sign-in-flow';
 
@@ -34,6 +41,14 @@ jest.mock('@/lib/api', () => {
     api: { request: (path: string, opts?: RequestOpts) => mockRequest(path, opts) },
   };
 });
+/** Each field's count of the presses of Send that found it missing first, in the form's order. */
+const mockPresses: number[] = [];
+jest.mock('@/components/RevealOn', () => ({
+  RevealOn: ({ press, children }: { press: number; children: React.ReactNode }) => {
+    mockPresses.push(press);
+    return children;
+  },
+}));
 const mockReplace = jest.fn<void, unknown[]>();
 const mockPush = jest.fn<void, unknown[]>();
 jest.mock('expo-router', () => ({
@@ -179,10 +194,28 @@ describe('ConsultationScreen', () => {
     });
     expect(screen.getByText('Choose a room.')).toBeTruthy();
     expect(screen.getByText('Choose a budget range.')).toBeTruthy();
+    // The page goes to the first of them, and again on the next press.
+    expect(mockPresses.slice(-5)).toEqual([1, 0, 0, 0, 0]);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('consultation-send'));
+      await Promise.resolve();
+    });
+    expect(mockPresses.slice(-5)).toEqual([2, 0, 0, 0, 0]);
     expect(mockRequest.mock.calls.some(([path]) => path === '/conversations/consultation')).toBe(
       false,
     );
   });
+});
+
+it('says that nobody will answer a sample professional', async () => {
+  mockRead = {
+    data: { ...mockProfile, is_sample: true },
+    status: 'ready',
+    retry: () => undefined,
+  } as unknown as typeof mockRead;
+  await show(<ConsultationScreen slug="asha-rao" projectId="p-1" />);
+  expect(screen.getByText(/sample profile.*Nobody will answer/)).toBeTruthy();
+  expect(screen.queryByText(/No reply time yet/)).toBeNull();
 });
 
 const FILLED = {
@@ -262,6 +295,38 @@ describe('kept answers', () => {
     expect(await fresh!.read(slug)).toEqual({ ...FILLED, message: `Kitchen ${n}` });
   });
 
+  it('is found when the form is the first page after a cold start', async () => {
+    setCacheScope('u-1');
+    consultationDrafts.write('asha-rao', FILLED);
+    // The app has just been started: it does not know yet who is signed in.
+    setCacheScope(null);
+    mockAuth = { state: { kind: 'loading' } };
+    const page = (
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ConsultationScreen slug="asha-rao" />
+        </ToastProvider>
+      </SafeAreaProvider>
+    );
+    render(page);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByDisplayValue(FILLED.message)).toBeNull();
+    setCacheScope('u-1');
+    mockAuth = { state: { kind: 'signed_in', me: mockHomeowner } };
+    screen.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ToastProvider>
+          <ConsultationScreen slug="asha-rao" />
+        </ToastProvider>
+      </SafeAreaProvider>,
+    );
+    expect(await screen.findByDisplayValue(FILLED.message)).toBeTruthy();
+    consultationDrafts.clear('asha-rao');
+    setCacheScope(null);
+  });
+
   it('keeps the answers when the send fails', async () => {
     consultationDrafts.write('asha-rao', FILLED);
     await show(<ConsultationScreen slug="asha-rao" />);
@@ -313,6 +378,18 @@ describe('kept answers', () => {
     expect(isReturnPath('/messages/consultation/asha-rao')).toBe(true);
     expect(signInFlow.get().returnTo).toBe('/messages/consultation/asha-rao');
     expect(await consultationDrafts.read('asha-rao')).toMatchObject({ room: 'kitchen' });
+  });
+
+  it('AI-12 FR-9: a sign-in in between comes back with the concept', async () => {
+    const concept = '99999999-9999-4999-8999-999999999999';
+    mockAuth = { state: { kind: 'signed_out' } };
+    consultationDrafts.holdForSignIn('asha-rao', FILLED);
+    await show(<ConsultationScreen slug="asha-rao" conceptId={concept} />);
+    await press('consultation-send');
+    const back = `/messages/consultation/asha-rao?concept=${concept}`;
+    expect(signInFlow.get().returnTo).toBe(back);
+    expect(isReturnPath(back)).toBe(true);
+    expect(isReturnPath('/messages/consultation/asha-rao?concept=https://x.example')).toBe(false);
   });
 
   // HZ-07 AC-7: signing in brings back the chosen action, the consultation request, every time.
@@ -552,6 +629,8 @@ describe('the project behind the request', () => {
       expect(screen.getByTestId('consultation-send').props.accessibilityState).toMatchObject({
         disabled: true,
       });
+      // The reply line's place is held already, so nothing below it moves when it arrives.
+      expect(screen.getByTestId('consultation-reply-wait')).toBeTruthy();
       now.mockRestore();
     });
 
@@ -562,7 +641,8 @@ describe('the project behind the request', () => {
       screen.unmount();
       mockAuth = { state: { kind: 'signed_out' } };
       await show(<RequestConsultation slug="asha-rao" hidden={false} />);
-      expect(mockRequest).not.toHaveBeenCalled();
+      // The usage count goes out on its own timer, whoever is looking; only reads matter here.
+      expect(mockRequest.mock.calls.filter(([path]) => path !== '/events')).toEqual([]);
     });
 
     it('does not hold a finished form, or one whose project could not be read', async () => {
@@ -651,6 +731,88 @@ describe('the project behind the request', () => {
     expect(updateTick().props.accessibilityState).toMatchObject({ checked: false });
   });
 
+  describe('AI-12 FR-9: a concept brought along from "Ask a professional"', () => {
+    const NOTE = 'This is a concept picture, not a plan.';
+    /** `v-1` is on the project; `v-9` is on it only once it has been saved there. */
+    const withTarget = (saved: { now: boolean }) => {
+      answer(ok);
+      const base = mockRequest.getMockImplementation()!;
+      mockRequest.mockImplementation((path, opts) => {
+        if (path.startsWith('/me/ai-selections/target'))
+          return Promise.resolve({ project, selection: null, rooms: [], projects: [project] });
+        if (path === '/home-projects/p-1/ai-selections') {
+          saved.now = true;
+          return Promise.resolve({});
+        }
+        if (path.includes('kind=redesign_version') && saved.now)
+          return Promise.resolve({
+            data: [
+              {
+                kind: 'redesign_version',
+                made_with_ai: true,
+                available: true,
+                ref_id: 'v-9',
+                title: 'New study',
+              },
+            ],
+          });
+        return base(path, opts);
+      });
+    };
+
+    it('is attached with its note, and both go with the request', async () => {
+      mockShareOn = true;
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', { ...FILLED, message: 'Can we do this?' });
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      expect(await screen.findByText('• Tatva AI concept, Blue study')).toBeTruthy();
+      expect(screen.getByLabelText(/Your message/).props.value).toBe(`Can we do this?\n\n${NOTE}`);
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).toMatchObject({
+        home_project_id: 'p-1',
+        concept_version_ids: ['v-1'],
+        message: `Can we do this?\n\n${NOTE}`,
+      });
+      expect(sent()[0]![1]!.body).not.toHaveProperty('project_share');
+    });
+
+    it('goes, with its note, when the member takes it off', async () => {
+      mockShareOn = true;
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      await screen.findByText('• Tatva AI concept, Blue study');
+      fireEvent.press(screen.getAllByText('Remove').at(-1)!);
+      await press('consultation-send');
+      expect(sent()[0]![1]!.body).not.toHaveProperty('concept_version_ids');
+      // Only the note goes: the member's own words stay as they were.
+      expect(sent()[0]![1]!.body).toMatchObject({ message: FILLED.message });
+    });
+
+    it('is saved to the project only when pressed, then attached', async () => {
+      mockShareOn = true;
+      const saved = { now: false };
+      withTarget(saved);
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-9" />);
+      expect(await screen.findByText(/Your concept is not in Rao home yet/)).toBeTruthy();
+      expect(saved.now).toBe(false);
+      await press('consultation-save-concept');
+      expect(await screen.findByText('• Tatva AI concept, New study')).toBeTruthy();
+      const write = mockRequest.mock.calls.find(([p]) => p === '/home-projects/p-1/ai-selections')!;
+      expect(write[1]!.body).toEqual({ redesign_version_id: 'v-9', role: 'concept' });
+    });
+
+    it('asks for nothing while sharing with an enquiry is off', async () => {
+      withTarget({ now: false });
+      consultationDrafts.write('asha-rao', FILLED);
+      await show(<ConsultationScreen slug="asha-rao" conceptId="v-1" />);
+      await press('consultation-send');
+      expect(mockRequest.mock.calls.some(([p]) => p.startsWith('/me/ai-selections'))).toBe(false);
+      expect(sent()[0]![1]!.body).not.toHaveProperty('concept_version_ids');
+    });
+  });
+
   it('shares only the ticked concept, and says so when it is still being checked', async () => {
     mockShareOn = true;
     answer(() => Promise.reject(new ApiError('AI_OUTPUT_UNDER_REVIEW', 409, 'req')));
@@ -672,6 +834,67 @@ describe('the project behind the request', () => {
     expect(body).toMatchObject({ home_project_id: 'p-1', concept_version_ids: ['v-0'] });
     expect(body).not.toHaveProperty('project_share');
     expect(screen.getByText(/still being checked/)).toBeTruthy();
+  });
+});
+
+describe('the day of a time', () => {
+  it('offers Today, Tomorrow, Weekend and another date, up to 90 days ahead', async () => {
+    const picked = jest.fn();
+    await show(<DayChoice value={null} onChange={picked} />);
+    const days = consultationDays(todayHere());
+    for (const d of days) expect(screen.getByLabelText(d.label)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('day-weekend'));
+    expect(picked).toHaveBeenLastCalledWith(days.at(-1)!.date);
+    expect(screen.queryByTestId('day-date')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('day-other'));
+    expect(picked).toHaveBeenLastCalledWith(null);
+    // Thirty days ahead: a day the old list of seven never offered.
+    const later = new Date();
+    later.setDate(later.getDate() + 30);
+    const typeDate = (d: Date) => {
+      fireEvent.changeText(screen.getByTestId('day-date-day'), String(d.getDate()));
+      fireEvent.press(screen.getByLabelText(/^Month/));
+      fireEvent.press(screen.getByText(MONTH_NAMES[d.getMonth()]!));
+      fireEvent.changeText(screen.getByTestId('day-date-year'), String(d.getFullYear()));
+    };
+    typeDate(later);
+    expect(picked).toHaveBeenLastCalledWith(todayHere(later));
+    fireEvent.changeText(screen.getByTestId('day-date-year'), '2099');
+    expect(picked).toHaveBeenLastCalledWith(null);
+    expect(screen.getByText(CONSULT_COPY.dayRange)).toBeTruthy();
+  });
+
+  it('offers only what is left of today, and all of tomorrow', () => {
+    // 28 Dec 2026, 13:00 in India: the morning is over. 21:30: so is the day.
+    const at = (iso: string) =>
+      jest.useFakeTimers({
+        now: new Date(iso),
+        doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick'],
+      });
+    try {
+      at('2026-12-28T07:30:00Z');
+      expect(partOptions('2026-12-28').map((o) => o.value)).toEqual(['afternoon', 'evening']);
+      expect(partOptions('2026-12-29')).toHaveLength(3);
+      expect(partOptions(null)).toHaveLength(3);
+      at('2026-12-28T16:00:00Z');
+      expect(partOptions('2026-12-28')).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('taking a time off while another date is being typed', () => {
+  it('keeps the date on the screen, so nothing unseen is added', async () => {
+    const day = consultationDays(todayHere()).at(-1)!.date;
+    consultationDrafts.write('asha-rao', { ...FILLED, windows: [{ date: day, part: 'morning' }] });
+    await show(<ConsultationScreen slug="asha-rao" />);
+    fireEvent.press(await screen.findByTestId('day-other'));
+    fireEvent.changeText(screen.getByTestId('day-date-day'), '5');
+    fireEvent.press(screen.getByText('Remove'));
+    expect(screen.queryByText('Remove')).toBeNull();
+    expect(screen.getByTestId('day-date-day').props.value).toBe('5');
   });
 });
 
@@ -709,7 +932,9 @@ describe('the request on the conversation', () => {
     await show(card());
     await press('consultation-answer');
     await press('consultation-accept-0');
-    expect(mockRequest.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+    // Only this path: the usage events of the tests before are posted 5 s after the first one.
+    const answered = () => mockRequest.mock.calls.filter(([p]) => p.endsWith('/respond'));
+    expect(answered()).toEqual([]);
     await press('consultation-accept-1');
     expect(mockRequest).toHaveBeenCalledWith(
       '/conversations/c1/consultation/respond',
@@ -754,6 +979,13 @@ describe('the request on the conversation', () => {
     await show(card({ pro: false }));
     expect(screen.getByText('Waiting for their answer')).toBeTruthy();
     expect(screen.queryByTestId('consultation-answer')).toBeNull();
+  });
+
+  it('does not wait for a sample professional', async () => {
+    mockRequest.mockResolvedValue(request);
+    await show(card({ pro: false, sample: true }));
+    expect(screen.getByText('Sent to a sample profile. Nobody will answer.')).toBeTruthy();
+    expect(screen.queryByText('Waiting for their answer')).toBeNull();
   });
 
   it('draws nothing when the conversation holds no request', async () => {
@@ -811,5 +1043,50 @@ describe('INT-01 AC-4 and AC-7: the project chip on the enquiry', () => {
     await open();
     expect(tree()).toBe(off);
     without.mockRestore();
+  });
+});
+
+describe('opened from the notes of a moodboard (MB-07 FR-6)', () => {
+  const BOARD = '99999999-9999-4999-8999-999999999999';
+  const NOTES = 'Sofa: Darker\nWall: Damp';
+  const notes = (answer: () => Promise<unknown>) =>
+    mockRequest.mockImplementation((path) =>
+      path === `/canvas/documents/${BOARD}/notes-summary`
+        ? answer()
+        : Promise.resolve({ data: [] }),
+    );
+  const lines = { lines: [{ line: 'Sofa: Darker' }, { line: 'Wall: Damp' }] };
+  const open = () => show(<ConsultationScreen slug="asha-rao" notesFrom={BOARD} />);
+
+  it('the notes are the message, marked, kept, and changed before sending', async () => {
+    notes(() => Promise.resolve(lines));
+    await open();
+    const box = await screen.findByDisplayValue(NOTES);
+    expect(screen.getByText(new RegExp(CONSULT_COPY.fromNotes(2, 2)))).toBeTruthy();
+    expect(await consultationDrafts.read('asha-rao')).toMatchObject({ message: NOTES });
+    fireEvent.changeText(box, 'Sofa: Darker, please');
+    expect(screen.queryByText(new RegExp(CONSULT_COPY.fromNotes(2, 2)))).toBeNull();
+    // Their own words stay; the notes can come back only when asked for.
+    fireEvent.press(screen.getByText(CONSULT_COPY.notesUse));
+    expect(screen.getByDisplayValue(NOTES)).toBeTruthy();
+  });
+
+  it('a message written before stays, with the notes on offer', async () => {
+    consultationDrafts.write('asha-rao', FILLED);
+    notes(() => Promise.resolve(lines));
+    await open();
+    expect(await screen.findByText(CONSULT_COPY.notesUse)).toBeTruthy();
+    expect(screen.getByDisplayValue('An L-shaped kitchen.')).toBeTruthy();
+    expect(screen.queryByDisplayValue(NOTES)).toBeNull();
+  });
+
+  it('says when the notes did not load, and loads them again', async () => {
+    let ok = false;
+    notes(() => (ok ? Promise.resolve(lines) : Promise.reject(new Error('down'))));
+    await open();
+    expect(await screen.findByText(CONSULT_COPY.notesFailed)).toBeTruthy();
+    ok = true;
+    fireEvent.press(screen.getByText(CONSULT_COPY.notesRetry));
+    expect(await screen.findByDisplayValue(NOTES)).toBeTruthy();
   });
 });

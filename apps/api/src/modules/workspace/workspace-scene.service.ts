@@ -31,6 +31,7 @@ import type { UserActor } from '../../common/access/current-user.decorator';
 import { ApiError } from '../../common/errors/api-error';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { DB } from '../../infra/infra.module';
+import { OUTPUT_NOT_DELETED } from '../ai/deleted-output';
 import { DesignService } from '../design/design.service';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { LiveRulesService } from '../rulebook/live-rules.service';
@@ -139,7 +140,8 @@ export class WorkspaceSceneService {
     const body = new ZodPipe(ApproximateSceneRequest).transform(rawBody ?? {});
     if (body.source_version_id !== null) {
       const [version] = await this.db.sql<{ id: string }[]>`
-        SELECT id FROM redesign_versions WHERE id = ${body.source_version_id} AND project_id = ${projectId}`;
+        SELECT id FROM redesign_versions WHERE id = ${body.source_version_id} AND project_id = ${projectId}
+           AND deleted_at IS NULL`;
       if (!version) throw new ApiError('NOT_FOUND');
     }
     // T2-7b: the chosen concept (404 unless it is a live output of this member's project).
@@ -195,7 +197,8 @@ export class WorkspaceSceneService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
         LEFT JOIN workspace_specs s ON s.id = a.spec_id
-       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}`;
+       WHERE o.id = ${outputId} AND r.project_id = ${projectId} AND r.user_id = ${userId}
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}`;
     if (!row) return null;
     const parsed = GenerationSpec.safeParse(json(row.spec));
     const spec = parsed.success ? parsed.data : null;
@@ -291,6 +294,7 @@ export class WorkspaceSceneService {
         JOIN room_redesigns r ON r.run_id = o.run_id
         JOIN ai_runs a ON a.id = o.run_id AND a.deleted_at IS NULL
        WHERE r.project_id = ${projectId} AND r.user_id = ${userId} AND o.file_id IS NOT NULL
+         AND ${this.db.sql.unsafe(OUTPUT_NOT_DELETED)}
        ORDER BY a.created_at DESC, o.variant_index, o.id
        LIMIT 200`;
     const rooms = await this.db.sql<{ id: string; scene: unknown }[]>`

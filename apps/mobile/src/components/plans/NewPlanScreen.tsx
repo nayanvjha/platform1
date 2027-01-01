@@ -14,6 +14,7 @@ import { Button } from '@/components/Button';
 import { Switch } from '@/components/Choice';
 import { FilterChip } from '@/components/Display';
 import { PushedScreen } from '@/components/PushedScreen';
+import { RevealOn } from '@/components/RevealOn';
 import { Banner } from '@/components/States';
 import { Stepper } from '@/components/Stepper';
 import { Text } from '@/components/Text';
@@ -32,6 +33,7 @@ import { rememberPlan } from '@/lib/plans';
 import { color, size, space } from '@/theme';
 import { NEW_PLAN } from './copy';
 import { ProjectChip } from '../projects/ProjectChip';
+import { unusedName, usePlanlessProjects } from './planless-projects';
 import { PlanThumb } from './PlanThumb';
 
 type Step = 'words' | 'details' | 'layouts';
@@ -62,13 +64,20 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const [step, setStep] = useState<Step>('words');
   const [words, setWords] = useState('');
   const [form, setForm] = useState<PlanForm>(BLANK_FORM);
-  const [name, setName] = useState<string>(NEW_PLAN.defaultName);
+  const [name, setName] = useState<string | null>(null);
   const [read, setRead] = useState<PlanBriefReadResult | null>(null);
   const [result, setResult] = useState<GeneratePlanResult | null>(null);
   const [tried, setTried] = useState(false);
+  /** Presses of "make" with a side missing: the page goes back up to the sides. */
+  const [missed, setMissed] = useState(0);
   /** 'read', 'make', or the key of the layout being saved. */
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+
+  const own = usePlanlessProjects(projectId === null);
+  /** undefined: not chosen yet, so the home they already have; null: a new project. */
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const into = projectId ?? (chosen === undefined ? own.first : chosen);
 
   const setBrief = (patch: Partial<PlanBrief>) =>
     setForm((f) => ({ ...f, brief: { ...f.brief, ...patch } }));
@@ -103,7 +112,10 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const make = async (from: PlanForm = form) => {
     setTried(true);
     const brief = briefOf(from);
-    if (!brief) return;
+    if (!brief) {
+      setMissed((n) => n + 1);
+      return;
+    }
     setBusy('make');
     setFailed(null);
     try {
@@ -119,11 +131,11 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
   const use = async (v: PlanVariant) => {
     setBusy(v.key);
     setFailed(null);
-    const title = name.trim() || NEW_PLAN.defaultName;
+    const title = name?.trim() || unusedName(NEW_PLAN.defaultName, own.names);
     try {
       const plan = await planCreateApi.save(
-        { ...v.scene, name: projectId ? v.title : title },
-        projectId ? { projectId } : { projectName: title },
+        { ...v.scene, name: into ? v.title : title },
+        into ? { projectId: into } : { projectName: title },
         briefOf(form) ?? undefined,
       );
       rememberPlan(plan);
@@ -222,37 +234,58 @@ export function NewPlanScreen({ projectId }: { projectId: string | null }) {
               : NEW_PLAN.readByRules}
         </Text>
         {error}
-        {projectId ? null : (
+        {projectId || own.free.length === 0 ? null : (
+          <Group label={NEW_PLAN.into}>
+            {own.free.map((p) => (
+              <FilterChip
+                key={p.id}
+                single
+                label={p.name}
+                selected={into === p.id}
+                onPress={() => setChosen(p.id)}
+              />
+            ))}
+            <FilterChip
+              single
+              label={NEW_PLAN.intoNew}
+              selected={into === null}
+              onPress={() => setChosen(null)}
+            />
+          </Group>
+        )}
+        {into ? null : (
           <TextField
             label={NEW_PLAN.name}
-            value={name}
+            value={name ?? unusedName(NEW_PLAN.defaultName, own.names)}
             onChangeText={setName}
             maxLength={80}
             testID="new-plan-name"
           />
         )}
-        <View style={styles.sides}>
-          <View style={styles.side}>
-            <TextField
-              label={NEW_PLAN.width}
-              value={form.widthFt}
-              onChangeText={(widthFt) => setForm((f) => ({ ...f, widthFt }))}
-              keyboardType="decimal-pad"
-              error={side(form.widthFt)}
-              testID="new-plan-width"
-            />
+        <RevealOn press={missed}>
+          <View style={styles.sides}>
+            <View style={styles.side}>
+              <TextField
+                label={NEW_PLAN.width}
+                value={form.widthFt}
+                onChangeText={(widthFt) => setForm((f) => ({ ...f, widthFt }))}
+                keyboardType="decimal-pad"
+                error={side(form.widthFt)}
+                testID="new-plan-width"
+              />
+            </View>
+            <View style={styles.side}>
+              <TextField
+                label={NEW_PLAN.depth}
+                value={form.depthFt}
+                onChangeText={(depthFt) => setForm((f) => ({ ...f, depthFt }))}
+                keyboardType="decimal-pad"
+                error={side(form.depthFt)}
+                testID="new-plan-depth"
+              />
+            </View>
           </View>
-          <View style={styles.side}>
-            <TextField
-              label={NEW_PLAN.depth}
-              value={form.depthFt}
-              onChangeText={(depthFt) => setForm((f) => ({ ...f, depthFt }))}
-              keyboardType="decimal-pad"
-              error={side(form.depthFt)}
-              testID="new-plan-depth"
-            />
-          </View>
-        </View>
+        </RevealOn>
         <Group label={NEW_PLAN.home}>
           {HOMES.map((h) => (
             <FilterChip

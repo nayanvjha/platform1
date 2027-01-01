@@ -94,6 +94,16 @@ export class NotificationService {
   }
 
   /**
+   * An invitation that was answered: its notice is read, and no longer says how to accept or decline.
+   * Whether they joined is on the project or board itself.
+   */
+  async answered(tx: Tx, userId: string, code: string, entityId: string): Promise<void> {
+    await tx.execute(sql`
+      UPDATE notifications SET read_at = coalesce(read_at, now()), body = NULL
+       WHERE user_id = ${userId} AND event_code = ${code} AND entity_id = ${entityId}`);
+  }
+
+  /**
    * Writes nothing when the notice comes from a member who is blocked by, or has blocked, the
    * recipient (11 principle 1.14, NQA-06, D-P10-13). System notices carry no actor and always go.
    */
@@ -384,6 +394,22 @@ export class NotificationService {
           SELECT id FROM professionals WHERE id IN ${list} AND deleted_at IS NULL`,
       ],
       ['data_request', (list) => sql`SELECT id FROM data_requests WHERE id IN ${list}`],
+      [
+        // INT-08: a Tatva AI run the member has deleted since.
+        'ai_run',
+        (list) => sql`
+          SELECT id FROM ai_runs
+           WHERE id IN ${list} AND user_id = ${userId} AND deleted_at IS NULL`,
+      ],
+      [
+        // AI-12 FR-5: a sent design that was stopped, or whose picture is gone.
+        'redesign_share',
+        (list) => sql`
+          SELECT s.id FROM redesign_shares s
+            JOIN redesign_versions v ON v.id = s.version_id AND v.deleted_at IS NULL
+            JOIN design_projects p ON p.id = s.project_id AND p.deleted_at IS NULL
+           WHERE s.id IN ${list} AND s.recipient_user_id = ${userId} AND s.revoked_at IS NULL`,
+      ],
     ];
     const checked = new Set<string>();
     for (const [type, query] of checks) {

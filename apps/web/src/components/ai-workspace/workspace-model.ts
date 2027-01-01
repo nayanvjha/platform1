@@ -1,9 +1,11 @@
 import {
   AI_ACTIVE_STATUSES,
+  AI_GATE_COPY,
   PROVIDER_DOWN_TEXT,
   PROVIDER_DOWN_TITLE,
   WORKSPACE_DEFAULT_CONCEPTS,
   WORKSPACE_SEED_MAX,
+  heldLine,
   isTurnProposal,
   type AppFeatures,
   type ExplanationLine,
@@ -46,8 +48,26 @@ export const newestRunOf = (p: Pick<WorkspaceProject, 'runs'>) => runsNewestFirs
 export const madeConcepts = (run: WorkspaceRun): WorkspaceConcept[] =>
   run.concepts.filter((c) => c.file_id !== null);
 
-/** How many concepts the run was asked for (from its progress), at least the ones it holds. */
-export const askedConcepts = (run: WorkspaceRun) => Math.max(run.of ?? 0, run.concepts.length, 1);
+/**
+ * How many concepts the run was asked for (from its progress), at least the ones it holds. A design
+ * held back by the room check (AI-02) has its own note, so it is not a slot that failed.
+ */
+export const askedConcepts = (run: WorkspaceRun) =>
+  Math.max((run.of ?? 0) - (run.held_count ?? 0), run.concepts.length, 1);
+
+/** AI-02 FR-5: the second drawing of a design that did not keep the room. */
+export const tryingAgain = (run: WorkspaceRun) => !!run.trying_again && isActiveRun(run);
+
+/**
+ * The server answers the same choices, pressed again within ten minutes, with the run it already
+ * made (a double press). When that run had ended on this screen before the press, the person wants
+ * a new design, so the request goes once more as one.
+ */
+export const answeredWithOld = (
+  before: readonly WorkspaceRun[],
+  body: { regenerate: boolean },
+  answer: Pick<WorkspaceRun, 'run_id'>,
+): boolean => !body.regenerate && before.some((r) => r.run_id === answer.run_id && !isActiveRun(r));
 
 export type RunView =
   | 'queued'
@@ -71,7 +91,9 @@ export function runView(run: WorkspaceRun): RunView {
     case 'saving':
       return run.stage;
     case 'partial':
-      return isActiveRun(run) ? 'partial' : 'partial_final';
+      if (isActiveRun(run)) return 'partial';
+      // A design the room check held back is told by its own line, not as one that failed.
+      return run.held_count && made > 0 && made >= askedConcepts(run) ? 'success' : 'partial_final';
     case 'done':
       if (made === 0) return 'failure';
       return made < askedConcepts(run) ? 'partial_final' : 'success';
@@ -84,6 +106,7 @@ export function runView(run: WorkspaceRun): RunView {
 export function stageLine(run: WorkspaceRun): string {
   const made = madeConcepts(run).length;
   const of = askedConcepts(run);
+  if (tryingAgain(run)) return AI_GATE_COPY.tryingAgain;
   switch (runView(run)) {
     case 'queued':
       return t('ws.state.queued');
@@ -198,6 +221,7 @@ const RUN_ERROR_KEYS: Record<string, WsKey> = {
 
 /** The failure line for a run's error code (status words when the run has no code). */
 export function runErrorLine(run: WorkspaceRun): string {
+  if (run.error_code === 'IMAGE_GATE_HELD') return heldLine(run);
   if (run.error_code && RUN_ERROR_KEYS[run.error_code]) return t(RUN_ERROR_KEYS[run.error_code]!);
   if (run.status === 'blocked_policy') return t('ws.run.policy_blocked');
   if (run.status === 'unclear_photo') return t('ws.run.unclear_photo');
@@ -284,6 +308,19 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
       };
     case 'AI_RUN_IN_PROGRESS':
       return { kind: 'run_in_progress', text: t('ws.err.ai_run_in_progress') };
+    case 'RATE_LIMITED': {
+      // The day's cap on new designs answers with hours to wait; every other limit clears within a minute or two.
+      const wait = Number(r.details.retry_after_s ?? 0);
+      return {
+        kind: 'message',
+        text:
+          wait > 120
+            ? t('ws.err.rate_limited_hours', {
+                wait: wait > 3600 ? `${Math.ceil(wait / 3600)} hours` : 'an hour',
+              })
+            : t('ws.err.rate_limited'),
+      };
+    }
     default:
       return { kind: 'message', text: t(API_ERROR_KEYS[r.code] ?? 'ws.err.unknown') };
   }
@@ -653,6 +690,22 @@ export function conceptOfVersion(
   v: Pick<RedesignVersion, 'id'>,
 ): WorkspaceConcept | null {
   for (const run of p.runs) for (const c of run.concepts) if (c.version_id === v.id) return c;
+  return null;
+}
+
+/**
+ * AI-11 FR-1: the run and picture a thumbs up or down is about, wherever the phone asks: a look, or
+ * the version made from one. Null for the photo, an edited design and a picture that is held.
+ */
+export function feedbackTarget(
+  p: Pick<WorkspaceProject, 'runs'>,
+  at: { outputId?: string | null; version?: Pick<RedesignVersion, 'id' | 'kind'> | null },
+): { runId: string; outputId: string } | null {
+  if (at.version && (at.version.kind === 'original' || at.version.kind === 'ai_edit')) return null;
+  for (const run of p.runs)
+    for (const c of madeConcepts(run))
+      if (at.outputId ? c.output_id === at.outputId : at.version && c.version_id === at.version.id)
+        return c.review === 'held' ? null : { runId: run.run_id, outputId: c.output_id };
   return null;
 }
 

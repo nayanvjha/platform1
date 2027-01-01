@@ -14,6 +14,7 @@ import { TextField } from '@/components/TextField';
 import { ApiError } from '@/lib/api';
 import { consultationOn } from '@/lib/consultation';
 import { useFeatures } from '@/lib/features';
+import { useLocale } from '@/lib/i18n';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
 import {
   canCompare,
@@ -23,8 +24,11 @@ import {
   shortlistApi,
   shortlistOn,
 } from '@/lib/shortlist';
+import { t } from '@/lib/t';
 import { color, radius, space } from '@/theme';
+import { ProjectShortlists } from './ProjectShortlists';
 import { SavedProfessionals } from './SavedProfessionals';
+import { ratingWords, sampleWord, ShortlistPhoto, useShortlistFaces } from './ShortlistFace';
 
 /**
  * HZ-08 SCR-54: a project's shortlist. Cards with the name, trade and the member's note, a
@@ -75,6 +79,8 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
       });
   }, [on, projectId]);
   useFocusEffect(load);
+
+  const faces = useShortlistFaces(projectId, data?.entries ?? null);
 
   const canEdit = !!data?.can_edit && !offline;
   const toggle = (id: string, next: boolean) =>
@@ -144,7 +150,10 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
       }
     >
       {on && !projectId ? (
-        <SavedProfessionals showEmpty />
+        <>
+          <ProjectShortlists />
+          <SavedProfessionals showEmpty />
+        </>
       ) : !on || gone ? (
         <ErrorState
           variant="not-available"
@@ -177,8 +186,22 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
             >
               <ListRow
                 title={e.available ? (e.business_name ?? e.display_name ?? '') : C.unavailable}
+                leading={
+                  <ShortlistPhoto
+                    name={e.business_name ?? e.display_name ?? ''}
+                    face={faces.get(e.professional_id)}
+                  />
+                }
                 supporting={
-                  e.available ? [e.trade, e.display_name].filter(Boolean).join(', ') : undefined
+                  e.available
+                    ? [
+                        sampleWord(faces.get(e.professional_id)),
+                        [e.trade, e.display_name].filter(Boolean).join(', '),
+                        ratingWords(faces.get(e.professional_id)),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : undefined
                 }
                 onPress={
                   e.available && e.slug
@@ -195,7 +218,8 @@ export function ShortlistScreen({ projectId }: { projectId: string }) {
                   {e.note}
                 </Text>
               ) : null}
-              {consult && e.available && e.slug ? (
+              {/* A sample answers nobody, so nothing is asked of one here. */}
+              {consult && e.available && e.slug && !faces.get(e.professional_id)?.is_sample ? (
                 <View style={styles.row}>
                   <Button
                     label={C.consult}
@@ -275,6 +299,7 @@ const COL_W = 168;
  * column says the same fold under "Same for all". There is no score and no winner (P3, P8).
  */
 export function CompareScreen({ projectId, ids }: { projectId: string; ids: string[] }) {
+  useLocale();
   const features = useFeatures();
   const on = shortlistOn(features);
   const consult = consultationOn(features);
@@ -311,7 +336,7 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
       toast(C.removed);
       router.back();
     } catch {
-      toast('Could not remove. Try again.');
+      toast(t('journey.compare.remove_failed'));
     }
   };
 
@@ -328,7 +353,9 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
           <View key={c.professional_id} style={[col, styles.head]}>
             <Pressable
               accessibilityRole="link"
-              accessibilityLabel={`${c.display_name ?? C.unavailable}, open profile`}
+              accessibilityLabel={t('journey.compare.open_named', {
+                name: c.display_name ?? C.unavailable,
+              })}
               disabled={!c.available || !c.slug}
               onPress={() =>
                 router.push({ pathname: '/professionals/[slug]', params: { slug: c.slug! } })
@@ -388,7 +415,9 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
                 label={C.remove}
                 size="sm"
                 variant="tertiary"
-                accessibilityLabel={`${C.remove} ${c.display_name ?? 'this professional'} from the shortlist`}
+                accessibilityLabel={t('journey.compare.remove_named', {
+                  name: c.display_name ?? t('journey.compare.this_professional'),
+                })}
                 onPress={() => void remove(c.professional_id)}
               />
             ) : null}
@@ -400,7 +429,7 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
 
   return (
     <PushedScreen
-      title="Compare"
+      title={t('journey.compare.title')}
       banner={
         offline ? (
           <>
@@ -413,14 +442,14 @@ export function CompareScreen({ projectId, ids }: { projectId: string; ids: stri
       {!valid ? (
         <ErrorState
           variant="not-available"
-          title="Nothing to compare"
-          message="Pick two or three professionals from your shortlist."
+          title={t('journey.compare.nothing_title')}
+          message={t('journey.compare.nothing_body')}
         />
       ) : failed && !columns ? (
         <ErrorState
           variant="page"
-          title="Couldn't load the comparison"
-          message={offline ? 'You are offline. Connect and try again.' : 'Try again in a moment.'}
+          title={t('journey.compare.failed_title')}
+          message={t(offline ? 'journey.compare.failed_offline' : 'journey.compare.failed_body')}
           error={failed}
           onRetry={load}
         />

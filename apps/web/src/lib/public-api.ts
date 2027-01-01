@@ -64,6 +64,8 @@ export async function publicRead<T>(
           CLIENT_FEATURE.declaredAi,
           CLIENT_FEATURE.openFlags,
           CLIENT_FEATURE.ideaSource,
+          // Design Library: collections cards may carry their picture's shape.
+          CLIENT_FEATURE.cardPicture,
         ].join(','),
         ...accepts,
         ...(await forwardHeaders()),
@@ -94,6 +96,8 @@ export async function publicPost<T>(
   path: string,
   body: unknown,
   schema: ZodType<T>,
+  /** The member's own session, when `visitorPost` sends it. */
+  session: Record<string, string> = {},
 ): Promise<PublicRead<T>> {
   const base = process.env.API_INTERNAL_URL;
   if (!base) return { kind: 'failed', status: 503 };
@@ -104,6 +108,9 @@ export async function publicPost<T>(
       headers: {
         accept: 'application/json',
         'content-type': 'application/json',
+        // INT-03 `look_nearby`: professionals for a look may say which cities were added.
+        [HEADER.clientFeatures]: CLIENT_FEATURE.lookNearby,
+        ...session,
         ...(await forwardHeaders()),
       },
       body: JSON.stringify(body),

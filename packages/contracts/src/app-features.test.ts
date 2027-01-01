@@ -10,6 +10,7 @@ import {
   FEATURE_FLAGS,
   FeatureFlagId,
   FeatureFlagsSetting,
+  FLAGS_BUILD_0_4_0_READS,
   FLAGS_OLD_BUILDS_READ,
   NEEDS_OLD_BUILDS_READ,
   readStoredSetting,
@@ -41,6 +42,22 @@ describe('the names older builds read (release A, main 27bd3529, 17 Dec 2026)', 
     });
     expect(released.safeParse({ flags: { collections: on } }).success).toBe(true);
     expect(released.safeParse({ flags: { collections: on, smc_journey: on } }).success).toBe(false);
+  });
+});
+
+describe('the names installed app 0.4.0 reads (build 15, commit d0418726, 14 Dec 2026)', () => {
+  it('is exactly the 102 names of that build, whatever is added later', () => {
+    // The hash was taken from FeatureFlagId at d0418726. Do not update it: leave the new name out.
+    const names = [...FLAGS_BUILD_0_4_0_READS].sort();
+    expect(names).toHaveLength(102);
+    expect(createHash('sha256').update(names.join()).digest('hex')).toBe(
+      'f440962c020ef316fa97b280a37f26203acd62bc922fdaec05129574aea84c28',
+    );
+  });
+
+  it('every one is still a switch today, so that build never loses an area it has', () => {
+    const today = new Set<string>(FeatureFlagId.options);
+    expect([...FLAGS_BUILD_0_4_0_READS].filter((id) => !today.has(id))).toEqual([]);
   });
 });
 
@@ -97,8 +114,12 @@ describe('readStoredSetting: a row a newer release wrote', () => {
   it('a stored limit wins over the one in code, and the one in code is there without it', () => {
     const limit = { count: 5, period_days: 1, warn_at: 4 };
     const read = (stored: object) => readStoredSetting('ai.limits', AiLimitsInForce, stored);
-    expect(read({})).toEqual({ search_parse: { count: 100, period_days: 7, warn_at: 80 } });
-    expect(read({ search_parse: limit, later: limit })).toEqual({ search_parse: limit });
+    const room_talk = { count: 200, period_days: 7, warn_at: 160 };
+    expect(read({})).toEqual({
+      search_parse: { count: 100, period_days: 7, warn_at: 80 },
+      room_talk,
+    });
+    expect(read({ search_parse: limit, later: limit })).toEqual({ search_parse: limit, room_talk });
   });
 
   it('reports nothing when every name is known', () => {

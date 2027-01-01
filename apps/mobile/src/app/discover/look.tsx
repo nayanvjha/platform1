@@ -1,9 +1,11 @@
 import { ProjectChip } from '@/components/projects/ProjectChip';
 import {
   DIRECTORY_BUDGET_LABEL,
+  LOOK_WIDENED_LINE,
   type LookQuery,
   type LookResult,
   type LookResults,
+  type TrustBadge,
 } from '@tatva/contracts';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -13,6 +15,7 @@ import { PrivateImage } from '@/components/ai/PrivateImage';
 import { AppBar } from '@/components/AppBar';
 import { Button } from '@/components/Button';
 import { firstName } from '@/components/discovery/copy';
+import { LookRequest } from '@/components/discovery/LookRequest';
 import { useMessageAction } from '@/components/discovery/MessageAction';
 import { ProfessionalCard } from '@/components/discovery/ProfessionalCard';
 import { CardSkeletons, openProfile } from '@/components/discovery/ResultParts';
@@ -21,10 +24,15 @@ import { EmptyState } from '@/components/EmptyState';
 import { ErrorState, useOffline } from '@/components/States';
 import { Text } from '@/components/Text';
 import { ApiError } from '@/lib/api';
+import { consultationOn } from '@/lib/consultation';
+import { enquiryConceptsOn } from '@/lib/enquiry-share';
+import { useFeatures } from '@/lib/features';
 import { forLook } from '@/lib/for-look';
+import { tileUri } from '@/lib/ideas';
 import { useListedTrades, useProjectFit } from '@/lib/project-city';
 import { useCardBadges } from '@/lib/trust-badges';
 import { OwnsOfflineNotice } from '@/lib/screen-offline';
+import { studioApi } from '@/lib/studio';
 import { color, radius, size, space } from '@/theme';
 
 const SCREEN = 'SCR-50';
@@ -36,10 +44,10 @@ const COPY = {
   loading: 'Finding professionals',
   count: (n: number) => `${n} ${n === 1 ? 'professional' : 'professionals'}`,
   style: 'Nobody listed here shows these styles yet.',
+  widened: (cities: readonly string[]) => `${LOOK_WIDENED_LINE} Added: ${cities.join(', ')}.`,
   budget: 'Nobody listed here has said they take this budget.',
   emptyTitle: 'No one fits this look yet',
   emptyBody: 'No listed professional matches this trade and place.',
-  noStyle: 'There is no style here to match.',
   shown: (n: number, total: number) => `Showing ${n} of ${total} professionals`,
   browse: 'Browse all professionals',
   anyCity: 'Any city',
@@ -51,6 +59,8 @@ const COPY = {
   concept: 'Your Tatva AI concept',
   conceptNoStyle:
     'This concept has no style recorded, so these are matched by trade, city and budget.',
+  designNoStyle:
+    'This picture has no style recorded, so these are matched by trade, city and budget.',
 };
 
 /**
@@ -68,6 +78,8 @@ export default function LookScreen() {
     /** Its item on `project`: the link that opens a picture another member of the project made. */
     asset?: string;
     style?: string;
+    /** A Studio library design. It carries no style, so it is shown and never sent. */
+    design?: string;
     project?: string;
   }>();
   const board = uuid(params.board);
@@ -82,6 +94,20 @@ export default function LookScreen() {
       : undefined;
   // A concept that is not kept yet names the style it was made with.
   const style = board || image || concept ? undefined : uuid(params.style);
+  const design = board || image || concept || style ? undefined : uuid(params.design);
+  const [designPicture, setDesignPicture] = useState<{ uri: string; alt: string } | null>(null);
+  useEffect(() => {
+    if (!design) return;
+    let live = true;
+    // Only the small picture above the list: without it the professionals still show.
+    studioApi.libraryDetail(design).then(
+      (d) => live && setDesignPicture({ uri: tileUri(d.image), alt: d.image.alt }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [design]);
   const offline = useOffline();
   /** Null until a chip is removed: the server then reads the look's own styles. */
   const [styleIds, setStyleIds] = useState<string[] | null>(style ? [style] : null);
@@ -158,13 +184,14 @@ export default function LookScreen() {
       .catch(() => setPaged({ key, results: before, next, busy: false }));
   };
   /** What the member may send with an enquiry: ids only, and only when they press Send. */
-  const look = data
-    ? new URLSearchParams({
-        source: board ? 'board' : image ? 'idea' : 'concept',
-        ...(data.look_image ? { image: data.look_image.image_id } : {}),
-        styles: data.applied.styles.map((s) => s.id).join(','),
-      }).toString()
-    : '';
+  const look =
+    data && !design
+      ? new URLSearchParams({
+          source: board ? 'board' : image ? 'idea' : 'concept',
+          ...(data.look_image ? { image: data.look_image.image_id } : {}),
+          styles: data.applied.styles.map((s) => s.id).join(','),
+        }).toString()
+      : '';
   const badges = useCardBadges(results.map((r) => r.card.id));
 
   return (
@@ -178,6 +205,7 @@ export default function LookScreen() {
           <ErrorState
             title={current.gone ? COPY.gone : COPY.failed}
             message={offline ? COPY.offline : ''}
+            autoRetry={false}
             onRetry={current.gone ? undefined : () => setAttempt((n) => n + 1)}
             action={offline ? <OwnsOfflineNotice /> : undefined}
           />
@@ -199,10 +227,21 @@ export default function LookScreen() {
                 style={styles.lookImage}
                 label={COPY.concept}
               />
+            ) : designPicture ? (
+              <Image
+                source={{ uri: designPicture.uri }}
+                style={styles.lookImage}
+                accessibilityLabel={designPicture.alt}
+              />
             ) : null}
             {concept && !styleIds && data.applied.styles.length === 0 ? (
               <Text variant="small" tone="secondary">
                 {COPY.conceptNoStyle}
+              </Text>
+            ) : null}
+            {design ? (
+              <Text variant="small" tone="secondary">
+                {COPY.designNoStyle}
               </Text>
             ) : null}
             {trades.length > 1 ? (
@@ -258,6 +297,11 @@ export default function LookScreen() {
                 ))}
               </View>
             ) : null}
+            {data.widened ? (
+              <Text variant="small" tone="secondary" accessibilityLiveRegion="polite">
+                {COPY.widened(data.widened.cities.map((c) => c.name))}
+              </Text>
+            ) : null}
             {data.unmatched.map((u) => (
               <Text key={u} variant="small" tone="secondary">
                 {u === 'style' ? COPY.style : COPY.budget}
@@ -267,13 +311,29 @@ export default function LookScreen() {
               <EmptyState
                 icon="people"
                 title={COPY.emptyTitle}
-                body={data.applied.styles.length ? COPY.emptyBody : COPY.noStyle}
+                body={COPY.emptyBody}
                 action={
-                  <Button
-                    label={COPY.browse}
-                    variant="secondary"
-                    onPress={() => router.push('/discover/results')}
-                  />
+                  <View style={styles.empty}>
+                    <LookRequest
+                      // Another look, city or budget is another request.
+                      key={key}
+                      applied={data.applied}
+                      returnTo={
+                        image
+                          ? `/discover/look?image=${image}`
+                          : style
+                            ? `/discover/look?style=${style}`
+                            : design
+                              ? `/discover/look?design=${design}`
+                              : undefined
+                      }
+                    />
+                    <Button
+                      label={COPY.browse}
+                      variant="tertiary"
+                      onPress={() => router.push('/discover/results')}
+                    />
+                  </View>
                 }
               />
             ) : (
@@ -284,7 +344,14 @@ export default function LookScreen() {
                     : COPY.count(data.total)}
                 </Text>
                 {results.map((r) => (
-                  <LookCard key={r.card.id} result={r} badges={badges[r.card.id]} look={look} />
+                  <LookCard
+                    key={r.card.id}
+                    result={r}
+                    badges={badges[r.card.id]}
+                    look={look}
+                    concept={concept}
+                    project={uuid(params.project)}
+                  />
                 ))}
                 {next !== null ? (
                   <Button
@@ -306,7 +373,23 @@ export default function LookScreen() {
   );
 }
 
-function LookCard({ result, badges, look }: { result: LookResult; badges?: string; look: string }) {
+function LookCard({
+  result,
+  badges,
+  look,
+  concept,
+  project,
+}: {
+  result: LookResult;
+  badges?: TrustBadge[];
+  look: string;
+  /** AI-12 FR-9: the concept goes along with the consultation request, still for the member to send. */
+  concept?: string;
+  project?: string;
+}) {
+  const features = useFeatures();
+  const withConcept =
+    concept !== undefined && consultationOn(features) && enquiryConceptsOn(features);
   const { card, reasons, photos } = result;
   const first = firstName(card.display_name);
   const contact = useMessageAction(first, `/professionals/${card.slug}`, {
@@ -330,7 +413,19 @@ function LookCard({ result, badges, look }: { result: LookResult; badges?: strin
         </View>
       ) : null}
       <View style={styles.actions}>
-        <Button label={`Message ${first}`} fullWidth={false} onPress={contact.onMessage} />
+        <Button
+          label={`Message ${first}`}
+          fullWidth={false}
+          onPress={
+            withConcept
+              ? () =>
+                  router.push({
+                    pathname: '/messages/consultation/[slug]',
+                    params: { slug: card.slug, concept, ...(project ? { project } : {}) },
+                  })
+              : contact.onMessage
+          }
+        />
         <Button
           label={COPY.view}
           variant="secondary"
@@ -348,6 +443,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bgPage },
   content: { paddingHorizontal: size.gutter, paddingVertical: space[16], gap: space[16] },
   lookImage: { width: 72, height: 72, borderRadius: radius.img },
+  empty: { alignSelf: 'stretch', gap: space[8] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[8] },
   result: { gap: space[8] },
   photos: { flexDirection: 'row', gap: space[8] },

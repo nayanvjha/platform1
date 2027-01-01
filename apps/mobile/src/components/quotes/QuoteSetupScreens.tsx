@@ -25,7 +25,7 @@ import { Checkbox } from '../Choice';
 import { BottomSheet, useToast } from '../Overlays';
 import { PushedScreen } from '../PushedScreen';
 import { Select } from '../Select';
-import { DeniedPanel, ErrorState, Skeleton } from '../states/StateKit';
+import { ErrorState, OffPanel, Skeleton } from '../states/StateKit';
 import { Text } from '../Text';
 import { TextField } from '../TextField';
 import { MethodSelect, RupeesField, TaxSelect, unitsFor, UnitSelect } from './fields';
@@ -66,7 +66,7 @@ export function QuoteDetailsScreen() {
   return (
     <PushedScreen title={B.details} onBack={back}>
       {!on ? (
-        <DeniedPanel onBack={back} />
+        <OffPanel onBack={back} />
       ) : error ? (
         <ErrorState title={B.details} message={Q.loadFailed} onRetry={reload} />
       ) : (
@@ -254,7 +254,7 @@ export function RateLibraryScreen() {
   return (
     <PushedScreen title={B.rates} onBack={back}>
       {!on ? (
-        <DeniedPanel onBack={back} />
+        <OffPanel onBack={back} />
       ) : data ? (
         <Rates library={data} onChanged={reload} />
       ) : error ? (

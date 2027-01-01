@@ -71,6 +71,20 @@ describe('PT-06 scope on POST /search/parse', () => {
     expect(r.scope_not_used).toContain('Kitchen');
   });
 
+  it('says the words an Ideas budget band came from (FR-7)', async () => {
+    await set('search.budget_words', {
+      essential: ['basic'],
+      comfort: ['mid range'],
+      premium: ['high end'],
+      luxury: ['lavish'],
+    });
+    const r = await read({ q: 'a high end kitchen', surface: 'ideas', scope: 'ideas' });
+    expect(r.scope_chips?.find((c) => c.key === 'budget')).toMatchObject({
+      value: 'premium',
+      words: 'high end',
+    });
+  });
+
   it('keeps boards to rooms, styles, colours and materials', async () => {
     const r = await read({ q: 'japandi kitchen', surface: 'ideas', scope: 'boards' });
     expect((r.scope_chips ?? []).map((c) => c.key).sort()).toEqual(['room', 'style']);
@@ -112,6 +126,9 @@ describe('PT-06 Cities group on GET /studio/search/suggest', () => {
       (await suggest(`q=${q}&scope=professionals`).expect(200)).body,
     );
     expect((scoped.cities ?? []).map((x) => x.slug)).toContain(c!.slug);
+    // Ideas can be filtered only by a city that has ideas: none here, so none is offered.
+    const ideas = StudioSuggestList.parse((await suggest(`q=${q}&scope=ideas`).expect(200)).body);
+    expect(ideas.cities).toEqual([]);
     const boards = await suggest(`q=${q}&scope=boards`).expect(200);
     expect(boards.body).not.toHaveProperty('cities');
     await set('features.mvx_search_v2', { enabled: false });

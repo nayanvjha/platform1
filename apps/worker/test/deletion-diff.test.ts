@@ -80,6 +80,8 @@ const KEEP: Record<string, string> = {
   'publications.owner_user_id':
     'proof of a publication (hash, dates, statement version); name, title and items erased, page withdrawn (PT-08)',
   'publication_events.actor_user_id': 'append-only proof of a publish or withdraw act (PT-08)',
+  'publication_proofs.actor_user_id':
+    'proof of each publish and edit (hash, dates, statement version); name, title and items erased (PT-08)',
 };
 
 /**
@@ -170,6 +172,8 @@ let proBefore: Record<string, number>;
 async function seedEverything(): Promise<void> {
   const sql = temp.sql;
   erased = await user('+919800000031', 'Asha Rao', 'deletion_pending');
+  // 0475: they also signed in with Google; the id goes, so the same Google account can start again.
+  await temp.sql`UPDATE users SET google_sub = '100000000000000000031' WHERE id = ${erased}`;
   other = await user('+919800000032', 'Neha Jain');
   const otherPro = await professional(
     await user('+919800000033', 'Ravi Kumar'),
@@ -397,8 +401,6 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO project_milestone_date_changes (milestone_id, from_date, to_date, reason,
                                                         changed_by_user_id)
             VALUES (${closedMilestone!.id}, '2026-11-12', '2026-11-20', 'Tiles arrived late', ${erased})`;
-  await sql`UPDATE projects SET status = 'closed', closed_at = now(), cancelled_at = NULL
-             WHERE id = ${closedJob!.id}`;
 
   await sql`INSERT INTO blocks (blocker_user_id, blocked_user_id) VALUES (${erased}, ${other}), (${other}, ${erased})`;
   await sql`INSERT INTO reports (reporter_user_id, target_type, target_id, reason, note)
@@ -431,6 +433,10 @@ async function seedEverything(): Promise<void> {
             VALUES (${pub!.id}, ${randomUUID()}, 0, '{"kind":"note","text":"Brass handles"}'::jsonb)`;
   await sql`INSERT INTO publication_events (publication_id, kind, actor_user_id)
             VALUES (${pub!.id}, 'published', ${erased})`;
+  await sql`INSERT INTO publication_proofs (publication_id, revision, title, display_name, statement_version,
+                                            content_sha256, items, actor_user_id)
+            VALUES (${pub!.id}, 1, 'Kitchen ideas', 'Asha R.', 'member-board-1', ${hex64()},
+                    '[{"ref":"x","content":{"kind":"note","text":"Brass handles"}}]'::jsonb, ${erased})`;
   await sql`INSERT INTO board_shares (board_id, kind, conversation_id, created_by)
             VALUES (${board!.id}, 'conversation', ${asHomeowner!.id}, ${erased})`;
   await sql`INSERT INTO board_canvases (board_id, updated_by_user_id) VALUES (${board!.id}, ${erased})`;
@@ -438,6 +444,8 @@ async function seedEverything(): Promise<void> {
   // PT-05: the person invited someone to their own board, and is a member of another's board.
   await sql`INSERT INTO board_members (board_id, user_id, role, invited_by)
             VALUES (${board!.id}, ${other}, 'viewer', ${erased})`;
+  await sql`INSERT INTO board_number_invites (board_id, phone_hash, role, invited_by)
+            VALUES (${board!.id}, ${'c'.repeat(64)}, 'viewer', ${erased})`;
   await sql`INSERT INTO board_invite_links (board_id, token_hash, created_by, expires_at)
             VALUES (${board!.id}, ${'a'.repeat(64)}, ${erased}, now() + interval '7 days')`;
   const [othersBoard] = await sql<{ id: string }[]>`
@@ -468,6 +476,14 @@ async function seedEverything(): Promise<void> {
   const [plan] = await sql<{ id: string }[]>`
     INSERT INTO home_plans (owner_user_id, project_id, title, current_version)
     VALUES (${erased}, ${homeProject!.id}, 'My flat', 1) RETURNING id`;
+  // 0460: a room they designed, kept with that plan.
+  await sql`INSERT INTO home_rooms (owner_user_id, id, plan_id, plan_version, body, current_version, total_paise)
+            VALUES (${erased}, ${plan!.id}, ${plan!.id}, 1, '{}', 1, 1000)`;
+  await sql`INSERT INTO home_room_versions (owner_user_id, room_id, n, body, total_paise)
+            VALUES (${erased}, ${plan!.id}, 1, '{}', 1000)`;
+  // 0461: that room, shown to a professional.
+  await sql`INSERT INTO room_shares (conversation_id, owner_user_id, room_id, version, with_price, with_budget, content, fingerprint)
+            VALUES (${asHomeowner!.id}, ${erased}, ${plan!.id}, 1, false, false, '{}', ${'a'.repeat(64)})`;
   // UX-04 (0240): a Home next step the person chose "Not now" on.
   await sql`INSERT INTO home_project_step_dismissals (home_project_id, user_id, step_id, until)
             VALUES (${homeProject!.id}, ${erased}, 'add_brief', now() + interval '1 day')`;
@@ -523,8 +539,14 @@ async function seedEverything(): Promise<void> {
   // board there; their own project has a member and a plan asset. J-10 removes every one of these.
   const [spineProject] = await sql<{ id: string }[]>`
     INSERT INTO home_projects (owner_user_id, name) VALUES (${other}, 'Their spine flat') RETURNING id`;
-  await sql`INSERT INTO project_members (project_id, user_id, role, status, invited_by)
-            VALUES (${spineProject!.id}, ${erased}, 'editor', 'active', ${other})`;
+  const [place] = await sql<{ id: string }[]>`
+    INSERT INTO project_members (project_id, user_id, role, status, invited_by)
+    VALUES (${spineProject!.id}, ${erased}, 'editor', 'active', ${other}) RETURNING id`;
+  // QA-05 (0416): as that member they looked after a milestone of a job that closed since.
+  await sql`UPDATE project_milestones SET owner_member_id = ${place!.id}
+             WHERE id = ${closedMilestone!.id}`;
+  await sql`UPDATE projects SET status = 'closed', closed_at = now(), cancelled_at = NULL
+             WHERE id = ${closedJob!.id}`;
   await sql`INSERT INTO project_members (project_id, user_id, role, invited_by)
             VALUES (${homeProject!.id}, ${other}, 'viewer', ${erased})`;
   await sql`INSERT INTO project_assets (project_id, kind, file_id, source_kind, added_by)
@@ -547,6 +569,8 @@ async function seedEverything(): Promise<void> {
             VALUES (${spineProject!.id}, ${thirdPro}, ${other}, 'My brother knows them', ${erased}),
                    (${spineProject!.id}, ${myPro}, ${other}, 'Ask for two quotes', ${other})`;
   // HZ-06 (0331): the person's saved directory search goes; another member's stays.
+  // INT-03 (0476): a request to staff when nobody fitted a look.
+  await sql`INSERT INTO look_requests (user_id, city, note) VALUES (${erased}, 'gurugram', 'A calm bedroom')`;
   await sql`INSERT INTO saved_directory_searches (user_id, name, query)
             VALUES (${erased}, 'My area', '{"pincode":"560034"}'::jsonb),
                    (${other}, 'Theirs', '{}'::jsonb)`;
@@ -774,6 +798,9 @@ async function seedEverything(): Promise<void> {
   await sql`INSERT INTO redesign_exports (version_id, project_id, requested_by_user_id, status, stage, file_id)
             VALUES (${version!.id}, ${project!.id}, ${erased}, 'ready', 'ready', ${png!.id})`;
   await sql`INSERT INTO ai_usage (user_id, capability, period_start) VALUES (${erased}, 'design_brief', current_date)`;
+  // 0478: what a call cost stays, without whose it was.
+  await sql`INSERT INTO ai_credit_calls (account, capability, model_id, user_id, project, held_paise)
+            VALUES ('made-up', 'room_talk', 'm', ${erased}, 'their-room', 10)`;
   // G-24 (0082): their balance and their credit history go with the account.
   await sql`INSERT INTO credit_accounts (user_id, balance) VALUES (${erased}, 3)`;
   await sql`INSERT INTO credit_ledger (user_id, kind, amount, balance_after, idempotency_key)
@@ -782,6 +809,20 @@ async function seedEverything(): Promise<void> {
   // they wrote or ticked go with their home project.
   await sql`INSERT INTO redesign_shares (project_id, version_id, kind, token_hash, expires_at, created_by)
             VALUES (${project!.id}, ${version!.id}, 'link', ${hex64()}, now() + interval '7 days', ${erased})`;
+  // AI-12 FR-5 (0412): another person's design sent to them, with a note, goes too.
+  await sql`
+    WITH f AS (
+      INSERT INTO files (owner_user_id, purpose, source_kind, storage_key, mime, size_bytes)
+      VALUES (${other}, 'ai_output', 'ai_output', 'files/diff-sent.jpg', 'image/jpeg', 10)
+      RETURNING id),
+    p AS (
+      INSERT INTO design_projects (owner_user_id, title, room_type)
+      VALUES (${other}, 'Study', 'bedroom') RETURNING id),
+    v AS (
+      INSERT INTO redesign_versions (project_id, user_id, number, kind, file_id, original_file_id, made_with_ai)
+      SELECT p.id, ${other}, 1, 'ai_redesign', f.id, f.id, true FROM p, f RETURNING id, project_id)
+    INSERT INTO redesign_shares (project_id, version_id, kind, recipient_user_id, note, created_by)
+    SELECT project_id, id, 'member', ${erased}, 'TEST note to Asha', ${other} FROM v`;
   await sql`UPDATE design_projects SET approved_redesign_version_id = ${version!.id}, approved_at = now(),
                                        approved_by_user_id = ${erased}
              WHERE id = ${project!.id}`;
@@ -928,6 +969,8 @@ async function seedEverything(): Promise<void> {
                                                 fee_paise, total_paise)
       VALUES (${project}, 9, 1, 'Fixed fee', 'fixed', '{"method":"fixed"}', '{}', 5000000, 5000000)
       RETURNING option_key`;
+    await sql`INSERT INTO lab_estimate_scopes (project_id, version, scope)
+              VALUES (${project}, 9, '{"rows":[{"category":"ceiling","state":"by_others","note":"Asha knows whom"},{"category":"doors","state":"included","note":null}],"front_area":null}')`;
     await sql`UPDATE project_estimates SET status = 'sent', sent_at = now()
                WHERE project_id = ${project} AND version = 9`;
     const [share] = await sql<{ id: string }[]>`
@@ -948,11 +991,100 @@ async function seedEverything(): Promise<void> {
               VALUES (${project}, 9, ${option!.option_key}, ${erased}, ${share!.id}, 'indicated')`;
   }
 
+  await seedFirms(myPro);
   // Every other row that hangs off the person's professional record.
   await seedProfessional(myPro, asProfessional!.id, closedJob!.id);
 
   await sql`INSERT INTO data_requests (user_id, kind, status, requested_at, execute_after)
             VALUES (${erased}, 'deletion', 'pending', now() - interval '15 days', now() - interval '1 hour')`;
+}
+
+/** A firm they alone own that has an estimator, and one with nobody else but a viewer. */
+async function seedFirms(pro: string) {
+  const sql = temp.sql;
+  const [reader] = await sql<{ id: string }[]>`
+    INSERT INTO users (phone, status) VALUES ('+919800000777', 'active') RETURNING id`;
+  for (const [name, helper, role] of [
+    ['Carries On', other, 'estimator'],
+    ['Nobody Left', reader!.id, 'viewer'],
+  ] as const) {
+    await sql.begin(async (tx) => {
+      const [firm] = await tx<{ id: string }[]>`
+        INSERT INTO firms (business_name, created_by_user_id, professional_id)
+        VALUES (${name}, ${erased}, ${role === 'estimator' ? pro : null}) RETURNING id`;
+      const firmId = firm!.id;
+      await tx`INSERT INTO firm_members (firm_id, user_id, role, status, responded_at, invited_by_user_id)
+               VALUES (${firmId}, ${erased}, 'owner', 'active', now(), NULL),
+                      (${firmId}, ${helper}, ${role}, 'active', now(), ${erased})`;
+      const [client] = await tx<{ id: string }[]>`
+        INSERT INTO firm_clients (firm_id, name, contact_kind, contact_value)
+        VALUES (${firmId}, ${`Client of ${name}`}, 'phone', '9000000000') RETURNING id`;
+      const [job] = await tx<{ id: string }[]>`
+        INSERT INTO projects (kind, firm_id, firm_client_id, title, created_by_user_id, status,
+                              accepted_estimate_version, accepted_at)
+        VALUES ('external', ${firmId}, ${client!.id}, ${name}, ${erased}, 'active', 1, now())
+        RETURNING id`;
+      await tx`INSERT INTO project_estimates (project_id, version, status, sent_at, decided_at,
+                                              decided_by_user_id, total_paise)
+               VALUES (${job!.id}, 1, 'accepted', now(), now(), ${erased}, 1000)`;
+      await tx`INSERT INTO firm_job_approvals (project_id, version, firm_id, recorded_by_user_id,
+                                               approved_on, proof_kind, total_paise)
+               VALUES (${job!.id}, 1, ${firmId}, ${erased}, current_date, 'phone', 1000)`;
+      const [pdf] = await tx<{ id: string }[]>`
+        INSERT INTO files (owner_user_id, purpose, storage_key, mime, size_bytes, scan_status,
+                           exif_stripped, moderation_status)
+        VALUES (${erased}, 'project_export', ${`exports/firms/${firmId}.pdf`}, 'application/pdf', 10,
+                'clean', true, 'approved') RETURNING id`;
+      await tx`INSERT INTO project_estimate_exports (project_id, version, requested_by_user_id, status, file_id)
+               VALUES (${job!.id}, 1, ${erased}, 'ready', ${pdf!.id})`;
+      await tx`INSERT INTO project_estimate_shares (project_id, version, token_hash, created_by_user_id, expires_at)
+               VALUES (${job!.id}, 1, ${hex64()}, ${erased}, now() + interval '30 days')`;
+      const [plan] = await tx<{ id: string }[]>`
+        INSERT INTO home_plans (firm_id, firm_job_id, title, current_version)
+        VALUES (${firmId}, ${job!.id}, ${name}, 1) RETURNING id`;
+      await tx`INSERT INTO home_plan_versions (plan_id, version, scene, findings, errors, warnings, status, created_by)
+               VALUES (${plan!.id}, 1, '{}', '[]', 0, 0, 'user_edited', ${erased})`;
+      await tx`INSERT INTO intelligence_projects (firm_id, id, title, body, created_by_user_id, updated_by_user_id)
+               VALUES (${firmId}, ${job!.id}, ${name}, '{}', ${erased}, ${erased})`;
+      await tx`INSERT INTO intelligence_versions (firm_id, project_id, n, body, total_paise, created_by_user_id)
+               VALUES (${firmId}, ${job!.id}, 1, '{}', 1000, ${erased})`;
+      await tx`INSERT INTO intelligence_rate_books (firm_id, book, updated_by_user_id)
+               VALUES (${firmId}, '{}', ${erased})`;
+      await tx`INSERT INTO intelligence_item_rates (firm_id, project_id, rate_key, rate_paise, created_by_user_id)
+               VALUES (${firmId}, ${job!.id}, 'a|nos', 1000, ${erased})`;
+      const [book] = await tx<{ id: string }[]>`
+        INSERT INTO firm_rate_books (firm_id, version, name, starts_on, ends_on, file_name, file_sha256,
+                                     left_out, created_by_user_id, withdrawn_at, withdrawn_by_user_id)
+        VALUES (${firmId}, 1, 'Made up', '2026-01-01', '2026-12-31', 'rates.csv', ${hex64()}, 0,
+                ${erased}, now(), ${erased}) RETURNING id`;
+      await tx`INSERT INTO firm_rate_rows (book_id, firm_id, row_no, item_key, name, unit, stated_paise,
+                                           gst_included, rate_paise, tax_treatment, tax_rate_percent)
+               VALUES (${book!.id}, ${firmId}, 2, 'a|nos|', 'A', 'nos', 100, false, 100, 'taxable', 18)`;
+      await tx`INSERT INTO firm_permissions (firm_id, purpose, allowed, wording_version, decided_by_user_id)
+               VALUES (${firmId}, 'ai', true, 'draft-1', ${erased})`;
+      await tx`INSERT INTO firm_exports (firm_id, requested_by_user_id) VALUES (${firmId}, ${erased})`;
+      await tx`INSERT INTO firm_deletions (firm_id, requested_by_user_id, cancelled_by_user_id, status,
+                                           execute_after, cancelled_at)
+               VALUES (${firmId}, ${erased}, ${erased}, 'cancelled', now() + interval '1 day', now())`;
+      await tx`INSERT INTO firm_permissions (firm_id, purpose, allowed, wording_version, decided_by_user_id)
+               VALUES (${firmId}, 'measure', true, 'draft-1', ${erased})`;
+      const [timing] = await tx<{ id: string }[]>`
+        INSERT INTO firm_timings (id, firm_id, project_id, job_code, method, task, started_by_user_id)
+        VALUES (gen_random_uuid(), ${firmId}, ${job!.id}, 'J01', 'A', 'brief', ${erased}) RETURNING id`;
+      await tx`INSERT INTO firm_timing_events (id, timing_id, seq, kind, at, data, user_id)
+               VALUES (gen_random_uuid(), ${timing!.id}, 1, 'start', now(),
+                       '{"activity":"work","by":"firm"}', ${erased})`;
+      await tx`INSERT INTO firm_quote_checks (project_id, version, total_paise, checked_by_user_id)
+               VALUES (${job!.id}, 1, 1000, ${erased})`;
+      await tx`INSERT INTO firm_actuals (id, project_id, version, label, amount_paise, source, source_ref,
+                                         dated_on, recorded_by_user_id)
+               VALUES (gen_random_uuid(), ${job!.id}, 1, 'Made up', 100, 'supplier_bill', 'Bill 1',
+                       '2026-12-01', ${erased})`;
+      await tx`INSERT INTO firm_proposals (project_id, version, firm_id, design_id, design_version,
+                                           content, fingerprint, created_by_user_id)
+               VALUES (${job!.id}, 1, ${firmId}, gen_random_uuid(), 1, '{}', ${'a'.repeat(64)}, ${erased})`;
+    });
+  }
 }
 
 async function seedProfessional(pro: string, conversationId: string, jobId: string) {
@@ -1051,6 +1183,11 @@ describe('the deletion diff (D-TC-111)', () => {
     );
   });
 
+  it('keeps what a Tatva AI call cost, without whose it was (0478)', async () => {
+    const rows = await temp.sql`SELECT user_id, project, held_paise FROM ai_credit_calls`;
+    expect(rows).toEqual([{ user_id: null, project: null, held_paise: 10 }]);
+  });
+
   it('takes their words off a board that stays, and leaves the others there (0404)', async () => {
     const rows = await temp.sql`
       SELECT author_user_id, body, deleted_at IS NOT NULL AS gone FROM board_comments ORDER BY body`;
@@ -1096,6 +1233,65 @@ describe('the deletion diff (D-TC-111)', () => {
     expect(rows).toEqual([
       { note: null, author: null },
       { note: 'Ask for two quotes', author: other },
+    ]);
+  });
+
+  it('keeps a firm going without them, and erases one nobody can carry on', async () => {
+    const sql = temp.sql;
+    expect(
+      await sql`SELECT f.business_name, f.created_by_user_id, f.professional_id, m.user_id, m.role,
+                       m.invited_by_user_id
+                  FROM firms f JOIN firm_members m ON m.firm_id = f.id`,
+    ).toEqual([
+      {
+        business_name: 'Carries On',
+        created_by_user_id: null,
+        professional_id: null,
+        user_id: other,
+        role: 'owner',
+        invited_by_user_id: null,
+      },
+    ]);
+    // Its client, job, plan, agreement, PDF and link all stay, with nobody of the erased named.
+    expect(await sql`SELECT name FROM firm_clients`).toEqual([{ name: 'Client of Carries On' }]);
+    expect(await sql`SELECT title, status FROM projects WHERE kind = 'external'`).toEqual([
+      { title: 'Carries On', status: 'active' },
+    ]);
+    expect(await sql`SELECT title FROM home_plans WHERE firm_id IS NOT NULL`).toEqual([
+      { title: 'Carries On' },
+    ]);
+    expect(await sql`SELECT recorded_by_user_id AS by FROM firm_job_approvals`).toEqual([
+      { by: null },
+    ]);
+    expect(
+      await sql`SELECT x.requested_by_user_id AS by, f.owner_user_id AS owner, f.deleted_at AS gone,
+                       (SELECT s.created_by_user_id FROM project_estimate_shares s
+                         WHERE s.project_id = x.project_id) AS linked
+                  FROM project_estimate_exports x JOIN files f ON f.id = x.file_id
+                  JOIN projects p ON p.id = x.project_id WHERE p.kind = 'external'`,
+    ).toEqual([{ by: other, owner: other, gone: null, linked: other }]);
+    expect(
+      await sql`SELECT b.created_by_user_id AS made, b.withdrawn_by_user_id AS gone, r.rate_paise
+                  FROM firm_rate_books b JOIN firm_rate_rows r ON r.book_id = b.id`,
+    ).toEqual([{ made: null, gone: null, rate_paise: '100' }]);
+    // The other firm's PDF waits for the sweep.
+    const [swept] = await sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM files
+       WHERE storage_key LIKE 'exports/firms/%' AND deleted_at IS NOT NULL`;
+    expect(swept!.n).toBe(1);
+  });
+
+  it('clears the notes on what a sent quote includes, and keeps what it includes', async () => {
+    const rows = await temp.sql<{ mine: boolean; notes: (string | null)[]; states: string[] }[]>`
+      SELECT pr.deleted_at IS NOT NULL AS mine,
+             jsonb_path_query_array(s.scope, '$.rows[*].note') AS notes,
+             jsonb_path_query_array(s.scope, '$.rows[*].state') AS states
+        FROM lab_estimate_scopes s
+        JOIN projects p ON p.id = s.project_id
+        JOIN professionals pr ON pr.id = p.professional_id ORDER BY mine`;
+    expect(rows).toEqual([
+      { mine: false, notes: ['Asha knows whom', null], states: ['by_others', 'included'] },
+      { mine: true, notes: [null, null], states: ['by_others', 'included'] },
     ]);
   });
 
@@ -1205,7 +1401,8 @@ describe('the deletion diff (D-TC-111)', () => {
              (SELECT count(*)::int FROM pro_quote_counters) AS counters,
              (SELECT count(*)::int FROM pro_rate_project_types) AS types,
              (SELECT count(*)::int FROM pro_rate_items) AS items,
-             (SELECT count(*)::int FROM project_estimate_shares) AS shares,
+             (SELECT count(*)::int FROM project_estimate_shares s JOIN projects p ON p.id = s.project_id
+               WHERE p.kind = 'marketplace') AS shares,
              (SELECT count(*)::int FROM project_estimate_fee_choices WHERE via_share_id IS NULL) AS choices`;
     expect(quoting).toEqual({
       profiles: 0,
@@ -1221,8 +1418,15 @@ describe('the deletion diff (D-TC-111)', () => {
         FROM removal_requests rr JOIN moderation_appeals a ON a.removal_request_id = rr.id
        WHERE rr.counter_notice_by = ${erased}`;
     expect(rights).toEqual([{ sent: true, text: null, reason: null }]);
-    const [u] = await sql`SELECT status, phone, name, email FROM users WHERE id = ${erased}`;
-    expect(u).toEqual({ status: 'deleted', phone: null, name: null, email: null });
+    const [u] =
+      await sql`SELECT status, phone, google_sub, name, email FROM users WHERE id = ${erased}`;
+    expect(u).toEqual({
+      status: 'deleted',
+      phone: null,
+      google_sub: null,
+      name: null,
+      email: null,
+    });
     // W4.05: no email row of the erased person is left to send (queued ones went with the notices).
     const emails = await sql`
       SELECT 1 FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id
@@ -1250,6 +1454,8 @@ describe('the deletion diff (D-TC-111)', () => {
       // W4.03: their photo on a closed job too; the closed job stays.
       { purpose: 'project_evidence', deleted: true },
       // W4.02: the handover pack they asked for goes with their files; the job stays.
+      { purpose: 'project_export', deleted: true },
+      // The quote PDF of the firm nobody could carry on; the other firm's went to its new owner.
       { purpose: 'project_export', deleted: true },
       // EC-011a: a redesign PNG waiting for the sweep goes with the AI files.
       { purpose: 'redesign_export', deleted: true },
@@ -1287,6 +1493,11 @@ describe('the deletion diff (D-TC-111)', () => {
                   JOIN project_milestones m ON m.id = c.milestone_id
                   JOIN projects p ON p.id = m.project_id WHERE p.title = 'Bathroom'`,
     ).toEqual([{ changed_by_user_id: null }]);
+    // QA-05: and nobody looks after that milestone any more.
+    expect(
+      await sql`SELECT m.owner_member_id FROM project_milestones m
+                  JOIN projects p ON p.id = m.project_id WHERE p.title = 'Bathroom'`,
+    ).toEqual([{ owner_member_id: null }]);
     expect(
       await sql`SELECT 1 FROM project_evidence e JOIN projects p ON p.id = e.project_id
                  WHERE p.title = 'Bathroom'`,

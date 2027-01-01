@@ -11,6 +11,7 @@ import {
 } from '@tatva/contracts';
 import {
   analysePlan,
+  areaText,
   CHECKS_SCREENING_LINE,
   feetInches,
   gridPlan,
@@ -21,6 +22,9 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type * as ReactModule from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { Text as SvgText } from 'react-native-svg';
 import type * as Zod from 'zod';
 import AccountScreen from '@/app/(tabs)/account';
@@ -63,6 +67,8 @@ const mockDismissTo = jest.fn<void, unknown[]>();
 const mockSegments = { current: ['plans'] as string[] };
 const mockRedirect = jest.fn<void, unknown[]>();
 let mockParams: Record<string, string> = {};
+/** What the screen on show runs when it comes back into view. */
+let mockFocused: () => void | (() => void) = () => undefined;
 jest.mock('expo-router', () => {
   const React = jest.requireActual<typeof ReactModule>('react');
   return {
@@ -80,7 +86,10 @@ jest.mock('expo-router', () => {
     Stack: () => React.createElement('Text', null, 'plans-stack'),
     useLocalSearchParams: () => mockParams,
     useSegments: () => mockSegments.current,
-    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(cb, [cb]),
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      mockFocused = cb;
+      React.useEffect(cb, [cb]);
+    },
   };
 });
 const mockAuth = {
@@ -244,6 +253,40 @@ describe('the list (DS-041 item 3)', () => {
     );
   });
 
+  it('back from a saved plan, reads the list again, and keeps it when that fails', async () => {
+    let version = 7;
+    let down = false;
+    serve({
+      '/home-projects?archived=false&limit=50': () =>
+        Promise.resolve({ items: [], next_cursor: null }),
+      '/plans': () =>
+        down
+          ? Promise.reject(new Error('down'))
+          : Promise.resolve({
+              items: [
+                {
+                  ...summary(PLAN_ID, 'Our home', null),
+                  current_version: version,
+                  scale_known: true,
+                },
+              ],
+            }),
+    });
+    show(<PlanListScreen />);
+    await flush();
+    const row = () => within(screen.getByTestId(`plan-row-${PLAN_ID}`));
+    expect(row().getByText(/Version 7/)).toBeTruthy();
+    version = 9;
+    act(() => void mockFocused());
+    await flush();
+    expect(row().getByText(/Version 9/)).toBeTruthy();
+    down = true;
+    act(() => void mockFocused());
+    await flush();
+    expect(row().getByText(/Version 9/)).toBeTruthy();
+    expect(screen.queryByText(PLAN_APP.listError)).toBeNull();
+  });
+
   it('shows words while loading and a retry on error', async () => {
     serve({});
     const { unmount } = show(<PlanListScreen />);
@@ -285,6 +328,139 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
     await flush();
     expect(screen.queryByTestId('plan-2d')).toBeNull();
     expect(screen.getByRole('tab', { name: 'By room' }).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+  });
+
+  it('a pinch zooms the plan already drawn, one finger then moves it, and Fit puts it back', async () => {
+    viewer();
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 300, x: 0, y: 0 } },
+    });
+    const stage = () => {
+      const style = screen.getByTestId('plan-2d-stage').props.style as { transform: object[] };
+      return Object.assign({}, ...StyleSheet.flatten(style).transform) as { scale: number };
+    };
+    expect(stage()).toEqual({ scale: 1, translateX: 0, translateY: 0 });
+    act(() =>
+      fireGestureHandler(getByGestureTestId('plan-2d-pinch'), [
+        { state: State.BEGAN, scale: 1 },
+        { state: State.ACTIVE, scale: 1.5 },
+        { state: State.ACTIVE, scale: 2 },
+        { state: State.END, scale: 2 },
+      ]),
+    );
+    expect(stage().scale).toBe(2);
+    await flush(); // One finger may move the plan only once it is zoomed.
+    act(() =>
+      fireGestureHandler(getByGestureTestId('plan-2d-pan'), [
+        { state: State.BEGAN, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, translationX: 20, translationY: 10 },
+        { state: State.ACTIVE, translationX: 40, translationY: 20 },
+        { state: State.END, translationX: 40, translationY: 20 },
+      ]),
+    );
+    expect(stage()).toEqual({ scale: 2, translateX: 40, translateY: 20 });
+    fireEvent.press(screen.getByLabelText('Fit the whole plan on screen'));
+    expect(stage()).toEqual({ scale: 1, translateX: 0, translateY: 0 });
+  });
+
+  it('PS-05: opens on the parts a blocker names, in the finding words, and can be put away', async () => {
+    const room = detail.scene.rooms[1]!;
+    const wall = detail.scene.walls[0]!;
+    const finding = {
+      rule_id: 'PL-X-01',
+      severity: 'error' as const,
+      basis: 'geometric' as const,
+      message: 'Bedroom 1 needs a door.',
+      element_ids: [room.id, wall.id],
+      source: null,
+    };
+    viewer({
+      [`/plans/${PLAN_ID}`]: () => Promise.resolve({ ...detail, findings: [finding] }),
+    });
+    show(<PlanViewerScreen id={PLAN_ID} start={{ tab: 'plan', show: [room.id, wall.id] }} />);
+    await flush();
+    expect(screen.getByText('Bedroom 1 needs a door.')).toBeTruthy();
+    expect(screen.getByText('Marked on the plan below.')).toBeTruthy();
+    fireEvent(screen.getByTestId('plan-2d'), 'layout', {
+      nativeEvent: { layout: { width: 360, height: 300, x: 0, y: 0 } },
+    });
+    expect(screen.getByTestId(`plan-room-${room.id}`).props.strokeWidth).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('Bedroom 1 needs a door.')).toBeNull();
+    expect(screen.getByTestId(`plan-room-${room.id}`).props.strokeWidth).toBeUndefined();
+  });
+
+  it('PS-05: two checks on one part: the banner says the one that was tapped', async () => {
+    const room = detail.scene.rooms[1]!;
+    const finding = (rule_id: string, message: string) => ({
+      rule_id,
+      severity: 'error' as const,
+      basis: 'geometric' as const,
+      message,
+      element_ids: [room.id],
+      source: null,
+    });
+    viewer({
+      [`/plans/${PLAN_ID}`]: () =>
+        Promise.resolve({
+          ...detail,
+          findings: [
+            finding('PL-X-01', 'It needs a door.'),
+            finding('PL-X-02', 'It is too small.'),
+          ],
+        }),
+    });
+    const at = (rule: string) => (
+      <PlanViewerScreen id={PLAN_ID} start={{ tab: 'plan', show: [room.id], rule }} />
+    );
+    const second = show(at('PL-X-02'));
+    await flush();
+    expect(screen.getByText('It is too small.')).toBeTruthy();
+    expect(screen.queryByText('It needs a door.')).toBeNull();
+    second.unmount();
+    // Raised only by the server's gate: no other check's words stand in for it.
+    show(at('PL-GATE'));
+    await flush();
+    expect(screen.getByText(PLAN_APP.markedPlan)).toBeTruthy();
+  });
+
+  it('PS-05: a plan opened on a fault scrolls to its message and drawing; one opened plainly stays', async () => {
+    const proto = View.prototype as { measureLayout: unknown };
+    const real = proto.measureLayout;
+    proto.measureLayout = (_to: unknown, done: (x: number, y: number) => void) => done(0, 900);
+    const scrollTo = jest
+      .spyOn(ScrollView.prototype, 'scrollTo')
+      .mockImplementation(() => undefined);
+    viewer();
+    const plain = show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    expect(screen.queryByTestId('plan-marked')).toBeNull();
+    plain.unmount();
+    show(
+      <PlanViewerScreen
+        id={PLAN_ID}
+        start={{ tab: 'plan', show: [detail.scene.rooms[0]!.id], rule: 'PL-X-01' }}
+      />,
+    );
+    await flush();
+    expect(scrollTo).not.toHaveBeenCalled();
+    fireEvent(screen.getByTestId('plan-marked'), 'layout', { nativeEvent: {} });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect((scrollTo.mock.calls[0]![0] as { y: number }).y).toBeGreaterThan(0);
+    scrollTo.mockRestore();
+    proto.measureLayout = real;
+  });
+
+  it('PS-05: a part that has left the plan since opens the checks instead', async () => {
+    viewer();
+    show(<PlanViewerScreen id={PLAN_ID} start={{ tab: 'plan', show: ['gone'] }} />);
+    await flush();
+    expect(screen.queryByTestId('plan-2d')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Checks' }).props.accessibilityState).toMatchObject({
       selected: true,
     });
   });
@@ -360,7 +536,10 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
       `${feetInches(out.width_mm)} wide and ${feetInches(out.depth_mm)} deep outside.`,
     );
     expect(all).toContain('"13 ft 1 in by 11 ft 10 in"');
-    expect(all).not.toContain('sq ft');
+    // No area is written on a room; the floor's total is one line under the drawing (PS-04).
+    expect(
+      screen.UNSAFE_getAllByType(SvgText).filter((t) => /sq ft/.test(String(t.props.children))),
+    ).toEqual([]);
     expect(screen.getByTestId('plan-north').props.accessibilityLabel).toBe(
       northBearingWords(planNorth(detail.scene)!.bearing_deg),
     );
@@ -395,6 +574,53 @@ describe('the viewer (DS-041 items 5 to 13, BF-151 items 1 to 3, 10)', () => {
       });
     });
     expect(across).toEqual([]);
+  });
+
+  it('PS-04: the area line adds up the rooms, says "about" on a guess, and never gives a part', async () => {
+    const level = detail.scene.levels[0]!.id;
+    const sum = analysePlan(detail.scene, level).rooms.reduce((s, g) => s + g.net_area_mm2, 0);
+    const words = areaText(sum, 'imperial');
+    const line = () => screen.queryByTestId('plan-area')?.props.children as string | undefined;
+    await drawn(walled('calibrated'));
+    expect(line()).toBe(`The rooms add up to ${words}, inside the walls.`);
+    screen.unmount();
+    await drawn(walled('ai_estimate'));
+    expect(line()).toBe(`The rooms add up to about ${words}, inside the walls.`);
+    screen.unmount();
+    // One room is not closed by walls: no total.
+    await drawn({
+      ...walled('calibrated'),
+      rooms: detail.scene.rooms.map((r, i) =>
+        i === 0 ? { ...r, anchor: { x_mm: -90000, y_mm: -90000 } } : r,
+      ),
+    });
+    expect(line()).toBeUndefined();
+    screen.unmount();
+    // Traced over a picture whose scale was never set: no total while the scale gate is on.
+    const picture = {
+      file_name: 'plan.png',
+      width_px: 1_000,
+      height_px: 800,
+      mm_per_px: 10,
+      calibrated: false,
+      opacity: 0.5,
+    };
+    const traced = {
+      ...walled('calibrated'),
+      levels: detail.scene.levels.map((l) => ({ ...l, underlay: picture })),
+    };
+    for (const gate of [false, true]) {
+      resetFeatures();
+      serve(
+        { [`/plans/${PLAN_ID}`]: () => Promise.resolve({ ...detail, scene: traced }) },
+        gate ? ['plan_app_viewer', 'mvx_plan_scale_gate'] : undefined,
+      );
+      show(<PlanViewerScreen id={PLAN_ID} />);
+      await flush();
+      expect(screen.getByTestId('plan-2d')).toBeTruthy();
+      expect(line() === undefined).toBe(gate);
+      screen.unmount();
+    }
   });
 
   it('062: sizes that rest on a guess say so, and no north is drawn when none is known', async () => {
@@ -707,6 +933,33 @@ describe('the connection changes while the plan is on screen (063)', () => {
     act(() => emitConnection(on, on));
     await flush();
   };
+
+  it('with nothing kept, the list and a plan ask for a connection and claim no saved copy', async () => {
+    const down = () => Promise.reject(new NetworkError('req-1', false));
+    serve({
+      '/home-projects?archived=false&limit=50': down,
+      '/plans': down,
+      [`/plans/${PLAN_ID}`]: down,
+    });
+    forgetPlans();
+    for (const [page, words] of [
+      [<PlanListScreen key="list" />, PLAN_APP.listOffline],
+      [<PlanViewerScreen key="plan" id={PLAN_ID} />, PLAN_APP.offlineNoCache],
+    ] as const) {
+      const { unmount } = show(
+        <>
+          {page}
+          <OfflineBanner />
+        </>,
+      );
+      await connect(false);
+      expect(screen.getByText(words)).toBeTruthy();
+      expect(screen.queryByTestId('offline-strip')).toBeNull();
+      expect(screen.queryByText(/saved on this phone/)).toBeNull();
+      unmount();
+    }
+  });
+
   const waits = (id: string) =>
     (screen.getByTestId(id).props.accessibilityState as { disabled?: boolean }).disabled === true;
   const ACTIONS = ['viewer-edit-plan', 'ask-about-plan', 'open-samples', 'open-review'];
@@ -900,5 +1153,90 @@ describe('provenance words (`06` section 6)', () => {
     );
     const guess = homePlan('ai_estimate');
     expect(roomRows(guess, planUnits(guess)).every((r) => r.estimated)).toBe(true);
+  });
+});
+
+describe('the drawing files made from the plan (PS-04 AC-9)', () => {
+  const FILES = `/plans/${PLAN_ID}/exports`;
+  const file = (n: number, version: number, matches: boolean | null) => ({
+    id: `00000000-0000-4000-8000-0000000b16${n}0`,
+    kind: 'sheets',
+    version,
+    file_name: `Our house, drawing sheets v${version} A3.pdf`,
+    matches,
+    created_at: AT,
+  });
+  const serveFiles = (read: () => Promise<unknown>, more: Routes = {}) =>
+    serve({
+      [`/plans/${PLAN_ID}`]: () => Promise.resolve(detail),
+      [`/plans/${PLAN_ID}/room-links`]: () => Promise.resolve({ items: [] }),
+      [FILES]: read,
+      ...more,
+    });
+  const open = async () => {
+    show(<PlanViewerScreen id={PLAN_ID} />);
+    await flush();
+    await flush();
+  };
+
+  it('says which file matches the plan and which was made from an earlier version', async () => {
+    serveFiles(() => Promise.resolve({ items: [file(1, 4, true), file(2, 3, false)] }));
+    await open();
+    expect(screen.getByText('Matches this plan.')).toBeTruthy();
+    expect(screen.getByText('Made from an earlier version 3.')).toBeTruthy();
+  });
+
+  it('with the label switched off it lists the file and claims nothing about it', async () => {
+    serveFiles(() => Promise.resolve({ items: [file(1, 3, null)] }));
+    await open();
+    expect(screen.getByText('Our house, drawing sheets v3 A3.pdf')).toBeTruthy();
+    expect(screen.queryByText(/Matches this plan|earlier version/)).toBeNull();
+  });
+
+  it.each([
+    ['no file', () => Promise.resolve({ items: [] })],
+    [
+      'drawing files switched off',
+      () => Promise.reject(new ApiError('NOT_FOUND', 404, 'not found')),
+    ],
+  ])('draws nothing with %s', async (_, read) => {
+    serveFiles(read);
+    await open();
+    expect(screen.queryByTestId('plan-files')).toBeNull();
+    expect(screen.getByTestId('plan-2d')).toBeTruthy();
+  });
+
+  it('opened without a connection it says the list needs one, and lists the files once it is back', async () => {
+    let online = false;
+    serveFiles(() =>
+      online
+        ? Promise.resolve({ items: [file(1, 4, true)] })
+        : Promise.reject(new NetworkError('req-1', false)),
+    );
+    await open();
+    act(() => emitConnection(false, false));
+    await flush();
+    expect(screen.getByText(PLAN_APP.files.listOffline)).toBeTruthy();
+    online = true;
+    act(() => emitConnection(true, true));
+    await flush();
+    await flush();
+    expect(screen.queryByText(PLAN_APP.files.listOffline)).toBeNull();
+    expect(screen.getByText('Matches this plan.')).toBeTruthy();
+  });
+
+  it('opening one asks for a fresh link; a file no longer kept says so, and offline it waits', async () => {
+    const f = file(1, 4, true);
+    serveFiles(() => Promise.resolve({ items: [f] }), {
+      [`${FILES}/${f.id}`]: () => Promise.reject(new ApiError('NOT_FOUND', 404, 'not found')),
+    });
+    await open();
+    fireEvent.press(screen.getByLabelText(`Open ${f.file_name}`));
+    await flush();
+    expect(mockRequest).toHaveBeenCalledWith(`${FILES}/${f.id}`, expect.anything());
+    expect(screen.getByText(PLAN_APP.files.failed)).toBeTruthy();
+    act(() => emitConnection(false, false));
+    await flush();
+    expect(screen.getByText('Needs a connection')).toBeTruthy();
   });
 });

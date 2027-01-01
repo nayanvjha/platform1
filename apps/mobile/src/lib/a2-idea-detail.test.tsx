@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { peekIdea } from '@/lib/idea-peek';
 import { resetFeatures } from '@/lib/features';
+import { onHiddenChange } from '@/lib/member-controls';
+import { resetCommunityStatus } from '@/lib/community';
 import type { IdeaDetail, IdeaList, Me } from '@tatva/contracts';
 import type * as ReactModule from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -583,6 +585,92 @@ describe('C-02 navigation, text size and menu (T-D08 to T-D10)', () => {
   });
 });
 
+describe('PT-03 FR-7: Not for me in the detail menu', () => {
+  beforeEach(() => resetCommunityStatus());
+  afterAll(() => resetCommunityStatus());
+
+  it('hides the idea, goes back, and Undo puts it back', async () => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    routes['GET /community/status'] = () => ({ enabled: true });
+    routes[`POST /ideas/${D.id}/hide`] = () => ({ hidden: true });
+    routes[`DELETE /ideas/${D.id}/hide`] = () => ({ hidden: false });
+    const seen: boolean[] = [];
+    const off = onHiddenChange((c) => seen.push(c.hidden));
+    await show(<IdeaScreen id={D.id} />);
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText('Not for me'));
+    await flush();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Hidden.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Undo'));
+    await flush();
+    expect(
+      mockRequest.mock.calls.some(([p, o]) => p.endsWith('/hide') && o?.method === 'DELETE'),
+    ).toBe(true);
+    expect(seen).toEqual([true, false]);
+    off();
+  });
+
+  it('stays on the idea and says so when it could not be hidden', async () => {
+    routes[`GET /ideas/${D.id}`] = () => D;
+    routes['GET /community/status'] = () => ({ enabled: true });
+    await show(<IdeaScreen id={D.id} />);
+    fireEvent.press(screen.getByLabelText('More options'));
+    fireEvent.press(screen.getByText('Not for me'));
+    await flush();
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(screen.getByText('Could not hide. Try again.')).toBeTruthy();
+  });
+
+  it('is not offered to a guest', async () => {
+    mockAuth.state = { kind: 'signed_out' };
+    routes[`GET /ideas/${D.id}`] = () => D;
+    routes['GET /community/status'] = () => ({ enabled: true });
+    await show(<IdeaScreen id={D.id} />);
+    fireEvent.press(screen.getByLabelText('More options'));
+    expect(screen.queryByText('Not for me')).toBeNull();
+  });
+});
+
+describe('PT-03 FR-4: the professional card', () => {
+  const card = async (summary: object) => {
+    resetFeatures();
+    routes['GET /app/features'] = () => ({ flags: { mvx_reviews: { state: 'on', missing: [] } } });
+    routes[`GET /ideas/${D.id}`] = () => D;
+    routes['GET /professionals/kavya-rao'] = () =>
+      profile({
+        localities: ['Sector 56', 'DLF Phase 3', 'Sector 57'].map((name, i) => ({
+          id: uuid(0x600 + i),
+          slug: `area-${i}`,
+          name,
+        })),
+        first_reply_median_s: 7200,
+      });
+    routes['GET /professionals/kavya-rao/reviews'] = () => ({
+      summary: { distribution: {}, answer_counts: {}, ...summary },
+      data: [],
+      next_cursor: null,
+    });
+    await show(<IdeaScreen id={D.id} />);
+  };
+  afterEach(() => resetFeatures());
+
+  it('shows the areas, the rating with its count and the reply time, and speaks them', async () => {
+    await card({ rating_avg: 4.6, review_count: 12 });
+    expect(screen.getByTestId('idea-maker-facts')).toHaveTextContent(
+      'Sector 56, DLF Phase 3 and 1 more · 4.6 (12 reviews) · Usually replies in 2 hours',
+    );
+    expect(
+      screen.getByLabelText(/Kavya Rao.*4\.6 \(12 reviews\).*Usually replies in 2 hours/),
+    ).toBeTruthy();
+  });
+
+  it('says "New on Tatva" while there is no rating', async () => {
+    await card({ rating_avg: null, review_count: 1 });
+    expect(screen.getByTestId('idea-maker-facts')).toHaveTextContent(/New on Tatva/);
+  });
+});
+
 describe('PT-10 FR-3: what was reported is left', () => {
   const file = async (label: string) => {
     routes[`GET /ideas/${D.id}`] = () => D;
@@ -689,6 +777,18 @@ describe('C-02 proof frames (T-D11)', () => {
     expect(screen.queryByText('Connect to save or message.')).toBeNull();
     expect(screen.getByLabelText('Save')).toBeEnabled();
     expect(screen.getByLabelText('Message Kavya')).toBeEnabled();
+  });
+
+  it.each([
+    [undefined, 'Warm kitchen'],
+    [{ code: 'real_project', label: 'Real project' }, 'Warm kitchen (Real project)'],
+    [{ code: 'tatva_ai', label: 'Made with Tatva AI' }, 'Warm kitchen (Made with Tatva AI)'],
+  ])('PT-03: what a shared idea is goes with it: %j', async (source, words) => {
+    mockShare.mockClear();
+    routes[`GET /ideas/${D.id}`] = () => ({ ...D, project_title: 'Warm kitchen', source });
+    await show(<IdeaScreen id={D.id} />);
+    fireEvent.press(screen.getByRole('button', { name: 'Share this project' }));
+    expect(mockShare).toHaveBeenCalledWith(words, expect.stringContaining('/work/'));
   });
 
   it('C-02 / Saved / 390: Save reads "Saved" and the Toast says "Saved to Our bedroom" with "See board"', async () => {

@@ -1,4 +1,5 @@
 import type { TatvaAiConceptList } from '@tatva/contracts';
+import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -8,10 +9,27 @@ import { NotAvailable } from '@/components/states/NotAvailable';
 import { NOT_AVAILABLE_COPY } from '@/lib/web-features';
 import { conceptsOpen, ideasOn, readConcept } from '@/lib/web-ideas';
 
-export const metadata: Metadata = {
-  title: 'Made with Tatva AI | Tatva',
-  robots: { index: false, follow: false },
-};
+/** What a chat app shows for a shared link: the label goes with the picture (PT-03 step 5). */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const robots = { index: false, follow: false };
+  const { id } = await params;
+  const res =
+    /^[0-9a-f-]{36}$/i.test(id) && (await ideasOn()) && (await conceptsOpen())
+      ? await readConcept(id)
+      : null;
+  if (res?.kind !== 'ok' || res.data.label !== 'ai_concept') return { title: C.concepts, robots };
+  const { title, image } = res.data;
+  const text = { title: `${C.concepts}: ${title}`, description: C.conceptNote };
+  return {
+    ...text,
+    robots,
+    openGraph: { ...text, images: [{ url: image.w800 ?? image.display, alt: image.alt }] },
+  };
+}
 export const dynamic = 'force-dynamic';
 
 type Concept = TatvaAiConceptList['data'][number];
@@ -62,6 +80,9 @@ export default async function ConceptPage({ params }: { params: Promise<{ id: st
             {C.concepts}
           </p>
           {d.summary ? <p>{d.summary}</p> : null}
+          <p>
+            <HonestyLabel kind="ai_concept" />
+          </p>
           <p className="t-small">{C.conceptNote}</p>
           {d.is_seed ? <p className={`t-small ${styles.sample}`}>{C.sample}</p> : null}
         </div>

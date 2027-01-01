@@ -10,15 +10,15 @@ import { Button } from '@tatva/ui-web/ui/Button';
 import { Banner } from '@tatva/ui-web/ui/Status';
 import { Skeleton } from '@tatva/ui-web/ui/Skeleton';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DirectoryCard } from '@/components/public/DirectoryCard';
 import { signInHref } from '@/components/sharing/return-path';
+import { CHECKLIST_PATH, checklistItemPath } from '@/lib/checklist-path';
 import { memberFetch } from '@/lib/member-api';
 import { PRO_REGISTER_PATH } from '@/lib/pro-registration';
 import { PictureForm, TextForm } from './ChecklistForms';
+import { FinishRegistration } from '@/components/member/FinishRegistration';
 import styles from './pro-checklist.module.css';
-
-export const CHECKLIST_PATH = '/professionals/checklist';
 
 /** The seven published items in order, with the words shown once an item is done. */
 export const ITEMS: { code: ProfileMinimumCode; done: string }[] = [
@@ -79,10 +79,19 @@ type Load =
  * with its reason and fix, the published rule, and the preview: the profile exactly as the public
  * route builds it under "Only you can see this preview". Never shows the phone number or documents.
  */
-export function ProChecklist({ importOn = false }: { importOn?: boolean }) {
+export function ProChecklist({
+  importOn = false,
+  startAt = null,
+}: {
+  importOn?: boolean;
+  /** The missing item a link named (`?item=`): its row takes the focus and its form is open. */
+  startAt?: ProfileMinimumCode | null;
+}) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [preview, setPreview] = useState(false);
-  const [open, setOpen] = useState<ProfileMinimumCode | null>(null);
+  const [open, setOpen] = useState<ProfileMinimumCode | null>(startAt);
+  const startRow = useRef<HTMLLIElement>(null);
+  const ready = load.kind === 'ready';
 
   const read = useCallback(async () => {
     const [c, p, photos] = await Promise.all([
@@ -110,6 +119,11 @@ export function ProChecklist({ importOn = false }: { importOn?: boolean }) {
     void read();
   }, [read]);
 
+  // Once, when the list is first there: later reads leave the reader where they are.
+  useEffect(() => {
+    if (ready) startRow.current?.focus();
+  }, [ready]);
+
   if (load.kind === 'loading')
     return (
       <section className={styles.page} aria-busy="true" aria-label="Loading your checklist">
@@ -121,8 +135,10 @@ export function ProChecklist({ importOn = false }: { importOn?: boolean }) {
       <section className={styles.page}>
         <h1 className="t-title-1">Your profile checklist</h1>
         <p>
-          <Link href={signInHref(CHECKLIST_PATH)}>Sign in</Link> to see what clients need before
-          your profile is listed.
+          <Link href={signInHref(startAt ? checklistItemPath(startAt) : CHECKLIST_PATH)}>
+            Sign in
+          </Link>{' '}
+          to see what clients need before your profile is listed.
         </p>
       </section>
     );
@@ -130,13 +146,15 @@ export function ProChecklist({ importOn = false }: { importOn?: boolean }) {
     return (
       <section className={styles.page}>
         <h1 className="t-title-1">Your profile checklist</h1>
-        <Banner
-          tone="danger"
-          title={load.offline ? 'You are offline.' : "Couldn't load your checklist."}
-        />
-        <Button variant="secondary" onClick={() => void read()}>
-          Try again
-        </Button>
+        <FinishRegistration headingLevel={2}>
+          <Banner
+            tone="danger"
+            title={load.offline ? 'You are offline.' : "Couldn't load your checklist."}
+          />
+          <Button variant="secondary" onClick={() => void read()}>
+            Try again
+          </Button>
+        </FinishRegistration>
       </section>
     );
 
@@ -180,7 +198,11 @@ export function ProChecklist({ importOn = false }: { importOn?: boolean }) {
           const waiting = code === 'cover' && pictureWaiting;
           const formId = `fix-${code}`;
           return (
-            <li key={code} className={`${styles.row} ${styles.wrap}`}>
+            <li
+              key={code}
+              className={`${styles.row} ${styles.wrap}`}
+              {...(code === startAt ? { ref: startRow, tabIndex: -1 } : {})}
+            >
               <span className={styles.flex}>
                 <span>{item.label}</span>
                 <span className={styles.muted}>

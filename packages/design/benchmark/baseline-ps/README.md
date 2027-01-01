@@ -11,6 +11,9 @@ commit and date of a baseline are the git history of this file.
 request and fails when a plan gains a finding rule, loses a wall or opening, changes its room area,
 or changes an export without a reason.
 
+`device` holds the phone timing sheet: four actions on the benchmark home, measured by hand on the low-end
+Android phone. It is not compared, and a refresh keeps it. Change it only when the four are measured again.
+
 ## Comparing with another report
 
     PS_BASELINE_COMPARE=<file> pnpm --filter @tatva/design exec vitest run src/plan/baseline/run-baseline.test.ts

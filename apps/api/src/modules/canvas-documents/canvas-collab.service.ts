@@ -22,7 +22,7 @@ import type {
 } from '@tatva/contracts';
 import { scene, screenText } from '@tatva/core';
 import type { DbHandle } from '@tatva/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { pgArray } from '../ai/sql-values';
 import type { UserActor } from '../../common/access/current-user.decorator';
 import { AuditService } from '../../common/audit/audit.service';
@@ -34,6 +34,7 @@ import { NTF } from '../notifications/catalogue';
 import { NotificationService } from '../notifications/notification.service';
 import type { ProjectNeed } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { notReported } from '../safety/reported-sql';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
 import {
@@ -62,6 +63,20 @@ interface LiveShare {
   role: 'viewer' | 'commenter';
   include_photos: boolean;
 }
+
+/**
+ * MB-07: a comment held after reports, or hidden by staff, is read by its writer only; people who have
+ * blocked each other do not read each other's comments, and one a person reported leaves their list.
+ * `c` is the comment.
+ */
+export const commentReadable = (me: string | null): SQL =>
+  me === null
+    ? sql`c.hidden_at IS NULL`
+    : sql`(c.hidden_at IS NULL OR c.author_user_id = ${me})
+          AND ${notReported(me, 'canvas_comment', sql`c.id`)}
+          AND NOT EXISTS (SELECT 1 FROM blocks k
+                WHERE (k.blocker_user_id = ${me} AND k.blocked_user_id = c.author_user_id)
+                   OR (k.blocked_user_id = ${me} AND k.blocker_user_id = c.author_user_id))`;
 
 /** A thread in the shape the shared page draws. */
 const linkThread = (t: CanvasThread, signedIn: boolean): CanvasThread => ({
@@ -323,6 +338,7 @@ export class CanvasCollabService {
           SELECT c.id, c.thread_id, c.author_user_id, u.name AS author_name, c.body, c.mentions, c.created_at, c.edited_at
             FROM canvas_comments c LEFT JOIN users u ON u.id = c.author_user_id
            WHERE c.thread_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(threads.map((t) => t.id))}::jsonb)::uuid)
+             AND ${commentReadable(me)}
            ORDER BY c.created_at`)) as unknown as CommentRow[])
       : [];
     const mentioned = [...new Set(comments.flatMap((c) => c.mentions ?? []))];
@@ -353,8 +369,10 @@ export class CanvasCollabService {
       created_at: iso(c.created_at),
       edited_at: isoOrNull(c.edited_at),
     });
-    const data: CanvasThread[] = threads.map((t) => {
+    const data: CanvasThread[] = threads.flatMap((t) => {
       const cs = comments.filter((c) => c.thread_id === t.id);
+      // Nothing in it this person may read: no pin and no empty thread either.
+      if (!cs.length) return [];
       return {
         id: t.id,
         anchor_kind: t.anchor_kind,
@@ -472,7 +490,12 @@ export class CanvasCollabService {
           y: number;
           w: number;
         }[];
-        if (!e) throw new ApiError('NOT_FOUND');
+        // A link reader or a guest comments on what they are shown, never on a hidden item.
+        if (
+          !e ||
+          ((viaToken || guest) && !(await this.visibleElements(id, tx)).some((v) => v.id === e.id))
+        )
+          throw new ApiError('NOT_FOUND');
         elementId = e.id;
         x = e.x + e.w;
         y = e.y;
@@ -562,11 +585,12 @@ export class CanvasCollabService {
 
   private async commentRow(tx: Tx, commentId: string) {
     const [c] = (await tx.execute(sql`
-      SELECT c.id, c.thread_id, c.author_user_id, t.document_id FROM canvas_comments c JOIN canvas_threads t ON t.id = c.thread_id
+      SELECT c.id, c.thread_id, c.author_user_id, c.hidden_at, t.document_id FROM canvas_comments c JOIN canvas_threads t ON t.id = c.thread_id
        WHERE c.id = ${commentId} AND c.deleted_at IS NULL`)) as unknown as {
       id: string;
       thread_id: string;
       author_user_id: string | null;
+      hidden_at: string | Date | null;
       document_id: string;
     }[];
     if (!c) throw new ApiError('NOT_FOUND');
@@ -580,6 +604,8 @@ export class CanvasCollabService {
       const row = await this.commentRow(tx, commentId);
       await this.open(tx, actor.userId, row.document_id, 'view');
       if (row.author_user_id !== actor.userId) throw new ApiError('NOT_FOUND');
+      // Held for review: staff decide on the words that were reported.
+      if (row.hidden_at) throw new ApiError('INVALID_STATE', { hidden: true });
       await tx.execute(
         sql`UPDATE canvas_comments SET body = ${text}, edited_at = now() WHERE id = ${commentId}`,
       );
@@ -892,8 +918,8 @@ export class CanvasCollabService {
    * The live elements a share link may show: hidden layers, and what sits inside a hidden group or
    * frame, are left out. One walk used by the shared payload and the shared file route.
    */
-  private async visibleElements(documentId: string): Promise<ElRow[]> {
-    const rows = (await this.db.execute(sql`
+  private async visibleElements(documentId: string, runner: Runner = this.db): Promise<ElRow[]> {
+    const rows = (await runner.execute(sql`
       SELECT ${ELEMENT_COLUMNS} FROM canvas_elements WHERE document_id = ${documentId} AND deleted_at IS NULL`)) as unknown as ElRow[];
     const gone = new Set(rows.filter((r) => r.hidden).map((r) => r.id));
     for (let grew = gone.size > 0; grew;) {

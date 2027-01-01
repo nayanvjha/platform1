@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HEADER } from '@tatva/contracts';
-import { MILESTONE_CONFIRM_WORDING_VERSION } from '@tatva/core';
+import { MEMBER_SEEN_TTL_S, memberSeenKey, MILESTONE_CONFIRM_WORDING_VERSION } from '@tatva/core';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { conversationKit } from './conversations';
@@ -83,7 +83,7 @@ const notices = async () =>
                WHERE d.notification_id = n.id AND d.channel = 'push') AS pushes,
              (SELECT coalesce(string_agg(d.push_title || ' ' || coalesce(d.push_body, ''), ' '), '')
                 FROM notification_deliveries d WHERE d.notification_id = n.id) AS alert
-        FROM notifications n WHERE event_group <> 'verification' ORDER BY created_at, id`
+        FROM notifications n WHERE event_group <> 'verification' ORDER BY created_at, event_code DESC, id`
   ).map((r) => ({ ...r }));
 
 const line = (rate_paise: number) => ({
@@ -164,6 +164,8 @@ describe('the notices of one job (INT-08)', () => {
       // Opening an estimate is worth knowing, not worth a push.
       ['NTF-26', 'professional', 'Asha Rao opened the quote for Kitchen', job, 0],
       ['NTF-73', 'professional', 'Asha Rao accepted the quote for Kitchen', job, 1],
+      // The homeowner started it, so theirs is a record in the app, not a push.
+      ['NTF-56', 'homeowner', 'Kitchen has started', job, 0],
       ['NTF-93', 'homeowner', 'Meera Shah submitted Carcass for confirmation', stage, 1],
       ['NTF-94', 'professional', 'Asha Rao confirmed Carcass', stage, 1],
     ]);
@@ -184,6 +186,19 @@ describe('the notices of one job (INT-08)', () => {
   it('no notice carries an amount, a phone number or an email address (AC-5)', async () => {
     for (const n of await notices())
       expect(`${n.title} ${n.body} ${n.alert}`).not.toMatch(/₹|\bRs\b|\d{4,}|@/);
+  });
+
+  it("keeps the time of a member's last request, which the Tatva AI ready notice reads (FR-5)", async () => {
+    await h.valkey.del(memberSeenKey(owner.userId));
+    const from = Date.now();
+    await as(owner.token).get('/me').expect(200);
+    // Written beside the request, never waited for, so it may land just after the answer.
+    await expect
+      .poll(async () => Number(await h.valkey.get(memberSeenKey(owner.userId))))
+      .toBeGreaterThanOrEqual(from);
+    const left = await h.valkey.ttl(memberSeenKey(owner.userId));
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThanOrEqual(MEMBER_SEEN_TTL_S);
   });
 
   it('with message alerts turned off the notice still arrives in the app, without a push', async () => {

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isNeverIndexed } from '@/proxy';
 import { ProjectTeamPanel } from './ProjectTeamPanel';
 import { RoomShareView } from './RoomShareView';
+import { ShareGone } from './ShareGone';
 import { safeReturnPath, signInHref } from './return-path';
 import { ROOM_SHARE_COPY, TEAM_COPY } from './share-copy';
 
@@ -20,6 +21,10 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const fail = (status: number, code: string) =>
   json(status, { error: { code, message: code, details: {}, request_id: 'r' } });
+
+/** The words the label shows (its spoken hint is a second, hidden span). */
+const SHARE_WORDS =
+  '[data-testid="room-share-label"] [data-honesty-kind="ai_concept"] > span:not(.visually-hidden)';
 
 describe('safe return paths (003a gap)', () => {
   it('keeps same-site paths and sends everything else home', () => {
@@ -126,7 +131,7 @@ describe('screens', () => {
     expect(host.textContent).toContain('Version 2');
     expect(host.textContent).toContain(ROOM_SHARE_COPY.made_with_ai);
     // AI-12: the one label as real text.
-    expect(host.querySelector('[data-testid="room-share-label"]')!.textContent).toBe(
+    expect(host.querySelector(SHARE_WORDS)!.textContent).toBe(
       'Tatva AI concept, not measured. Not to scale. 21 Nov 2026',
     );
     expect(host.textContent).toContain(ROOM_SHARE_COPY.chosen);
@@ -134,6 +139,53 @@ describe('screens', () => {
     const imgs = [...host.querySelectorAll('img')].map((i) => i.getAttribute('src'));
     expect(imgs).toEqual([design.before_url, design.image_url]);
     expect(calls[0]!.url).toBe(`/api/v1/rooms/shared/${'a'.repeat(43)}`);
+  });
+
+  it('AI-12 FR-4: shows the style name, and nothing where none is known', async () => {
+    answer = () => json(200, { ...design, style: 'Japandi' });
+    await step(() =>
+      root.render(<RoomShareView key="s" source={{ kind: 'token', token: 'a'.repeat(43) }} />),
+    );
+    await step(() => undefined);
+    expect(host.querySelector('[data-testid="room-share-style"]')!.textContent).toBe(
+      'Style: Japandi',
+    );
+    answer = () => json(200, { ...design, style: null });
+    await step(() =>
+      root.render(<RoomShareView key="n" source={{ kind: 'token', token: 'a'.repeat(43) }} />),
+    );
+    await step(() => undefined);
+    expect(host.querySelector('[data-testid="room-share-view"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="room-share-style"]')).toBeNull();
+  });
+
+  // AI-12 section 6: the link to start a design on Tatva is not on the receiver's page.
+  it('offers the receiver nothing to start on Tatva, on the picture or on an ended link', async () => {
+    const quiet = () => {
+      expect(host.textContent).not.toContain(ROOM_SHARE_COPY.make_own);
+      expect([...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))).not.toContain('/');
+    };
+    answer = () => json(200, design);
+    await step(() =>
+      root.render(<RoomShareView key="a" source={{ kind: 'token', token: 'a'.repeat(43) }} />),
+    );
+    await step(() => undefined);
+    expect(host.querySelector('[data-testid="room-share-view"]')).not.toBeNull();
+    quiet();
+    answer = () => fail(404, 'NOT_FOUND');
+    await step(() =>
+      root.render(
+        <RoomShareView key="b" source={{ kind: 'token', token: `${'b'.repeat(42)}c` }} />,
+      ),
+    );
+    await step(() => undefined);
+    expect(host.querySelector('[data-testid="room-share-gone"]')).not.toBeNull();
+    quiet();
+    await step(() => root.render(<ShareGone />));
+    quiet();
+    // A plan's ended link keeps it.
+    await step(() => root.render(<ShareGone own />));
+    expect(host.textContent).toContain(ROOM_SHARE_COPY.make_own);
   });
 
   // AI-12 AC-1: ten pictures shared by link and ten sent to a person, each with its own date.
@@ -158,7 +210,7 @@ describe('screens', () => {
       await step(() => root.render(<RoomShareView key={i} source={source} />));
       await step(() => undefined);
       expect(host.textContent).toContain(`Version ${i + 1}`);
-      expect(host.querySelector('[data-testid="room-share-label"]')!.textContent).toBe(
+      expect(host.querySelector(SHARE_WORDS)!.textContent).toBe(
         `Tatva AI concept, not measured. Not to scale. ${i + 1} Nov 2026`,
       );
     }
@@ -199,7 +251,25 @@ describe('screens', () => {
       ),
     );
     await step(() => undefined);
-    expect(host.textContent).toContain(ROOM_SHARE_COPY.received_banner('Meera'));
+    expect(host.textContent).toContain('From Meera, a Tatva AI concept');
+  });
+
+  it('AI-12 FR-5: opens a design somebody on the project sent, with their note', async () => {
+    answer = () =>
+      json(200, {
+        ...design,
+        from_first_name: 'Ravi',
+        note: 'Do you like it?',
+        sent_at: design.created_at,
+      });
+    await step(() => root.render(<RoomShareView source={{ kind: 'person', shareId: 's1' }} />));
+    await step(() => undefined);
+    expect(calls[0]!.url).toContain('/rooms/sent-to-me/s1');
+    expect(host.textContent).toContain('From Ravi, a Tatva AI concept');
+    expect(host.querySelector('[data-testid="room-share-note"]')!.textContent).toBe(
+      'Note from RaviDo you like it?',
+    );
+    expect(host.querySelector('[data-testid="room-share-label"]')).not.toBeNull();
   });
 
   it('lists the owner and people with roles, and keeps the checklist', async () => {

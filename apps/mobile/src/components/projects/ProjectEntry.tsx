@@ -1,8 +1,9 @@
-import type { SpineProject } from '@tatva/contracts';
+import type { ProjectCard, SpineProject } from '@tatva/contracts';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useHomeNextStep } from '@/lib/home-next-step';
+import { stepTitle } from '@/lib/journey-words';
 import { activeWhen } from '@/lib/me-home';
 import { projectHref } from '@/lib/project-routes';
 import { ROLE_LABEL, SPINE_COPY } from '@/lib/project-spine';
@@ -12,10 +13,11 @@ import { ProjectNext } from './ProjectNext';
 import { ProjectCover, ProjectPhoto } from './ProjectThumb';
 
 /** When it was last worked on, what it holds (nothing said of nothing), and whose it is. */
-export function projectLine(p: SpineProject): string {
+export function projectLine(p: SpineProject, card?: ProjectCard): string {
   const active = activeWhen(p.last_activity_at);
   return [
     active.charAt(0).toUpperCase() + active.slice(1),
+    card?.rooms ? SPINE_COPY.rooms(card.rooms) : null,
     p.asset_count > 0 ? SPINE_COPY.items(p.asset_count) : null,
     p.role === 'owner' ? null : SPINE_COPY.sharedBy(p.owner_first_name),
     p.role === 'owner' ? null : ROLE_LABEL[p.role],
@@ -29,6 +31,7 @@ const open = (p: SpineProject) => router.push(projectHref(p.id));
 /** The home last worked on, first: its photo, its name, and its own next step. */
 export function ProjectLead({
   project: p,
+  card,
   token,
   menu,
   nextOn,
@@ -36,6 +39,8 @@ export function ProjectLead({
   stamp,
 }: {
   project: SpineProject;
+  /** UX-07: its rooms; the step itself is drawn in full below. */
+  card?: ProjectCard;
   token: string | null;
   menu?: ReactNode;
   /** `mvx_home_next_step`. Off: nothing is asked for. */
@@ -48,7 +53,7 @@ export function ProjectLead({
   // Only someone who can act on the project is told what to do next.
   const acts = p.role === 'owner' || p.role === 'editor';
   const { load, dismiss } = useHomeNextStep(p.id, nextOn && acts, stamp);
-  const line = projectLine(p);
+  const line = projectLine(p, card);
   return (
     <View style={styles.lead} testID="project-lead">
       <Pressable
@@ -85,20 +90,24 @@ export function ProjectLead({
 /** Another home: a square photo, or its first letter, so no two rows look the same. */
 export function ProjectRow({
   project: p,
+  card,
   token,
   menu,
 }: {
   project: SpineProject;
+  /** UX-07 section 6: its rooms and its next step, once they are read. */
+  card?: ProjectCard;
   token: string | null;
   menu?: ReactNode;
 }) {
-  const line = projectLine(p);
+  const line = projectLine(p, card);
+  const next = card?.next ? SPINE_COPY.next(stepTitle(card.next)) : null;
   return (
     <View style={[styles.row, styles.ruled]}>
       <Pressable
         hitSlop={space[2]}
         accessibilityRole="button"
-        accessibilityLabel={`${p.name}. ${line}`}
+        accessibilityLabel={[p.name, line, next].filter(Boolean).join('. ')}
         onPress={() => open(p)}
         style={({ pressed }) => [styles.row, styles.press, pressed && styles.pressed]}
         testID="project-row"
@@ -111,6 +120,11 @@ export function ProjectRow({
           <Text variant="caption" tone="tertiary">
             {line}
           </Text>
+          {next ? (
+            <Text variant="caption" tone="secondary" numberOfLines={2}>
+              {next}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
       {menu}

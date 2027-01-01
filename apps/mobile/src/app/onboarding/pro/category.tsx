@@ -6,11 +6,13 @@ import {
   ProfessionalUpdateResult,
   type Category,
 } from '@tatva/contracts';
+import { tradeMatches } from '@tatva/core';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { IconName } from '@tatva/icons/native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { Radio } from '@/components/Choice';
 import { ListRow } from '@/components/Display';
 import { EmptyState } from '@/components/EmptyState';
 import { Row, Stack } from '@/components/Layout';
@@ -71,6 +73,7 @@ const ICON: Record<string, IconName> = {
   'civil-site': 'material-masonry',
   'home-automation': 'cat-smart-home',
 };
+const FIRM_ERROR = 'Add the name of your firm or studio.';
 
 /**
  * P-02 Category and experience (pro-onboarding sheet). The first save creates the profile.
@@ -95,6 +98,8 @@ export default function CategoryStep() {
   const [years, setYears] = useState<number | null>(null);
   const [team, setTeam] = useState<number | null>(1);
   const [business, setBusiness] = useState('');
+  const [firm, setFirm] = useState(false);
+  const [query, setQuery] = useState('');
   const [gstin, setGstin] = useState('');
   const [coa, setCoa] = useState('');
   const [prefilled, setPrefilled] = useState(false);
@@ -132,6 +137,7 @@ export default function CategoryStep() {
         setYears(draft.years);
         setTeam(draft.team);
         setBusiness(draft.business);
+        setFirm(!!draft.business);
         setGstin(draft.gstin);
         setCoa(draft.coa);
         return;
@@ -144,6 +150,7 @@ export default function CategoryStep() {
       setYears(pro.years_experience);
       setTeam(pro.team_size ?? 1);
       setBusiness(pro.business_name ?? '');
+      setFirm(!!pro.business_name);
       setGstin(pro.gstin ?? '');
       setCoa(pro.coa_registration_no ?? '');
     });
@@ -168,6 +175,8 @@ export default function CategoryStep() {
   const chosen = [primary, ...additional].filter(Boolean) as string[];
   const needsCoa = chosen.some((id) => byId.get(id)?.requires_registration === 'coa');
   const coaMissing = needsCoa && coa.trim() === '';
+  // HZ-01 FR-7: a firm is listed under its name; somebody on their own may leave it out.
+  const firmMissing = firm && business.trim().length < 2;
 
   function choosePrimary(id: string) {
     setPrimary(id);
@@ -355,11 +364,18 @@ export default function CategoryStep() {
         : !primary
           ? 'Choose a main category to continue'
           : years === null
-            ? 'Add your years of experience to continue'
+            ? 'Add your years of experience, further down, to continue'
             : coaMissing
               ? COA_ERROR
-              : null;
-  const others = (categories ?? []).filter((c) => c.id !== primary);
+              : firmMissing
+                ? FIRM_ERROR
+                : null;
+  // A chosen trade stays on show whatever is typed.
+  const found = (categories ?? []).filter((c) => tradeMatches(c, query));
+  const mains = (categories ?? []).filter((c) => c.id === primary || found.includes(c));
+  const others = (categories ?? []).filter(
+    (c) => c.id !== primary && (found.includes(c) || additional.includes(c.id)),
+  );
   const ro = saving;
 
   return (
@@ -404,6 +420,21 @@ export default function CategoryStep() {
         />
       ) : null}
       {head}
+      {loading ? null : (
+        <TextField
+          label="Search categories"
+          value={query}
+          maxLength={40}
+          autoCorrect={false}
+          returnKeyType="search"
+          helper={
+            found.length === 0
+              ? 'No category matches that. Clear it to see them all.'
+              : 'In English or Hindi, for example tiles or बढ़ई.'
+          }
+          onChangeText={setQuery}
+        />
+      )}
       <Stack gap={12}>
         <Text variant="label">Your main category</Text>
         {loading ? (
@@ -418,7 +449,7 @@ export default function CategoryStep() {
           </Bones>
         ) : (
           <TileGrid label="Your main category">
-            {categories.map((c) => (
+            {mains.map((c) => (
               <TileCell key={c.id}>
                 <CategoryTile
                   label={c.name}
@@ -527,9 +558,24 @@ export default function CategoryStep() {
               disabled={ro}
               onChange={setTeam}
             />
+            <Stack gap={4}>
+              <Text variant="label">How you work</Text>
+              <Radio
+                label="On my own"
+                selected={!firm}
+                disabled={ro}
+                onSelect={() => setFirm(false)}
+              />
+              <Radio
+                label="A firm or studio"
+                selected={firm}
+                disabled={ro}
+                onSelect={() => setFirm(true)}
+              />
+            </Stack>
             <TextField
               label="Business or studio name"
-              optional
+              optional={!firm}
               value={business}
               maxLength={120}
               readOnly={ro}

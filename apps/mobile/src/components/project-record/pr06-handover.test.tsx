@@ -454,6 +454,23 @@ describe('PR-06 handover pack', () => {
     open.mockRestore();
   });
 
+  it('a pack whose file is gone points to making it again, not to trying again', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const gone = projectExport({ status: 'ready', stage: 'ready', url: null, page_count: 2 });
+    exportReads = [gone, gone, gone];
+    await show();
+    fireEvent.press(screen.getByTestId('pack-make'));
+    await flush();
+    await wait(20);
+    await flush();
+    fireEvent.press(screen.getByTestId('pack-open'));
+    await flush();
+    expect(screen.getByTestId('pack-error')).toHaveTextContent(HANDOVER.packGone);
+    expect(screen.getByText(HANDOVER.packAgain)).toBeTruthy();
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
   it('follows an export already being made when the page opens', async () => {
     s = handoverSummary({
       lines: LINES,
@@ -881,7 +898,7 @@ describe('an open page follows what the other person does', () => {
       await act(() => jest.advanceTimersByTimeAsync(0));
       expect(screen.queryByText('Oil the hinges yearly')).toBeNull();
       s = { ...s, handover_note: 'Oil the hinges yearly' };
-      await act(() => jest.advanceTimersByTimeAsync(21_000));
+      await act(() => jest.advanceTimersByTimeAsync(5_000));
       expect(screen.getByText('Oil the hinges yearly')).toBeTruthy();
     } finally {
       jest.useRealTimers();

@@ -9,9 +9,14 @@ import { AdminApiError, adminRead } from '@/lib/admin-client';
  * G-25: the audit log, super admin only, read only. Every search needs a reason; the API writes its
  * own `audit.query` row with it (as the CLI does). Pages go back by row number.
  */
-export function AuditSearch() {
+export function AuditSearch({
+  action,
+}: {
+  /** The action to start from, when another page links here. */
+  action?: string;
+} = {}) {
   const [reason, setReason] = useState('');
-  const [f, setF] = useState<Partial<AdminAuditQuery>>({});
+  const [f, setF] = useState<Partial<AdminAuditQuery>>(action ? { action } : {});
   const [page, setPage] = useState<AdminAuditPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const search = async (cursor?: string) => {
@@ -81,13 +86,14 @@ export function AuditSearch() {
               <th scope="col">Who</th>
               <th scope="col">Action</th>
               <th scope="col">Object</th>
+              <th scope="col">What changed</th>
               <th scope="col">Reason</th>
             </tr>
           </thead>
           <tbody>
             {page.data.length === 0 ? (
               <tr>
-                <td colSpan={5}>No rows match.</td>
+                <td colSpan={6}>No rows match.</td>
               </tr>
             ) : null}
             {page.data.map((r) => (
@@ -96,6 +102,7 @@ export function AuditSearch() {
                 <td>{`${r.actor_type}${r.actor_id ? ` ${r.actor_id.slice(0, 8)}` : ''}`}</td>
                 <td>{r.action}</td>
                 <td>{`${r.entity_type}${r.entity_id ? ` ${r.entity_id.slice(0, 8)}` : ''}`}</td>
+                <td>{r.change ?? ''}</td>
                 <td>{r.reason ?? ''}</td>
               </tr>
             ))}

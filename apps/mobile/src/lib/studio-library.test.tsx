@@ -17,6 +17,7 @@ import { StudioFeed } from '@/components/studio/StudioFeed';
 import type * as ApiModule from '@/lib/api';
 import { resetAppFlags } from './boards';
 import { resetDiscoveryCache } from './discovery';
+import * as Features from './features';
 import { ROUTE_SCREENS } from './screen-ids';
 import { resetStudioStatus, studioFeedPath } from './studio';
 
@@ -419,6 +420,21 @@ describe('ST-02 for a library design (TC3.3, D-TC-48, D-TC-49)', () => {
     expect(screen.getByText('Teak pooja niche')).toBeTruthy();
     expect(screen.getByLabelText('Library design 5, from Tatva editorial')).toBeTruthy();
     expectOnlyTatvaImages();
+  });
+
+  it('leads to professionals for the look only while that is on (PT-07 FR-6)', async () => {
+    routes[`GET /studio/library-designs/${D.id}`] = () => D;
+    const off = await show(<LibraryDesignScreen id={D.id} />);
+    expect(screen.queryByText('Find professionals for this look')).toBeNull();
+    off.unmount();
+    const on = jest.spyOn(Features, 'featureOn').mockReturnValue(true);
+    await show(<LibraryDesignScreen id={D.id} />);
+    fireEvent.press(screen.getByText('Find professionals for this look'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/discover/look',
+      params: { design: D.id },
+    });
+    on.mockRestore();
   });
 
   it('opens the attribution link outside the app, only when the licence gives one', async () => {

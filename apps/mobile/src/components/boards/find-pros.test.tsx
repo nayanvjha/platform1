@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import LookScreen from '@/app/discover/look';
 import * as Chip from '@/components/projects/ProjectChip';
 import type * as ReactModule from 'react';
@@ -45,9 +46,11 @@ jest.mock('@/lib/project-city', () => ({
   useListedTrades: () => [],
 }));
 jest.mock('@/lib/trust-badges', () => ({ useCardBadges: () => ({}) }));
+const mockOnMessage = jest.fn();
 jest.mock('@/components/discovery/MessageAction', () => ({
-  useMessageAction: () => ({ onMessage: jest.fn(), dialogs: null }),
+  useMessageAction: () => ({ onMessage: () => mockOnMessage() as void, dialogs: null }),
 }));
+jest.mock('@/lib/auth', () => ({ useAuth: () => ({ state: { kind: 'signed_in' } }) }));
 let mockContext: 'on' | 'off' = 'off';
 jest.mock('@/lib/features', () => ({
   useFeatures: () => ({}),
@@ -115,10 +118,47 @@ it('shows the reasons, refetches without a removed style, and says when nobody f
     expect.objectContaining({ method: 'POST', body: { board_id: mockBoard } }),
   ]);
   expect(screen.getByText(/Portfolio has 1 project tagged TEST Modern/)).toBeTruthy();
+  expect(screen.queryByText('Tell us what you need')).toBeNull();
   fireEvent.press(screen.getByLabelText('Remove filter: TEST Modern'));
   await settle();
   expect(mockRequest.mock.calls[1]![1]!.body).toEqual({ board_id: mockBoard, style_ids: [] });
   expect(screen.getByText('No one fits this look yet')).toBeTruthy();
+  // With no style asked for, nobody was left out for style: the trade and place decide.
+  expect(screen.getByText('No listed professional matches this trade and place.')).toBeTruthy();
+  // FR-8: only with nobody to show.
+  fireEvent.press(screen.getByText('Tell us what you need'));
+  expect(screen.getByText('What we will send')).toBeTruthy();
+});
+
+it('AI-12 FR-9: a concept goes along with the request, where sharing with an enquiry is on', async () => {
+  const push = jest.mocked(router.push);
+  const open = async (press: boolean) => {
+    mockRequest.mockReset();
+    mockRequest.mockResolvedValue(look([], [result]));
+    const view = render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <LookScreen />
+      </SafeAreaProvider>,
+    );
+    await settle();
+    if (press) fireEvent.press(screen.getByText('Message TEST'));
+    view.unmount();
+  };
+  mockParams = { concept: id(8), project: id(9) };
+  mockContext = 'on';
+  await open(true);
+  expect(push).toHaveBeenCalledWith({
+    pathname: '/messages/consultation/[slug]',
+    params: { slug: 'test-pro', concept: id(8), project: id(9) },
+  });
+  expect(mockOnMessage).not.toHaveBeenCalled();
+  // Without the gate it is the message it was.
+  mockContext = 'off';
+  push.mockClear();
+  await open(true);
+  expect(mockOnMessage).toHaveBeenCalledTimes(1);
+  expect(push).not.toHaveBeenCalled();
+  mockParams = { board: mockBoard };
 });
 
 it('shows no answer until the project has said its city and budget', async () => {
@@ -162,6 +202,23 @@ it('asks again in the chosen city, and loads the next page', async () => {
     city: 'gurugram',
     offset: 1,
   });
+});
+
+it('says when nearby cities were added, and names them (FR-8)', async () => {
+  mockParams = { board: mockBoard };
+  const answer = look([], []);
+  mockRequest.mockResolvedValue({
+    ...answer,
+    widened: { cities: [{ slug: 'noida', name: 'Noida' }] },
+  });
+  render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <LookScreen />
+    </SafeAreaProvider>,
+  );
+  await screen.findByText(
+    'Few professionals match yet. We widened the search to nearby cities. Added: Noida.',
+  );
 });
 
 it('names a kept concept by its id, and a fresh one by its style', async () => {
@@ -272,5 +329,45 @@ describe('INT-01 AC-4 and AC-7: the project chip on the professionals found for 
     await open();
     expect(tree()).toBe(off);
     without.mockRestore();
+  });
+});
+
+describe('a Studio library design (PT-07 FR-6)', () => {
+  const design = id(20);
+  const open = async (picture: () => Promise<unknown>) => {
+    mockParams = { design };
+    mockOnMessage.mockClear();
+    mockRequest.mockReset();
+    mockRequest.mockImplementation((path: string) =>
+      path === `/studio/library-designs/${design}`
+        ? picture()
+        : Promise.resolve(look([], [result])),
+    );
+    render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <LookScreen />
+      </SafeAreaProvider>,
+    );
+    await settle();
+  };
+  afterEach(() => {
+    mockParams = { board: mockBoard };
+  });
+
+  it('shows the picture, says it carries no style, and sends the server no made-up look', async () => {
+    await open(() =>
+      Promise.resolve({ image: { alt: 'Teak corner', thumb: '/t.jpg', display: '/d.jpg' } }),
+    );
+    expect(screen.getByText('TEST Pro')).toBeTruthy();
+    expect(screen.getByLabelText('Teak corner')).toBeTruthy();
+    expect(screen.getByText(/^This picture has no style recorded/)).toBeTruthy();
+    const asked = mockRequest.mock.calls.find((c) => c[0] === '/professionals/for-look')!;
+    expect((asked[1] as { body: unknown }).body).toEqual({});
+  });
+
+  it('still lists the professionals when the picture is gone', async () => {
+    await open(() => Promise.reject(new Error('gone')));
+    expect(screen.getByText('TEST Pro')).toBeTruthy();
+    expect(screen.queryByLabelText('Teak corner')).toBeNull();
   });
 });

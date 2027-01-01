@@ -9,7 +9,7 @@ import { useOfflineGate } from '@/lib/connection';
 import { formatDay } from '@/lib/dates';
 import { featureOn, useFeatures } from '@/lib/features';
 import { fetchPrivateLink } from '@/lib/private-link-fetch';
-import { assetMeta, pictureOfAsset, SPINE_COPY, spineApi } from '@/lib/project-spine';
+import { assetMeta, assetRoute, pictureOfAsset, SPINE_COPY, spineApi } from '@/lib/project-spine';
 import { color, radius, space } from '@/theme';
 import { AITag } from '../ai/AITag';
 import { REDESIGN } from '../ai/redesign-copy';
@@ -22,6 +22,7 @@ import { PushedScreen } from '../PushedScreen';
 import { Banner, ErrorState, Skeleton } from '../States';
 import { Text } from '../Text';
 import { projectHref } from '@/lib/project-routes';
+import { HonestyLabel } from '../states/StateKit';
 
 type State =
   | { kind: 'loading' }
@@ -51,8 +52,9 @@ async function findItem(projectId: string, itemId: string): Promise<State> {
 }
 
 /**
- * 024: one picture saved in a home project: the picture, where it came from, who added it, a copy
- * for the phone, and taking it off the project (the picture itself is kept where it was made).
+ * 024: one thing saved in a home project: the picture (a board, plan or product has none), where it
+ * came from, who added it, a copy for the phone, and taking it off the project (the thing itself is
+ * kept where it was made).
  */
 export function ProjectItemScreen({ projectId, itemId }: { projectId: string; itemId: string }) {
   const gate = useOfflineGate();
@@ -98,6 +100,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
 
   const { asset: a, canEdit, professional } = state;
   const picture = pictureOfAsset(a);
+  const opens = assetRoute(a);
   const via = `/home-projects/${projectId}/assets/${a.id}/link`;
 
   const download = async () => {
@@ -138,7 +141,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
   };
 
   return (
-    <PushedScreen title={SPINE_COPY.item}>
+    <PushedScreen title={picture ? SPINE_COPY.item : SPINE_COPY.itemOther}>
       {picture ? (
         <View>
           {picture === 'public' ? (
@@ -159,11 +162,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
             />
           )}
           {/* 024 V2: said with the picture, in its caption line (nothing is written over a photo). */}
-          {a.made_with_ai ? (
-            <Text variant="caption" tone="secondary" testID="item-concept-note">
-              {SPINE_COPY.conceptNote}
-            </Text>
-          ) : null}
+          {a.made_with_ai ? <HonestyLabel kind="ai_concept" testID="item-concept-note" /> : null}
         </View>
       ) : null}
       <Text variant="title1" accessibilityRole="header">
@@ -179,11 +178,7 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
         </Text>
         {a.made_with_ai ? (
           <>
-            {picture ? null : (
-              <Text variant="small" tone="secondary">
-                {SPINE_COPY.conceptNote}
-              </Text>
-            )}
+            {picture ? null : <HonestyLabel kind="ai_concept" testID="item-concept-note" />}
             <OutputLevelBadge level={1} reason={AI_PICTURE_LEVEL.output_level_reason} />
           </>
         ) : null}
@@ -218,6 +213,14 @@ export function ProjectItemScreen({ projectId, itemId }: { projectId: string; it
           reason={gate.reason}
           onPress={() => void download()}
           testID="item-download"
+        />
+      ) : null}
+      {!picture && opens ? (
+        <Button
+          label={SPINE_COPY.itemOpen}
+          variant="secondary"
+          onPress={() => router.push(opens)}
+          testID="item-open"
         />
       ) : null}
       {canEdit ? (

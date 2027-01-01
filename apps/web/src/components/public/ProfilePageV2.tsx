@@ -12,9 +12,11 @@ import {
   type ProfessionalPage,
   type ProfessionalReviewPage,
   type PublicReview,
+  type ReviewAnswers,
   type ReviewSummary,
 } from '@tatva/contracts';
 import { istDay } from '@tatva/core';
+import { replyTime } from '@/components/consultation/consultation-copy';
 import { LANGUAGES } from '@/lib/pro-registration';
 import styles from './profile-v2.module.css';
 import shared from './public.module.css';
@@ -28,12 +30,13 @@ export const PROFILE_V2_COPY = {
   count: (n: number) => (n === 1 ? '1 review' : `${n} reviews`),
   bandsTitle: 'Budget and languages',
   bands: 'Project sizes',
-  languages: 'Works in',
+  languages: 'Languages',
   styles: 'Styles',
   remote: 'Video consultation available',
   travel: (km: number) => `Travels up to ${km} km`,
   pincodes: (n: number) => (n === 1 ? 'Also covers 1 pincode' : `Also covers ${n} pincodes`),
   reviewsTitle: 'Reviews',
+  answersTitle: 'What homeowners ticked',
   verifiedJob: 'Verified job',
   reply: 'Reply from the professional',
   seeAll: (n: number) => `See all ${n} reviews`,
@@ -52,16 +55,22 @@ export function ratingLine(summary: ReviewSummary): string {
 
 const languageLabel = (code: string) => LANGUAGES.find((l) => l.id === code)?.label ?? code;
 
-/** The header facts under the identity block: rating with count and the self-declared price band. */
+/**
+ * The header facts under the identity block (FR-2): rating with count, the measured reply time (only
+ * from 10 or more first replies, else the server sends none) and the self-declared price band.
+ */
 export function HeaderFacts({
   summary,
   page,
+  firstReplyMedianS = null,
 }: {
   summary: ReviewSummary | null;
   page: ProfessionalPage | null;
+  firstReplyMedianS?: number | null;
 }) {
   const band = page ? priceBandText(page.budget_bands) : null;
-  if (!summary && !band) return null;
+  const replies = replyTime(firstReplyMedianS);
+  if (!summary && !band && !replies) return null;
   return (
     <div className={styles.headerFacts} data-testid="profile-header-facts">
       {summary ? (
@@ -69,6 +78,7 @@ export function HeaderFacts({
           {ratingLine(summary)}
         </a>
       ) : null}
+      {replies ? <p className="t-body">{replies}</p> : null}
       {band ? (
         <p className="t-body">
           {band}
@@ -140,26 +150,38 @@ function Stars({ value }: { value: number }) {
     >
       <span aria-hidden="true">{'★'.repeat(value)}</span>
       <span aria-hidden="true" className={styles.starsOff}>
-        {'★'.repeat(5 - value)}
+        {'☆'.repeat(5 - value)}
       </span>
     </span>
   );
 }
 
-function ReviewItem({ r, canReport }: { r: PublicReview; canReport: boolean }) {
-  const ticks = (Object.keys(REVIEW_ANSWER_LABELS) as (keyof typeof REVIEW_ANSWER_LABELS)[]).filter(
-    (k) => r.answers[k] === true,
+/** HZ-05 FR-2: the three tick answers, only ever as counts, never against one homeowner's review. */
+function AnswerCounts({ counts }: { counts: ReviewSummary['answer_counts'] }) {
+  const ticked = (Object.keys(REVIEW_ANSWER_LABELS) as (keyof ReviewAnswers)[]).filter(
+    (k) => counts[k] > 0,
   );
+  if (ticked.length === 0) return null;
+  return (
+    <div className={styles.answers}>
+      <h3 className="t-small t-secondary">{PROFILE_V2_COPY.answersTitle}</h3>
+      <ul className={shared.tags}>
+        {ticked.map((k) => (
+          <li key={k} className={shared.tag}>
+            <span className={shared.num}>{`${REVIEW_ANSWER_LABELS[k]}: ${counts[k]}`}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ReviewItem({ r, canReport }: { r: PublicReview; canReport: boolean }) {
   return (
     <li className={styles.review}>
       <Stars value={r.rating} />
       {r.title ? <p className={shared.checkTitle}>{r.title}</p> : null}
       <p className="t-body">{r.body}</p>
-      {ticks.length > 0 ? (
-        <p className="t-small t-secondary">
-          {ticks.map((k) => REVIEW_ANSWER_LABELS[k]).join(' · ')}
-        </p>
-      ) : null}
       <p className={`t-caption ${shared.tertiary}`}>
         {[r.author_label, r.city, istDay(r.created_at), PROFILE_V2_COPY.verifiedJob]
           .filter(Boolean)
@@ -207,7 +229,7 @@ export function ReviewsSection({
             const pct = summary.review_count ? Math.round((c / summary.review_count) * 100) : 0;
             return (
               <li key={n} className={styles.bar}>
-                <span className="t-small">{n} stars</span>
+                <span className="t-small">{n === 1 ? '1 star' : `${n} stars`}</span>
                 <span className={styles.track} aria-hidden="true">
                   <span className={styles.fill} style={{ width: `${pct}%` }} />
                 </span>
@@ -217,6 +239,7 @@ export function ReviewsSection({
           })}
         </ul>
       ) : null}
+      <AnswerCounts counts={summary.answer_counts} />
       {first.length > 0 ? (
         <ul className={styles.reviews}>
           {first.map((r) => (

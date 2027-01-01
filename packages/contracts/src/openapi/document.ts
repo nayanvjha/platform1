@@ -23,6 +23,7 @@ import { registerNotifications } from './notifications';
 import { registerPortfolio } from './portfolio';
 import { registerPortfolioConsent } from './portfolio-consent';
 import { registerSiteCapture } from './site-capture';
+import { registerLookRequests } from './look-requests';
 import { registerModerationAppeals } from './moderation-appeals';
 import { registerSafety } from './safety';
 import { registerVerification } from './verification';
@@ -36,8 +37,11 @@ import { registerSpecification } from './specification';
 import { registerCabinets } from './cabinets';
 import { registerPlanParts } from './plan-parts';
 import { registerPlanPictures } from './plan-pictures';
+import { registerRoomEngine } from './room-engine';
 import { registerRoomVisuals } from './room-visuals';
 import { registerPanels } from './panels';
+import { registerFirms } from './firms';
+import { registerIntelligence } from './intelligence';
 import { registerPlanEstimate } from './plan-estimate';
 import { registerProTools } from './pro-tools';
 import { registerProjectRecord } from './project-record';
@@ -220,6 +224,7 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerDiscovery(registry, { error, requestIdHeader });
   registerConversations(registry, { error, requestIdHeader });
   registerSafety(registry, { error, requestIdHeader });
+  registerLookRequests(registry, { error, requestIdHeader });
   registerModerationAppeals(registry, { error, requestIdHeader });
   registerNotifications(registry, { error, requestIdHeader });
   registerBoards(registry, { error, requestIdHeader });
@@ -262,8 +267,11 @@ export function buildOpenApiDocument(version = '0.1.0') {
   registerCabinets(registry, { error, requestIdHeader });
   registerPlanParts(registry, { error, requestIdHeader });
   registerPlanPictures(registry, { error, requestIdHeader });
+  registerRoomEngine(registry, { error, requestIdHeader });
   registerRoomVisuals(registry, { error, requestIdHeader });
   registerPanels(registry, { error, requestIdHeader });
+  registerFirms(registry, { error, requestIdHeader });
+  registerIntelligence(registry, { error, requestIdHeader });
   registerVisualSearch(registry, { error, requestIdHeader });
 
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({

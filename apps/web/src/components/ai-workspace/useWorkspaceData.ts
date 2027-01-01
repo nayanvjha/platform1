@@ -1,7 +1,14 @@
 'use client';
 
-import type { WorkspaceRoomTypeItem, WorkspaceSettings } from '@tatva/contracts';
-import { WorkspaceSettings as SettingsSchema } from '@tatva/contracts';
+import type {
+  WorkspaceBudgetBand,
+  WorkspaceRoomTypeItem,
+  WorkspaceSettings,
+} from '@tatva/contracts';
+import {
+  WorkspaceBudgetBand as BandSchema,
+  WorkspaceSettings as SettingsSchema,
+} from '@tatva/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import type { StyleLoad } from './StylePicker';
 import { DRAFT_KEY } from './paths';
@@ -55,17 +62,20 @@ export function useWorkspaceData(): {
 export interface StoredDraft {
   settings: WorkspaceSettings;
   sample: string | null;
+  /** AI-03: the budget feel a guest had; it is kept with the design, not in its settings. */
+  band?: WorkspaceBudgetBand | null;
 }
 
 export function readStoredDraft(): StoredDraft | null {
   try {
     const raw = sessionStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
-    const v = JSON.parse(raw) as { settings?: unknown; sample?: unknown };
+    const v = JSON.parse(raw) as { settings?: unknown; sample?: unknown; band?: unknown };
     const settings = SettingsSchema.safeParse(v.settings ?? {});
     return {
       settings: settings.success ? settings.data : {},
       sample: typeof v.sample === 'string' ? v.sample : null,
+      band: BandSchema.safeParse(v.band).data ?? null,
     };
   } catch {
     return null;
