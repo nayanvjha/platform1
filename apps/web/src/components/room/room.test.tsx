@@ -91,6 +91,17 @@ describe('what a person can enter', () => {
     ])
       expect(side(bad)).toHaveProperty('error');
   });
+  it('says which of the two boxes is wrong', () => {
+    expect(side({ ft: '12', in: '65' })).toEqual({
+      error: 'Use inches below 12, for example 6',
+      at: 'in',
+    });
+    expect(side({ ft: '', in: '65' })).toHaveProperty('at', 'in');
+    expect(side({ ft: '', in: '6' })).toHaveProperty('at', 'ft');
+    expect(side({ ft: '12.5', in: '' })).toHaveProperty('at', 'ft');
+    expect(side({ ft: '3', in: '9' })).toHaveProperty('at', 'ft');
+    expect(side({ ft: '20', in: '09' })).toEqual({ mm: 6325 });
+  });
   it('writes one plain sentence, keeps one bed, and leaves an unknown budget out', () => {
     expect(startWords(START)).toBe(
       'My bedroom is 3658 mm by 4267 mm. I need a queen bed, a wardrobe with drawers and hinged doors, a study table and bookshelves. Budget Rs 3,00,000.',

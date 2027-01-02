@@ -28,6 +28,8 @@ export function StartRoom({
   const [tried, setTried] = useState(false);
   const wall = (k: 'width' | 'length', name: string) => {
     const found = bedroom.side(s[k]);
+    // Too many inches can be said at once; a box that is still empty only after a try.
+    const wrong = 'error' in found && (tried || found.at === 'in') ? found : null;
     return (
       <View style={styles.wall}>
         <View style={styles.side}>
@@ -38,7 +40,7 @@ export function StartRoom({
             keyboardType="number-pad"
             maxLength={2}
             showCounter={false}
-            error={tried && 'error' in found ? found.error : null}
+            error={wrong?.at === 'ft' ? wrong.error : null}
             testID={`room-${k}-ft`}
           />
         </View>
@@ -51,6 +53,7 @@ export function StartRoom({
             maxLength={4}
             showCounter={false}
             placeholder="0"
+            error={wrong?.at === 'in' ? wrong.error : null}
             testID={`room-${k}-in`}
           />
         </View>

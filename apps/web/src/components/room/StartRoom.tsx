@@ -41,7 +41,8 @@ export function StartRoom({
   const typing = room !== null && draftError(room, openings, draft) !== null;
   const wall = (k: 'width' | 'length', label: string) => {
     const found = side(s[k]);
-    const error = tried && 'error' in found ? found.error : null;
+    // Too many inches can be said at once; a box that is still empty only after a try.
+    const wrong = 'error' in found && (tried || found.at === 'in') ? found : null;
     return (
       <fieldset className={styles.wall}>
         <legend className="visually-hidden">{label}</legend>
@@ -50,7 +51,7 @@ export function StartRoom({
           inputMode="numeric"
           maxLength={2}
           value={s[k].ft}
-          error={error}
+          error={wrong?.at === 'ft' ? wrong.error : null}
           onChange={(e) => set({ ...s, [k]: { ft: e.target.value, in: s[k].in } })}
         />
         <Field
@@ -59,6 +60,7 @@ export function StartRoom({
           maxLength={4}
           placeholder="0"
           value={s[k].in}
+          error={wrong?.at === 'in' ? wrong.error : null}
           onChange={(e) => set({ ...s, [k]: { ft: s[k].ft, in: e.target.value } })}
         />
       </fieldset>

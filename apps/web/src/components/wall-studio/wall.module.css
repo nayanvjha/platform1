@@ -91,7 +91,7 @@
   width: var(--tv-space-32);
   height: var(--tv-space-32);
   border-radius: 50%;
-  background: var(--tv-color-brand-soft);
+  background: var(--tv-surface-selected);
   color: var(--tv-text-primary);
   font-weight: 600;
 }

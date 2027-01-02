@@ -68,7 +68,7 @@
 }
 .pair button[aria-pressed='true'],
 .places button[aria-pressed='true'] {
-  background: var(--tv-color-brand-soft);
+  background: var(--tv-surface-selected);
 }
 .walk button:focus-visible,
 .walk canvas:focus-visible {
@@ -89,10 +89,11 @@
 }
 .places {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--tv-space-8);
   max-width: 100%;
   padding: var(--tv-space-4);
-  overflow-x: auto;
 }
 .places button {
   flex: none;

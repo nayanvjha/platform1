@@ -176,6 +176,11 @@ describe('a bedroom on the phone', () => {
     expect(screen.getByText('This works for walls from 7 to 24 feet')).toBeTruthy();
     expect(sent('POST /room/step')).toHaveLength(0);
     fireEvent.changeText(screen.getByTestId('room-width-ft'), '12');
+    // Too many inches are said at once, and the feet are not blamed for them.
+    fireEvent.changeText(screen.getByTestId('room-width-in'), '65');
+    expect(screen.getAllByText('Use inches below 12, for example 6')).toHaveLength(1);
+    expect(screen.queryByText('This works for walls from 7 to 24 feet')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('room-width-in'), '');
     fireEvent.changeText(screen.getByTestId('room-length-ft'), '14');
     fireEvent.press(screen.getByTestId('room-make'));
     await screen.findByTestId('room-total');

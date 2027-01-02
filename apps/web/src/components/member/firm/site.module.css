@@ -28,7 +28,7 @@
   display: grid;
   gap: var(--tv-space-12);
   padding: var(--tv-space-16);
-  border-left: var(--tv-border-width-hairline) solid var(--tv-color-brand);
+  border-left: var(--tv-border-width-hairline) solid var(--tv-border-selected);
   background: var(--tv-bg-subtle);
 }
 .form {

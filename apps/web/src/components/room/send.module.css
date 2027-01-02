@@ -72,7 +72,7 @@
 }
 .pros label:has(input:checked) {
   border-color: var(--tv-text-primary);
-  background: var(--tv-color-brand-soft);
+  background: var(--tv-surface-selected);
 }
 .pros label:has(input:focus-visible) {
   outline: var(--tv-border-width-focus) solid var(--tv-focus-ring);

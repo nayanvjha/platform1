@@ -5,7 +5,8 @@ import type { Side } from '../room-view/types';
 
 export type Placed = bedroom.Placed;
 export type Room = bedroom.RoomSize;
-export const { USUAL, isFlat, wallOf, cornerOf, kept, usually, clash, openingWords } = bedroom;
+export const { inchesWrong, USUAL, isFlat, wallOf, cornerOf, kept, usually, clash, openingWords } =
+  bedroom;
 const INCH = 25.4;
 
 /** With its middle at this distance along the wall, to the nearest inch. */
@@ -39,16 +40,21 @@ export function distance(
   r: Room,
   o: Placed,
   v: { ft: string; in: string },
-): { mm: number } | { error: string } {
+): { mm: number } | bedroom.Wrong {
   const [ft, inch] = [v.ft.trim() || '0', v.in.trim() || '0'];
-  if (!(v.ft.trim() || v.in.trim())) return { error: 'Add a distance, for example 2 feet' };
-  if (!/^\d{1,2}$/.test(ft) || !/^\d{1,2}(\.\d)?$/.test(inch) || Number(inch) >= 12)
-    return { error: 'Use numbers, with inches below 12' };
+  if (!(v.ft.trim() || v.in.trim()))
+    return { error: 'Add a distance, for example 2 feet', at: 'ft' };
+  const wrong = inchesWrong(inch);
+  if (wrong) return wrong;
+  if (!/^\d{1,2}$/.test(ft)) return { error: 'Use whole feet, for example 2', at: 'ft' };
   const mm = Math.round(Number(ft) * 12 * INCH + Number(inch) * INCH);
   const most = wallOf(r, o.side) - o.width_mm;
   // Feet and inches are read to a tenth of an inch, so the very end of the wall may be a hair over.
   if (mm > most + 2)
-    return { error: `This ${o.kind} can start at most ${feetWords(most)} from this corner` };
+    return {
+      error: `This ${o.kind} can start at most ${feetWords(most)} from this corner`,
+      at: 'ft',
+    };
   return { mm: Math.min(mm, most) };
 }
 
@@ -58,10 +64,10 @@ export interface Draft {
   ft: string;
   in: string;
 }
-export function draftError(r: Room, all: readonly Placed[], d: Draft | null): string | null {
+export function draftError(r: Room, all: readonly Placed[], d: Draft | null): bedroom.Wrong | null {
   const o = d && all[d.index];
   const found = o ? distance(r, o, d) : null;
-  return found && 'error' in found ? found.error : null;
+  return found && 'error' in found ? found : null;
 }
 
 export interface FoundRoom extends Room {

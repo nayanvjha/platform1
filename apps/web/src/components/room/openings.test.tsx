@@ -50,7 +50,7 @@ describe('where an opening is', () => {
     expect(distance(ROOM, o, { ft: '2', in: '' })).toEqual({ mm: 610 });
     expect(distance(ROOM, o, { ft: '', in: '6' })).toEqual({ mm: 152 });
     expect(distance(ROOM, o, { ft: '', in: '' })).toHaveProperty('error');
-    expect(distance(ROOM, o, { ft: '2', in: '12' })).toHaveProperty('error');
+    expect(distance(ROOM, o, { ft: '2', in: '12' })).toHaveProperty('at', 'in');
     expect(distance(ROOM, o, { ft: '11', in: '' })).toHaveProperty(
       'error',
       'This door can start at most 9 feet 0.6 inches from this corner',
@@ -116,6 +116,14 @@ describe('the form', () => {
     await show(<StartRoom busy={false} onStart={onStart} />);
     expect(host.querySelector('svg[role="group"]')).toBeNull();
     await type('Width, feet', '12');
+    await type('Width, inches', '65');
+    // Said at once, under the inches, and not under the feet.
+    const box = (label: string) =>
+      [...host.querySelectorAll('label')].find((l) => l.textContent === label)!.control!;
+    expect(box('Width, inches').getAttribute('aria-invalid')).toBe('true');
+    expect(box('Width, feet').getAttribute('aria-invalid')).not.toBe('true');
+    expect(host.textContent).toContain('Use inches below 12');
+    await type('Width, inches', '');
     await type('Length, feet', '14');
     await press('Left');
     await key('Home');
