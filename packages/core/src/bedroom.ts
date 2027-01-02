@@ -63,7 +63,8 @@ export function side(v: Size): { mm: number } | Wrong {
   if (!ft) return { error: 'Add the feet, for example 12', at: 'ft' };
   if (!/^\d{1,2}$/.test(ft)) return { error: 'Use whole feet, for example 12', at: 'ft' };
   const mm = v.mm ?? Math.round(Number(ft) * 304.8 + Number(inch) * 25.4);
-  if (mm < 2_100 || mm > 7_500) return { error: 'This works for walls from 7 to 24 feet', at: 'ft' };
+  if (mm < 2_100 || mm > 7_500)
+    return { error: 'This works for walls from 7 to 24 feet', at: 'ft' };
   return { mm };
 }
 

@@ -89,10 +89,11 @@
 }
 .places {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--tv-space-8);
   max-width: 100%;
   padding: var(--tv-space-4);
-  overflow-x: auto;
 }
 .places button {
   flex: none;

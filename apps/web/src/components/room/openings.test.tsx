@@ -116,6 +116,14 @@ describe('the form', () => {
     await show(<StartRoom busy={false} onStart={onStart} />);
     expect(host.querySelector('svg[role="group"]')).toBeNull();
     await type('Width, feet', '12');
+    await type('Width, inches', '65');
+    // Said at once, under the inches, and not under the feet.
+    const box = (label: string) =>
+      [...host.querySelectorAll('label')].find((l) => l.textContent === label)!.control!;
+    expect(box('Width, inches').getAttribute('aria-invalid')).toBe('true');
+    expect(box('Width, feet').getAttribute('aria-invalid')).not.toBe('true');
+    expect(host.textContent).toContain('Use inches below 12');
+    await type('Width, inches', '');
     await type('Length, feet', '14');
     await press('Left');
     await key('Home');
