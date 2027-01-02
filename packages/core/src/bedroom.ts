@@ -367,6 +367,26 @@ export const DESIGNS = {
     `${[s.width, s.depth, s.height].map((n) => Math.round(n).toLocaleString('en-IN')).join(' × ')} mm (wide, deep, high)`,
   lumens: (n: number) => `about ${n.toLocaleString('en-IN')} lumens`,
 } as const;
+/** A realistic picture of one of those designs (`lab_room_picture`). */
+export const PICTURES = {
+  title: 'Your realistic pictures',
+  make: 'See it as a real picture',
+  signIn: 'Sign in to see it as a real picture',
+  asking: 'Asking',
+  sent: 'a drawing of this room in the design you chose, without your name.',
+  making: (title: string) =>
+    `Tatva AI is making the picture of “${title}”. It takes about a minute, and you can go on with your room.`,
+  failed: (title: string) =>
+    `The picture of “${title}” could not be made, and it was not counted. You can ask again.`,
+  alt: (title: string) => `Tatva AI picture of your room as “${title}”`,
+  about: 'A picture is for the look only. Your plan keeps the sizes and the price.',
+  left: (n: number) => `You can have ${n} more ${n === 1 ? 'picture' : 'pictures'} for now.`,
+  none: 'You have had all your pictures for now.',
+  full: 'Tatva AI has made all the pictures it can for today. Please come back tomorrow.',
+  offline: 'You seem to be offline.',
+  waiting: 'Tatva AI is still making another picture for you. Wait for that one first.',
+  away: 'Tatva AI could not do this just now.',
+} as const;
 export const LIKES = ['Light and calm', 'Warm and natural', 'Deep and quiet', 'Colourful'] as const;
 /** A few words from the service as a sentence of their own. */
 export const sentence = (text: string) =>
@@ -392,4 +412,10 @@ export function designsAsk<S>(
     round,
     ...(furnish && { furnish }),
   };
+}
+
+/** The design in the `pick`th place of what an ask gave, to be made into a picture. */
+export function picturedDesign(ask: ReturnType<typeof designsAsk>, pick: number, title: string) {
+  const { words, budget_paise, price_paise, round, furnish } = ask;
+  return { words, budget_paise, price_paise, round, ...(furnish && { furnish }), pick, title };
 }

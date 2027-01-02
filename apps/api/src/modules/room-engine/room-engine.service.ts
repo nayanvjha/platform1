@@ -19,6 +19,8 @@ import { z } from 'zod';
 import { ApiError } from '../../common/errors/api-error';
 import { ENV, type Env } from '../../config/env';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
+import { SETTING } from '../settings/keys';
+import { SettingsService } from '../settings/settings.service';
 
 const TIMEOUT_MS = 25_000;
 const away = () => new ApiError('SERVICE_UNAVAILABLE', { service: 'room_engine' });
@@ -102,6 +104,7 @@ export class RoomEngineService {
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly flags: FeatureFlagsService,
+    private readonly settings: SettingsService,
   ) {}
 
   async step(body: RoomStep): Promise<RoomStepDone> {
@@ -150,7 +153,16 @@ export class RoomEngineService {
         ...(furnish && furnishedOf(furnished, i)),
       })),
       open: [...new Set(designs.flatMap((d) => d.open))],
+      ...((await this.picturesForAll()) && { pictures: true as const }),
     };
+  }
+
+  private async picturesForAll(): Promise<boolean> {
+    const { key, schema } = SETTING.aiRoomPictures;
+    return (
+      (await this.flags.isOn('lab_room_picture')) &&
+      (await this.settings.getOptional(key, schema))?.open_to === 'everyone'
+    );
   }
 
   /** Which of these designs are not what their plans say they are. The caller checked its switch. */

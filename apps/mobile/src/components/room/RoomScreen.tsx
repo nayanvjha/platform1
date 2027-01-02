@@ -58,7 +58,9 @@ export function RoomScreen({ id }: { id?: string }) {
   const designs = designsOn(features);
   const walk = walkOn(features);
   const signedIn = useAuth().state.kind === 'signed_in';
-  const pictured = pictureOn(features) && signedIn;
+  const pictures = pictureOn(features) && signedIn;
+  // With designs, a picture is made of the one that was chosen, beside it.
+  const pictured = pictures && !designs;
   const [view, setView] = useState<'plan' | '3d' | 'look' | 'picture'>('plan');
   const [text, setText] = useState('');
   const [parts, setParts] = useState(false);
@@ -179,6 +181,7 @@ export function RoomScreen({ id }: { id?: string }) {
               version={v}
               off={gate.disabled}
               furnish={furnishOn(features)}
+              picture={pictures}
             />
           ) : null}
           {looks ? (

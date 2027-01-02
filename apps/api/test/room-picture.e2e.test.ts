@@ -15,6 +15,8 @@ let h: Harness;
 let meera: { token: string; userId: string };
 let kabir: { token: string; userId: string };
 let caps: Record<string, boolean>;
+let aiLimits: Record<string, object>;
+const LIMITS = { open_to: 'testers', each: 2, days: 30, a_day: 10, a_month: 150 };
 const v = firstRoom().versions[0]!;
 const room = { scene: v.scene, finish: v.options.finish };
 const note = 'For the look only. Not in your plan and not in the price:';
@@ -57,19 +59,27 @@ beforeAll(async () => {
   const [c] = await h.db.sql<{ value: Record<string, boolean> }[]>`
     SELECT value FROM settings WHERE key = 'ai.capabilities'`;
   caps = c!.value;
+  const [l] = await h.db.sql<{ value: Record<string, object> }[]>`
+    SELECT value FROM settings WHERE key = 'ai.limits'`;
+  aiLimits = l!.value;
+  await set('ai.limits', { ...aiLimits, plan_render: { count: 50, period_days: 7, warn_at: 40 } });
   await set('features.ai', { enabled: true });
   await agree(meera.token);
 });
 afterAll(async () => {
   await set('features.lab_room_picture', { enabled: false });
   await set('features.lab_room_page', { enabled: false });
+  await set('features.lab_room_designs', { enabled: false });
   await set('features.ai', { enabled: false });
   await set('ai.capabilities', caps);
   await set('ai.credits', { testers: [], accounts: {} });
+  await set('ai.room_pictures', LIMITS);
+  await set('ai.limits', aiLimits);
   await h?.close();
 });
 beforeEach(async () => {
-  for (const f of ['ai', 'lab_room_page', 'lab_room_picture'])
+  await set('ai.room_pictures', { ...LIMITS, each: 20 });
+  for (const f of ['ai', 'lab_room_page', 'lab_room_picture', 'lab_room_designs'])
     await set(`features.${f}`, { enabled: true });
   await set('ai.capabilities', { ...caps, plan_render: true });
   await set('ai.credits', { testers: [meera.userId, kabir.userId], accounts: {} });
@@ -112,6 +122,7 @@ describe('a picture of a planned bedroom', () => {
       'concepts',
       'key',
       'kind',
+      'room',
       'source',
     ]);
     // Another room, or the same with another finish, has none.
@@ -144,6 +155,88 @@ describe('a picture of a planned bedroom', () => {
       added: ['curtains'],
     });
     expect(await runs()).toHaveLength(1);
+  });
+
+  describe('of a design, within the limits', () => {
+    const design = (title: string, pick = 0) => ({
+      design: { words: 'green', budget_paise: null, price_paise: null, round: 0, pick, title },
+    });
+    const end = (status: string, cost = 0) =>
+      h.db
+        .sql`UPDATE ai_runs SET status = ${status}::ai_run_status, cost_paise = ${cost}, finished_at = now()
+                WHERE params->>'kind' = 'home_room_picture' AND status = 'queued'`;
+    const refused = async (title: string, token = meera.token) => {
+      const res = await post({ ...room, make: true, ...design(title) }, token);
+      expect(res.status, JSON.stringify(res.body)).toBe(429);
+      return ErrorEnvelope.parse(res.body).error.details;
+    };
+
+    it('needs the designs to be on, and lists each design of this room with its state', async () => {
+      await set('features.lab_room_designs', { enabled: false });
+      expect((await post({ ...room, make: true, ...design('Moss') })).status).toBe(404);
+      await set('features.lab_room_designs', { enabled: true });
+      const first = await ask(true, meera.token, design('Moss'));
+      expect(first).toMatchObject({
+        state: 'making',
+        designs: [{ title: 'Moss', state: 'making' }],
+      });
+      await end('failed');
+      await ask(true, meera.token, design('Clay', 1));
+      const seen = await ask(false);
+      expect(seen.state).toBe('none');
+      expect(seen.designs.map((d) => [d.title, d.state])).toEqual([
+        ['Clay', 'making'],
+        ['Moss', 'failed'],
+      ]);
+      // Another room does not show them.
+      expect((await ask(false, meera.token, { finish: 'another' })).designs).toEqual([]);
+    });
+
+    it('stops at what one person may have; one that failed is not counted', async () => {
+      await set('ai.room_pictures', { ...LIMITS, each: 1 });
+      await ask(true, meera.token, design('Moss'));
+      await end('failed', 700);
+      expect((await ask(false)).left).toBe(1);
+      expect((await ask(true, meera.token, design('Clay'))).left).toBe(0);
+      await end('done', 700);
+      expect(await refused('Sand')).toMatchObject({ reason: 'person' });
+      // A deleted picture was made all the same.
+      await h.db
+        .sql`UPDATE ai_runs SET deleted_at = now() WHERE params->>'kind' = 'home_room_picture'`;
+      expect(await refused('Sand')).toMatchObject({ reason: 'person' });
+    });
+
+    it('stops everybody at the day’s number, counting a paid one that failed', async () => {
+      await agree(kabir.token);
+      await set('ai.room_pictures', { ...LIMITS, a_day: 1 });
+      await ask(true, meera.token, design('Moss'));
+      await end('failed', 700);
+      expect(await ask(false, kabir.token)).toMatchObject({ left: 2, full: true });
+      expect(await refused('Clay', kabir.token)).toMatchObject({ reason: 'everyone' });
+      await set('ai.room_pictures', { ...LIMITS, a_month: 1 });
+      expect(await refused('Clay', kabir.token)).toMatchObject({ reason: 'everyone' });
+      expect(await runs()).toHaveLength(1);
+    });
+
+    it('lets two people who press at once take only the last place', async () => {
+      await agree(kabir.token);
+      await set('ai.room_pictures', { ...LIMITS, a_day: 1 });
+      const both = await Promise.all(
+        [meera, kabir].map((m) => post({ ...room, make: true, ...design('Moss') }, m.token)),
+      );
+      expect(both.map((r) => r.status).sort()).toEqual([200, 429]);
+      expect(await runs()).toHaveLength(1);
+    });
+
+    it('is open to everyone only when the setting says so, and to nobody without one', async () => {
+      await set('ai.credits', { testers: [], accounts: {} });
+      expect((await ask(false)).state).toBe('closed');
+      await set('ai.room_pictures', { ...LIMITS, open_to: 'everyone' });
+      expect((await ask(false)).state).toBe('none');
+      await h.db.sql`DELETE FROM settings WHERE key = 'ai.room_pictures'`;
+      expect((await ask(true, meera.token, design('Moss'))).state).toBe('closed');
+      expect(await runs()).toEqual([]);
+    });
   });
 
   it('can be asked for again after it failed', async () => {

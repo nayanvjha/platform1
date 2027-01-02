@@ -195,13 +195,16 @@ export function RoomPage({
                   project={project}
                   version={x}
                   furnish={furnish}
+                  picture={picture}
+                  signedIn={signedIn}
                   fetcher={fetcher}
                 />
               )
             : undefined
         }
         picture={
-          picture && signedIn
+          // With designs, a picture is made of the one that was chosen, beside it.
+          picture && signedIn && !designs
             ? (x) => <RoomPicture key={x.n} version={x} fetcher={fetcher} />
             : undefined
         }

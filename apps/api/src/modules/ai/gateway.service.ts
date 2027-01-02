@@ -116,6 +116,11 @@ export interface CreateRunInput {
   maskFileId?: string | null;
   /** ARD 09: the version a region edit starts from (`ai_runs.base_version_id`). */
   baseVersionId?: string;
+  /**
+   * A limit of the caller's own. Called just before the insert, inside its transaction and behind the
+   * lock every run takes, so two presses cannot both fit the last place. It throws to refuse.
+   */
+  lastCheck?: (sql: DbHandle['sql']) => Promise<void>;
 }
 
 /** ARD 03C (debt 5): capabilities whose runs are image edits, priced before the insert. */
@@ -539,6 +544,7 @@ export class AiGatewayService {
         // transaction, so no two runs can both fit the last of the envelope.
         await tx`SELECT pg_advisory_xact_lock(hashtext(${ENVELOPE_LOCK}))`;
         const reserved = await this.holdEnvelope(priced, now, tx as unknown as SpendRunner);
+        await input.lastCheck?.(tx as unknown as DbHandle['sql']);
         const [row] = await tx<{ id: string }[]>`
         INSERT INTO ai_runs (user_id, capability, parent_run_id, provider, model_id, region, prompt_version,
                              input_hash, input_file_ids, reference_file_ids, params, progress, consent_version,

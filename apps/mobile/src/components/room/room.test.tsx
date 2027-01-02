@@ -233,7 +233,7 @@ describe('a bedroom on the phone', () => {
   });
 
   it('makes a picture only on a press, and names what is only for the look', async () => {
-    const none = { state: 'none', file_id: null, note: '', added: [], left: 1 };
+    const none = { state: 'none', file_id: null, note: '', added: [], left: 1, full: false, designs: [] }; // prettier-ignore
     const note = 'For the look only. Not in your plan and not in the price:';
     const file_id = '00000000-0000-4000-8000-00000000f11e';
     const picture = jest
@@ -304,6 +304,31 @@ describe('a bedroom on the phone', () => {
     expect(screen.getByText('A made-up table. Room for the knees.')).toBeTruthy();
     fireEvent.press(screen.getByTestId('room-surfaces-0'));
     expect(screen.getByText('Made-up beams.')).toBeTruthy();
+  });
+
+  it('makes a picture of the design that was pressed, and stops when none are left', async () => {
+    const none = { state: 'none', file_id: null, note: '', added: [], left: 1, full: false, designs: [] }; // prettier-ignore
+    const made = { title: 'Example two', state: 'ready', file_id: '00000000-0000-4000-8000-00000000f11e', note: 'For the look only:', added: ['curtains'] }; // prettier-ignore
+    const picture = jest
+      .fn<Promise<unknown>, []>()
+      .mockResolvedValueOnce(none)
+      .mockResolvedValue({ ...none, left: 0, designs: [made] });
+    await serve(
+      { 'POST /room/designs': () => Promise.resolve(DESIGNS), 'POST /room/picture': () => picture() },
+      ['lab_room_page', 'lab_room_designs', 'lab_room_picture'],
+    ); // prettier-ignore
+    await start();
+    expect(screen.queryByText(ROOM.picture)).toBeNull();
+    fireEvent.press(screen.getByText(ROOM.look));
+    fireEvent.press(await screen.findByTestId('room-picture-1'));
+    expect(await screen.findByText(ROOM_PICTURE_LABEL)).toBeTruthy();
+    expect(screen.getByText('For the look only: curtains.')).toBeTruthy();
+    expect(sent('POST /room/picture')[1]!.body).toMatchObject({
+      make: true,
+      design: { pick: 1, title: 'Example two', round: 0 },
+    });
+    expect(screen.getByText(/You have had all your pictures/)).toBeTruthy();
+    expect(screen.getByTestId('room-picture-0')).toBeDisabled();
   });
 
   it('offers no picture to a person who is not signed in', async () => {

@@ -222958,6 +222958,12 @@
                         "maxLength": 400
                       },
                       "maxItems": 12
+                    },
+                    "pictures": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [
@@ -226938,6 +226944,56 @@
                     "type": "string",
                     "maxLength": 40
                   },
+                  "design": {
+                    "type": "object",
+                    "properties": {
+                      "words": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "budget_paise": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "exclusiveMinimum": 0
+                      },
+                      "price_paise": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "exclusiveMinimum": 0
+                      },
+                      "round": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 20
+                      },
+                      "furnish": {
+                        "type": "boolean"
+                      },
+                      "pick": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "required": [
+                      "words",
+                      "budget_paise",
+                      "price_paise",
+                      "round",
+                      "pick",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  },
                   "make": {
                     "type": "boolean"
                   }
@@ -227003,6 +227059,57 @@
                         "null"
                       ],
                       "minimum": 0
+                    },
+                    "full": {
+                      "type": "boolean"
+                    },
+                    "designs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "maxLength": 160
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "making",
+                              "ready",
+                              "failed"
+                            ]
+                          },
+                          "file_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid"
+                          },
+                          "note": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "added": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            "maxItems": 20
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "state",
+                          "file_id",
+                          "note",
+                          "added"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
                     }
                   },
                   "required": [
@@ -227010,7 +227117,9 @@
                     "file_id",
                     "note",
                     "added",
-                    "left"
+                    "left",
+                    "full",
+                    "designs"
                   ],
                   "additionalProperties": false
                 }

@@ -2659,7 +2659,7 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     needs: ['ai_key'],
     uses: ['plan_render'],
     testingDefault: false,
-    note: '"Picture" on /studio/room, for signed-in people named as testers in ai.credits who agreed to Tatva AI. Tatva\u2019s room service draws the planned room furnished; the image model makes that drawing look real, once for each ask. The picture is not measured against the plan and changes nothing; under it the page names what is in neither the plan nor the price. The drawing leaves India. The worker needs the room service set up as the API has it. Off: no control shows and the route answers 404. Seeded off everywhere (seed 537).',
+    note: '"See it as a real picture" on each design of a planned bedroom (lab_room_designs), or a "Picture" tab where designs are off, for signed-in people who agreed to Tatva AI. ai.room_pictures (seed 542) says who (testers named in ai.credits, or everyone), how many each, and how many for everybody in a day and a month; without it none is made. Tatva\u2019s room service draws the planned room in that design; the image model makes that drawing look real, once for each ask. The picture is not measured against the plan and changes nothing; under it the page names what is in neither the plan nor the price. The drawing leaves India. The worker needs the room service set up as the API has it. Off: no control shows and the route answers 404. Seeded off everywhere (seed 537).',
   },
   {
     id: 'lab_room_designs',

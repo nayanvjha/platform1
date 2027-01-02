@@ -134,6 +134,18 @@
   border-radius: var(--tv-radius-img);
   background: var(--tv-surface-card);
 }
+.pictures {
+  display: grid;
+  gap: var(--tv-space-16);
+  width: 100%;
+}
+.pictures h3 {
+  margin: 0;
+}
+.picture figcaption strong {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-font-weight-medium);
+}
 .picture figcaption,
 .make {
   display: grid;
