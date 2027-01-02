@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type * as Links from './links';
 
 // Phone walk 29 Dec 2026: the web app answers 404 for /legal, /help/sign-in and /trust; Tatva's website serves them.
@@ -42,4 +44,13 @@ it('every other page stays on the web app, by either setting, and is off with ne
   );
   expect(load({}).websiteUrl(plan)).toBeNull();
   expect(load({}).websiteUrl('/helpful')).toBeNull();
+});
+
+// 2 Jan 2027: "Terms" and "Privacy notice" opened /terms and /privacy, which no site serves.
+it('every website row of the Account page opens a page Tatva’s website serves', () => {
+  const src = readFileSync(join(__dirname, '../app/(tabs)/account.tsx'), 'utf8');
+  const paths = [...src.matchAll(/<ExternalRow\b[^>]*\bpath="([^"]+)"/g)].map((m) => m[1]);
+  expect(paths).toHaveLength(src.split('<ExternalRow').length - 1);
+  expect(paths).toEqual(expect.arrayContaining(['/help', '/legal/terms', '/legal/privacy']));
+  for (const p of paths) expect(PAGES).toContain(p);
 });
