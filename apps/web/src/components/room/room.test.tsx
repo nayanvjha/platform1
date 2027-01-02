@@ -4,6 +4,7 @@ import {
   LOOK_PICTURE_LABEL,
   ROOM_DESIGN_LINE,
   ROOM_FURNISH_LINE,
+  ROOM_IDEAS_LINE,
   ROOM_PICTURE_LABEL,
   type room,
   type RoomDesignsAsk,
@@ -667,6 +668,49 @@ describe('a realistic picture of a design', () => {
     ).toBeGreaterThan(2);
     expect(text()).toContain('Sign in to see it as a real picture');
     expect(asked).toEqual([]);
+  }, 40_000);
+
+  it('offers ideas by Tatva AI beside the designs, written on a press, each with its picture', async () => {
+    const id = '00000000-0000-4000-8000-0000000000dd';
+    const idea = (pick: number, title: string) => ({ pick, title, leads: 'a very large quilt', why: ['it is calm'], colours: ['pale pink'], things: [], care: [] }); // prettier-ignore
+    const answers: object[] = [
+      { state: 'consent', id: null, ideas: [] },
+      { state: 'ready', id, ideas: [idea(0, 'After rain'), idea(2, 'Two readers')] },
+    ];
+    const words: string[] = [];
+    const rest = serve(NONE, { ...NONE, left: 1, designs: [one('making', 'Two readers')] });
+    const fetcher = ((url: string, init?: RequestInit) => {
+      if (url.endsWith('/room/ideas')) {
+        words.push((JSON.parse(init!.body as string) as { words: string }).words);
+        return Promise.resolve(Response.json(answers[words.length - 1]));
+      }
+      return rest(url, init);
+    }) as typeof fetch;
+    await show(<RoomPage engine={engine} designs furnish picture ideas signedIn fetcher={fetcher} />); // prettier-ignore
+    await until(price);
+    const tabs = [...document.querySelectorAll<HTMLElement>('label, button')];
+    await act(() => Promise.resolve(tabs.find((x) => x.textContent === 'Look')!.click()));
+    await until(() => text().includes('Ideas by Tatva AI'));
+    await press('Ideas by Tatva AI');
+    // Opening it asks nobody, and the designs make room.
+    expect(words).toEqual([]);
+    expect(text()).not.toContain('Example two');
+    await press('Light and calm');
+    await until(() => text().includes('your words about this room'));
+    await press('Not now');
+    await press('Light and calm');
+    await until(() => text().includes('Two readers'));
+    expect(words).toEqual(['Light and calm', 'Light and calm']);
+    expect(text()).toContain(ROOM_IDEAS_LINE);
+    await second();
+    await until(() => text().includes('making the picture of “Two readers”'));
+    expect(asked.at(-1)).toMatchObject({
+      make: true,
+      design: { ideas: id, pick: 2, title: 'Two readers', words: 'Light and calm', round: 0 },
+    });
+    // The designs are still there.
+    await press('Colours and cloth');
+    expect(text()).toContain('Example two');
   }, 40_000);
 });
 

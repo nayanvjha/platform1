@@ -331,6 +331,36 @@ describe('a bedroom on the phone', () => {
     expect(screen.getByTestId('room-picture-0')).toBeDisabled();
   });
 
+  it('has ideas written only on a press, and makes a picture of one', async () => {
+    const none = { state: 'none', file_id: null, note: '', added: [], left: 1, full: false, designs: [] }; // prettier-ignore
+    const id = '00000000-0000-4000-8000-0000000000dd';
+    const idea = { pick: 2, title: 'Two readers', leads: 'a very large quilt', why: ['it is calm'], colours: ['pale pink'], things: [], care: [] }; // prettier-ignore
+    const write = jest
+      .fn<Promise<unknown>, []>()
+      .mockResolvedValueOnce({ state: 'limit', id: null, ideas: [] })
+      .mockResolvedValue({ state: 'ready', id, ideas: [idea] });
+    await serve(
+      { 'POST /room/designs': () => Promise.resolve(DESIGNS), 'POST /room/picture': () => Promise.resolve(none), 'POST /room/ideas': () => write() },
+      ['lab_room_page', 'lab_room_designs', 'lab_room_picture', 'lab_room_ideas'],
+    ); // prettier-ignore
+    await start();
+    fireEvent.press(screen.getByText(ROOM.look));
+    fireEvent.press(await screen.findByText(bedroom.IDEAS.choose));
+    expect(write).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('room-designs-show'));
+    expect(await screen.findByText(bedroom.IDEAS.limit)).toBeTruthy();
+    fireEvent.press(screen.getByText(bedroom.DESIGNS.again));
+    expect(await screen.findByText('Two readers')).toBeTruthy();
+    expect(screen.queryByText('Example two')).toBeNull();
+    fireEvent.press(screen.getByTestId('room-idea-picture-2'));
+    await waitFor(() =>
+      expect(sent('POST /room/picture').at(-1)!.body).toMatchObject({
+        make: true,
+        design: { ideas: id, pick: 2, title: 'Two readers' },
+      }),
+    );
+  });
+
   it('offers no picture to a person who is not signed in', async () => {
     mockAuth.state = { kind: 'guest' };
     await serve({}, ['lab_room_page', 'lab_room_picture']);

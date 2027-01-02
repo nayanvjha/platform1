@@ -4,10 +4,12 @@ import {
   PlanScene,
   RoomDesigns,
   RoomDrawingDone,
+  RoomIdeas,
   RoomPictureState,
   type BedroomLookId,
   type FeatureFlagId,
   type RoomDesignsAsk,
+  type RoomIdeasAsk,
   type RoomPicturedDesign,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -123,6 +125,8 @@ export const bedroomApi = {
     }),
   designs: (body: RoomDesignsAsk) =>
     api.request('/room/designs', { method: 'POST', body, schema: RoomDesigns }),
+  ideas: (body: RoomIdeasAsk) =>
+    api.request('/room/ideas', { method: 'POST', body, schema: RoomIdeas }),
   picture: (scene: PlanScene, finish: string, make: boolean, design?: RoomPicturedDesign) =>
     api.request('/room/picture', {
       method: 'POST',
@@ -152,6 +156,9 @@ export const designsOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room
 export const furnishOn = (f: Features) => designsOn(f) && featureOn(f, 'lab_room_furnish');
 /** A realistic picture of the planned room. */
 export const pictureOn = (f: Features) => bedroomOn(f) && featureOn(f, 'lab_room_picture');
+/** Ideas for it that Tatva AI writes, for whoever may have pictures. */
+export const ideasOn = (f: Features) =>
+  designsOn(f) && pictureOn(f) && featureOn(f, 'lab_room_ideas');
 /** Sending a kept room, and reading a quotation against it. */
 export const sendOn = (f: Features) => keepRoomsOn(f) && featureOn(f, 'lab_send_room');
 export const quotationOn = (f: Features) => keepRoomsOn(f) && featureOn(f, 'lab_quote_check');

@@ -1663,6 +1663,14 @@
       "production": "off"
     },
     {
+      "id": "lab_room_ideas",
+      "title": "Three ideas for a planned bedroom, written by Tatva AI",
+      "area": "House plans",
+      "own_switch": true,
+      "staging": "off",
+      "production": "off"
+    },
+    {
       "id": "google_sign_in",
       "title": "Continue with Google",
       "area": "Web",

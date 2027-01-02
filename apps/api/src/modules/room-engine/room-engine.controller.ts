@@ -2,10 +2,12 @@ import { Body, Controller, Header, HttpCode, Post, Req } from '@nestjs/common';
 import {
   RoomDesignsAsk,
   RoomDrawingAsk,
+  RoomIdeasAsk,
   RoomPictureAsk,
   RoomStep,
   type RoomDesigns,
   type RoomDrawingDone,
+  type RoomIdeas,
   type RoomPictureState,
   type RoomStepDone,
 } from '@tatva/contracts';
@@ -15,6 +17,7 @@ import { CurrentUser, type UserActor } from '../../common/access/current-user.de
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { ZodPipe } from '../../common/validation/zod.pipe';
 import { RoomEngineService } from './room-engine.service';
+import { RoomIdeasService } from './room-ideas.service';
 import { RoomPictureService } from './room-picture.service';
 import { RoomTalkService } from './room-talk.service';
 
@@ -28,6 +31,7 @@ export class RoomEngineController {
   constructor(
     private readonly engine: RoomEngineService,
     private readonly talk: RoomTalkService,
+    private readonly ideas: RoomIdeasService,
     private readonly pictures: RoomPictureService,
   ) {}
 
@@ -61,6 +65,20 @@ export class RoomEngineController {
   @Header('Cache-Control', 'private, no-store')
   designs(@Body(new ZodPipe(RoomDesignsAsk)) body: RoomDesignsAsk): Promise<RoomDesigns> {
     return this.engine.designs(body);
+  }
+
+  /** Written by a model, for named testers. 404 while `lab_room_ideas` is off. */
+  @Post('ideas')
+  @WebSession()
+  @Access({ realm: 'app', auth: 'session', states: ['active'], role: 'any' })
+  @RateLimit({ id: 'L-ROOM-IDEAS', limit: 5, windowS: 60, key: 'user', strict: true })
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  write(
+    @CurrentUser() actor: UserActor,
+    @Body(new ZodPipe(RoomIdeasAsk)) body: RoomIdeasAsk,
+  ): Promise<RoomIdeas> {
+    return this.ideas.ask(actor, body);
   }
 
   /** 404 while `lab_room_picture` is off. */

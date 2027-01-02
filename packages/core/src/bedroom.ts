@@ -387,6 +387,24 @@ export const PICTURES = {
   waiting: 'Tatva AI is still making another picture for you. Wait for that one first.',
   away: 'Tatva AI could not do this just now.',
 } as const;
+/** Ideas that Tatva AI writes from the person's own words (`lab_room_ideas`). */
+export const IDEAS = {
+  title: 'Ideas for this room',
+  choose: 'Ideas by Tatva AI',
+  lede: 'Three ideas written from your own words, each led by one thing you will remember. Your plan and price stay as they are.',
+  start: 'Say what you like in your own words, then ask for ideas.',
+  write: 'Write three ideas',
+  working: 'Tatva AI is writing three ideas for this room. This can take 40 seconds.',
+  sent: 'your words about this room and the names of its furniture, without your name.',
+  leads: 'What leads the room',
+  why: 'Why it suits you',
+  colours: 'Colours',
+  things: 'What else belongs to it',
+  care: 'Living with it',
+  limit: 'Tatva AI has reached its limit for now. The other designs are still here.',
+  closed: 'Ideas by Tatva AI are open to a few people first. The other designs are here for you.',
+  away: 'Tatva AI could not write ideas just now.',
+} as const;
 export const LIKES = ['Light and calm', 'Warm and natural', 'Deep and quiet', 'Colourful'] as const;
 /** A few words from the service as a sentence of their own. */
 export const sentence = (text: string) =>
@@ -412,6 +430,26 @@ export function designsAsk<S>(
     round,
     ...(furnish && { furnish }),
   };
+}
+
+/** What to ask Tatva AI for ideas: the same room and words, and nothing of a round. */
+export function ideasAsk<S>(
+  facts: Parameters<typeof designsAsk<S>>[0],
+  v: Parameters<typeof designsAsk<S>>[1],
+  typed: string,
+) {
+  const { scene, finish, words, budget_paise, price_paise } = designsAsk(facts, v, typed, 0);
+  return { scene, finish, words, budget_paise, price_paise };
+}
+
+/** One of those ideas, to be made into a picture. `id` came with them. */
+export function picturedIdea<S>(
+  ask: ReturnType<typeof ideasAsk<S>>,
+  id: string,
+  idea: { pick: number; title: string },
+) {
+  const { words, budget_paise, price_paise } = ask;
+  return { words, budget_paise, price_paise, round: 0, pick: idea.pick, title: idea.title, ideas: id }; // prettier-ignore
 }
 
 /** The design in the `pick`th place of what an ask gave, to be made into a picture. */

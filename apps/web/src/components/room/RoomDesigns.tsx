@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import type { Project, Version } from '../room-view/types';
 import { DesignPictures, useDesignPictures } from './DesignPictures';
+import { RoomIdeas, useRoomIdeas } from './RoomIdeas';
 import styles from './designs.module.css';
 import room from './room.module.css';
 
@@ -31,6 +32,7 @@ export function RoomDesigns({
   version: v,
   furnish = false,
   picture = false,
+  ideas = false,
   signedIn = false,
   fetcher,
 }: {
@@ -40,6 +42,8 @@ export function RoomDesigns({
   furnish?: boolean;
   /** One of them can be made into a realistic picture (`lab_room_picture`). */
   picture?: boolean;
+  /** Tatva AI can write ideas for it (`lab_room_ideas`), for whoever may have pictures. */
+  ideas?: boolean;
   signedIn?: boolean;
   fetcher?: typeof fetch | undefined;
 }) {
@@ -93,6 +97,16 @@ export function RoomDesigns({
 
   const designs = now?.got.designs ?? [];
   const pictures = useDesignPictures(v, picture && signedIn, fetcher);
+  const written = useRoomIdeas(key, facts, v, fetcher);
+  const ideasOpen = ideas && pictures.open;
+  const [writing, setWriting] = useState(false);
+  const own = writing && ideasOpen;
+  const working = own ? written.busy : busy;
+  const show = (typed: string) => {
+    setText(typed);
+    if (own) void written.ask(typed);
+    else go(typed, 0);
+  };
   const makeIt = (pick: number, title: string) =>
     now &&
     pictures.make(
@@ -105,30 +119,44 @@ export function RoomDesigns({
   return (
     <section className={styles.designs} aria-labelledby="room-designs">
       <div className={styles.top}>
-        <h2 id="room-designs">{T.title}</h2>
-        <p>{full ? T.furnishLede : T.lede}</p>
+        <h2 id="room-designs">{own ? bedroom.IDEAS.title : T.title}</h2>
+        <p>{own ? bedroom.IDEAS.lede : full ? T.furnishLede : T.lede}</p>
       </div>
-      {furnish ? (
+      {furnish || ideasOpen ? (
         <div role="group" aria-label={T.choose} className={room.chips}>
-          {[false, true].map((all) => (
+          {(furnish ? [false, true] : [false]).map((all) => (
             <button
               key={String(all)}
               type="button"
               className={room.chip}
-              aria-pressed={full === all}
-              disabled={busy}
-              onClick={() => full !== all && go(text, 0, all)}
+              aria-pressed={!own && full === all}
+              disabled={busy || written.busy}
+              onClick={() => {
+                setWriting(false);
+                if (full !== all) go(text, 0, all);
+              }}
             >
               {all ? T.furnish : T.plain}
             </button>
           ))}
+          {ideasOpen ? (
+            <button
+              type="button"
+              className={room.chip}
+              aria-pressed={own}
+              disabled={busy}
+              onClick={() => setWriting(true)}
+            >
+              {bedroom.IDEAS.choose}
+            </button>
+          ) : null}
         </div>
       ) : null}
       <form
         className={styles.form}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy) go(text, 0);
+          if (!working) show(text);
         }}
       >
         <label htmlFor="room-likes">{T.ask}</label>
@@ -141,8 +169,8 @@ export function RoomDesigns({
             autoComplete="off"
             onChange={(e) => setText(e.target.value)}
           />
-          <Button type="submit" size="sm" loading={busy} loadingLabel="Working">
-            {T.show}
+          <Button type="submit" size="sm" loading={working} loadingLabel="Working">
+            {own ? bedroom.IDEAS.write : T.show}
           </Button>
         </div>
         <div className={room.chips}>
@@ -151,16 +179,19 @@ export function RoomDesigns({
               key={x}
               type="button"
               className={room.chip}
-              disabled={busy}
-              onClick={() => go(x, 0)}
+              disabled={working}
+              onClick={() => show(x)}
             >
               {x}
             </button>
           ))}
         </div>
       </form>
-      <div role="status">{busy ? <p>{full ? T.furnishWorking : T.working}</p> : null}</div>
-      {problem ? (
+      <div role="status">
+        {own && written.busy ? <p>{bedroom.IDEAS.working}</p> : null}
+        {!own && busy ? <p>{full ? T.furnishWorking : T.working}</p> : null}
+      </div>
+      {problem && !own ? (
         <div role="alert" className={room.look}>
           <p>{problem.why}</p>
           <Button
@@ -172,9 +203,10 @@ export function RoomDesigns({
           </Button>
         </div>
       ) : null}
-      {now && !designs.length && !busy ? <p>{T.none}</p> : null}
+      {now && !designs.length && !busy && !own ? <p>{T.none}</p> : null}
       <DesignPictures of={pictures} fetcher={fetcher} />
-      {designs.length ? (
+      {own ? <RoomIdeas of={written} pictures={pictures} fetcher={fetcher} /> : null}
+      {designs.length && !own ? (
         <>
           <ul className={styles.cards} aria-busy={busy}>
             {designs.map((d, i) => (

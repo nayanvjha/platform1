@@ -803,6 +803,8 @@ export const SETTING = {
   labRoomDesignsFeatures: { key: 'features.lab_room_designs', schema: FeatureSwitchSetting },
   /** Furniture, walls and ceiling designed for a planned bedroom (seed 541). */
   labRoomFurnishFeatures: { key: 'features.lab_room_furnish', schema: FeatureSwitchSetting },
+  /** Ideas for its look, written by Tatva AI (seed 543). */
+  labRoomIdeasFeatures: { key: 'features.lab_room_ideas', schema: FeatureSwitchSetting },
   /** Seed 535: the credit of each provider account, and the results a model is chosen by. */
   aiCredits: { key: 'ai.credits', schema: AiCreditsSetting },
   aiModels: { key: 'ai.models', schema: AiModelsSetting },

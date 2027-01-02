@@ -218,6 +218,23 @@ describe('a picture of a planned bedroom', () => {
       expect(await runs()).toHaveLength(1);
     });
 
+    it('keeps two places for the picture of an idea, which may be made twice', async () => {
+      const of = design('After rain');
+      const idea = { design: { ...of.design, ideas: randomUUID() } };
+      await set('features.lab_room_ideas', { enabled: false });
+      expect((await post({ ...room, make: true, ...idea })).status).toBe(404);
+      await set('features.lab_room_ideas', { enabled: true });
+      await set('ai.room_pictures', { ...LIMITS, a_day: 1 });
+      expect((await post({ ...room, make: true, ...idea })).status).toBe(429);
+      await set('ai.room_pictures', { ...LIMITS, a_day: 2 });
+      expect((await ask(true, meera.token, idea)).full).toBe(true);
+      await end('done', 700);
+      expect((await ask(false)).full).toBe(false);
+      await h.db.sql`UPDATE ai_runs SET images_out = 2 WHERE params->>'kind' = 'home_room_picture'`;
+      expect((await ask(false)).full).toBe(true);
+      await set('features.lab_room_ideas', { enabled: false });
+    });
+
     it('lets two people who press at once take only the last place', async () => {
       await agree(kabir.token);
       await set('ai.room_pictures', { ...LIMITS, a_day: 1 });

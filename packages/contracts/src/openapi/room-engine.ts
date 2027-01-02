@@ -9,6 +9,8 @@ import {
   RoomDesignsAsk,
   RoomDrawingAsk,
   RoomDrawingDone,
+  RoomIdeas,
+  RoomIdeasAsk,
   RoomPictureAsk,
   RoomPictureState,
   RoomStep,
@@ -70,6 +72,30 @@ export function registerRoomEngine(registry: OpenAPIRegistry, { error, requestId
     RoomDesignsAsk,
     RoomDesigns,
   );
+
+  registry.registerPath({
+    method: 'post',
+    path: '/room/ideas',
+    operationId: 'writeRoomIdeas',
+    summary: 'Three ideas for the look of my planned room, written by Tatva AI',
+    tags: ['Rooms'],
+    security: [{ session: [] }],
+    request: {
+      body: { required: true, content: { 'application/json': { schema: RoomIdeasAsk } } },
+    },
+    responses: {
+      200: {
+        description: 'The ideas, or why there are none',
+        headers: requestIdHeader,
+        content: { 'application/json': { schema: RoomIdeas } },
+      },
+      400: error('VALIDATION_FAILED'),
+      401: error('UNAUTHENTICATED'),
+      404: error('NOT_FOUND (lab_room_ideas is off)'),
+      429: error('RATE_LIMITED'),
+      503: error('SERVICE_UNAVAILABLE (the engine service is not set up, busy or away)'),
+    },
+  });
 
   registry.registerPath({
     method: 'post',

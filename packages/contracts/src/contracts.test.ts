@@ -629,6 +629,7 @@ describe('openapi', () => {
       '/room-shares/{id}/withdraw',
       '/room/designs',
       '/room/drawing',
+      '/room/ideas',
       '/room/picture',
       '/room/step',
       '/rooms/exports/{exportId}',

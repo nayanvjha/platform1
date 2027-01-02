@@ -109,7 +109,7 @@ export class RoomTalkService {
   }
 
   /** The route, the consent and the models, in the order every Tatva AI call checks them. */
-  private async way(actor: UserActor) {
+  async way(actor: UserActor) {
     const { route, consentVersion } = await this.gateway.preflight(actor, CAPABILITY);
     await this.gateway.assertWithinLimits(actor.userId, CAPABILITY);
     const [providers, models, credits] = await Promise.all([

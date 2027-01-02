@@ -6,6 +6,7 @@ import { HomeRoomsController } from './home-rooms.controller';
 import { HomeRoomsService } from './home-rooms.service';
 import { RoomEngineController } from './room-engine.controller';
 import { RoomEngineService } from './room-engine.service';
+import { RoomIdeasService } from './room-ideas.service';
 import { RoomPictureService } from './room-picture.service';
 import { RoomTalkService } from './room-talk.service';
 import { RoomSharesController } from './room-shares.controller';
@@ -22,6 +23,7 @@ import { RoomSharesService } from './room-shares.service';
   providers: [
     RoomEngineService,
     RoomTalkService,
+    RoomIdeasService,
     RoomPictureService,
     HomeRoomsService,
     RoomSharesService,

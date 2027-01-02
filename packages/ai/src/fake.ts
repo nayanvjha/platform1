@@ -18,6 +18,7 @@ import {
   type StructuredResult,
   deriveRoomFindings,
   type RoomReadingV3,
+  ROOM_IDEAS_VERSION,
 } from '@tatva/contracts';
 import { FAKE_ASSISTANT_DEFAULT, fakeAssistantStep } from './fake-assistant';
 import { fakeFurnitureSpec } from './fake-furniture';
@@ -520,6 +521,10 @@ function structured(req: StructuredRequest, started: number): StructuredResult {
       : undefined) ??
     (req.prompt_version === 'room.v1' && req.capability === 'room_check'
       ? fakeRoomLook(req.user_text)
+      : undefined) ??
+    // Three ideas for a planned room; what each holds is given by the stand-in room service.
+    (req.prompt_version === ROOM_IDEAS_VERSION
+      ? { ideas: ['One', 'Two', 'Three'].map((n) => ({ name: `Idea ${n}`, leads: 'a quilt' })) }
       : undefined) ??
     (req.prompt_version === 'change.v1' ? fakeRoomChange(req.user_text) : undefined) ??
     (req.capability === 'reference_analysis' ? fakeReferenceAnalysis(req) : undefined) ??
