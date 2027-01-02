@@ -12,19 +12,23 @@ import {
   canEditReferenceWords,
   freeReferenceRole,
   referenceLine,
+  type CollectionItemDetail,
   type WorkspaceProject,
   type WorkspaceReference,
 } from '@tatva/contracts';
+import { createT, ENGLISH_DEVICE } from '@tatva/contracts/copy';
+import { AI } from '@tatva/contracts/copy/ai';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { fileSrc } from '@/components/wall-studio/paths';
 import { buttonClass } from '@/components/ui/button-class';
 import type { MemberResult } from '@/lib/member-api';
 import { ReferenceSlots, addErrorLine, type ReferenceControl } from './ReferenceSlots';
-import { ideaReferenceRights } from './workspace-client';
+import { ideaReferenceRights, libraryPicture } from './workspace-client';
 import { t, type WsKey } from './workspace-copy';
 import styles from './workspace.module.css';
 
+const words = createT(AI, ENGLISH_DEVICE);
 const roleName = (r: WorkspaceReference['role']) => t(`ws.refs.role_${r}` as WsKey);
 
 export function ReferenceWords({
@@ -98,11 +102,40 @@ export function ReferenceWords({
   );
 }
 
+/** A Design Library picture, read once; null until read, or when it is no longer shown. */
+function useLibraryPicture(itemId: string | null): CollectionItemDetail | null {
+  const [picture, setPicture] = useState<CollectionItemDetail | null>(null);
+  useEffect(() => {
+    if (!itemId) return;
+    let live = true;
+    void libraryPicture(itemId).then((r) => {
+      if (live && r.ok) setPicture(r.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [itemId]);
+  return picture?.item.id === itemId ? picture : null;
+}
+
+/** On the photo step: the library picture is kept for the Look step; the room's photo comes first. */
+export function LibraryFirst({ itemId }: { itemId: string | null }) {
+  const picture = useLibraryPicture(itemId);
+  if (!picture?.ai_reference) return null;
+  return (
+    <div role="status" data-library-first="">
+      <p>{words('ai.library.from', { title: picture.item.title })}</p>
+      <p className={styles.help}>{words('ai.library.photo_first')}</p>
+    </div>
+  );
+}
+
 /** The References block of the look step: the slots, and the pictures of where the member came from. */
 export function LookReferences({
   project,
   online,
   ideaId,
+  libraryId = null,
   moodboardId,
   withConsent,
   control,
@@ -111,6 +144,7 @@ export function LookReferences({
   project: WorkspaceProject;
   online: boolean;
   ideaId: string | null;
+  libraryId?: string | null;
   moodboardId: string | null;
   withConsent: (run: () => void) => void;
   control: Pick<ReferenceControl, 'add' | 'patch' | 'remove' | 'upload'>;
@@ -119,6 +153,7 @@ export function LookReferences({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  const library = useLibraryPicture(libraryId);
   const pressing = useRef(false);
   useEffect(() => {
     if (!ideaId) return;
@@ -147,6 +182,7 @@ export function LookReferences({
       });
     });
   const usedIdea = project.references.some((r) => r.source?.id === ideaId);
+  const usedLibrary = project.references.some((r) => r.source?.id === libraryId);
   const usedBoard = project.references.some((r) => r.source?.document_id === moodboardId);
   return (
     <section className={styles.panel} aria-label={COPY.title} data-look-references="">
@@ -185,6 +221,33 @@ export function LookReferences({
             {COPY.useLook}
           </button>
         </p>
+      ) : null}
+      {library && !usedLibrary ? (
+        <div data-from-library="">
+          <p>{words('ai.library.from', { title: library.item.title })}</p>
+          {library.item.credit ? <p className={styles.help}>{library.item.credit}</p> : null}
+          <p className={styles.help}>
+            {library.ai_reference ? words('ai.library.help') : words('ai.library.refused')}
+          </p>
+          {library.ai_reference ? (
+            <button
+              type="button"
+              className={buttonClass('secondary')}
+              disabled={off}
+              data-use-library=""
+              onClick={() =>
+                go(() =>
+                  control.add({
+                    source: { kind: 'collection_item', id: library.item.id },
+                    role: freeReferenceRole(project.references.map((r) => r.role)) ?? 'style',
+                  }),
+                )
+              }
+            >
+              {words('ai.library.add')}
+            </button>
+          ) : null}
+        </div>
       ) : null}
       {error ? (
         <p className={styles.error} role="alert">
@@ -225,9 +288,11 @@ export function BasedOn({
           const href =
             r.source?.kind === 'idea'
               ? `/ideas/${encodeURIComponent(r.source.id)}`
-              : r.source?.document_id
-                ? `/canvas/${encodeURIComponent(r.source.document_id)}`
-                : null;
+              : r.source?.kind === 'collection_item'
+                ? `/designs/${encodeURIComponent(r.source.id)}`
+                : r.source?.document_id
+                  ? `/canvas/${encodeURIComponent(r.source.document_id)}`
+                  : null;
           const picture = (
             // A private picture through the API (signed redirect); never next/image.
             // eslint-disable-next-line @next/next/no-img-element

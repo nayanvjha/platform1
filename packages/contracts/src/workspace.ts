@@ -505,10 +505,12 @@ export type SpecReference = z.infer<typeof SpecReference>;
  * AI-07: where a reference came from. The server finds the picture, checks the member may use it and
  * keeps a private copy; the maker's file is never shown to anybody else.
  */
-export const ReferenceSource = z.object({ kind: z.enum(['idea', 'moodboard_item']), id }).strict();
+export const ReferenceSource = z
+  .object({ kind: z.enum(['idea', 'moodboard_item', 'collection_item']), id })
+  .strict();
 export type ReferenceSource = z.infer<typeof ReferenceSource>;
 
-/** The member's own upload (`file_id`), or (`mvx_ai_references`) a saved idea or moodboard item. */
+/** The member's own upload (`file_id`), or (`mvx_ai_references`) a saved idea, a moodboard item or a library picture. */
 export const AddWorkspaceReference = z
   .object({ file_id: id.optional(), source: ReferenceSource.optional(), role: ReferenceRole })
   .strict()

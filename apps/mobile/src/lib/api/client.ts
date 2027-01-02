@@ -63,6 +63,8 @@ export const CLIENT_FEATURES = [
   CLIENT_FEATURE.onboardingAnswers,
   CLIENT_FEATURE.rightsHeld,
   CLIENT_FEATURE.aiGate,
+  // New words go last: a server from before 2 Jan 2027 reads only the first 40.
+  CLIENT_FEATURE.libraryReferences,
 ].join(',');
 
 /**

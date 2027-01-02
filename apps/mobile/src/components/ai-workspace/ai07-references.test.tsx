@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from '@/lib/api';
 import { MoodboardPieces } from './MoodboardPieces';
-import { BasedOn, LookReferences, ReferenceWords } from './ReferenceTools';
+import { BasedOn, LibraryFirst, LookReferences, ReferenceWords } from './ReferenceTools';
 
 // AI-07 on the phone. Every value here is a TEST FIXTURE.
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
@@ -21,9 +21,20 @@ jest.mock('@/lib/api', () => {
     ...real,
     api: {
       ...real.api,
-      request: () =>
+      request: (path: string) =>
         Promise.resolve(
-          mockAllowed ? { allowed: true } : { allowed: false, reason: 'not_allowed' },
+          path.startsWith('/collections/items/')
+            ? {
+                item: {
+                  id: '00000000-0000-4000-8000-000000000008',
+                  title: 'TEST Oak kitchen',
+                  credit: 'Photo: TEST Person',
+                },
+                ...(mockAllowed ? { ai_reference: true } : {}),
+              }
+            : mockAllowed
+              ? { allowed: true }
+              : { allowed: false, reason: 'not_allowed' },
         ),
     },
   };
@@ -127,6 +138,36 @@ describe('AI-07 references on the look step', () => {
     expect(screen.queryByTestId('look-idea-add')).toBeNull();
     expect(screen.getByTestId('look-idea-refused')).toBeTruthy();
   });
+  it('offers a library picture with its credit, and sends it on the press only', async () => {
+    const v = look(project([ref()]), { libraryId: ID(8) });
+    wrap(v.node);
+    await flush();
+    expect(screen.getByText('From the Design Library: TEST Oak kitchen')).toBeTruthy();
+    expect(screen.getByText(/^Photo: TEST Person\. /)).toBeTruthy();
+    expect(v.addReference).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('look-library-add'));
+    await flush();
+    expect(v.addReference).toHaveBeenCalledWith({
+      source: { kind: 'collection_item', id: ID(8) },
+      role: 'style',
+    });
+  });
+  it('offers no button for a library picture Tatva AI may not use', async () => {
+    mockAllowed = false;
+    const view = wrap(look(project([]), { libraryId: ID(8) }).node);
+    await flush();
+    expect(screen.queryByTestId('look-library-add')).toBeNull();
+    expect(screen.getByText(/This library picture cannot be used in Tatva AI\./)).toBeTruthy();
+    view.unmount();
+    wrap(<LibraryFirst itemId={ID(8)} />);
+    await flush();
+    expect(screen.queryByTestId('designer-library')).toBeNull();
+  });
+  it('says on the photo step that the library picture waits for the Look step', async () => {
+    wrap(<LibraryFirst itemId={ID(8)} />);
+    await flush();
+    expect(screen.getByText(/Add a photo of your room first\./)).toBeTruthy();
+  });
   it('adds a moodboard once, on the press only, and not offline', async () => {
     const v = look(project([]), { moodboardId: ID(6) });
     const view = wrap(v.node);
@@ -168,6 +209,12 @@ describe('AI-07 Based on', () => {
     expect(screen.queryByText('Colour')).toBeNull();
     fireEvent.press(screen.getByTestId(`ws-based-on-${ID(1)}`));
     expect(router.push).toHaveBeenCalledWith(`/canvas/${ID(6)}`);
+  });
+  it('opens a library picture on its own page', () => {
+    const p = project([ref({ source: { kind: 'collection_item', id: ID(8) } })]);
+    wrap(<BasedOn project={p} run={{ created_at: '2026-12-21T10:00:00.000Z' }} />);
+    fireEvent.press(screen.getByTestId(`ws-based-on-${ID(1)}`));
+    expect(router.push).toHaveBeenCalledWith(`/designs/${ID(8)}`);
   });
 });
 

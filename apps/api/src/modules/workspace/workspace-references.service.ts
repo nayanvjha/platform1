@@ -35,6 +35,7 @@ import { DB, STORAGE } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { iso, pgArray } from '../ai/sql-values';
+import { assertLibraryRights, usableAsReference } from '../files/ai-use';
 import { IdeasService } from '../ideas/ideas.service';
 import { projectRoleCan, viewableProjects } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -54,6 +55,7 @@ export interface ReferenceRow {
   created_at: Date | string;
   analysis_run_id?: string | null;
   source?: unknown;
+  collection_item_id?: string | null;
 }
 
 /** A picture the member may use, found on the server from an idea or a moodboard item. */
@@ -79,10 +81,22 @@ function json<T>(v: unknown): T | null {
 /** The per-member lock the add route and the J-30 claim step share (the active-run rule is per member). */
 export const referenceLockKey = (userId: string) => `ws_ref:${userId}`;
 
+/** Where a row's picture came from: a library picture has its own column (0482). */
+function sourceOf(r: { source?: unknown; collection_item_id?: string | null }) {
+  return r.collection_item_id
+    ? { kind: 'collection_item' as const, id: r.collection_item_id }
+    : json<NonNullable<WorkspaceReference['source']>>(r.source);
+}
+
 /** ARD 08: a stored row as the payload shows it (an unreadable reading reads as null). */
 export function toWorkspaceReference(r: ReferenceRow, withSource = false): WorkspaceReference {
   const a = ReferenceAnalysis.safeParse(json(r.analysis));
-  const source = withSource ? json<WorkspaceReference['source']>(r.source) : null;
+  const from = withSource ? sourceOf(r) : null;
+  // A build that does not know library pictures is not told of one: it reads the kinds closed.
+  const source =
+    from?.kind === 'collection_item' && !clientHasFeature(CLIENT_FEATURE.libraryReferences)
+      ? null
+      : from;
   return {
     id: r.id,
     file_id: r.file_id,
@@ -132,7 +146,8 @@ export class WorkspaceReferencesService {
 
   list(projectId: string): Promise<ReferenceRow[]> {
     return this.db.sql<ReferenceRow[]>`
-      SELECT id, file_id, role, analysis_status, analysis, created_at, analysis_run_id, source
+      SELECT id, file_id, role, analysis_status, analysis, created_at, analysis_run_id, source,
+             collection_item_id
         FROM workspace_references
        WHERE project_id = ${projectId} AND deleted_at IS NULL
        ORDER BY created_at`;
@@ -169,7 +184,9 @@ export class WorkspaceReferencesService {
       const picture =
         body.source.kind === 'idea'
           ? await this.ideaPicture(actor, body.source.id)
-          : await this.moodboardItem(actor, body.source.id);
+          : body.source.kind === 'collection_item'
+            ? await this.libraryPicture(body.source.id)
+            : await this.moodboardItem(actor, body.source.id);
       await this.addPictures(actor, projectId, [{ ...picture, role: body.role }]);
       return;
     }
@@ -237,6 +254,7 @@ export class WorkspaceReferencesService {
       if (row.analysis_status !== 'failed') {
         throw new ApiError('INVALID_STATE', { reason: 'reference_not_failed' });
       }
+      await assertLibraryRights(this.db, [row.collection_item_id]);
       await this.gateway.preflight(actor, 'reference_analysis');
     }
     const oneEach = await this.answersSources();
@@ -321,22 +339,8 @@ export class WorkspaceReferencesService {
        WHERE id = ${row.id} AND analysis_status = 'ready' AND deleted_at IS NULL`;
   }
 
-  /**
-   * AI-07 (FR-7), the one rule for a picture the member did not upload as a reference: their own
-   * file, or one whose rights record allows Tatva AI use now (`asset_rights_v`, the view every other
-   * AI path reads). A professional's portfolio picture has no such record, so it is refused.
-   */
-  private async usable(userId: string, fileIds: string[]): Promise<Set<string>> {
-    if (fileIds.length === 0) return new Set();
-    const rows = await this.db.sql<{ id: string }[]>`
-      SELECT f.id FROM files f
-       WHERE f.id = ANY (${pgArray(fileIds)}::uuid[]) AND f.deleted_at IS NULL
-         AND f.scan_status = 'clean' AND f.moderation_status NOT IN ('flagged', 'removed')
-         AND f.mime LIKE 'image/%' AND (f.exif_stripped OR f.variants ? 'display')
-         AND (f.owner_user_id = ${userId}
-              OR EXISTS (SELECT 1 FROM asset_rights_v r
-                          WHERE r.file_id = f.id AND r.ai_use AND r.current))`;
-    return new Set(rows.map((r) => r.id));
+  private usable(userId: string, fileIds: string[]): Promise<Set<string>> {
+    return usableAsReference(this.db, userId, fileIds);
   }
 
   /** `GET /ideas/:id/reference-rights`. */
@@ -354,6 +358,20 @@ export class WorkspaceReferencesService {
       throw new ApiError('FORBIDDEN', { reason: 'reference_rights' });
     }
     return { file_id: fileId, source: { kind: 'idea', id: ideaId } };
+  }
+
+  /** A picture the Design Library shows now, whose rights record allows Tatva AI use. */
+  private async libraryPicture(itemId: string): Promise<SourcePicture> {
+    await this.features.assertOn('design_collections');
+    await this.features.assertOn('mvx_ai_designer_entry');
+    const [item] = await this.db.sql<{ file_id: string }[]>`
+      SELECT file_id FROM collection_items_visible WHERE item_id = ${itemId}`;
+    if (!item) throw new ApiError('NOT_FOUND');
+    // The rights record alone decides: a library picture is never the member's own upload.
+    if (!(await usableAsReference(this.db, null, [item.file_id])).has(item.file_id)) {
+      throw new ApiError('FORBIDDEN', { reason: 'reference_rights' });
+    }
+    return { file_id: item.file_id, source: { kind: 'collection_item', id: itemId } };
   }
 
   private async moodboardItem(actor: UserActor, elementId: string): Promise<SourcePicture> {
@@ -422,7 +440,7 @@ export class WorkspaceReferencesService {
     }
     const max = await this.maxReferences();
     const live = await this.list(projectId);
-    const from = new Set(live.map((r) => json<ReferenceSource>(r.source)?.id));
+    const from = new Set(live.map((r) => sourceOf(r)?.id));
     const wanted = pictures.slice(0, Math.min(body.max_refs ?? max, max));
     const fresh = wanted.filter((p) => !from.has(p.source.id)).slice(0, max - live.length);
     const roles: string[] = live.map((r) => r.role);
@@ -446,20 +464,20 @@ export class WorkspaceReferencesService {
     const max = await this.maxReferences();
     await this.gateway.assertWithinLimits(actor.userId, 'reference_analysis');
     // Everything that can refuse is asked before a picture is copied; the lock asks again.
-    const room = (live: { source: unknown }[]) => {
+    const room = (live: { source?: unknown; collection_item_id?: string | null }[]) => {
       if (live.length + picks.length > max) {
         throw new ApiError('VALIDATION_FAILED', {
           issues: [{ path: '$.source', rule: 'reference_limit', max }],
         });
       }
-      const from = new Set(live.map((r) => json<ReferenceSource>(r.source)?.id));
+      const from = new Set(live.map((r) => sourceOf(r)?.id));
       if (picks.some((p) => from.has(p.source.id))) {
         throw new ApiError('VALIDATION_FAILED', {
           issues: [{ path: '$.source', rule: 'duplicate' }],
         });
       }
     };
-    room((await this.list(projectId)).map((r) => ({ source: r.source })));
+    room(await this.list(projectId));
     const sources = await this.db.sql<
       {
         id: string;
@@ -501,14 +519,17 @@ export class WorkspaceReferencesService {
         });
       }
       await this.withLock(actor.userId, projectId, async (tx) => {
-        const live = await tx<{ source: unknown; role: string }[]>`
-          SELECT source, role FROM workspace_references
+        const live = await tx<
+          { source: unknown; collection_item_id: string | null; role: string }[]
+        >`
+          SELECT source, collection_item_id, role FROM workspace_references
            WHERE project_id = ${projectId} AND deleted_at IS NULL`;
         room(live);
         if (oneEach) this.roleFree(live, picks[0]!.role);
         for (const [i, p] of picks.entries()) {
           const c = copies[i]!;
           const f = sources.find((x) => x.id === p.file_id)!;
+          const library = p.source.kind === 'collection_item';
           // Already checked and re-encoded once: the copy of a clean picture is clean.
           await tx`
             INSERT INTO files (id, owner_user_id, purpose, visibility, storage_key, mime, sniffed_mime,
@@ -519,8 +540,9 @@ export class WorkspaceReferencesService {
                     ${JSON.stringify({ original: c.key, display: c.key, thumb: c.key })}::jsonb,
                     'clean', 'pending', true, now())`;
           const [row] = await tx<{ id: string }[]>`
-            INSERT INTO workspace_references (project_id, user_id, file_id, role, source)
-            VALUES (${projectId}, ${actor.userId}, ${c.id}, ${p.role}, ${JSON.stringify(p.source)}::jsonb)
+            INSERT INTO workspace_references (project_id, user_id, file_id, role, source, collection_item_id)
+            VALUES (${projectId}, ${actor.userId}, ${c.id}, ${p.role},
+                    ${library ? null : JSON.stringify(p.source)}::jsonb, ${library ? p.source.id : null})
             RETURNING id`;
           inserted.push(row!.id);
         }
@@ -558,7 +580,7 @@ export class WorkspaceReferencesService {
 
   private async row(actor: UserActor, projectId: string, refId: string): Promise<ReferenceRow> {
     const [row] = await this.db.sql<ReferenceRow[]>`
-      SELECT id, file_id, role, analysis_status, analysis, created_at
+      SELECT id, file_id, role, analysis_status, analysis, created_at, collection_item_id
         FROM workspace_references
        WHERE id = ${refId} AND project_id = ${projectId} AND user_id = ${actor.userId}
          AND deleted_at IS NULL`;
@@ -660,6 +682,10 @@ export class WorkspaceReferencesService {
       .filter((r) => r.analysis_status === 'ready')
       .map((r) => ({ row: r, ref: toWorkspaceReference(r) }))
       .filter((x) => x.ref.analysis !== null && x.ref.analysis.refusal === null);
+    await assertLibraryRights(
+      this.db,
+      rows.map((x) => x.row.collection_item_id),
+    );
     const from = rows.map((x) => json<SourcePicture['source']>(x.row.source)?.document_id);
     const moodboards = [...new Set(from.filter((d) => d !== undefined))].sort();
     const sorted = sortReferences(rows.map((x) => ({ ...x.ref, created_at: x.ref.created_at })));
