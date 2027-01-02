@@ -171,6 +171,10 @@ beforeEach(() => {
   });
 });
 
+/** What this test asked of the server: an upload in the test before may still ask if it is checked. */
+const newRequests = () =>
+  mockRequest.mock.calls.map(([p]) => String(p)).filter((p) => !/^\/files\/[^/]+\/status$/.test(p));
+
 describe('profile image upload', () => {
   it('no photo: initials at 96, Choose photo and Take photo, and the caption', () => {
     mount();
@@ -198,7 +202,7 @@ describe('profile image upload', () => {
     expect(screen.getByText('Remove your profile photo?')).toBeTruthy();
     expect(screen.getByText('Your profile will show your initials.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Keep' }));
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(newRequests()).toEqual([]);
     fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
     await act(async () => {
       fireEvent.press(screen.getAllByRole('button', { name: 'Remove' }).at(-1)!);
@@ -278,7 +282,7 @@ describe('profile image upload', () => {
     // A profile photo is always square: no shape choice, only the nudges.
     expect(screen.queryByRole('radio', { name: '4:3' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Move crop left' })).toBeTruthy();
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(newRequests()).toEqual([]);
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'Use photo' }));
       await Promise.resolve();
@@ -303,7 +307,7 @@ describe('profile image upload', () => {
     });
     expect(screen.queryByText('Crop profile photo')).toBeNull();
     expect(mockCrop).not.toHaveBeenCalled();
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(newRequests()).toEqual([]);
   });
 
   it('shows a held image as held and never sets it', async () => {
@@ -350,7 +354,7 @@ describe('profile image upload', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose from photos' })).toBeTruthy();
-    expect(mockRequest).not.toHaveBeenCalled();
+    expect(newRequests()).toEqual([]);
   });
 });
 

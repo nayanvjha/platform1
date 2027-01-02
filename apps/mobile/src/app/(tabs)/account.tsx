@@ -453,8 +453,8 @@ function AccountSettings({ me }: { me: Me }) {
       />
       <ExternalRow title="Help and support" path="/help" dense={pro} />
       <ListRow title="Changed your number?" dense={pro} onPress={() => setNumberSheet(true)} />
-      <ExternalRow title="Terms" path="/terms" dense={pro} />
-      <ExternalRow title="Privacy notice" path="/privacy" dense={pro} />
+      <ExternalRow title="Terms" path="/legal/terms" dense={pro} />
+      <ExternalRow title="Privacy notice" path="/legal/privacy" dense={pro} />
     </RowGroup>
   );
 
