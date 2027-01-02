@@ -400,3 +400,8 @@ fieldset.field {
 .specRow {
   display: contents;
 }
+
+/* A design's own page: a square or upright picture is shown whole, on the frame's quiet tone. */
+.whole img {
+  object-fit: contain;
+}

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { designerLibraryPath } from '@/components/ai-workspace/paths';
 import { CardGrid } from '@/components/collections/CollectionCard';
+import { DesignPicture } from '@/components/collections/DesignPicture';
 import { SaveButton } from '@/components/collections/SaveButton';
 import { SaveToProject } from '@/components/collections/SaveToProject';
 import { ShareButton } from '@/components/collections/ShareButton';
@@ -14,7 +15,6 @@ import { ViewBeacon } from '@/components/collections/ViewBeacon';
 import styles from '@/components/collections/collections.module.css';
 import { ReportHere } from '@/components/community/ReportHere';
 import { buttonClass } from '@/components/ui/button-class';
-import { SiteImage } from '@/components/images/SiteImage';
 import { DeclaredAiLabel } from '@/components/site/DeclaredAiLabel';
 import { cspNonce } from '@/lib/public-pages';
 import { publicOrigin } from '@/lib/public-api';
@@ -121,13 +121,7 @@ export default async function DesignPage({ params }: P) {
           ))}
         </ol>
       </nav>
-      <SiteImage
-        fileId={d.item.file_id}
-        alt={d.item.made_with_ai ? `Made with Tatva AI. ${d.item.title}` : d.item.title}
-        ratio="landscape"
-        sizes="(min-width: 1280px) 1200px, 100vw"
-        priority
-      />
+      <DesignPicture item={d.item} />
       <header className={styles.head}>
         <h1 className="t-title-1">{d.item.title}</h1>
         {d.item.made_with_ai ? (
