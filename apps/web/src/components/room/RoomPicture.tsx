@@ -1,6 +1,7 @@
 'use client';
 
 import { ROOM_PICTURE_LABEL, ROOM_VISUAL_SIZE, RoomPictureState } from '@tatva/contracts';
+import { bedroom } from '@tatva/core';
 import { HonestyLabel } from '@tatva/ui-web/states/HonestyLabel';
 import { Button } from '@tatva/ui-web/ui/Button';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -133,7 +134,7 @@ export function RoomPicture({
       </p>
       <Button
         variant="secondary"
-        disabled={now.left === 0}
+        disabled={now.left === 0 || now.full}
         loading={asking}
         loadingLabel="Asking"
         onClick={make}
@@ -142,9 +143,11 @@ export function RoomPicture({
       </Button>
       {now.left !== null ? (
         <p className={styles.quiet}>
-          {now.left === 0
-            ? WHY.AI_LIMIT_REACHED
-            : `${now.left} ${now.left === 1 ? 'picture' : 'pictures'} left for now.`}
+          {now.full
+            ? bedroom.PICTURES.full
+            : now.left === 0
+              ? WHY.AI_LIMIT_REACHED
+              : `${now.left} ${now.left === 1 ? 'picture' : 'pictures'} left for now.`}
         </p>
       ) : null}
     </div>

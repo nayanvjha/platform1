@@ -280,11 +280,52 @@ export const RoomDrawingDone = z
   .strict();
 export type RoomDrawingDone = z.infer<typeof RoomDrawingDone>;
 
+/** Three designs of the look of a planned bedroom, in the person's own words about it. */
+export const RoomDesignsAsk = RoomDrawingAsk.extend({
+  words: z.string().max(2_000),
+  budget_paise: z.int().positive().nullable(),
+  price_paise: z.int().positive().nullable(),
+  /** The same ask gives the same designs; the next round gives other ones. */
+  round: z.int().min(0).max(20),
+  /** Also design furniture, lamps, a wall, the ceiling and the fan for this room (`lab_room_furnish`). */
+  furnish: z.boolean().optional(),
+}).strict();
+export type RoomDesignsAsk = z.infer<typeof RoomDesignsAsk>;
+/**
+ * A design that was shown, as it was asked for. The same ask gives the same designs, so this is
+ * enough to draw it again; `title` has to match, or nothing is made.
+ */
+export const RoomPicturedDesign = RoomDesignsAsk.omit({ scene: true, finish: true })
+  .extend({ pick: z.int().min(0).max(2), title: z.string().min(1).max(160) })
+  .strict();
+export type RoomPicturedDesign = z.infer<typeof RoomPicturedDesign>;
+/**
+ * `ai.room_pictures` (seed 542): who may have pictures of a planned room, and how many are made.
+ * They are counted in pictures, because what one costs is known only from the bill. Without a stored
+ * row none is made.
+ */
+export const RoomPictureLimits = z
+  .object({
+    open_to: z.enum(['testers', 'everyone']),
+    /** For one person, in this many days. */
+    each: z.int().min(0).max(100),
+    days: z.int().min(1).max(365),
+    /** For everybody together, by the day and the month in India. */
+    a_day: z.int().min(0).max(10_000),
+    a_month: z.int().min(0).max(100_000),
+  })
+  .strict();
+export type RoomPictureLimits = z.infer<typeof RoomPictureLimits>;
+
 /**
  * A realistic picture of a planned bedroom, for the look only. Asked again with `make: false` while
  * it is being made; `make: true` starts one, unless this same room has one or is getting one.
  */
-export const RoomPictureAsk = RoomDrawingAsk.extend({ make: z.boolean() }).strict();
+export const RoomPictureAsk = RoomDrawingAsk.extend({
+  /** One of the designs shown for this room. Left out: the room as Tatva furnishes it. */
+  design: RoomPicturedDesign.optional(),
+  make: z.boolean(),
+}).strict();
 export type RoomPictureAsk = z.infer<typeof RoomPictureAsk>;
 /** The line on every such picture, on the web and the phone. */
 export const ROOM_PICTURE_LABEL = 'Tatva AI picture. Not measured against your plan';
@@ -301,6 +342,22 @@ export const RoomPictureState = z
     added: z.array(z.string().max(80)).max(20),
     /** Pictures left in the person's period; null without a limit. */
     left: z.number().int().min(0).nullable(),
+    /** No more are made for anybody today, or this month. */
+    full: z.boolean(),
+    /** The pictures of designs of this same room, newest first. */
+    designs: z
+      .array(
+        z
+          .object({
+            title: z.string().max(160),
+            state: z.enum(['making', 'ready', 'failed']),
+            file_id: z.uuid().nullable(),
+            note: z.string().max(200),
+            added: z.array(z.string().max(80)).max(20),
+          })
+          .strict(),
+      )
+      .max(20),
   })
   .strict();
 export type RoomPictureState = z.infer<typeof RoomPictureState>;
@@ -311,7 +368,7 @@ export const RoomPictureToMake = z
       .object({
         drawing: z.base64(),
         above: z.base64(),
-        instruction: z.string().min(1).max(4_000),
+        instruction: z.string().min(1).max(8_000),
         note: RoomPictureState.shape.note,
         added: RoomPictureState.shape.added,
       })
@@ -321,17 +378,6 @@ export const RoomPictureToMake = z
   .strict();
 export type RoomPictureToMake = z.infer<typeof RoomPictureToMake>;
 
-/** Three designs of the look of a planned bedroom, in the person's own words about it. */
-export const RoomDesignsAsk = RoomDrawingAsk.extend({
-  words: z.string().max(2_000),
-  budget_paise: z.int().positive().nullable(),
-  price_paise: z.int().positive().nullable(),
-  /** The same ask gives the same designs; the next round gives other ones. */
-  round: z.int().min(0).max(20),
-  /** Also design furniture, lamps, a wall, the ceiling and the fan for this room (`lab_room_furnish`). */
-  furnish: z.boolean().optional(),
-}).strict();
-export type RoomDesignsAsk = z.infer<typeof RoomDesignsAsk>;
 /** The line under every drawing of a design, on the web and the phone. */
 export const ROOM_DESIGN_LINE =
   'Drawn from your plan. Paint, cloth, rug, lamps and plants are ideas, and not in your price.';
@@ -389,7 +435,12 @@ export const RoomDesign = z
 export type RoomDesign = z.infer<typeof RoomDesign>;
 /** None when this room cannot be read; `open` is what was not known while designing. */
 export const RoomDesigns = z
-  .object({ designs: z.array(RoomDesign).max(3), open: z.array(DesignLine).max(12) })
+  .object({
+    designs: z.array(RoomDesign).max(3),
+    open: z.array(DesignLine).max(12),
+    /** Only when true: anybody who signs in can have a design made into a realistic picture. */
+    pictures: z.literal(true).optional(),
+  })
   .strict();
 export type RoomDesigns = z.infer<typeof RoomDesigns>;
 

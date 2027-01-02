@@ -4,6 +4,7 @@ import {
   ROOM_PICTURE_KIND,
   ROOM_VISUAL_SIZE,
   RoomDrawingAsk,
+  RoomPicturedDesign,
   RoomPictureToMake,
   type AiCapability,
   type AiFileRef,
@@ -12,6 +13,7 @@ import {
   type ImageEditRequest,
 } from '@tatva/contracts';
 import sharp from 'sharp';
+import { z } from 'zod';
 import { storeAiOutput } from '../media/ai-output';
 import { switchOn } from '../switch-on';
 import { fitImageRequest } from './fit-request';
@@ -19,7 +21,7 @@ import { inGoodTime, storeReference, type RoomVisualContext } from './room-visua
 import { moderateStored } from './run';
 
 /**
- * A picture of a planned bedroom (`lab_room_picture`): one `plan_render` run. Tatva's private room
+ * A picture of a planned bedroom, or of one design shown for it (`lab_room_picture`): one `plan_render` run. Tatva's private room
  * service draws the room furnished and says what to ask; the image model makes that drawing look
  * real, once. What it was told to say is never written down here. The picture is not measured
  * against the plan, so it is stored with the names of what is only for the look, and nothing more.
@@ -29,20 +31,42 @@ export function isHomeRoomPicture(cap: AiCapability, params: Record<string, unkn
 }
 
 const ENGINE_MS = 60_000;
+const Source = RoomDrawingAsk.extend({ design: RoomPicturedDesign.optional() }).strict();
+/** What is read of a drawn design. Anything else the service says with it is left behind. */
+const P = RoomPictureToMake.shape.picture.unwrap().shape;
+const Drawn = z.object({
+  designs: z.array(z.object({ title: z.string() })),
+  picture: z.object(P).nullable(),
+});
 
 async function toMake(
   engine: { url: string; key: string } | undefined,
-  room: RoomDrawingAsk,
+  { design, ...room }: z.infer<typeof Source>,
 ): Promise<RoomPictureToMake['picture'] | 'away'> {
   if (!engine) return 'away';
+  // A design is asked for again exactly as it was for the page, and drawn large this time.
+  const { title, round, furnish, pick, ...asked } = design ?? {};
+  const body = design
+    ? {
+        ...room,
+        ...asked,
+        seed: `round-${round}`,
+        draw: pick,
+        ...(furnish && { furnish: { shell: true, at: new Date().toISOString() } }),
+      }
+    : room;
   try {
-    const res = await fetch(`${engine.url}/v1/picture`, {
+    const res = await fetch(`${engine.url}/v1/${design ? 'design' : 'picture'}`, {
       method: 'POST',
       headers: { authorization: `Bearer ${engine.key}`, 'content-type': 'application/json' },
-      body: JSON.stringify(room),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(ENGINE_MS),
     });
-    return res.ok ? RoomPictureToMake.parse(await res.json()).picture : 'away';
+    if (!res.ok) return 'away';
+    if (!design) return RoomPictureToMake.parse(await res.json()).picture;
+    const drawn = Drawn.parse(await res.json());
+    // The service has changed since the person chose: another design is never made in its place.
+    return drawn.designs[design.pick]?.title === title ? drawn.picture : null;
   } catch {
     return 'away';
   }
@@ -65,7 +89,7 @@ export async function runHomeRoomPicture(
 
   let req: ImageEditRequest | undefined;
   try {
-    const room = RoomDrawingAsk.safeParse(ctx.params.source).data;
+    const room = Source.safeParse(ctx.params.source).data;
     if (!room) return await failed('INPUT_UNAVAILABLE');
     let at = Date.now();
     const p = await toMake(deps.roomEngine, room);

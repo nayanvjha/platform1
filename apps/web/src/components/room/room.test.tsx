@@ -7,6 +7,7 @@ import {
   ROOM_PICTURE_LABEL,
   type room,
   type RoomDesignsAsk,
+  type RoomPictureAsk,
 } from '@tatva/contracts';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -473,7 +474,7 @@ describe('who answered', () => {
 });
 
 describe('a realistic picture of the room', () => {
-  const NONE = { state: 'none', file_id: null, note: '', added: [], left: 3 };
+  const NONE = { state: 'none', file_id: null, note: '', added: [], left: 3, full: false, designs: [] }; // prettier-ignore
   const FILE = '00000000-0000-4000-8000-00000000f11e';
   const note = 'For the look only. Not in your plan and not in the price:';
   const READY = { ...NONE, state: 'ready', file_id: FILE, note, added: ['curtains', 'a rug'] };
@@ -553,6 +554,119 @@ describe('a realistic picture of the room', () => {
     await see();
     await until(() => document.body.textContent?.includes('used your Tatva AI pictures'));
     expect(button('Make the picture').getAttribute('aria-disabled')).toBe('true');
+  }, 40_000);
+});
+
+describe('a realistic picture of a design', () => {
+  const FILE = '00000000-0000-4000-8000-00000000f11e';
+  const note = 'For the look only. Not in your plan and not in the price:';
+  const NONE = { state: 'none', file_id: null, note: '', added: [], left: 2, full: false, designs: [] }; // prettier-ignore
+  const one = (state: string, title = 'Example two') => ({
+    title,
+    state,
+    file_id: state === 'ready' ? FILE : null,
+    note,
+    added: ['curtains'],
+  });
+  let asked: RoomPictureAsk[] = [];
+  let forAll = false;
+  const serve = (...answers: (object | string)[]) =>
+    ((url: string, init?: RequestInit) => {
+      if (url.endsWith('/room/designs'))
+        return Promise.resolve(Response.json({ ...DESIGNS, ...(forAll && { pictures: true }) }));
+      if (!url.endsWith('/room/picture')) return Promise.resolve(Response.json({}));
+      asked.push(JSON.parse(init!.body as string) as RoomPictureAsk);
+      const a = answers[Math.min(asked.length, answers.length) - 1]!;
+      return Promise.resolve(
+        typeof a === 'string'
+          ? Response.json({ error: { code: a, message: '', details: {} } }, { status: 403 })
+          : Response.json(a),
+      );
+    }) as typeof fetch;
+  const open = async (fetcher: typeof fetch, signedIn = true) => {
+    await show(<RoomPage engine={engine} designs picture signedIn={signedIn} fetcher={fetcher} />);
+    await until(price);
+    const tabs = [...document.querySelectorAll<HTMLElement>('label, button')];
+    // One place for pictures: beside the designs.
+    expect(tabs.some((x) => x.textContent === 'Picture')).toBe(false);
+    await act(() => Promise.resolve(tabs.find((x) => x.textContent === 'Look')!.click()));
+    await until(() => document.body.textContent?.includes('Example two'));
+  };
+  const buttons = () => [
+    ...document.querySelectorAll<HTMLButtonElement>('button[aria-label^="See it as a real picture"]'),
+  ]; // prettier-ignore
+  const second = () => act(() => Promise.resolve(buttons()[1]!.click()));
+  const text = () => document.body.textContent ?? '';
+  beforeEach(async () => {
+    asked = [];
+    forAll = false;
+    const kept = (await work(null, { do: 'start', words: startWords(START) })).project;
+    localStorage.setItem('tatva-room-1', JSON.stringify(kept));
+  });
+  afterEach(leave);
+
+  it('is made of the design that was pressed, once, and named with what is only for the look', async () => {
+    await open(serve(NONE, { ...NONE, left: 1, designs: [one('making')] }));
+    await until(() => buttons().length === 3);
+    expect(asked.map((a) => a.make)).toEqual([false]);
+    expect(text()).toContain('You can have 2 more pictures for now.');
+    await second();
+    await until(() => text().includes('making the picture of “Example two”'));
+    expect(asked[1]).toMatchObject({
+      make: true,
+      design: { pick: 1, title: 'Example two', round: 0, words: '', budget_paise: 30_000_000 },
+    });
+    expect(buttons().every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    await leave();
+    asked = [];
+    // Opened again, the picture is there without a press.
+    await open(serve({ ...NONE, left: 1, designs: [one('ready'), one('failed', 'Another')] }));
+    const img = await until(() => document.querySelector(`img[src*="${FILE}"]`));
+    expect(img.getAttribute('alt')).toBe('Tatva AI picture of your room as “Example two”');
+    expect(img.closest('figure')!.textContent).toContain(ROOM_PICTURE_LABEL);
+    expect(img.closest('figure')!.textContent).toContain(`${note} curtains.`);
+    expect(text()).toContain('could not be made, and it was not counted');
+    expect(asked.map((a) => a.make)).toEqual([false]);
+  }, 40_000);
+
+  it('asks for a yes to Tatva AI first, and stops when none are left', async () => {
+    await open(serve(NONE, 'AI_CONSENT_REQUIRED'));
+    await until(() => buttons().length === 3);
+    await second();
+    await until(() => text().includes('a drawing of this room in the design you chose'));
+    await press('Not now');
+    expect(text()).not.toContain('What is sent');
+    for (const [now, said] of [
+      [{ ...NONE, left: 0 }, 'You have had all your pictures for now.'],
+      [{ ...NONE, full: true }, 'Please come back tomorrow.'],
+    ] as const) {
+      await leave();
+      asked = [];
+      await open(serve(now));
+      await until(() => text().includes(said));
+      expect(buttons().every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    }
+  }, 40_000);
+
+  it('shows nothing to a person it is not open to, and the way in to a guest when it is', async () => {
+    await open(serve({ ...NONE, state: 'closed', left: null }));
+    await until(() => asked.length === 1);
+    expect(buttons()).toEqual([]);
+    await leave();
+    asked = [];
+    await open(serve(NONE), false);
+    expect(text()).not.toContain('Sign in to see it');
+    await leave();
+    forAll = true;
+    await open(serve(NONE), false);
+    // What was shown before is not worked out again by itself.
+    await press('Show designs');
+    await until(() => text().includes('Sign in to see it'));
+    expect(
+      document.querySelectorAll('a[href="/sign-in?next=/studio/room"]').length,
+    ).toBeGreaterThan(2);
+    expect(text()).toContain('Sign in to see it as a real picture');
+    expect(asked).toEqual([]);
   }, 40_000);
 });
 

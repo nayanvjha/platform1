@@ -1046,7 +1046,7 @@ export const ImageEditRequest = z
     capability: AiCapability,
     model_id: z.string().min(1).max(120),
     prompt_version: z.string().min(1).max(60),
-    instruction: z.string().max(4000),
+    instruction: z.string().max(8000),
     images: z.array(AiImageInput).min(1).max(8),
     concepts: z.number().int().min(1).max(4),
     mask: AiFileRef.optional(),

@@ -6,6 +6,7 @@ import { Button } from '@tatva/ui-web/ui/Button';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { memberFetch } from '@/lib/member-api';
 import type { Project, Version } from '../room-view/types';
+import { DesignPictures, useDesignPictures } from './DesignPictures';
 import styles from './designs.module.css';
 import room from './room.module.css';
 
@@ -29,12 +30,17 @@ export function RoomDesigns({
   project,
   version: v,
   furnish = false,
+  picture = false,
+  signedIn = false,
   fetcher,
 }: {
   project: Pick<Project, 'id' | 'facts'>;
   version: Pick<Version, 'n' | 'scene' | 'options' | 'estimate'>;
   /** Furniture, walls and ceiling may be asked for too (`lab_room_furnish`). */
   furnish?: boolean;
+  /** One of them can be made into a realistic picture (`lab_room_picture`). */
+  picture?: boolean;
+  signedIn?: boolean;
   fetcher?: typeof fetch | undefined;
 }) {
   const key = `${project.id}/${v.n}`;
@@ -86,6 +92,16 @@ export function RoomDesigns({
   }, [ask, key]);
 
   const designs = now?.got.designs ?? [];
+  const pictures = useDesignPictures(v, picture && signedIn, fetcher);
+  const makeIt = (pick: number, title: string) =>
+    now &&
+    pictures.make(
+      bedroom.picturedDesign(
+        bedroom.designsAsk(facts, v, now.typed, now.round, now.full),
+        pick,
+        title,
+      ),
+    );
   return (
     <section className={styles.designs} aria-labelledby="room-designs">
       <div className={styles.top}>
@@ -157,10 +173,11 @@ export function RoomDesigns({
         </div>
       ) : null}
       {now && !designs.length && !busy ? <p>{T.none}</p> : null}
+      <DesignPictures of={pictures} fetcher={fetcher} />
       {designs.length ? (
         <>
           <ul className={styles.cards} aria-busy={busy}>
-            {designs.map((d) => (
+            {designs.map((d, i) => (
               <li key={d.title}>
                 {d.drawing ? (
                   // Drawn for this ask and kept nowhere, so it has no address to optimise.
@@ -185,6 +202,23 @@ export function RoomDesigns({
                       </li>
                     ))}
                   </ul>
+                  {pictures.open ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy || pictures.stopped}
+                      loading={pictures.asking === d.title}
+                      loadingLabel={bedroom.PICTURES.asking}
+                      aria-label={`${bedroom.PICTURES.make}: ${d.title}`}
+                      onClick={() => makeIt(i, d.title)}
+                    >
+                      {bedroom.PICTURES.make}
+                    </Button>
+                  ) : picture && !signedIn && now?.got.pictures ? (
+                    <a className={room.link} href="/sign-in?next=/studio/room">
+                      {bedroom.PICTURES.signIn}
+                    </a>
+                  ) : null}
                   {d.pieces?.length ? (
                     <details>
                       <summary>{T.pieces}</summary>

@@ -181,8 +181,12 @@ const roomServer = createServer((req, res) => {
     // A picture is drawn on a plain sheet: what the service would really say is not recorded.
     if (req.url === '/v1/picture') return void res.end(picture);
     const asked = Buffer.concat(parts).toString('utf8');
-    if (req.url === '/v1/design')
-      return void res.end(asked.includes('"furnish":{') ? furnished : designed);
+    if (req.url === '/v1/design') {
+      const answer = asked.includes('"furnish":{') ? furnished : designed;
+      // Asked to draw one of them large, it adds the same plain sheet to the same designs.
+      if (!/"draw":\d/.test(asked)) return void res.end(answer);
+      return void res.end(JSON.stringify({ ...JSON.parse(answer.toString()), ...JSON.parse(picture.toString()) })); // prettier-ignore
+    }
     void rooms.ask(req.url!, asked).then((a) => {
       res.writeHead(a.status, { 'content-type': 'application/json' });
       res.end(a.body);

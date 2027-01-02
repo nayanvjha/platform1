@@ -8,6 +8,7 @@ import {
   type BedroomLookId,
   type FeatureFlagId,
   type RoomDesignsAsk,
+  type RoomPicturedDesign,
 } from '@tatva/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -122,10 +123,10 @@ export const bedroomApi = {
     }),
   designs: (body: RoomDesignsAsk) =>
     api.request('/room/designs', { method: 'POST', body, schema: RoomDesigns }),
-  picture: (scene: PlanScene, finish: string, make: boolean) =>
+  picture: (scene: PlanScene, finish: string, make: boolean, design?: RoomPicturedDesign) =>
     api.request('/room/picture', {
       method: 'POST',
-      body: { scene, finish, make },
+      body: { scene, finish, make, ...(design && { design }) },
       schema: RoomPictureState,
     }),
   get: (id: string) => api.request(`/home-rooms/${enc(id)}`, { schema: Read }),

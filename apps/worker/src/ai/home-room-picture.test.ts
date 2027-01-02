@@ -146,6 +146,61 @@ describe('a picture of a planned bedroom', () => {
     expect([...t.objects].some((k) => k.startsWith('ai-port/'))).toBe(false);
   });
 
+  describe('of a design the person chose', () => {
+    const design = {
+      words: 'deep green',
+      budget_paise: 30_000_000,
+      price_paise: null,
+      round: 2,
+      furnish: true,
+      pick: 1,
+      title: 'Moss and oak',
+    };
+    const answer = (title: string) => ({
+      designs: [{ title: 'Another', idea: 'x' }, { title }, { title: 'A third' }],
+      previews: [],
+      furnished: { memory: { left_behind: true } },
+      picture: { ...made, instruction: 'w'.repeat(6_000), viewer: { system: 's', text: 't' } },
+    });
+
+    it('asks for the same designs again and has that one drawn', async () => {
+      said = answer(design.title);
+      const t = setup();
+      (t.ctx as { params: unknown }).params = {
+        kind: 'home_room_picture',
+        source: { ...room, design },
+      };
+      await runHomeRoomPicture(t.ctx);
+      expect(asked).toHaveLength(1);
+      expect(asked[0]!.url).toBe('/v1/design');
+      expect(asked[0]!.body).toEqual({
+        ...room,
+        words: 'deep green',
+        budget_paise: 30_000_000,
+        price_paise: null,
+        seed: 'round-2',
+        draw: 1,
+        furnish: { shell: true, at: expect.any(String) as string },
+      });
+      // Long words reach the model whole.
+      expect(t.sent.map((s) => s.instruction.length)).toEqual([6_000]);
+      expect(t.finish).toHaveBeenCalledWith(expect.objectContaining({ status: 'done' }));
+      expect(JSON.stringify(t.rows)).not.toContain('left_behind');
+    });
+
+    it('makes nothing when the service now gives another design in its place', async () => {
+      said = answer('Something else');
+      const t = setup();
+      (t.ctx as { params: unknown }).params = {
+        kind: 'home_room_picture',
+        source: { ...room, design },
+      };
+      await runHomeRoomPicture(t.ctx);
+      expect(t.sent).toHaveLength(0);
+      expect(t.finish.mock.calls[0]![0]).toMatchObject({ error_code: 'INPUT_UNAVAILABLE' });
+    });
+  });
+
   it('never writes down what the model was told', async () => {
     const t = setup();
     await runHomeRoomPicture(t.ctx);

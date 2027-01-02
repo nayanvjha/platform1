@@ -10,6 +10,7 @@ import { TextField } from '@/components/TextField';
 import { ApiError, NetworkError } from '@/lib/api';
 import { bedroomApi, type RoomProject, type RoomVersion } from '@/lib/bedroom';
 import { color, radius, space } from '@/theme';
+import { DesignPictures, useDesignPictures } from './DesignPictures';
 
 const T = bedroom.DESIGNS;
 const why = (e: unknown): string =>
@@ -36,12 +37,15 @@ export function RoomDesigns({
   version: v,
   off,
   furnish = false,
+  picture = false,
 }: {
   room: RoomProject;
   version: RoomVersion;
   off: boolean;
   /** Furniture, walls and ceiling may be asked for too (`lab_room_furnish`). */
   furnish?: boolean;
+  /** One of them can be made into a realistic picture (`lab_room_picture`, signed in). */
+  picture?: boolean;
 }) {
   const key = `${room.id}/${v.n}`;
   const [now, setNow] = useState<Seen | null>(seen?.key === key ? seen.now : null);
@@ -92,6 +96,7 @@ export function RoomDesigns({
   }, [ask, key]);
 
   const designs = now?.got.designs ?? [];
+  const pictures = useDesignPictures(v, picture);
   const row = (id: string, title: string, lines: { head: string; body: string }[]) => (
     <View>
       <ListRow
@@ -182,6 +187,7 @@ export function RoomDesigns({
           }
         />
       ) : null}
+      <DesignPictures of={pictures} />
       {!now && busy ? <Skeleton preset="image" /> : null}
       {now && !designs.length && !busy ? <Text>{T.none}</Text> : null}
       {designs.map((d, i) => (
@@ -207,6 +213,27 @@ export function RoomDesigns({
               </View>
             ))}
           </View>
+          {pictures.open && now ? (
+            <Button
+              label={bedroom.PICTURES.make}
+              accessibilityLabel={`${bedroom.PICTURES.make}: ${d.title}`}
+              variant="secondary"
+              size="md"
+              loading={pictures.asking === d.title}
+              loadingLabel={bedroom.PICTURES.asking}
+              disabled={busy || off || pictures.stopped}
+              onPress={() =>
+                pictures.make(
+                  bedroom.picturedDesign(
+                    bedroom.designsAsk(facts, v, now.typed, now.round, now.full),
+                    i,
+                    d.title,
+                  ),
+                )
+              }
+              testID={`room-picture-${i}`}
+            />
+          ) : null}
           {d.pieces?.length
             ? row(
                 `room-pieces-${i}`,

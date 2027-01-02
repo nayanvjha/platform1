@@ -41,6 +41,7 @@ import {
   AiReaperSetting,
   AiCreditsSetting,
   AiModelsSetting,
+  RoomPictureLimits,
   AiWorkflowsContextSetting,
   AiWorkspaceSettings,
   AiTimeoutsSetting,
@@ -805,4 +806,6 @@ export const SETTING = {
   /** Seed 535: the credit of each provider account, and the results a model is chosen by. */
   aiCredits: { key: 'ai.credits', schema: AiCreditsSetting },
   aiModels: { key: 'ai.models', schema: AiModelsSetting },
+  /** Seed 542: who may have pictures of a planned room, and how many are made in all. */
+  aiRoomPictures: { key: 'ai.room_pictures', schema: RoomPictureLimits },
 } as const;
