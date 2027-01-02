@@ -3263,6 +3263,8 @@ export const fileColourFamilies = pgTable(
       .references(() => tags.id, { onDelete: 'cascade' }),
     share: real('share').notNull(),
     computedAt: tstz('computed_at').notNull().defaultNow(),
+    /** 0484: which rule measured the row; an older one is measured again. */
+    rule: smallint('rule').notNull().default(1),
   },
   (t) => [primaryKey({ columns: [t.fileId, t.tagId] })],
 );

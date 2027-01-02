@@ -1,12 +1,12 @@
 import { StudioFacetsSetting } from '@tatva/contracts';
-import { colourFamilyShares, type ColourFamily, type Lab } from '@tatva/core';
+import { COLOUR_SHARE_RULE, colourFamilyShares, type ColourFamily, type Lab } from '@tatva/core';
 import type { Sql } from 'postgres';
 
 /**
  * J-38 `studio-colour-families` (Track C Part 4, TC4.4; D-TC-69; hourly). For the files of published
  * Studio designs (idea photos through `ideas_eligible.file_id`, library designs through
- * `studio_designs.file_id`) whose `file_features` changed after their newest measured row, or that
- * have none, it gives each dominant colour's weight to its nearest active colour family (CIELAB,
+ * `studio_designs.file_id`) whose `file_features` changed after their newest measured row, whose
+ * rows an older rule measured, or that have none, it gives each dominant colour's weight to its nearest active colour family (CIELAB,
  * `packages/core/src/colour.ts`), keeps families at or above `studio.facets.colour_min_share`, and
  * replaces that file's rows. Rows of a colour family that is no longer active are removed first.
  * Runs whatever the facet switch says, so the table is ready when it is switched on. A file with no
@@ -58,7 +58,8 @@ export async function runStudioColourFamilies(
         FROM published p JOIN file_features ff ON ff.file_id = p.file_id
        WHERE ff.file_id > ${after}::uuid
          AND NOT EXISTS (SELECT 1 FROM file_colour_families fc
-                          WHERE fc.file_id = ff.file_id AND fc.computed_at >= ff.updated_at)
+                          WHERE fc.file_id = ff.file_id AND fc.computed_at >= ff.updated_at
+                            AND fc.rule >= ${COLOUR_SHARE_RULE})
        ORDER BY ff.file_id
        LIMIT ${batch}`;
     if (due.length === 0) break;
@@ -71,8 +72,8 @@ export async function runStudioColourFamilies(
       await tx`DELETE FROM file_colour_families WHERE file_id = ANY(${due.map((f) => f.file_id)}::uuid[])`;
       if (values.length > 0) {
         await tx`
-          INSERT INTO file_colour_families (file_id, tag_id, share)
-          SELECT file_id, tag_id, share
+          INSERT INTO file_colour_families (file_id, tag_id, share, rule)
+          SELECT file_id, tag_id, share, ${COLOUR_SHARE_RULE}::smallint
             FROM unnest(${values.map((v) => v.file_id)}::uuid[], ${values.map((v) => v.tag_id)}::uuid[],
                         ${values.map((v) => v.share)}::real[]) AS x(file_id, tag_id, share)`;
       }
