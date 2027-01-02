@@ -50,12 +50,19 @@ async function main(): Promise<void> {
         `library pilot: asset ${r.assetId} ${r.status}${r.designId ? `, design ${r.designId}` : ''}; ${r.created ? 'created' : 'already there'}, ${r.moves.length} moves\n`,
       );
     } else if (command === 'ai-catalogue') {
-      // D-AIC-01: staging only; publishes Tatva-generated images from the directory given.
+      // D-AIC-01: publishes Tatva-generated images from the directory given. On production it takes only
+      // the batch whose manifest.json has the approved SHA-256.
       const dir = process.argv[3];
-      if (!dir) throw new Error('usage: cli.js ai-catalogue <dir with manifest.json>');
+      const approvedSha256 = process.argv[4] === '--approved' ? process.argv[5] : undefined;
+      if (!dir)
+        throw new Error(
+          'usage: cli.js ai-catalogue <dir with manifest.json> [--approved <sha256 of manifest.json>]',
+        );
       const { Storage, readStorageEnv } = await import('@tatva/storage');
       const { runAiCatalogue } = await import('./sample-content/ai-catalogue.js');
-      const r = await runAiCatalogue(handle.sql, new Storage(readStorageEnv(process.env)), dir);
+      const r = await runAiCatalogue(handle.sql, new Storage(readStorageEnv(process.env)), dir, {
+        approvedSha256,
+      });
       process.stdout.write(
         `ai catalogue: ${r.published} published, ${r.skipped} already there, ${r.collections} collections\n`,
       );

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EVENT_SCHEMA_VERSION, RightsRecord, SERVER_EVENT_PROPS } from '@tatva/contracts';
@@ -27,12 +27,15 @@ import { contentType, encodePhoto, VARIANTS, type GuardOptions } from './index';
  * The file is Tatva-owned, so the graph accepts the AI concept (D-AIC-01) and the design carries the
  * `ai_concept` label everywhere.
  *
- * Input: a directory with `manifest.json` ({ items: [{ key, file, title, summary, room_type,
- * category, collection }] }) and the image files. Images are re-encoded by `encodePhoto` into the
+ * Input: a directory with `manifest.json` ({ source?, items: [{ key, file, title, summary, room_type,
+ * category, generator?, collection }] }) and the image files. A batch made another way than the first
+ * one (for example from Tatva's own 3D drawings) names its own `source`, so the rights record says how
+ * those images were made; each `source.name` gets its own source and licence rows. Images are re-encoded by `encodePhoto` into the
  * same rungs as J-12, with the `original` rung at full pixel size.
  *
  * Guards: APP_ENV and RAILWAY_ENVIRONMENT_NAME must both be `staging` (tests: APP_ENV=test with
- * allowTestDatabase). Idempotent by `provider_asset_id` = item key; a re-run skips published items.
+ * allowTestDatabase), or both `production` with the SHA-256 of the founder-approved manifest.json, so
+ * no other batch and no edited one can reach the live site. Idempotent by source name and `provider_asset_id` = item key; a re-run skips published items.
  * Prints only counts and ids. Rollback: move an asset to `removed` in the console (hides its design),
  * or set a collection to `unpublished`.
  */
@@ -41,6 +44,11 @@ export const AI_SOURCE_NAME = 'Tatva AI studio';
 export const AI_ATTRIBUTION =
   'Made with Tatva AI. A generated design idea, not a photo of a real home.';
 const AGREEMENT = 'Tatva-generated images: Gemini API, Tatva text briefs only, 28 Nov 2026';
+const NOTES =
+  'Images Tatva generated with AI from its own text briefs. Shown only with the Made with Tatva AI label (D-AIC-01).';
+/** The disabled system staff record that owns the collections where no super admin exists (staging). */
+const SYSTEM_OWNER_EMAIL = 'catalogue-system@tatva.invalid';
+const GENERATOR = 'gemini-nano-banana-2.1';
 const CHECKLIST: LibraryChecklist = {
   people_shown: false,
   model_release: false,
@@ -63,14 +71,37 @@ export class AiCatalogueRefused extends Error {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export function assertAiCatalogueEnvironment(env: Env, opts: GuardOptions = {}): void {
+export function assertAiCatalogueEnvironment(
+  env: Env,
+  opts: GuardOptions = {},
+  batch: { manifest: string | Buffer; approvedSha256?: string } = { manifest: '' },
+): void {
   if (opts.allowTestDatabase === true && env.APP_ENV === 'test') return;
-  if (env.APP_ENV !== 'staging' || env.RAILWAY_ENVIRONMENT_NAME !== 'staging') {
+  if (env.APP_ENV === 'staging' && env.RAILWAY_ENVIRONMENT_NAME === 'staging') return;
+  const where = `APP_ENV ${JSON.stringify(env.APP_ENV ?? null)}, RAILWAY_ENVIRONMENT_NAME ${JSON.stringify(env.RAILWAY_ENVIRONMENT_NAME ?? null)}`;
+  if (env.APP_ENV !== 'production' || env.RAILWAY_ENVIRONMENT_NAME !== 'production') {
     throw new AiCatalogueRefused(
-      `the AI catalogue import runs only on staging (APP_ENV ${JSON.stringify(env.APP_ENV ?? null)}, RAILWAY_ENVIRONMENT_NAME ${JSON.stringify(env.RAILWAY_ENVIRONMENT_NAME ?? null)})`,
+      `the AI catalogue import runs on staging or production (${where})`,
+    );
+  }
+  if (batch.approvedSha256 !== createHash('sha256').update(batch.manifest).digest('hex')) {
+    throw new AiCatalogueRefused(
+      `production takes only an approved batch: pass --approved <sha256 of its manifest.json> (${where})`,
     );
   }
 }
+
+/** How a batch was made: the `content_sources` row its images are filed under. */
+export interface AiCatalogueSource {
+  name: string;
+  agreement: string;
+  notes: string;
+}
+const DEFAULT_SOURCE: AiCatalogueSource = {
+  name: AI_SOURCE_NAME,
+  agreement: AGREEMENT,
+  notes: NOTES,
+};
 
 export interface AiCatalogueItem {
   key: string;
@@ -79,6 +110,8 @@ export interface AiCatalogueItem {
   summary: string;
   room_type: string;
   category: string;
+  /** The image model; the first batch's model when absent. */
+  generator?: string;
   collection: { slug: string; title: string; dek: string; node_slug: string | null };
 }
 
@@ -278,16 +311,16 @@ async function step(
 /** The source and licence, made once and found again by name and attribution text. */
 async function sourceAndLicence(
   tx: TransactionSql,
+  source: AiCatalogueSource,
 ): Promise<{ sourceId: string; licenceId: string; created: Date; reviewDue: Date }> {
   const [src] = await tx<{ id: string }[]>`
-    SELECT id FROM content_sources WHERE channel = 'tatva_editorial' AND name = ${AI_SOURCE_NAME} ORDER BY created_at LIMIT 1`;
+    SELECT id FROM content_sources WHERE channel = 'tatva_editorial' AND name = ${source.name} ORDER BY created_at LIMIT 1`;
   const sourceId =
     src?.id ??
     (
       await tx<{ id: string }[]>`
         INSERT INTO content_sources (channel, name, agreement_ref, notes)
-        VALUES ('tatva_editorial', ${AI_SOURCE_NAME}, ${AGREEMENT},
-                'Images Tatva generated with AI from its own text briefs. Shown only with the Made with Tatva AI label (D-AIC-01).')
+        VALUES ('tatva_editorial', ${source.name}, ${source.agreement}, ${source.notes})
         RETURNING id`
     )[0]!.id;
   const [lic] = await tx<{ id: string; created_at: Date; review_due_at: Date }[]>`
@@ -318,12 +351,23 @@ export async function runAiCatalogue(
   sql: Sql,
   storage: Storage,
   dir: string,
-  opts: GuardOptions & { env?: Env } = {},
+  opts: GuardOptions & { env?: Env; approvedSha256?: string } = {},
 ): Promise<AiCatalogueResult> {
-  assertAiCatalogueEnvironment(opts.env ?? process.env, opts);
-  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as {
+  const text = readFileSync(join(dir, 'manifest.json'));
+  assertAiCatalogueEnvironment(opts.env ?? process.env, opts, {
+    manifest: text,
+    approvedSha256: opts.approvedSha256,
+  });
+  const manifest = JSON.parse(text.toString('utf8')) as {
+    source?: AiCatalogueSource;
     items: AiCatalogueItem[];
   };
+  const source = manifest.source ?? DEFAULT_SOURCE;
+  // The owner is looked up before anything is written, so a run never publishes images and then stops.
+  const [staff] = await sql<{ id: string }[]>`
+    SELECT id FROM staff WHERE role = 'super_admin' OR email = ${SYSTEM_OWNER_EMAIL}
+     ORDER BY (role = 'super_admin') DESC, created_at LIMIT 1`;
+  if (!staff) throw new AiCatalogueRefused('no staff row to own the collections');
   const result: AiCatalogueResult = { published: 0, skipped: 0, collections: 0, items: [] };
 
   for (const item of manifest.items) {
@@ -332,7 +376,7 @@ export async function runAiCatalogue(
     >`
       SELECT a.id, a.status::text AS status, a.studio_design_id FROM library_assets a
         JOIN content_sources s ON s.id = a.source_id
-       WHERE a.provider_asset_id = ${item.key} AND s.name = ${AI_SOURCE_NAME}`;
+       WHERE a.provider_asset_id = ${item.key} AND s.name = ${source.name}`;
     if (existing?.status === 'published') {
       result.skipped++;
       result.items.push({
@@ -363,7 +407,7 @@ export async function runAiCatalogue(
         assetId = existing.id;
         await tx`SELECT id FROM library_assets WHERE id = ${assetId} FOR UPDATE`;
       } else {
-        const { sourceId, licenceId, created, reviewDue } = await sourceAndLicence(tx);
+        const { sourceId, licenceId, created, reviewDue } = await sourceAndLicence(tx, source);
         const rights = RightsRecord.parse({
           licence_id: 'tatva-commission',
           licence_record_id: licenceId,
@@ -420,7 +464,7 @@ export async function runAiCatalogue(
                                       category_id, content_kind, quality)
           VALUES ('licensed', ${sourceId}, ${licenceId}, ${f.id}, ${item.key}, ${item.title}, ${item.summary},
                   ${item.room_type}::room_type, ${category.id}, 'ai_concept',
-                  ${JSON.stringify({ width: f.photo.width, height: f.photo.height, generator: 'gemini-nano-banana-2.1' })}::jsonb)
+                  ${JSON.stringify({ width: f.photo.width, height: f.photo.height, generator: item.generator ?? GENERATOR })}::jsonb)
           RETURNING id`;
         assetId = a!.id;
         await trail(
@@ -451,9 +495,6 @@ export async function runAiCatalogue(
   }
 
   // One live collection per room, items in manifest order, each flagged made_with_ai.
-  const [staff] = await sql<{ id: string }[]>`
-    SELECT id FROM staff WHERE role = 'super_admin' ORDER BY created_at LIMIT 1`;
-  if (!staff) throw new AiCatalogueRefused('no super_admin staff row to own the collections');
   const bySlug = new Map<string, { meta: AiCatalogueItem['collection']; assetIds: string[] }>();
   for (const item of manifest.items) {
     const r = result.items.find((x) => x.key === item.key)!;
@@ -473,7 +514,10 @@ export async function runAiCatalogue(
         VALUES (${slug}, ${g.meta.title}, ${g.meta.dek}, 'editorial', ${node?.id ?? null}, 'live', now(), ${staff.id})
         ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title, dek = EXCLUDED.dek
         RETURNING id`;
-      let pos = 0;
+      // A later batch goes after the images the collection already has.
+      const [last] = await tx<{ next: number }[]>`
+        SELECT coalesce(max(position) + 1, 0)::int AS next FROM collection_items WHERE collection_id = ${col!.id}`;
+      let pos = last!.next;
       for (const assetId of g.assetIds) {
         await tx`
           INSERT INTO collection_items (collection_id, library_asset_id, position, made_with_ai, added_by_staff_id)
