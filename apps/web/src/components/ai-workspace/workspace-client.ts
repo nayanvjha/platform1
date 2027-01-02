@@ -58,6 +58,7 @@ import {
   EngineeringCheckRun,
   type ValidateProjectRequest,
 } from '@tatva/contracts';
+import { CollectionItemDetail } from '@tatva/contracts';
 import { memberFetch as plainFetch } from '@/lib/member-api';
 import { PreviewProject } from './approximate-room-model';
 
@@ -79,7 +80,7 @@ const memberFetch: typeof plainFetch = (path, schema, init = {}, f) =>
       ...init,
       headers: {
         ...init.headers,
-        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults},${CLIENT_FEATURE.aiReferences},${CLIENT_FEATURE.designProject},${CLIENT_FEATURE.aiGate}`,
+        [HEADER.clientFeatures]: `${CLIENT_FEATURE.aiJobs},${CLIENT_FEATURE.aiSurfaces},${CLIENT_FEATURE.aiResults},${CLIENT_FEATURE.aiReferences},${CLIENT_FEATURE.libraryReferences},${CLIENT_FEATURE.designProject},${CLIENT_FEATURE.aiGate}`,
       },
     },
     f,
@@ -202,6 +203,10 @@ export const ideaReferenceRights = (ideaId: string, o: Opts = {}) =>
     { signal: o.signal },
     o.f,
   );
+
+/** A Design Library picture: its title, its credit and whether Tatva AI may use it. */
+export const libraryPicture = (itemId: string, o: Opts = {}) =>
+  memberFetch(`/collections/items/${enc(itemId)}`, CollectionItemDetail, { signal: o.signal }, o.f);
 
 /** Change the role (no new reading) or read a failed picture again (`{ retry: true }`). */
 export const patchReference = (

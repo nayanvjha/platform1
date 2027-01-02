@@ -70,7 +70,7 @@ import { useFirstPassRun } from './FlowEntry';
 import { flowRequest, generateStep, pictureCountLine } from './PhotoFlows';
 import { WsScreen, leave, useWorkspaceAi, workspaceHref } from './WorkspaceScreens';
 import { MoodboardPieces } from './MoodboardPieces';
-import { LookReferences } from './ReferenceTools';
+import { LibraryFirst, LookReferences } from './ReferenceTools';
 import {
   allowanceLine,
   conceptCap,
@@ -106,6 +106,8 @@ interface DesignerProps {
   look?: string | null;
   /** AI-07: the moodboard whose pictures are offered as references (`?moodboard=`). */
   moodboardId?: string | null;
+  /** A Design Library picture offered as a reference (`?library=`). */
+  libraryId?: string | null;
 }
 
 /** What a fresh design starts with besides its photo: a guest's choices, or the idea's look. */
@@ -159,6 +161,7 @@ function MemberDesigner({
   ideaId = null,
   look = null,
   moodboardId = null,
+  libraryId = null,
 }: DesignerProps) {
   const { idea, retry: ideaRetry } = useIdea(ideaId);
   const [seed, setSeed] = useState<DesignerSeed | null>(null);
@@ -190,6 +193,7 @@ function MemberDesigner({
         idea={idea}
         ideaRetry={ideaRetry}
         moodboardId={moodboardId}
+        libraryId={libraryId}
         onReady={(id, kept) => {
           // A guest who chose everything before signing in goes on at step 5, with those choices.
           const at = kept
@@ -218,6 +222,7 @@ function MemberDesigner({
       brief={brief}
       idea={idea}
       moodboardId={moodboardId}
+      libraryId={libraryId}
       seed={seed}
       initial={start ?? { step: 'room', job: 'redesign' }}
       onNewPhoto={() => {
@@ -251,12 +256,14 @@ function PhotoStep({
   idea,
   ideaRetry,
   moodboardId,
+  libraryId,
   onReady,
 }: {
   homeProject: string | null;
   idea: IdeaDetail | null;
   ideaRetry: (() => void) | null;
   moodboardId: string | null;
+  libraryId: string | null;
   /** `kept`: the photo was the sample room a guest chose, so their choices come with it. */
   onReady: (projectId: string, kept: GuestDesign | null) => void;
 }) {
@@ -314,6 +321,7 @@ function PhotoStep({
           <ProjectChip projectId={homeProject} param="home_project" />
         ) : null}
         <IdeaNote idea={idea} />
+        <LibraryFirst itemId={libraryId} />
         {ideaRetry ? (
           <WsNote
             title={COPY.ideaFailed}
@@ -358,6 +366,7 @@ function ProjectSteps({
   brief,
   idea,
   moodboardId,
+  libraryId,
   seed,
   initial,
   onNewPhoto,
@@ -366,6 +375,7 @@ function ProjectSteps({
   brief: string | null;
   idea: IdeaDetail | null;
   moodboardId: string | null;
+  libraryId: string | null;
   seed: DesignerSeed | null;
   initial: { step: DesignerStep; job: DesignerJob };
   onNewPhoto: () => void;
@@ -724,6 +734,7 @@ function ProjectSteps({
             project={p}
             idea={idea}
             moodboardId={moodboardId}
+            libraryId={libraryId}
             offline={offline}
             withConsent={ai.withConsent}
             addReference={ws.addReference}

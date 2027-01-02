@@ -40,7 +40,11 @@ it('names every newer shape it reads: without the word the server leaves the fie
     expect.arrayContaining([CLIENT_FEATURE.jobPhoto, CLIENT_FEATURE.personTrade]),
   );
   expect(APP_JOB_FIELDS).toContain('agreed_total_paise');
-  // The server reads at most 800 characters and 40 words of the list.
-  expect(CLIENT_FEATURES.length).toBeLessThan(800);
-  expect(CLIENT_FEATURES.split(',').length).toBeLessThanOrEqual(40);
+  // The server reads at most 1600 characters and 80 words of the list.
+  expect(CLIENT_FEATURES.length).toBeLessThan(1600);
+  expect(CLIENT_FEATURES.split(',').length).toBeLessThanOrEqual(80);
+  // A server from before 2 Jan 2027 reads 800 characters and 40 words: what it knows is in them.
+  const older = CLIENT_FEATURES.slice(0, 800).split(',').slice(0, 40);
+  expect(older).toContain(CLIENT_FEATURE.aiGate);
+  expect(older).not.toContain(CLIENT_FEATURE.libraryReferences);
 });

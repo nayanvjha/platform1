@@ -28,6 +28,7 @@ export default async function Page({
       sample={one(q.sample)}
       resume={one(q.resume) === '1'}
       ideaId={z.uuid().safeParse(one(q.idea)).data ?? null}
+      libraryId={z.uuid().safeParse(one(q.library)).data ?? null}
       moodboardId={z.uuid().safeParse(one(q.moodboard)).data ?? null}
       brief={one(q.brief) === '1'}
       homeProject={z.uuid().safeParse(one(q.project)).data ?? null}

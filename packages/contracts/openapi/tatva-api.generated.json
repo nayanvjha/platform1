@@ -71774,7 +71774,8 @@
                       "type": "string",
                       "enum": [
                         "idea",
-                        "moodboard_item"
+                        "moodboard_item",
+                        "collection_item"
                       ]
                     },
                     "id": {
@@ -78746,6 +78747,12 @@
               "other_tool",
               "other_tool_edited",
               null
+            ]
+          },
+          "ai_reference": {
+            "type": "boolean",
+            "enum": [
+              true
             ]
           }
         },
