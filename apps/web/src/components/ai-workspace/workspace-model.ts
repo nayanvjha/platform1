@@ -20,6 +20,7 @@ import {
   type WorkspaceUses,
   JOB_COPY,
 } from '@tatva/contracts';
+import { AI } from '@tatva/contracts/copy/ai';
 import { featureState } from '@/components/ai-helpers/ai-model';
 import { t, type WsKey } from './workspace-copy';
 
@@ -322,6 +323,9 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
       };
     }
     default:
+      // A library picture whose rights were withdrawn since: say which step clears it.
+      if (reason === 'library_rights')
+        return { kind: 'message', text: AI['ai.library.withdrawn'].en };
       return { kind: 'message', text: t(API_ERROR_KEYS[r.code] ?? 'ws.err.unknown') };
   }
 }

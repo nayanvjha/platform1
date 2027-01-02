@@ -60,7 +60,7 @@ import { wallSampleSrc } from '@/components/wall-studio/paths';
 import { proposalCost } from './chat-model';
 import { newProjectBody } from './HomeProjectPicker';
 import { MoodboardPieces } from './MoodboardPieces';
-import { LookReferences } from './ReferenceTools';
+import { LibraryFirst, LookReferences } from './ReferenceTools';
 import { dropBrief, readBrief } from './brief-handover';
 import { dropDesignerDraft, readDesignerDraft, writeDesignerDraft } from './designer-draft';
 import { JobCards } from './JobCards';
@@ -69,6 +69,7 @@ import {
   DESIGNER_BRIEF_PATH,
   DESIGNER_PATH,
   designerIdeaPath,
+  designerLibraryPath,
   designerMoodboardPath,
   DESIGNER_RESUME_PATH,
   designerLookPath,
@@ -141,6 +142,7 @@ export function DesignerPage({
   brief = false,
   look = null,
   ideaId = null,
+  libraryId = null,
   moodboardId = null,
   homeProject = null,
 }: {
@@ -152,6 +154,8 @@ export function DesignerPage({
   look?: StyleSlug | null;
   /** AI-07: the idea (`?idea=`) or moodboard (`?moodboard=`) offered as references. */
   ideaId?: string | null;
+  /** A Design Library picture (`?library=`) offered as a reference. */
+  libraryId?: string | null;
   moodboardId?: string | null;
   /** AI-01 FR-1: the home project it was opened from (`?project=`): the new design is filed there. */
   homeProject?: string | null;
@@ -169,11 +173,13 @@ export function DesignerPage({
               ? designerMoodboardPath(moodboardId)
               : ideaId
                 ? designerIdeaPath(ideaId)
-                : brief
-                  ? DESIGNER_BRIEF_PATH
-                  : homeProject
-                    ? designerProjectPath(homeProject)
-                    : DESIGNER_PATH
+                : libraryId
+                  ? designerLibraryPath(libraryId)
+                  : brief
+                    ? DESIGNER_BRIEF_PATH
+                    : homeProject
+                      ? designerProjectPath(homeProject)
+                      : DESIGNER_PATH
       }
       allowGuest
     >
@@ -194,6 +200,7 @@ export function DesignerPage({
             brief={brief}
             look={look}
             ideaId={ideaId}
+            libraryId={libraryId}
             moodboardId={moodboardId}
             homeProject={homeProject}
           />
@@ -573,6 +580,7 @@ function MemberSteps({
   brief,
   look,
   ideaId,
+  libraryId,
   moodboardId,
   homeProject,
 }: {
@@ -581,6 +589,7 @@ function MemberSteps({
   brief: boolean;
   look: StyleSlug | null;
   ideaId: string | null;
+  libraryId: string | null;
   moodboardId: string | null;
   homeProject: string | null;
 }) {
@@ -603,6 +612,7 @@ function MemberSteps({
               ? { kind: 'idea', id: ideaId }
               : null
         }
+        libraryId={libraryId}
         homeProject={homeProject}
         onReady={setAt}
       />
@@ -617,6 +627,7 @@ function MemberSteps({
       brief={brief}
       look={look}
       ideaId={ideaId}
+      libraryId={libraryId}
       moodboardId={moodboardId}
       onNewPhoto={() => {
         dropDesignerDraft();
@@ -641,11 +652,13 @@ async function pictureSize(file: File): Promise<{ width: number; height: number 
 function MemberPhoto({
   ctx: { ai, features },
   source,
+  libraryId,
   homeProject,
   onReady,
 }: {
   ctx: MemberCtx;
   source: { kind: 'idea' | 'moodboard'; id: string } | null;
+  libraryId: string | null;
   homeProject: string | null;
   onReady: (d: { id: string; step: DesignerStep; seed: Seed | null }) => void;
 }) {
@@ -718,6 +731,7 @@ function MemberPhoto({
       {filed && on(features, 'mvx_project_context') ? (
         <ProjectContextChip projectId={filed} />
       ) : null}
+      <LibraryFirst itemId={libraryId} />
       {!online ? <p role="status">{COPY.offline}</p> : null}
       {problem ? (
         <p className={styles.error} role="alert">
@@ -777,6 +791,7 @@ function MemberProject({
   brief,
   look,
   ideaId,
+  libraryId,
   moodboardId,
   onNewPhoto,
 }: {
@@ -787,6 +802,7 @@ function MemberProject({
   brief: boolean;
   look: StyleSlug | null;
   ideaId: string | null;
+  libraryId: string | null;
   moodboardId: string | null;
   onNewPhoto: () => void;
 }) {
@@ -1017,6 +1033,7 @@ function MemberProject({
           project={p}
           online={online}
           ideaId={ideaId}
+          libraryId={libraryId}
           moodboardId={moodboardId}
           withConsent={ai.withConsent}
           control={{ add: ws.addReference, patch: ws.patchReference, remove: ws.removeReference }}

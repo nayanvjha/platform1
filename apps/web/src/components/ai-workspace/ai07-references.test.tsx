@@ -4,18 +4,25 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MoodboardPieces } from './MoodboardPieces';
-import { BasedOn, LookReferences, ReferenceWords } from './ReferenceTools';
+import { BasedOn, LibraryFirst, LookReferences, ReferenceWords } from './ReferenceTools';
 
 // AI-07 on the web. Every value here is a TEST FIXTURE.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let allowed = true;
 vi.mock('@/lib/member-api', async (original) => ({
   ...(await original<object>()),
-  memberFetch: () =>
+  memberFetch: (path: string) =>
     Promise.resolve({
       ok: true,
       status: 200,
-      data: allowed ? { allowed: true } : { allowed: false, reason: 'not_allowed' },
+      data: path.startsWith('/collections/items/')
+        ? {
+            item: { id: ID(8), title: 'TEST Oak kitchen', credit: 'Photo: TEST Person, CC BY 4.0' },
+            ...(allowed ? { ai_reference: true } : {}),
+          }
+        : allowed
+          ? { allowed: true }
+          : { allowed: false, reason: 'not_allowed' },
     }),
 }));
 const pieces = vi.fn<(id: string) => Promise<unknown>>();
@@ -114,6 +121,39 @@ describe('references on the look step', () => {
     await show(look(project([]), { ideaId: ID(5) }).node);
     expect(host.querySelector('[data-use-look]')).toBeNull();
     expect(host.textContent).toContain('The owner has not allowed this image as a reference.');
+  });
+  it('offers a library picture with its credit, and sends it on the press only', async () => {
+    const v = look(project([ref()]), { libraryId: ID(8) });
+    await show(v.node);
+    expect(host.textContent).toContain('From the Design Library: TEST Oak kitchen');
+    expect(host.textContent).toContain('Photo: TEST Person, CC BY 4.0');
+    expect(v.add).not.toHaveBeenCalled();
+    await act(() => {
+      host.querySelector<HTMLButtonElement>('[data-use-library]')!.click();
+      return Promise.resolve();
+    });
+    expect(v.add).toHaveBeenCalledWith({
+      source: { kind: 'collection_item', id: ID(8) },
+      role: 'style',
+    });
+  });
+  it('offers no button for a library picture Tatva AI may not use, and no note on the photo step', async () => {
+    allowed = false;
+    await show(look(project([]), { libraryId: ID(8) }).node);
+    expect(host.querySelector('[data-use-library]')).toBeNull();
+    expect(host.textContent).toContain('This library picture cannot be used in Tatva AI.');
+    await show(<LibraryFirst itemId={ID(8)} />);
+    expect(host.querySelector('[data-library-first]')).toBeNull();
+  });
+  it('says on the photo step that the library picture waits for the Look step', async () => {
+    await show(<LibraryFirst itemId={ID(8)} />);
+    expect(host.textContent).toContain('TEST Oak kitchen');
+    expect(host.textContent).toContain('Add a photo of your room first.');
+  });
+  it('is not offered again once it is on the design', async () => {
+    const used = ref({ source: { kind: 'collection_item', id: ID(8) } });
+    await show(look(project([used]), { libraryId: ID(8) }).node);
+    expect(host.querySelector('[data-from-library]')).toBeNull();
   });
   it('adds a moodboard once, on the press only', async () => {
     const v = look(project([]), { moodboardId: ID(6) });

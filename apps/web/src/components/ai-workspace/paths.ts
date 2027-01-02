@@ -19,6 +19,9 @@ export const designerMoodboardPath = (documentId: string) =>
   `${DESIGNER_PATH}?moodboard=${encodeURIComponent(documentId)}`;
 export const designerIdeaPath = (ideaId: string) =>
   `${DESIGNER_PATH}?idea=${encodeURIComponent(ideaId)}`;
+/** A Design Library picture (its collection item) offered as a reference. */
+export const designerLibraryPath = (itemId: string) =>
+  `${DESIGNER_PATH}?library=${encodeURIComponent(itemId)}`;
 /** AI-03: the looks gallery (`mvx_ai_looks`). */
 export const LOOKS_PATH = '/studio/ai/looks';
 /** AI-10: the allowance and recent runs (`mvx_ai_allowance`). */

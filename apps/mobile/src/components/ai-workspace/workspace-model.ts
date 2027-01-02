@@ -27,6 +27,7 @@ import {
   referenceRuleLine,
 } from '@tatva/contracts';
 import { featureState, type Features } from '@/lib/features';
+import { t as words } from '@/lib/t';
 import { t, type WsKey } from './workspace-copy';
 
 /**
@@ -266,6 +267,9 @@ export function refusalOf(r: { code: string; details: Record<string, unknown> })
       };
     }
     default:
+      // A library picture whose rights were withdrawn since: say which step clears it.
+      if (reason === 'library_rights')
+        return { kind: 'message', text: words('ai.library.withdrawn') };
       return { kind: 'message', text: t(API_ERROR_KEYS[r.code] ?? 'ws.err.unknown') };
   }
 }

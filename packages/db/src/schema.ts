@@ -5169,6 +5169,8 @@ export const workspaceReferences = pgTable('workspace_references', {
   deletedAt: tstz('deleted_at'),
   /** AI-07: the idea or moodboard item the picture was taken from (ids only). */
   source: jsonb('source'),
+  /** 0482: the Design Library picture (collection item) it was taken from, kept out of `source`. */
+  collectionItemId: uuid('collection_item_id'),
 });
 
 /** One region or whole-image edit of a version (P09). */

@@ -226,6 +226,8 @@ export const CollectionItemDetail = z
     similar: z.array(CollectionItemCard).max(12),
     /** SMC-07 C: what the picture's own file says about AI. */
     declared_ai: DeclaredAi.nullable().optional(),
+    /** Present (true) only while Tatva AI may use this picture as a reference, by its rights record. */
+    ai_reference: z.literal(true).optional(),
   })
   .strict();
 export type CollectionItemDetail = z.infer<typeof CollectionItemDetail>;

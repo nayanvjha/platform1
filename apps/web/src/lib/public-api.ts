@@ -66,6 +66,8 @@ export async function publicRead<T>(
           CLIENT_FEATURE.ideaSource,
           // Design Library: collections cards may carry their picture's shape.
           CLIENT_FEATURE.cardPicture,
+          // A library picture may say that Tatva AI may use it as a reference.
+          CLIENT_FEATURE.libraryReferences,
         ].join(','),
         ...accepts,
         ...(await forwardHeaders()),

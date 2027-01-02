@@ -140,6 +140,11 @@ export const CLIENT_FEATURE = {
    * parse the reasons as a closed list, so they are sent only the first five.
    */
   likeAspects: 'like_aspects',
+  /**
+   * A library picture may say `ai_reference`, and a workspace reference may come from a
+   * `collection_item`. Older builds parse the picture strictly and the kinds of source closed.
+   */
+  libraryReferences: 'library_references',
   /** PT-05 FR-8: a board's activity line may carry `section_name` and `ideas`. Same reason. */
   boardActivity: 'board_activity',
   /** A shortlist face may say `is_sample`. Older builds parse a face strictly. Same reason. */

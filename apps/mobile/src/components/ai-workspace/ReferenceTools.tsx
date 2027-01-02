@@ -10,6 +10,7 @@ import {
   canEditReferenceWords,
   freeReferenceRole,
   referenceLine,
+  type CollectionItemDetail,
   type IdeaDetail,
   type WorkspaceProject,
   type WorkspaceReference,
@@ -18,6 +19,8 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { PrivateImage } from '@/components/ai/PrivateImage';
+import { designHref, loadItem } from '@/lib/collections';
+import { t as words } from '@/lib/t';
 import { workspaceApi, type WsResult } from '@/lib/workspace';
 import { radius, size, space, typography } from '@/theme';
 import { workspaceColor as c } from '@/theme/workspace';
@@ -95,21 +98,58 @@ export function ReferenceWords({
 
 type Sections = Parameters<typeof ReferenceSection>[0];
 
+/** A Design Library picture, read once; null until read, or when it is no longer shown. */
+function useLibraryPicture(itemId: string | null): CollectionItemDetail | null {
+  const [picture, setPicture] = useState<CollectionItemDetail | null>(null);
+  useEffect(() => {
+    if (!itemId) return;
+    let live = true;
+    loadItem(itemId).then(
+      (r) => {
+        if (live) setPicture(r);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [itemId]);
+  return picture?.item.id === itemId ? picture : null;
+}
+
+/** On the photo step: the library picture is kept for the Look step; the room's photo comes first. */
+export function LibraryFirst({ itemId }: { itemId: string | null }) {
+  const picture = useLibraryPicture(itemId);
+  if (!picture?.ai_reference) return null;
+  return (
+    <WsNote
+      title={words('ai.library.from', { title: picture.item.title })}
+      body={words('ai.library.photo_first')}
+      testID="designer-library"
+    />
+  );
+}
+
 /** The References block of the look step: the slots, and the pictures of where the member came from. */
 export function LookReferences({
   project,
   idea,
+  libraryId = null,
   moodboardId,
   addMoodboardReferences,
   ...rest
 }: Omit<Sections, 'project' | 'addReference' | 'references07'> & {
   project: WorkspaceProject;
   idea: IdeaDetail | null;
+  libraryId?: string | null;
   moodboardId: string | null;
   addReference: (
     body:
       | Parameters<Sections['addReference']>[0]
-      | { source: { kind: 'idea'; id: string }; role: WorkspaceReference['role'] },
+      | {
+          source: { kind: 'idea' | 'collection_item'; id: string };
+          role: WorkspaceReference['role'];
+        },
   ) => Promise<WsResult<WorkspaceProject>>;
   addMoodboardReferences: (documentId: string) => Promise<WsResult<WorkspaceProject>>;
 }) {
@@ -118,6 +158,7 @@ export function LookReferences({
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const pressing = useRef(false);
   const ideaId = idea?.id ?? null;
+  const library = useLibraryPicture(libraryId);
   useEffect(() => {
     if (!ideaId) return;
     let live = true;
@@ -145,6 +186,7 @@ export function LookReferences({
       });
     });
   const usedIdea = project.references.some((r) => r.source?.id === ideaId);
+  const usedLibrary = project.references.some((r) => r.source?.id === libraryId);
   const usedBoard = project.references.some((r) => r.source?.document_id === moodboardId);
   return (
     <View style={s.block} testID="look-references">
@@ -183,6 +225,37 @@ export function LookReferences({
             )
           }
           testID="look-idea-add"
+        />
+      ) : null}
+      {library && !usedLibrary ? (
+        <WsNote
+          title={words('ai.library.from', { title: library.item.title })}
+          body={[
+            library.item.credit,
+            library.ai_reference ? words('ai.library.help') : words('ai.library.refused'),
+          ]
+            .filter(Boolean)
+            .join('. ')}
+          testID="look-from-library"
+          action={
+            library.ai_reference ? (
+              <WsButton
+                label={words('ai.library.add')}
+                small
+                busy={busy}
+                disabled={off}
+                onPress={() =>
+                  go(() =>
+                    rest.addReference({
+                      source: { kind: 'collection_item', id: library.item.id },
+                      role: freeReferenceRole(project.references.map((r) => r.role)) ?? 'style',
+                    }),
+                  )
+                }
+                testID="look-library-add"
+              />
+            ) : undefined
+          }
         />
       ) : null}
       {error ? (
@@ -229,9 +302,11 @@ export function BasedOn({
           const open =
             source?.kind === 'idea'
               ? () => router.push(`/ideas/${source.id}`)
-              : source?.document_id
-                ? () => router.push(`/canvas/${source.document_id!}`)
-                : null;
+              : source?.kind === 'collection_item'
+                ? () => router.push(designHref(source.id))
+                : source?.document_id
+                  ? () => router.push(`/canvas/${source.document_id!}`)
+                  : null;
           return open ? (
             <Pressable
               key={r.id}

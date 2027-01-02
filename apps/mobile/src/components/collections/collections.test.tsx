@@ -49,6 +49,12 @@ jest.mock('expo-file-system', () => ({
     }
   },
 }));
+let mockAuth: object = { kind: 'signed_out' };
+let mockFeatures: object = {};
+jest.mock('@/lib/features', () => ({
+  ...jest.requireActual<object>('@/lib/features'),
+  useFeatures: () => mockFeatures,
+}));
 const mockSaveOpen = jest.fn();
 let mockReturnTo = '';
 jest.mock('../canvas/SaveToBoard', () => ({
@@ -60,7 +66,7 @@ jest.mock('../canvas/SaveToBoard', () => ({
 jest.mock('@/lib/boards', () => ({ useAppFlags: () => ({ canvas: true, boards: true }) }));
 jest.mock('@/lib/auth', () => ({
   ...jest.requireActual<object>('@/lib/auth'),
-  useAuth: () => ({ state: { kind: 'signed_out' } }),
+  useAuth: () => ({ state: mockAuth }),
 }));
 jest.mock('@/lib/screen-offline', () => ({ useScreenOffline: () => false }));
 jest.mock('@/lib/share', () => ({
@@ -90,6 +96,8 @@ beforeEach(() => {
   mockRequest.mockReset();
   mockSaveOpen.mockReset();
   mockFiles.clear();
+  mockAuth = { kind: 'signed_out' };
+  mockFeatures = {};
   (router.push as jest.Mock).mockReset();
 });
 
@@ -269,6 +277,32 @@ describe('design detail', () => {
     await flush();
     expect(screen.getByTestId('made-with-ai')).toBeTruthy();
     expect(screen.queryByTestId('declared-ai')).toBeNull();
+  });
+
+  it('offers "Use in Tatva AI" only for an allowed picture, to a homeowner, with the designer on', async () => {
+    const home = { kind: 'signed_in', me: { active_role: 'homeowner' } };
+    const pro = { kind: 'signed_in', me: { active_role: 'professional' } };
+    const on = features(['ai', 'ai_workspace', 'mvx_ai_designer_entry']);
+    const cases: [object, object, boolean, boolean][] = [
+      [home, on, true, true],
+      [home, on, false, false],
+      [home, features(['ai', 'ai_workspace']), true, false],
+      [pro, on, true, false],
+      [{ kind: 'signed_out' }, on, true, false],
+    ];
+    for (const [auth, flags, allowed, shown] of cases) {
+      mockAuth = auth;
+      mockFeatures = flags;
+      mockRequest.mockResolvedValue(detail(allowed ? { ai_reference: true } : {}));
+      const view = wrap(<DesignScreen id={card().id} />);
+      await flush();
+      expect(!!screen.queryByTestId('use-in-tatva-ai')).toBe(shown);
+      if (shown) {
+        fireEvent.press(screen.getByTestId('use-in-tatva-ai'));
+        expect(router.push).toHaveBeenCalledWith(`/ai/designer?library=${card().id}`);
+      }
+      view.unmount();
+    }
   });
 
   it('an item no longer shown says so', async () => {
