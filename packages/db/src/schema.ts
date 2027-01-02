@@ -5171,6 +5171,8 @@ export const workspaceReferences = pgTable('workspace_references', {
   source: jsonb('source'),
   /** 0482: the Design Library picture (collection item) it was taken from, kept out of `source`. */
   collectionItemId: uuid('collection_item_id'),
+  /** 0483: the file it was copied from when that was not the member's own; its rights are asked again. */
+  rightsFileId: uuid('rights_file_id'),
 });
 
 /** One region or whole-image edit of a version (P09). */

@@ -382,6 +382,8 @@ describe('migrations', () => {
       '0481',
       // A Design Library picture as a Tatva AI reference.
       '0482',
+      // Which file's rights a reference depends on.
+      '0483',
     ]);
     expect((await status(temp.sql)).every((m) => m.applied)).toBe(true);
   });
