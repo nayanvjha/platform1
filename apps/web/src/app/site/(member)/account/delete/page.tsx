@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { DELETE_COPY, DeleteAccount } from '@/components/member/DeleteAccount';
+import { DeleteAccount } from '@/components/member/DeleteAccount';
+import { DELETE_COPY } from '@/components/member/delete-account-copy';
 
 export const metadata: Metadata = { title: { absolute: `${DELETE_COPY.title} | Tatva` } };
 
