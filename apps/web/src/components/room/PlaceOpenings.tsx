@@ -265,7 +265,7 @@ export function PlaceOpenings({
               inputMode="numeric"
               maxLength={2}
               value={shown.ft}
-              error={error}
+              error={error?.at === 'ft' ? error.error : null}
               onChange={(e) => type({ ft: e.target.value })}
               onBlur={() => !error && settle()}
             />
@@ -274,6 +274,7 @@ export function PlaceOpenings({
               inputMode="decimal"
               maxLength={4}
               value={shown.in}
+              error={error?.at === 'in' ? error.error : null}
               onChange={(e) => type({ in: e.target.value })}
               onBlur={() => !error && settle()}
             />

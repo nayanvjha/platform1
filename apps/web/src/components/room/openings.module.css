@@ -18,7 +18,7 @@
   stroke: var(--tv-text-tertiary);
 }
 .opening[data-mine] .gap {
-  stroke: var(--tv-color-brand);
+  stroke: var(--tv-border-selected);
 }
 .gap {
   fill: var(--tv-surface-raised);
@@ -34,7 +34,7 @@
 }
 /* Wider than the wall is drawn, so that a finger can hold it. */
 .handle {
-  fill: var(--tv-color-brand);
+  fill: var(--tv-border-selected);
   fill-opacity: 0.12;
   cursor: grab;
   touch-action: none;

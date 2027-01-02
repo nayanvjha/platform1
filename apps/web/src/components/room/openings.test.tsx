@@ -50,7 +50,7 @@ describe('where an opening is', () => {
     expect(distance(ROOM, o, { ft: '2', in: '' })).toEqual({ mm: 610 });
     expect(distance(ROOM, o, { ft: '', in: '6' })).toEqual({ mm: 152 });
     expect(distance(ROOM, o, { ft: '', in: '' })).toHaveProperty('error');
-    expect(distance(ROOM, o, { ft: '2', in: '12' })).toHaveProperty('error');
+    expect(distance(ROOM, o, { ft: '2', in: '12' })).toHaveProperty('at', 'in');
     expect(distance(ROOM, o, { ft: '11', in: '' })).toHaveProperty(
       'error',
       'This door can start at most 9 feet 0.6 inches from this corner',

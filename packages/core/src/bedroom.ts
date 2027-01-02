@@ -41,15 +41,29 @@ export function toggle(needs: readonly Need[], id: Need): Need[] {
   return [...needs.filter((n) => n !== other), id];
 }
 
+/** What is wrong with a typed length, and which of its two boxes has to change. */
+export interface Wrong {
+  error: string;
+  at: 'ft' | 'in';
+}
+/** Inches are read to a tenth, and twelve of them are a foot. */
+export const inchesWrong = (typed: string): Wrong | null => {
+  const inch = typed.trim() || '0';
+  return /^\d{1,2}(\.\d)?$/.test(inch) && Number(inch) < 12
+    ? null
+    : { error: 'Use inches below 12, for example 6', at: 'in' };
+};
+
 /** Millimetres from feet and inches, or what is wrong with them. */
-export function side(v: Size): { mm: number } | { error: string } {
+export function side(v: Size): { mm: number } | Wrong {
   const ft = v.ft.trim();
   const inch = v.in.trim() || '0';
-  if (!ft) return { error: 'Add the feet, for example 12' };
-  if (!/^\d{1,2}$/.test(ft) || !/^\d{1,2}(\.\d)?$/.test(inch) || Number(inch) >= 12)
-    return { error: 'Use numbers, with inches below 12' };
+  const wrong = inchesWrong(inch);
+  if (wrong) return wrong;
+  if (!ft) return { error: 'Add the feet, for example 12', at: 'ft' };
+  if (!/^\d{1,2}$/.test(ft)) return { error: 'Use whole feet, for example 12', at: 'ft' };
   const mm = v.mm ?? Math.round(Number(ft) * 304.8 + Number(inch) * 25.4);
-  if (mm < 2_100 || mm > 7_500) return { error: 'This works for walls from 7 to 24 feet' };
+  if (mm < 2_100 || mm > 7_500) return { error: 'This works for walls from 7 to 24 feet', at: 'ft' };
   return { mm };
 }
 

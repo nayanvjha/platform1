@@ -35,11 +35,11 @@
   stroke: var(--tv-border-strong);
 }
 .wardrobe {
-  fill: var(--tv-color-brand-soft);
-  stroke: var(--tv-color-brand);
+  fill: var(--tv-surface-selected);
+  stroke: var(--tv-border-selected);
 }
 .divide {
-  stroke: var(--tv-color-brand);
+  stroke: var(--tv-border-selected);
 }
 .was {
   fill: none;
@@ -47,8 +47,8 @@
   stroke-dasharray: 90 60;
 }
 .clear {
-  fill: var(--tv-color-brand-subtle);
-  stroke: var(--tv-color-brand);
+  fill: var(--tv-action-tertiary-bg-hover);
+  stroke: var(--tv-border-selected);
   stroke-dasharray: 24 40;
 }
 .pieceText,
@@ -62,7 +62,7 @@
 .wardrobeText {
   fill: var(--tv-text-primary);
   /* The lines between the sections stop short of the words. */
-  stroke: var(--tv-color-brand-soft);
+  stroke: var(--tv-surface-selected);
   stroke-width: 60;
   stroke-linejoin: round;
   paint-order: stroke;
@@ -72,16 +72,16 @@
   stroke: var(--tv-border-strong);
 }
 .door {
-  fill: var(--tv-color-brand-soft);
-  stroke: var(--tv-color-brand);
+  fill: var(--tv-surface-selected);
+  stroke: var(--tv-border-selected);
 }
 .loftDoor {
-  fill: var(--tv-color-brand-subtle);
-  stroke: var(--tv-color-brand);
+  fill: var(--tv-action-tertiary-bg-hover);
+  stroke: var(--tv-border-selected);
 }
 .filler {
   fill: var(--tv-bg-sunken);
-  stroke: var(--tv-color-brand);
+  stroke: var(--tv-border-selected);
 }
 .pull,
 .track {

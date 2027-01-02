@@ -68,7 +68,7 @@
 }
 .pair button[aria-pressed='true'],
 .places button[aria-pressed='true'] {
-  background: var(--tv-color-brand-soft);
+  background: var(--tv-surface-selected);
 }
 .walk button:focus-visible,
 .walk canvas:focus-visible {
