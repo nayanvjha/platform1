@@ -487,6 +487,56 @@ describe('G-07: home, numbered pages, views, save, sitemaps', () => {
     }
   });
 
+  it('home: one large import does not fill Recently added; a collection without a cover shows its first design', async () => {
+    const made: string[] = [];
+    const [big] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO collections (slug, title, kind, status, published_at, created_by_staff_id)
+      VALUES ('large-import', 'Large import', 'editorial', 'live', now(), ${staffId}) RETURNING id`;
+    // Everything is in the whole library too, which must not count as one collection.
+    const [whole] = await h.db.sql<{ id: string }[]>`
+      INSERT INTO collections (slug, title, kind, status, published_at, created_by_staff_id)
+      VALUES ('whole-library', 'Whole library', 'editorial', 'live', now(), ${staffId}) RETURNING id`;
+    try {
+      const files: string[] = [];
+      for (let i = 0; i < 14; i++) {
+        const d = await libraryDesign(`Imported design ${i + 1}`, -1 - i);
+        made.push(d.design);
+        files.push(d.file);
+        await h.db.sql`
+          INSERT INTO collection_items (collection_id, studio_design_id, position, added_by_staff_id)
+          VALUES (${big!.id}, ${d.design}, ${i}, ${staffId})`;
+      }
+      await h.db.sql`
+        INSERT INTO collection_items (collection_id, studio_design_id, position, added_by_staff_id)
+        SELECT ${whole!.id}, x.id, row_number() OVER (), ${staffId}
+          FROM (SELECT DISTINCT design_id AS id FROM collection_items_visible) x`;
+      const home = (await get('/collections/home').expect(200)).body as {
+        sections: { key: string; items: { design_id: string }[] }[];
+      };
+      const recent = home.sections.find((s) => s.key === 'recent')!.items.map((i) => i.design_id);
+      expect(recent).toHaveLength(12);
+      // The newest import comes first, then the two collections take turns.
+      expect(recent[0]).toBe(made[13]);
+      expect(recent.filter((id) => made.includes(id))).toHaveLength(6);
+
+      const cover = async () =>
+        (
+          (await get('/collections?kind=editorial').expect(200)).body as {
+            data: { slug: string; cover_file_id: string | null }[];
+          }
+        ).data.find((c) => c.slug === 'large-import')!.cover_file_id;
+      expect(await cover()).toBe(files[0]);
+      await h.db.sql`UPDATE collections SET cover_file_id = ${files[5]!} WHERE id = ${big!.id}`;
+      expect(await cover()).toBe(files[5]);
+    } finally {
+      const ids = [big!.id, whole!.id];
+      await h.db.sql`DELETE FROM collection_items WHERE collection_id = ANY(${ids}::uuid[])`;
+      await h.db.sql`DELETE FROM collections WHERE id = ANY(${ids}::uuid[])`;
+      await h.db.sql`DELETE FROM library_assets WHERE studio_design_id = ANY(${made}::uuid[])`;
+      await h.db.sql`DELETE FROM studio_designs WHERE id = ANY(${made}::uuid[])`;
+    }
+  });
+
   it('views: one per visitor per day; a member counts by id; unknown item 404', async () => {
     const id = items[2]!;
     const session = 'abcdefghijklmnop1234';

@@ -6,6 +6,7 @@ vi.mock('@/lib/web-events', () => ({ webEvent: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 const { CardGrid, CollectionCard, shapeOf } = await import('./CollectionCard');
+const { DesignPicture } = await import('./DesignPicture');
 const { pageNumbers } = await import('./Pager');
 const { COVERS_SHOWN, CoverTiles } = await import('./CoverTiles');
 const { listingMetadata } = await import('./Listing');
@@ -26,6 +27,25 @@ const card = (o: Partial<CollectionItemCard> = {}): CollectionItemCard => ({
   chips: ['12 x 10 ft · Estimated', 'Japandi'],
   portfolio_image_id: null,
   ...o,
+});
+
+describe("The picture on a design's own page", () => {
+  const html = (width?: number, height?: number) =>
+    renderToStaticMarkup(
+      <DesignPicture
+        item={card(width && height ? { picture: { width, height, light: false } } : {})}
+        alt="A room"
+      />,
+    );
+
+  it('shows an upright or square picture whole, and fills the box with a wide one', () => {
+    expect(html(1080, 1920)).toContain('data-ratio="portrait"');
+    expect(html(1080, 1920)).toMatch(/<figure class="[^"]*whole/);
+    expect(html(1000, 1000)).toMatch(/<figure class="[^"]*whole/);
+    expect(html(1248, 832)).not.toContain('whole');
+    expect(html()).toContain('data-ratio="landscape"');
+    expect(html()).not.toContain('whole');
+  });
 });
 
 describe('CollectionCard (07 section 5)', () => {

@@ -170,9 +170,13 @@ export class CollectionsService {
     return node;
   }
 
+  /** A collection without a cover of its own shows its first visible design. */
   private summarySql(where: string) {
     return `
-      SELECT c.id, c.slug, c.title, c.dek, c.kind, c.cover_file_id, c.published_at, c.primary_node_id,
+      SELECT c.id, c.slug, c.title, c.dek, c.kind, c.published_at, c.primary_node_id,
+             coalesce(c.cover_file_id,
+                      (SELECT v.file_id FROM collection_items_visible v WHERE v.collection_id = c.id
+                        ORDER BY v.pinned DESC, v.position, v.item_id LIMIT 1)) AS cover_file_id,
              (SELECT count(*)::int FROM collection_items_visible v WHERE v.collection_id = c.id) AS item_count,
              CASE WHEN n.id IS NULL THEN NULL
                   WHEN p.id IS NULL THEN n.kind || '/' || n.slug
@@ -486,6 +490,34 @@ export class CollectionsService {
       .map((r) => CollectionsService.card(r));
   }
 
+  /**
+   * The newest designs, one from each collection in turn, so that one large import does not fill the
+   * whole section. A design counts for its smallest collection, never for the whole library.
+   */
+  private async recentCards(limit: number): Promise<CollectionItemCard[]> {
+    const turn = await this.db.sql<{ design_id: string }[]>`
+      WITH sized AS (
+        SELECT design_id, collection_id, published_at,
+               count(*) OVER (PARTITION BY collection_id) AS size
+          FROM collection_items_visible),
+      own AS (
+        SELECT DISTINCT ON (design_id) design_id, collection_id, published_at
+          FROM sized ORDER BY design_id, size, collection_id),
+      turns AS (
+        SELECT design_id, published_at,
+               row_number() OVER (PARTITION BY collection_id ORDER BY published_at DESC, design_id) AS turn
+          FROM own)
+      SELECT design_id FROM turns ORDER BY turn, published_at DESC, design_id LIMIT ${limit}`;
+    if (!turn.length) return [];
+    const rank = new Map(turn.map((r, i) => [r.design_id, i]));
+    return this.cards(
+      'v.design_id = ANY($1::uuid[])',
+      [[...rank.keys()]],
+      limit,
+      (r) => rank.get(r.design_id) ?? limit,
+    );
+  }
+
   private nodeItemsWhere(kind: string, slug: string) {
     return `EXISTS (SELECT 1 FROM collection_item_nodes cin JOIN taxonomy_nodes n ON n.id = cin.node_id
                      WHERE cin.item_id = v.item_id AND n.status = 'live' AND n.kind = '${kind}' AND n.slug = '${slug}')`;
@@ -579,13 +611,7 @@ export class CollectionsService {
       );
       push('trending', 'Trending', items, [], null);
     }
-    push(
-      'recent',
-      'Recently added',
-      await this.cards('TRUE', [], 12, (r) => -Date.parse(r.published_at)),
-      [],
-      null,
-    );
+    push('recent', 'Recently added', await this.recentCards(12), [], null);
     push(
       'editors_picks',
       "Editor's picks",
