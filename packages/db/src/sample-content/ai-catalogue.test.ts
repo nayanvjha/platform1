@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Storage } from '@tatva/storage';
@@ -9,8 +10,8 @@ import { AiCatalogueRefused, AI_SOURCE_NAME, runAiCatalogue } from './ai-catalog
 
 /**
  * The AI catalogue import (D-AIC-01): images are stored, published with the AI label and shown in
- * their collection; a batch may name its own source; a second run changes nothing; and it refuses
- * every environment but staging.
+ * their collection; a batch may name its own source; a second run changes nothing; on production
+ * it takes only the approved manifest; and it refuses every other environment.
  */
 type Temp = Awaited<ReturnType<typeof createTempDatabase>>;
 let temp: Temp;
@@ -124,11 +125,28 @@ describe('AI catalogue import', () => {
     expect(await runAiCatalogue(temp.sql, storage, dir, TEST)).toMatchObject({ published: 1 });
   });
 
-  it('refuses every environment but staging', async () => {
+  it('takes on production only the batch whose manifest was approved', async () => {
+    const env = { APP_ENV: 'production', RAILWAY_ENVIRONMENT_NAME: 'production' };
+    const sha = () =>
+      createHash('sha256')
+        .update(readFileSync(join(dir, 'manifest.json')))
+        .digest('hex');
+    manifest({ items: [item('f')] });
+    const approvedSha256 = sha();
+    const run = (o: object) => runAiCatalogue(temp.sql, storage, dir, { env, ...o });
+    await expect(run({})).rejects.toBeInstanceOf(AiCatalogueRefused);
+    await expect(run({ approvedSha256: 'yes' })).rejects.toBeInstanceOf(AiCatalogueRefused);
     await expect(
-      runAiCatalogue(temp.sql, storage, dir, {
-        env: { APP_ENV: 'production', RAILWAY_ENVIRONMENT_NAME: 'production' },
-      }),
+      run({ approvedSha256, env: { ...env, RAILWAY_ENVIRONMENT_NAME: 'staging' } }),
+    ).rejects.toBeInstanceOf(AiCatalogueRefused);
+    expect(await run({ approvedSha256 })).toMatchObject({ published: 1 });
+    manifest({ items: [item('g')] });
+    await expect(run({ approvedSha256 })).rejects.toBeInstanceOf(AiCatalogueRefused);
+  });
+
+  it('refuses any other environment', async () => {
+    await expect(
+      runAiCatalogue(temp.sql, storage, dir, { env: { APP_ENV: 'development' } }),
     ).rejects.toBeInstanceOf(AiCatalogueRefused);
   });
 });

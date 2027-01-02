@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EVENT_SCHEMA_VERSION, RightsRecord, SERVER_EVENT_PROPS } from '@tatva/contracts';
@@ -34,7 +34,8 @@ import { contentType, encodePhoto, VARIANTS, type GuardOptions } from './index';
  * same rungs as J-12, with the `original` rung at full pixel size.
  *
  * Guards: APP_ENV and RAILWAY_ENVIRONMENT_NAME must both be `staging` (tests: APP_ENV=test with
- * allowTestDatabase). Idempotent by source name and `provider_asset_id` = item key; a re-run skips published items.
+ * allowTestDatabase), or both `production` with the SHA-256 of the founder-approved manifest.json, so
+ * no other batch and no edited one can reach the live site. Idempotent by source name and `provider_asset_id` = item key; a re-run skips published items.
  * Prints only counts and ids. Rollback: move an asset to `removed` in the console (hides its design),
  * or set a collection to `unpublished`.
  */
@@ -70,11 +71,22 @@ export class AiCatalogueRefused extends Error {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export function assertAiCatalogueEnvironment(env: Env, opts: GuardOptions = {}): void {
+export function assertAiCatalogueEnvironment(
+  env: Env,
+  opts: GuardOptions = {},
+  batch: { manifest: string | Buffer; approvedSha256?: string } = { manifest: '' },
+): void {
   if (opts.allowTestDatabase === true && env.APP_ENV === 'test') return;
-  if (env.APP_ENV !== 'staging' || env.RAILWAY_ENVIRONMENT_NAME !== 'staging') {
+  if (env.APP_ENV === 'staging' && env.RAILWAY_ENVIRONMENT_NAME === 'staging') return;
+  const where = `APP_ENV ${JSON.stringify(env.APP_ENV ?? null)}, RAILWAY_ENVIRONMENT_NAME ${JSON.stringify(env.RAILWAY_ENVIRONMENT_NAME ?? null)}`;
+  if (env.APP_ENV !== 'production' || env.RAILWAY_ENVIRONMENT_NAME !== 'production') {
     throw new AiCatalogueRefused(
-      `the AI catalogue import runs only on staging (APP_ENV ${JSON.stringify(env.APP_ENV ?? null)}, RAILWAY_ENVIRONMENT_NAME ${JSON.stringify(env.RAILWAY_ENVIRONMENT_NAME ?? null)})`,
+      `the AI catalogue import runs on staging or production (${where})`,
+    );
+  }
+  if (batch.approvedSha256 !== createHash('sha256').update(batch.manifest).digest('hex')) {
+    throw new AiCatalogueRefused(
+      `production takes only an approved batch: pass --approved <sha256 of its manifest.json> (${where})`,
     );
   }
 }
@@ -339,10 +351,14 @@ export async function runAiCatalogue(
   sql: Sql,
   storage: Storage,
   dir: string,
-  opts: GuardOptions & { env?: Env } = {},
+  opts: GuardOptions & { env?: Env; approvedSha256?: string } = {},
 ): Promise<AiCatalogueResult> {
-  assertAiCatalogueEnvironment(opts.env ?? process.env, opts);
-  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as {
+  const text = readFileSync(join(dir, 'manifest.json'));
+  assertAiCatalogueEnvironment(opts.env ?? process.env, opts, {
+    manifest: text,
+    approvedSha256: opts.approvedSha256,
+  });
+  const manifest = JSON.parse(text.toString('utf8')) as {
     source?: AiCatalogueSource;
     items: AiCatalogueItem[];
   };
