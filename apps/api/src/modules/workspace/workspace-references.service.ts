@@ -35,7 +35,7 @@ import { DB, STORAGE } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { AI_REGISTRY } from '../ai/registry.token';
 import { iso, pgArray } from '../ai/sql-values';
-import { assertLibraryRights, usableAsReference } from '../files/ai-use';
+import { assertRightsStand, usableAsReference } from '../files/ai-use';
 import { IdeasService } from '../ideas/ideas.service';
 import { projectRoleCan, viewableProjects } from '../projects/project-access';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
@@ -56,6 +56,7 @@ export interface ReferenceRow {
   analysis_run_id?: string | null;
   source?: unknown;
   collection_item_id?: string | null;
+  rights_file_id?: string | null;
 }
 
 /** A picture the member may use, found on the server from an idea or a moodboard item. */
@@ -147,7 +148,7 @@ export class WorkspaceReferencesService {
   list(projectId: string): Promise<ReferenceRow[]> {
     return this.db.sql<ReferenceRow[]>`
       SELECT id, file_id, role, analysis_status, analysis, created_at, analysis_run_id, source,
-             collection_item_id
+             collection_item_id, rights_file_id
         FROM workspace_references
        WHERE project_id = ${projectId} AND deleted_at IS NULL
        ORDER BY created_at`;
@@ -254,7 +255,7 @@ export class WorkspaceReferencesService {
       if (row.analysis_status !== 'failed') {
         throw new ApiError('INVALID_STATE', { reason: 'reference_not_failed' });
       }
-      await assertLibraryRights(this.db, [row.collection_item_id]);
+      await assertRightsStand(this.db, [row.rights_file_id]);
       await this.gateway.preflight(actor, 'reference_analysis');
     }
     const oneEach = await this.answersSources();
@@ -481,6 +482,7 @@ export class WorkspaceReferencesService {
     const sources = await this.db.sql<
       {
         id: string;
+        owner_user_id: string | null;
         width: number | null;
         height: number | null;
         mime: string;
@@ -488,7 +490,7 @@ export class WorkspaceReferencesService {
         variants: unknown;
       }[]
     >`
-      SELECT id, width, height, mime, storage_key, variants FROM files
+      SELECT id, owner_user_id, width, height, mime, storage_key, variants FROM files
        WHERE id = ANY (${pgArray(picks.map((p) => p.file_id))}::uuid[]) AND deleted_at IS NULL`;
     const copies: { id: string; key: string; mime: string; bytes: number; sha256: string }[] = [];
     const drop = () =>
@@ -540,9 +542,11 @@ export class WorkspaceReferencesService {
                     ${JSON.stringify({ original: c.key, display: c.key, thumb: c.key })}::jsonb,
                     'clean', 'pending', true, now())`;
           const [row] = await tx<{ id: string }[]>`
-            INSERT INTO workspace_references (project_id, user_id, file_id, role, source, collection_item_id)
+            INSERT INTO workspace_references (project_id, user_id, file_id, role, source, collection_item_id,
+                                              rights_file_id)
             VALUES (${projectId}, ${actor.userId}, ${c.id}, ${p.role},
-                    ${library ? null : JSON.stringify(p.source)}::jsonb, ${library ? p.source.id : null})
+                    ${library ? null : JSON.stringify(p.source)}::jsonb, ${library ? p.source.id : null},
+                    ${library || f.owner_user_id !== actor.userId ? f.id : null})
             RETURNING id`;
           inserted.push(row!.id);
         }
@@ -580,7 +584,7 @@ export class WorkspaceReferencesService {
 
   private async row(actor: UserActor, projectId: string, refId: string): Promise<ReferenceRow> {
     const [row] = await this.db.sql<ReferenceRow[]>`
-      SELECT id, file_id, role, analysis_status, analysis, created_at, collection_item_id
+      SELECT id, file_id, role, analysis_status, analysis, created_at, rights_file_id
         FROM workspace_references
        WHERE id = ${refId} AND project_id = ${projectId} AND user_id = ${actor.userId}
          AND deleted_at IS NULL`;
@@ -682,9 +686,9 @@ export class WorkspaceReferencesService {
       .filter((r) => r.analysis_status === 'ready')
       .map((r) => ({ row: r, ref: toWorkspaceReference(r) }))
       .filter((x) => x.ref.analysis !== null && x.ref.analysis.refusal === null);
-    await assertLibraryRights(
+    await assertRightsStand(
       this.db,
-      rows.map((x) => x.row.collection_item_id),
+      rows.map((x) => x.row.rights_file_id),
     );
     const from = rows.map((x) => json<SourcePicture['source']>(x.row.source)?.document_id);
     const moodboards = [...new Set(from.filter((d) => d !== undefined))].sort();

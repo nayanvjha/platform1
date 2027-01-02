@@ -468,6 +468,67 @@ describe('AI-07 one picture for each part, two for style', () => {
   });
 });
 
+describe('AI-07 rights asked again when a run starts', () => {
+  const references = () => h.app.get(WorkspaceReferencesService);
+  const ready = (projectId: string) => h.db.sql`
+    UPDATE workspace_references SET analysis_status = 'ready',
+           analysis = ${JSON.stringify(reading)}::text::jsonb WHERE project_id = ${projectId}`;
+  const withdraw = (fileId: string) => h.db.sql`
+    UPDATE library_assets SET expires_at = now() - interval '1 minute' WHERE file_id = ${fileId}`;
+  async function licensed(): Promise<string> {
+    const f = await file(other.userId);
+    await h.db.sql`
+      WITH src AS (
+        INSERT INTO content_sources (channel, name) VALUES ('tatva_editorial', ${`Rights ${f}`}) RETURNING id),
+      lic AS (
+        INSERT INTO content_licences (source_id, licence_type, rights_holder, allowed_commercial, allowed_edit,
+                                      allowed_ai_features, attribution_required, attribution_text, starts_at,
+                                      review_due_at)
+        SELECT id, 'tatva-assignment', 'Tatva Environment', true, true, true, true, 'Test picture',
+               now() - interval '1 day', now() + interval '180 days' FROM src RETURNING id, source_id)
+      INSERT INTO library_assets (status, source_id, licence_id, file_id, title)
+      SELECT 'licensed', source_id, id, ${f}, 'Test room' FROM lic`;
+    return f;
+  }
+
+  it('refuses a moodboard picture whose rights were withdrawn, and never a picture of their own', async () => {
+    const outside = await licensed();
+    const own = await file(fan.userId);
+    const doc = await moodboard(fan.userId, [
+      { file: outside, w: 400, h: 400 },
+      { file: own, w: 200, h: 200 },
+    ]);
+    const p = await newProject(fan);
+    const added = WorkspaceProject.parse((await board(fan.token, p.id, doc.id).expect(201)).body);
+    expect(added.references.map((r) => r.source?.id)).toEqual(doc.items);
+    await ready(p.id);
+    expect((await references().forGeneration(p.id, 'balanced')).references).toHaveLength(2);
+    await withdraw(outside);
+    await expect(references().forGeneration(p.id, 'balanced')).rejects.toMatchObject({
+      details: { reason: 'library_rights' },
+    });
+    // Removing it is enough: the member's own picture has no rights record and needs none.
+    const gone = added.references.find((r) => r.source?.id === doc.items[0])!;
+    await api('delete', `/workspace/projects/${p.id}/references/${gone.id}`, fan.token);
+    expect((await references().forGeneration(p.id, 'balanced')).references).toHaveLength(1);
+  });
+
+  it('refuses an idea whose rights were withdrawn', async () => {
+    const outside = await licensed();
+    vi.spyOn(h.app.get(IdeasService), 'detail').mockResolvedValue({
+      image: { file_id: outside },
+    } as never);
+    const p = await newProject(fan);
+    await from(fan.token, p.id, { kind: 'idea', id: randomUUID() }).expect(201);
+    await ready(p.id);
+    expect((await references().forGeneration(p.id, 'balanced')).references).toHaveLength(1);
+    await withdraw(outside);
+    await expect(references().forGeneration(p.id, 'balanced')).rejects.toMatchObject({
+      details: { reason: 'library_rights' },
+    });
+  });
+});
+
 describe('AI-07 from a moodboard', () => {
   it('takes the same three largest pictures the member may use, once, with one reading', async () => {
     const mine = await Promise.all([1, 2, 3, 4].map(() => file(ho.userId)));

@@ -48,7 +48,7 @@ import { DB } from '../../infra/infra.module';
 import { AiGatewayService } from '../ai/gateway.service';
 import { assertAiOutputNotHeld } from '../ai/output-review';
 import { iso } from '../ai/sql-values';
-import { assertLibraryRights } from '../files/ai-use';
+import { assertRightsStand } from '../files/ai-use';
 import { FeatureFlagsService } from '../settings/feature-flags.service';
 import { SETTING } from '../settings/keys';
 import { SettingsService } from '../settings/settings.service';
@@ -216,13 +216,13 @@ export class WorkspaceEditsService {
     let reference: { file_id: string; role: string } | null = null;
     if (body.reference_ids?.length) {
       const [ref] = await this.db.sql<
-        { file_id: string; role: string; collection_item_id: string | null }[]
+        { file_id: string; role: string; rights_file_id: string | null }[]
       >`
-        SELECT file_id, role, collection_item_id FROM workspace_references
+        SELECT file_id, role, rights_file_id FROM workspace_references
          WHERE id = ${body.reference_ids[0]!} AND project_id = ${projectId} AND user_id = ${actor.userId}
            AND deleted_at IS NULL AND analysis_status = 'ready'`;
       if (!ref) throw new ApiError('NOT_FOUND');
-      await assertLibraryRights(this.db, [ref.collection_item_id]);
+      await assertRightsStand(this.db, [ref.rights_file_id]);
       reference = { file_id: ref.file_id, role: ref.role };
     }
 

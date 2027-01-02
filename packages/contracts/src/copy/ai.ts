@@ -45,8 +45,8 @@ export const AI = defineCopy({
     review: 'draft',
   },
   'ai.library.withdrawn': {
-    en: 'A Design Library picture in this design can no longer be used in Tatva AI. Remove it to go on.',
-    hi: 'इस डिज़ाइन में डिज़ाइन लाइब्रेरी की एक तस्वीर अब Tatva AI में इस्तेमाल नहीं हो सकती। आगे बढ़ने के लिए उसे हटाएँ।',
+    en: 'A picture in this design can no longer be used in Tatva AI. Remove it to go on.',
+    hi: 'इस डिज़ाइन की एक तस्वीर अब Tatva AI में इस्तेमाल नहीं हो सकती। आगे बढ़ने के लिए उसे हटाएँ।',
     review: 'draft',
   },
 });

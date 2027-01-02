@@ -26,27 +26,16 @@ export async function usableAsReference(
 }
 
 /**
- * Rights can be withdrawn after a library picture was added to a design, so a run asks again before
- * it uses one: 403 `library_rights` until the member removes it. Nothing is spent, and nothing is
- * left out silently. `itemIds` are collection items; an item that is gone counts as withdrawn.
+ * Rights can be withdrawn after a picture was added to a design, so a run asks again before it uses
+ * one: 403 `library_rights` until the member removes it. Nothing is spent, and nothing is left out
+ * silently. `fileIds` are the references' `rights_file_id`; empty is the member's own upload, and a
+ * file that is gone counts as withdrawn.
  */
-export async function assertLibraryRights(
+export async function assertRightsStand(
   db: DbHandle,
-  itemIds: (string | null | undefined)[],
+  fileIds: (string | null | undefined)[],
 ): Promise<void> {
-  const ids = [...new Set(itemIds.filter((i): i is string => !!i))];
-  if (ids.length === 0) return;
-  const files = await db.sql<{ id: string; file_id: string }[]>`
-    SELECT ci.id, d.file_id FROM collection_items ci
-      LEFT JOIN library_assets la ON la.id = ci.library_asset_id
-      JOIN studio_designs d ON d.id = coalesce(ci.studio_design_id, la.studio_design_id)
-     WHERE ci.id = ANY (${pgArray(ids)}::uuid[]) AND d.file_id IS NOT NULL`;
-  const ok = await usableAsReference(
-    db,
-    null,
-    files.map((f) => f.file_id),
-  );
-  if (ids.some((id) => !files.some((f) => f.id === id && ok.has(f.file_id)))) {
-    throw new ApiError('FORBIDDEN', { reason: 'library_rights' });
-  }
+  const ids = [...new Set(fileIds.filter((i): i is string => !!i))];
+  const ok = await usableAsReference(db, null, ids);
+  if (ids.some((id) => !ok.has(id))) throw new ApiError('FORBIDDEN', { reason: 'library_rights' });
 }
