@@ -46,17 +46,25 @@ export function nearestFamily<F extends ColourFamily>(lab: Lab, families: readon
 const GREEN = -5;
 
 /**
- * The nearest family name, or "Colour" when the vocabulary is empty. A colour on the red side is
- * never given a green's name, however near: a wood tone read "Sage" beside its own swatch.
+ * The family a colour is said to be. A colour on the red side is never a green, however near: a
+ * wood tone read "Sage" beside its own swatch, and tan rooms were filed under green.
  */
-export function familyName(lab: Lab, families: readonly ColourFamily[]): string {
+function familyOf<F extends ColourFamily>(lab: Lab, families: readonly F[]): F | null {
   const fits = lab[1] > 0 ? families.filter((f) => f.lab[1] > GREEN) : families;
-  return nearestFamily(lab, fits.length ? fits : families)?.name ?? 'Colour';
+  return nearestFamily(lab, fits.length ? fits : families);
 }
+
+/** The name of the colour's family, or "Colour" when the vocabulary is empty. */
+export function familyName(lab: Lab, families: readonly ColourFamily[]): string {
+  return familyOf(lab, families)?.name ?? 'Colour';
+}
+
+/** The rule `colourFamilyShares` follows. Raise it with any change, so stored shares are measured again. */
+export const COLOUR_SHARE_RULE = 2;
 
 /**
  * Each colour family's share of a photo's measured colours (Track C Part 4, J-38, D-TC-69): every
- * dominant colour's weight goes to its nearest family; shares are divided by the total weight and
+ * dominant colour's weight goes to its family; shares are divided by the total weight and
  * kept at or above `minShare`, largest first. Malformed hex or weightless colours are ignored.
  */
 export function colourFamilyShares<F extends ColourFamily>(
@@ -69,7 +77,7 @@ export function colourFamilyShares<F extends ColourFamily>(
   if (total <= 0 || families.length === 0) return [];
   const sums = new Map<F, number>();
   for (const c of valid) {
-    const family = nearestFamily(hexToLab(c.hex.toLowerCase()), families);
+    const family = familyOf(hexToLab(c.hex.toLowerCase()), families);
     if (family) sums.set(family, (sums.get(family) ?? 0) + c.weight);
   }
   return [...sums.entries()]

@@ -112,6 +112,17 @@ describe('J-38 studio-colour-families', () => {
     expect(await measured(libFile)).toEqual([['black', 1]]);
   });
 
+  it('measures again a file an older rule measured, once', async () => {
+    const tan = await ideaDesign([{ hex: '#b8a48c', weight: 1 }]);
+    await temp.sql`
+      INSERT INTO file_colour_families (file_id, tag_id, share)
+      SELECT ${tan}, id, 1 FROM tags WHERE kind = 'colour_family' AND slug = 'sage'`;
+    expect(await measured(tan)).toEqual([['sage', 1]]);
+    expect((await runStudioColourFamilies(temp.sql)).files).toBe(1);
+    expect(await measured(tan)).toEqual([['beige', 1]]);
+    expect((await runStudioColourFamilies(temp.sql)).files).toBe(0);
+  });
+
   it('skips inactive colour families and removes their rows', async () => {
     const olive = await ideaDesign([{ hex: '#757a3a', weight: 1 }]);
     await runStudioColourFamilies(temp.sql);

@@ -56,6 +56,15 @@ describe('colourFamilyShares (J-38, D-TC-69)', () => {
       ['White', 0.6],
       ['Terracotta red', 0.3],
     ]);
+    // A warm wood tone is never counted as a green, even where the green is nearer.
+    const near: ColourFamily[] = [
+      { name: 'Sage', lab: [69.6, -8.8, 18.6] },
+      { name: 'Beige', lab: [83.5, 1.9, 16] },
+    ];
+    expect(nearestFamily(hexToLab('#b8a48c'), near)?.name).toBe('Sage');
+    expect(colourFamilyShares([{ hex: '#b8a48c', weight: 1 }], near, 0.25)[0]?.family.name).toBe(
+      'Beige',
+    );
     expect(colourFamilyShares([], families, 0.25)).toEqual([]);
     expect(colourFamilyShares([{ hex: '#ffffff', weight: 1 }], [], 0.25)).toEqual([]);
   });

@@ -44,6 +44,19 @@ export function searchWords(q: string): string[] {
 
 export const COLOUR_SHARE_MIN = 0.15;
 
+/** Measured families a colour node also covers beside its own tag, by name: [node, family]. */
+const ALSO_COVERS = [
+  ['whites-and-creams', 'cream'],
+  ['greens', 'olive'],
+] as const;
+
+/** The SQL condition "measured family `f` belongs to colour node `n`". */
+const familyOfNode = (p: Params, f: string, n: string) =>
+  `(${f}.tag_id = ${n}.tag_id OR EXISTS (
+      SELECT 1 FROM unnest(${p.add(ALSO_COVERS.map((x) => x[0]))}::text[], ${p.add(ALSO_COVERS.map((x) => x[1]))}::text[]) AS also(node, family)
+        JOIN tags t ON t.kind = 'colour_family' AND t.slug = also.family
+       WHERE also.node = ${n}.slug AND t.id = ${f}.tag_id))`;
+
 export function filtersFrom(q: CollectionItemsQuery): ItemFilters {
   const set = (v: string[] | undefined) => [...new Set(v ?? [])].sort();
   return {
@@ -81,14 +94,14 @@ function nodeMatch(
 ): string {
   const list = p.add(slugs);
   const kindSql = kind ? `n.kind = ${p.add(kind)}` : 'TRUE';
-  const nodes = `SELECT n.id, n.tag_id, n.style_id FROM taxonomy_nodes n
+  const nodes = `SELECT n.id, n.slug, n.tag_id, n.style_id FROM taxonomy_nodes n
                   WHERE ${kindSql} AND n.status = 'live' AND n.slug = ANY(${list}::text[])`;
   const bridge =
     kind === 'styles'
       ? `OR EXISTS (SELECT 1 FROM portfolio_images pi JOIN portfolio_project_styles pps ON pps.project_id = pi.project_id
                      WHERE pi.id = v.portfolio_image_id AND pps.style_id = m.style_id)`
       : kind === 'colours'
-        ? `OR EXISTS (SELECT 1 FROM file_colour_families f WHERE f.file_id = v.file_id AND f.tag_id = m.tag_id
+        ? `OR EXISTS (SELECT 1 FROM file_colour_families f WHERE f.file_id = v.file_id AND ${familyOfNode(p, 'f', 'm')}
                        AND f.share >= ${COLOUR_SHARE_MIN})`
         : kind === 'materials'
           ? `OR EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = v.file_id AND ft.tag_id = m.tag_id)`
@@ -218,7 +231,7 @@ export function facetQuery(
       ? `OR EXISTS (SELECT 1 FROM portfolio_images pi JOIN portfolio_project_styles pps ON pps.project_id = pi.project_id
                      WHERE pi.id = v.portfolio_image_id AND pps.style_id = n.style_id)`
       : facet === 'colour'
-        ? `OR EXISTS (SELECT 1 FROM file_colour_families fc WHERE fc.file_id = v.file_id AND fc.tag_id = n.tag_id
+        ? `OR EXISTS (SELECT 1 FROM file_colour_families fc WHERE fc.file_id = v.file_id AND ${familyOfNode(p, 'fc', 'n')}
                        AND fc.share >= ${COLOUR_SHARE_MIN})`
         : facet === 'material'
           ? `OR EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = v.file_id AND ft.tag_id = n.tag_id)`

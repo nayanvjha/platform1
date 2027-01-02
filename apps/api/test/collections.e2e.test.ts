@@ -250,6 +250,19 @@ describe('items: filters, sorts, cursor', () => {
     expect((await ids('node=l-shaped')).sort()).toEqual(items.filter((_, i) => i % 2 === 0).sort());
     expect((await ids('style=japandi')).sort()).toEqual(items.slice(0, 5).sort());
     expect((await ids('colour=greens')).sort()).toEqual(items.slice(20).sort());
+    // Olive has no node of its own: it belongs to Greens, in the filter and in its count.
+    await h.db.sql`
+      INSERT INTO file_colour_families (file_id, tag_id, share)
+      SELECT (SELECT file_id FROM studio_designs WHERE id = ${designs[0]!}), id, 0.5
+        FROM tags WHERE kind = 'colour_family' AND slug = 'olive'`;
+    expect((await ids('colour=greens')).sort()).toEqual([items[0]!, ...items.slice(20)].sort());
+    // A filter not used before, because counts are kept for a while.
+    const counted = CollectionItemsResponse.parse(
+      (await get('/collections/kitchens/items?hide_ai=true').expect(200)).body,
+    );
+    expect(counted.facets.colour).toEqual([{ slug: 'greens', title: 'Greens', count: 6 }]);
+    await h.db.sql`DELETE FROM file_colour_families
+                    WHERE tag_id = (SELECT id FROM tags WHERE kind = 'colour_family' AND slug = 'olive')`;
     expect(await ids('material=marble')).toEqual([items[3]]);
     expect(await ids('room_size=medium')).toEqual([items[0]]);
     expect(await ids('style=japandi&node=island')).toEqual([items[1], items[3]]);
