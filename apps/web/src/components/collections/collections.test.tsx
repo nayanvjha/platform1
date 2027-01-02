@@ -34,6 +34,7 @@ describe("The picture on a design's own page", () => {
     renderToStaticMarkup(
       <DesignPicture
         item={card(width && height ? { picture: { width, height, light: false } } : {})}
+        alt="A room"
       />,
     );
 

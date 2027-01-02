@@ -121,7 +121,10 @@ export default async function DesignPage({ params }: P) {
           ))}
         </ol>
       </nav>
-      <DesignPicture item={d.item} />
+      <DesignPicture
+        item={d.item}
+        alt={d.item.made_with_ai ? `Made with Tatva AI. ${d.item.title}` : d.item.title}
+      />
       <header className={styles.head}>
         <h1 className="t-title-1">{d.item.title}</h1>
         {d.item.made_with_ai ? (
