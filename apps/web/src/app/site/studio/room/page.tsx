@@ -34,6 +34,7 @@ export default async function Page({
         designs={flags.lab_room_designs?.state === 'on'}
         furnish={flags.lab_room_furnish?.state === 'on'}
         picture={flags.lab_room_picture?.state === 'on'}
+        ideas={flags.lab_room_ideas?.state === 'on'}
       />
     </WalkSwitch>
   );

@@ -133,3 +133,60 @@ test('a tester has the design they like made into a picture, within their limit'
   expect(runs).toHaveLength(1);
   expect(runs[0]!.all).not.toContain('Make this drawing look real');
 });
+
+test('a tester has ideas written in their own words, and sees one once it was checked', async ({
+  page,
+}) => {
+  await query(
+    `UPDATE settings SET value = '{"enabled":true}'::jsonb
+      WHERE key IN ('features.ai', 'features.lab_room_page', 'features.lab_room_picture',
+                    'features.lab_room_designs', 'features.lab_room_furnish', 'features.lab_room_ideas')`,
+  );
+  await query(
+    `UPDATE settings SET value = value || '{"plan_render":true,"room_talk":true,"room_check":true}'::jsonb
+      WHERE key = 'ai.capabilities'`,
+  );
+  const fake = { primary: 'fake', model_id: 'fake-text-1', region: 'local' };
+  await query(`UPDATE settings SET value = value || $1::text::jsonb WHERE key = 'ai.routes'`, [
+    JSON.stringify({ room_talk: fake, room_check: fake }),
+  ]);
+  const me = await signInBrowser(page, PHONES.estimateOwner, 'Asha Rao');
+  await query(`DELETE FROM ai_runs WHERE params->>'kind' = 'home_room_picture'`);
+  const credit = { paise: 100000, from: '2026-01-01T00:00:00Z', until: '2099-01-01T00:00:00Z', who: 'testers', person_paise: 50000 }; // prettier-ignore
+  await query(`UPDATE settings SET value = $1::text::jsonb WHERE key = 'ai.credits'`, [
+    JSON.stringify({ testers: [me.id], accounts: { fake: credit } }),
+  ]);
+  const [room] = await madeRooms();
+  await page.evaluate((r) => localStorage.setItem('tatva-room-1', r), JSON.stringify(room));
+  const shot = async (name: string) => {
+    if (process.env.SHOTS_DIR)
+      await page.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png`, fullPage: true });
+  };
+  await page.goto(`${WEB}/studio/room`);
+  await page.getByText('Look', { exact: true }).click();
+  await page.getByRole('button', { name: 'Ideas by Tatva AI' }).click();
+  await page.getByLabel('What do you like, or never want?').fill('like painted tiles after rain');
+  await page.getByRole('button', { name: 'Write three ideas' }).click();
+  const agree = page.getByRole('button', { name: 'Agree and continue' });
+  const first = page.getByRole('heading', { name: 'Idea One' });
+  await expect(agree.or(first).first()).toBeVisible({ timeout: 30_000 });
+  if (await agree.isVisible()) await agree.click();
+  await expect(first).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Nothing here is in your plan or your price')).toBeVisible();
+  await shot('08-ideas');
+  await page.getByRole('button', { name: 'See it as a real picture: Idea Two' }).click();
+  const img = page.getByRole('img', { name: 'Tatva AI picture of your room as “Idea Two”' });
+  await expect(img).toBeVisible({ timeout: 60_000 });
+  await shot('09-idea-picture');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(over).toBeLessThanOrEqual(0);
+  await shot('10-idea-phone');
+  const runs = await query<{ all: string }>(
+    `SELECT row_to_json(r)::text AS all FROM ai_runs r
+      WHERE capability = 'room_talk' AND prompt_version = 'room-ideas-1' AND user_id = $1`,
+    [me.id],
+  );
+  expect(runs).toHaveLength(1);
+  expect(runs[0]!.all).not.toContain('painted tiles');
+});

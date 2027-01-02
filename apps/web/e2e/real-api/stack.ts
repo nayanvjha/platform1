@@ -174,6 +174,26 @@ const furnished = JSON.stringify({
     })),
   },
 });
+/** Ideas as the service reads them out of what the stand-in model wrote. Made up as well. */
+const ideas = ['Idea One', 'Idea Two', 'Idea Three'].map((name, i) => ({
+  id: `written.idea-writer-1.${i}`,
+  name,
+  hero: 'a very large quilt over the bed',
+  why: ['It is what you asked for.'],
+  colours: ['pale pink on the walls', 'indigo', 'a little brass'],
+  care: ['The quilt washes at home.'],
+  things: ['a crate of books', 'two reading lamps'],
+  light: 'daylight',
+}));
+const idea = (draw: boolean) =>
+  JSON.stringify({
+    designs: [],
+    ideas,
+    write: { system: 'Write ideas.', text: 'A bedroom.' },
+    picture: draw
+      ? { ...(JSON.parse(picture) as { picture: object }).picture, viewer: { system: 'Look.', text: '{}' } }
+      : null,
+  }); // prettier-ignore
 const roomServer = createServer((req, res) => {
   const parts: Buffer[] = [];
   req.on('data', (d: Buffer) => parts.push(d));
@@ -181,6 +201,8 @@ const roomServer = createServer((req, res) => {
     // A picture is drawn on a plain sheet: what the service would really say is not recorded.
     if (req.url === '/v1/picture') return void res.end(picture);
     const asked = Buffer.concat(parts).toString('utf8');
+    if (req.url === '/v1/judge') return void res.end('{"do":"show","mend":[]}');
+    if (asked.includes('"picture":"idea"')) return void res.end(idea(/"draw":\d/.test(asked)));
     if (req.url === '/v1/design') {
       const answer = asked.includes('"furnish":{') ? furnished : designed;
       // Asked to draw one of them large, it adds the same plain sheet to the same designs.

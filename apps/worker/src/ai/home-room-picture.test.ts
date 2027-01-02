@@ -2,10 +2,12 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { FakeAdapter } from '@tatva/ai';
 import {
+  AiCapabilitiesSetting,
   AiProviderError,
   RoomPictureState,
   type ImageEditRequest,
   type ImageResult,
+  type StructuredRequest,
 } from '@tatva/contracts';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +29,7 @@ const blank = (width: number, height: number) =>
     .toBuffer();
 let made: object;
 let said: unknown;
+let judged: unknown[] = [];
 let status = 200;
 let asked: { url?: string; key?: string; body: unknown }[] = [];
 let service: Server;
@@ -45,7 +48,8 @@ beforeAll(async () => {
     req.on('data', (d: Buffer) => (raw += d.toString()));
     req.on('end', () => {
       asked.push({ url: req.url, key: req.headers.authorization, body: JSON.parse(raw) });
-      res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(said));
+      const out = req.url === '/v1/judge' ? judged.shift() : said;
+      res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(out));
     });
   });
   await new Promise<void>((r) => service.listen(0, '127.0.0.1', r));
@@ -61,11 +65,43 @@ beforeEach(() => {
   said = { picture: made };
 });
 
-function setup({ on = true, engine = true, slow = false } = {}) {
+const SETTINGS = (looker: boolean): Record<string, unknown> => ({
+  'ai.capabilities': { ...CAPS, room_check: looker },
+  'ai.routes': {},
+  'ai.providers': {},
+});
+const CAPS = Object.fromEntries(Object.keys(AiCapabilitiesSetting.shape).map((k) => [k, false]));
+
+function setup({
+  on = true,
+  engine = true,
+  slow = false,
+  looker = true,
+  answer = '{"ideas":[]}',
+}: {
+  on?: boolean;
+  engine?: boolean;
+  slow?: boolean;
+  looker?: boolean;
+  answer?: string | null;
+} = {}) {
   const sent: ImageEditRequest[] = [];
+  const looked: StructuredRequest[] = [];
   class Painter extends FakeAdapter {
     override estimate() {
       return { paise: 700, basis: 'stand-in' };
+    }
+    override analyseImage(req: StructuredRequest) {
+      looked.push(req);
+      return Promise.resolve({
+        output: { parts: {}, faults: [] },
+        usage: { tokens_in: 1, tokens_out: 1, images_out: 0 },
+        latency_ms: 1,
+        billed_paise: 90,
+        provider: 'fake',
+        model_id: req.model_id,
+        region: 'local',
+      });
     }
     override editImage(req: ImageEditRequest): Promise<ImageResult> {
       sent.push(req);
@@ -80,6 +116,9 @@ function setup({ on = true, engine = true, slow = false } = {}) {
     (parts: TemplateStringsArray, ...values: unknown[]) => {
       const text = parts.join('?');
       rows.push({ text, values });
+      if (text.includes('idea_answer')) return Promise.resolve([{ answer }]);
+      if (text.includes('SELECT value FROM settings'))
+        return Promise.resolve([{ value: SETTINGS(looker)[values[0] as string] }]);
       if (text.includes('FROM settings')) return Promise.resolve([{ on }]);
       if (text.includes('INSERT INTO ai_run_outputs')) return Promise.resolve([{ id: 'out-1' }]);
       return Promise.resolve([]);
@@ -97,6 +136,7 @@ function setup({ on = true, engine = true, slow = false } = {}) {
         remove: (k: string) => Promise.resolve(void objects.delete(k)),
         signedRead: (k: string) => Promise.resolve({ url: `https://files.test/${k}` }),
       },
+      registry: { resolve: () => ({ primary: provider, modelId: 'fake-eye-1', region: 'local' }) },
       log: { info: vi.fn(), warn: vi.fn() },
       ...(engine ? { roomEngine } : {}),
     },
@@ -117,7 +157,7 @@ function setup({ on = true, engine = true, slow = false } = {}) {
       throw e;
     },
   } as unknown as RoomVisualContext;
-  return { ctx, sent, objects, rows, events, finish };
+  return { ctx, sent, looked, objects, rows, events, finish };
 }
 
 describe('a picture of a planned bedroom', () => {
@@ -195,6 +235,83 @@ describe('a picture of a planned bedroom', () => {
         kind: 'home_room_picture',
         source: { ...room, design },
       };
+      await runHomeRoomPicture(t.ctx);
+      expect(t.sent).toHaveLength(0);
+      expect(t.finish.mock.calls[0]![0]).toMatchObject({ error_code: 'INPUT_UNAVAILABLE' });
+    });
+  });
+
+  describe('of an idea that Tatva AI wrote', () => {
+    const design = { words: 'after rain', budget_paise: null, price_paise: null, round: 0, pick: 1, title: 'Two readers', ideas: '00000000-0000-4000-8000-0000000000dd' }; // prettier-ignore
+    const drawn = (id = 'written.idea-writer-1.1') => ({
+      designs: [],
+      ideas: [
+        { id: 'written.idea-writer-1.0', name: 'One' },
+        { id, name: 'Two readers' },
+      ],
+      picture: { ...made, viewer: { system: 'Look closely.', text: '{}' } },
+    });
+    const make = async (verdicts: string[], how: Parameters<typeof setup>[0] = {}) => {
+      said = drawn();
+      judged = verdicts.map((d) => ({ do: d, mend: d === 'again' ? ['keep the window'] : [] }));
+      const t = setup(how);
+      (t.ctx as { params: unknown }).params = { kind: 'home_room_picture', source: { ...room, design } }; // prettier-ignore
+      await runHomeRoomPicture(t.ctx);
+      return t;
+    };
+
+    it('is shown once a second model found the room in it', async () => {
+      const t = await make(['show']);
+      expect(asked.map((a) => a.url)).toEqual(['/v1/design', '/v1/judge']);
+      expect(asked[0]!.body).toEqual({ ...room, words: 'after rain', budget_paise: null, price_paise: null, seed: 'ideas', draw: 1, picture: 'idea', idea_answer: '{"ideas":[]}', mend: [] }); // prettier-ignore
+      expect(asked[1]!.body).toMatchObject({ shape: null, tries: 1, viewer: '{"parts":{},"faults":[]}', design: { draw: 1, picture: 'idea' } }); // prettier-ignore
+      // Exactly 240 by 160 pixels of three bytes.
+      expect((asked[1]!.body as { rgb_base64: string }).rgb_base64).toHaveLength(153_600);
+      expect(t.looked).toHaveLength(1);
+      expect(t.looked[0]!.system).toBe('Look closely.');
+      expect(t.looked[0]!.images).toHaveLength(2);
+      expect(t.finish).toHaveBeenCalledWith(expect.objectContaining({ status: 'done', cost: 790, imagesOut: 1 })); // prettier-ignore
+      expect([...t.objects].some((k) => k.startsWith('ai-port/'))).toBe(false);
+    });
+
+    it('is made once more with what went wrong, and both are counted', async () => {
+      const t = await make(['again', 'show']);
+      expect(t.sent).toHaveLength(2);
+      expect((asked[2]!.body as { mend: string[] }).mend).toEqual(['keep the window']);
+      expect(t.finish.mock.calls).toHaveLength(1);
+      expect(t.finish).toHaveBeenCalledWith(expect.objectContaining({ status: 'done', cost: 1_580, imagesOut: 2 })); // prettier-ignore
+    });
+
+    it.each([
+      [['drawing'], 1],
+      [['again', 'again'], 2],
+      [['again', 'drawing'], 2],
+      [[], 1],
+    ] as [string[], number][])(
+      // prettier-ignore
+      'is never shown when it is doubtful or unseen: %j',
+      async (verdicts, n) => {
+        const t = await make(verdicts);
+        expect(t.sent).toHaveLength(n);
+        expect(t.finish.mock.calls).toHaveLength(1);
+        expect(t.finish.mock.calls[0]![0]).toMatchObject({ status: 'failed', error_code: 'CHECK_FAILED', imagesOut: n }); // prettier-ignore
+        expect(t.rows.some((r) => r.text.includes('INSERT INTO ai_run_outputs'))).toBe(false);
+      },
+    );
+
+    it('pays for nothing when nobody could look, or the ideas are not this person’s', async () => {
+      const blind = await make([], { looker: false });
+      expect(blind.sent).toHaveLength(0);
+      expect(blind.finish.mock.calls[0]![0]).toMatchObject({ error_code: 'PROVIDER_UNAVAILABLE' });
+      const none = await make([], { answer: null });
+      expect(none.sent).toHaveLength(0);
+      expect(none.finish.mock.calls[0]![0]).toMatchObject({ error_code: 'INPUT_UNAVAILABLE' });
+    });
+
+    it('buys no picture of an idea that the service put in the place of a missing one', async () => {
+      said = drawn('own-list.2');
+      const t = setup();
+      (t.ctx as { params: unknown }).params = { kind: 'home_room_picture', source: { ...room, design } }; // prettier-ignore
       await runHomeRoomPicture(t.ctx);
       expect(t.sent).toHaveLength(0);
       expect(t.finish.mock.calls[0]![0]).toMatchObject({ error_code: 'INPUT_UNAVAILABLE' });

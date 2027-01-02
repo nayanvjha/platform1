@@ -108,6 +108,9 @@
     align-items: start;
     gap: var(--tv-space-24);
   }
+  .cards > .idea {
+    display: block;
+  }
   .words {
     padding-top: 0;
   }

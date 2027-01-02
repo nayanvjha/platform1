@@ -5,6 +5,7 @@ import {
   type AiProviderErrorKind,
   type AiProvider,
   type room as rooms,
+  RoomIdeas,
   type StructuredRequest,
 } from '@tatva/contracts';
 import { creditDesk } from '@tatva/db';
@@ -125,6 +126,18 @@ const builtIn = (project: Project, words: string) =>
     ? { project, reply: reply('It fits.') }
     : { project: changed(project), reply: steps.change.reply };
 
+/** Gives the written ideas back as it read them, and one of its own in the place of a missing third. */
+const designAsks: Record<string, unknown>[] = [];
+function design(b: Record<string, unknown>) {
+  designAsks.push(b);
+  if (!b.idea_answer)
+    return { designs: [], ideas: [idea('own', 'From a list')], write: { system: 'Write ideas.', text: JSON.stringify({ person_said: b.words }) } }; // prettier-ignore
+  const { ideas } = JSON.parse(b.idea_answer as string) as { ideas: { name: string }[] };
+  const written = ideas.map((x, i) => idea(`written.idea-writer-1.${i}`, x.name));
+  return { designs: [], ideas: [...written, idea('own', 'From a list')].slice(0, 3) };
+}
+const idea = (id: string, name: string) => ({ id, name, hero: 'A very large quilt', why: ['It is calm.'], colours: ['pale pink'], things: ['a crate of books'], care: ['Wash it cold.'], light: 'daylight' }); // prettier-ignore
+
 beforeAll(async () => {
   engine = createServer((req, res) => {
     let raw = '';
@@ -135,15 +148,18 @@ beforeAll(async () => {
         words: string;
         turn?: Turn;
         answer: Parameters<typeof talk>[1];
+        idea_answer?: string;
         job: { words: string };
       };
       if (req.url === '/v1/live') live += 1;
       const out =
-        req.url !== '/v1/live'
-          ? builtIn(b.project, b.job.words)
-          : b.turn
-            ? talk(b.turn, b.answer ?? null)
-            : ask({ project: b.project, words: b.words, changed: false, back: 0 });
+        req.url === '/v1/design'
+          ? design(b)
+          : req.url !== '/v1/live'
+            ? builtIn(b.project, b.job.words)
+            : b.turn
+              ? talk(b.turn, b.answer ?? null)
+              : ask({ project: b.project, words: b.words, changed: false, back: 0 });
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(out));
     });
@@ -432,5 +448,81 @@ describe('Tatva AI on a person’s own room', () => {
     expect(await quiet(room, kabir.token)).toBe('consent');
     expect(asked).toEqual([]);
     expect(await runs()).toEqual([]);
+  });
+});
+
+describe('ideas for the look, written by Tatva AI', () => {
+  const v = () => room.versions[0]!;
+  const post = (token: string | null, words = 'like painted tiles, call 98765 43210') => {
+    const r = request(h.app.getHttpServer()).post('/api/v1/room/ideas');
+    if (token) void r.set(bearer(token));
+    return r.send({ scene: v().scene, finish: v().options.finish, words, budget_paise: null, price_paise: null }); // prettier-ignore
+  };
+  const write = async (token = meera.token) => {
+    const res = await post(token);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return RoomIdeas.parse(res.body);
+  };
+  beforeEach(async () => {
+    designAsks.length = 0;
+    // Ideas do not need the talk to be on.
+    await set('features.lab_room_talk', { enabled: false });
+    for (const f of ['lab_room_designs', 'lab_room_picture', 'lab_room_ideas'])
+      await set(`features.${f}`, { enabled: true });
+  });
+  afterAll(async () => {
+    for (const f of ['lab_room_designs', 'lab_room_picture', 'lab_room_ideas'])
+      await set(`features.${f}`, { enabled: false });
+  });
+
+  it('is not there while its switch is off, and never for a guest', async () => {
+    expect((await post(null)).status).toBe(401);
+    await set('features.lab_room_ideas', { enabled: false });
+    expect((await post(meera.token)).status).toBe(404);
+    expect(asked).toHaveLength(0);
+  });
+
+  it('shows only what was written, and keeps the answer but never the words', async () => {
+    script = [{ ideas: [{ name: 'After rain' }, { name: 'Two readers' }] }];
+    const got = await write();
+    expect(got.state).toBe('ready');
+    expect(got.ideas.map((x) => [x.pick, x.title])).toEqual([[0, 'After rain'], [1, 'Two readers']]); // prettier-ignore
+    expect(got.ideas[0]).toMatchObject({ leads: 'A very large quilt', care: ['Wash it cold.'] });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.system).toBe('Write ideas.');
+    expect(asked[0]!.user_text).toContain('painted tiles');
+    expect(asked[0]!.user_text).not.toContain('43210');
+    // The same ask again with the answer, so that the same ideas can be drawn later.
+    expect(designAsks).toHaveLength(2);
+    expect(designAsks[1]).toMatchObject({ seed: 'ideas', picture: 'idea', words: designAsks[0]!.words }); // prettier-ignore
+    const [run, ...more] = await h.db.sql<{ id: string; status: string; cost_paise: number; output: { idea_answer: string }; everything: string }[]>`
+      SELECT id, status::text AS status, cost_paise, output, row_to_json(r)::text AS everything
+        FROM ai_runs r WHERE capability = 'room_talk'`; // prettier-ignore
+    expect(more).toEqual([]);
+    expect(run).toMatchObject({ id: got.id, status: 'done', cost_paise: 50 });
+    expect(run!.output.idea_answer).toBe(designAsks[1]!.idea_answer);
+    expect(run!.everything).not.toContain('painted tiles');
+    expect(await paid()).toHaveLength(1);
+    const list = await request(h.app.getHttpServer()).get('/api/v1/ai/runs').set(bearer(meera.token)); // prettier-ignore
+    expect(JSON.stringify(list.body)).not.toContain(got.id);
+  });
+
+  it('asks nobody when the person is no tester or has no credit left', async () => {
+    await credit({}, [kabir.userId]);
+    expect(await write()).toEqual({ state: 'closed', id: null, ideas: [] });
+    await credit({ person_paise: 1 });
+    expect(await write()).toEqual({ state: 'limit', id: null, ideas: [] });
+    expect(asked).toHaveLength(0);
+  });
+
+  it('shows no idea of the service’s own when the model gave none that can be read', async () => {
+    script = [{ words: 'I cannot.' }];
+    expect((await write()).state).toBe('away');
+    script = ['timeout'];
+    expect((await write()).state).toBe('away');
+    script = [{ ideas: [{ name: 'This wall is structurally safe to remove' }] }];
+    expect((await write()).state).toBe('away');
+    const kept = await h.db.sql`SELECT 1 FROM ai_runs WHERE capability = 'room_talk' AND output ? 'idea_answer'`; // prettier-ignore
+    expect(kept).toHaveLength(0);
   });
 });

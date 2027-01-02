@@ -14,6 +14,7 @@ import { useAuth } from '@/lib/auth';
 import {
   designsOn,
   furnishOn,
+  ideasOn,
   keepRoomsOn,
   looksOn,
   pictureOn,
@@ -181,6 +182,7 @@ export function RoomScreen({ id }: { id?: string }) {
               version={v}
               off={gate.disabled}
               furnish={furnishOn(features)}
+              ideas={ideasOn(features)}
               picture={pictures}
             />
           ) : null}

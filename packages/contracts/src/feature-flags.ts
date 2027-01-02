@@ -350,6 +350,8 @@ export const FeatureFlagId = z.enum([
   // Three designs of the look of a planned bedroom, with their reasons.
   'lab_room_designs',
   'lab_room_furnish',
+  // Three ideas for its look, written by Tatva AI, for named testers.
+  'lab_room_ideas',
   // Continue with Google, beside the phone code.
   'google_sign_in',
 ]);
@@ -2684,6 +2686,19 @@ export const FEATURE_FLAGS: readonly FeatureFlagDef[] = [
     needs: [],
     testingDefault: false,
     note: 'A second choice beside the three plain designs, never in their place: furniture and lamps designed for this room, with a wall, a ceiling and a fan, drawn in the person\u2019s own plan. Tatva\u2019s room service works them out and draws them; no AI model is asked and nothing is paid. The page says that they are ideas, not in the price, and need a maker and a contractor to confirm them. The plan and price stay as they are, and nothing is saved. Off: the choice does not show and asking for it answers 404. Seeded off everywhere (seed 541).',
+  },
+  {
+    id: 'lab_room_ideas',
+    title: 'Three ideas for a planned bedroom, written by Tatva AI',
+    area: 'House plans',
+    brief: false,
+    built: true,
+    backing: [feature('lab_room_ideas')],
+    requires: ['lab_room_designs', 'lab_room_picture'],
+    needs: ['ai_key'],
+    uses: ['room_talk', 'room_check'],
+    testingDefault: false,
+    note: 'A further choice beside the designs on /studio/room, for signed-in testers named in ai.credits who agreed to Tatva AI: three ideas written from the person\u2019s own words, each of which can be made into a realistic picture. Writing them is one room_talk call, held against the credit in ai.credits. Before a picture of an idea is shown, a second model (the capability room_check and its route) compares it with the drawing of the real room; one that changed the room is made once more, and after that not shown and not counted for the person. Without that second look no picture is paid for. Ideas are for the look, in neither the plan nor the price. Off: the choice does not show and the route answers 404. Seeded off everywhere (seed 543).',
   },
   {
     id: 'google_sign_in',

@@ -31,6 +31,7 @@ export function RoomPage({
   designs = false,
   furnish = false,
   picture = false,
+  ideas = false,
   fetcher,
 }: {
   engine?: Engine;
@@ -49,6 +50,8 @@ export function RoomPage({
   furnish?: boolean;
   /** A realistic picture of the room can be asked for (`lab_room_picture`). */
   picture?: boolean;
+  /** Tatva AI can write ideas for its look (`lab_room_ideas`). */
+  ideas?: boolean;
   fetcher?: typeof fetch;
 }) {
   const [project, setProject] = useState<Project | null | 'opening'>('opening');
@@ -196,6 +199,7 @@ export function RoomPage({
                   version={x}
                   furnish={furnish}
                   picture={picture}
+                  ideas={ideas}
                   signedIn={signedIn}
                   fetcher={fetcher}
                 />

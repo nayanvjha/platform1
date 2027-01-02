@@ -52,6 +52,7 @@ export class RoomPictureService {
   async ask(actor: UserActor, { make, ...ask }: RoomPictureAsk): Promise<RoomPictureState> {
     await this.flags.assertOn('lab_room_picture');
     if (ask.design) await this.flags.assertOn('lab_room_designs');
+    if (ask.design?.ideas) await this.flags.assertOn('lab_room_ideas');
     if (ask.design?.furnish) await this.flags.assertOn('lab_room_furnish');
     const limits = await this.settings.getOptional(
       SETTING.aiRoomPictures.key,
@@ -88,7 +89,7 @@ export class RoomPictureService {
       // A double press is one run; asking again after a failure is a new one.
       nonce: `${key.slice(0, 48)}:${tries.length}`,
       lastCheck: async (sql) => {
-        const { left, full } = await this.places(sql, actor.userId, limits);
+        const { left, full } = await this.places(sql, actor.userId, limits, ask.design?.ideas ? 2 : 1); // prettier-ignore
         if (!left || full)
           throw new ApiError('AI_LIMIT_REACHED', { reason: left ? 'everyone' : 'person' });
       },
@@ -113,18 +114,24 @@ export class RoomPictureService {
   /**
    * How many more may be made. One that failed takes no place of the person's, but one that was paid
    * for and failed still counts for everybody together. A deleted picture was made all the same.
+   * `need`: the most pictures one ask may pay for. An idea's picture may be made a second time, so
+   * until it has ended it counts as two for everybody.
    */
   private async places(
     sql: DbHandle['sql'],
     userId: string,
     limits: RoomPictureLimits,
+    need = 1,
   ): Promise<Places> {
     const [n] = await sql<{ mine: number; today: number; month: number }[]>`
       SELECT count(*) FILTER (WHERE mine AND NOT lost
                                 AND created_at > now() - make_interval(days => ${limits.days}))::int AS mine,
-             count(*) FILTER (WHERE NOT free AND at >= date_trunc('day', here))::int AS today,
-             count(*) FILTER (WHERE NOT free AND at >= date_trunc('month', here))::int AS month
+             coalesce(sum(paid) FILTER (WHERE NOT free AND at >= date_trunc('day', here)), 0)::int AS today,
+             coalesce(sum(paid) FILTER (WHERE NOT free AND at >= date_trunc('month', here)), 0)::int AS month
         FROM (SELECT user_id = ${userId} AS mine, created_at,
+                     CASE WHEN status::text IN ('queued', 'running', 'partial')
+                            AND params#>>'{source,design,ideas}' IS NOT NULL THEN 2
+                          ELSE greatest(images_out, 1) END AS paid,
                      status::text IN ('failed', 'cancelled', 'blocked_policy') AS lost,
                      status::text IN ('failed', 'cancelled', 'blocked_policy')
                        AND coalesce(cost_paise, 0) = 0 AS free,
@@ -135,7 +142,7 @@ export class RoomPictureService {
                  AND created_at > now() - make_interval(days => greatest(${limits.days}::int, 32))) r`;
     return {
       left: Math.max(0, limits.each - n!.mine),
-      full: n!.today >= limits.a_day || n!.month >= limits.a_month,
+      full: n!.today + need > limits.a_day || n!.month + need > limits.a_month,
     };
   }
 }

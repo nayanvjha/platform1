@@ -296,9 +296,50 @@ export type RoomDesignsAsk = z.infer<typeof RoomDesignsAsk>;
  * enough to draw it again; `title` has to match, or nothing is made.
  */
 export const RoomPicturedDesign = RoomDesignsAsk.omit({ scene: true, finish: true })
-  .extend({ pick: z.int().min(0).max(2), title: z.string().min(1).max(160) })
+  .extend({
+    pick: z.int().min(0).max(2),
+    title: z.string().min(1).max(160),
+    /** One of the ideas that `/room/ideas` gave, by the id that came with them, and not a design. */
+    ideas: z.uuid().optional(),
+  })
   .strict();
 export type RoomPicturedDesign = z.infer<typeof RoomPicturedDesign>;
+/** Ideas for the look of a planned room in the person's own words, written by Tatva AI (`lab_room_ideas`). */
+export const RoomIdeasAsk = RoomDesignsAsk.omit({ round: true, furnish: true }).strict();
+export type RoomIdeasAsk = z.infer<typeof RoomIdeasAsk>;
+const IdeaLine = z.string().max(400);
+export const RoomIdea = z
+  .object({
+    /** Its place in what was written, to ask for a picture of it. */
+    pick: z.int().min(0).max(2),
+    title: z.string().min(1).max(160),
+    /** The one large thing that leads the room. */
+    leads: IdeaLine,
+    why: z.array(IdeaLine).max(6),
+    colours: z.array(IdeaLine).max(6),
+    things: z.array(IdeaLine).max(6),
+    /** How it is kept in an Indian home. */
+    care: z.array(IdeaLine).max(6),
+  })
+  .strict();
+export type RoomIdea = z.infer<typeof RoomIdea>;
+export const RoomIdeas = z
+  .object({
+    /** `closed`: not open to this person yet. Only with `ready` are there ideas. */
+    state: z.enum(['ready', 'consent', 'limit', 'away', 'closed']),
+    id: z.uuid().nullable(),
+    ideas: z.array(RoomIdea).max(3),
+  })
+  .strict();
+export type RoomIdeas = z.infer<typeof RoomIdeas>;
+/** Kept on the run that wrote them, so that a picture can be drawn from the same ideas. */
+export const ROOM_IDEAS_VERSION = 'room-ideas-1';
+/** What the room service calls an idea that Tatva AI wrote; its own stand-ins are never shown. */
+export const ROOM_IDEA_WRITTEN = 'written.';
+/** The line under the ideas, on the web and the phone. */
+export const ROOM_IDEAS_LINE =
+  'Written by Tatva AI for the look only. Nothing here is in your plan or your price.';
+
 /**
  * `ai.room_pictures` (seed 542): who may have pictures of a planned room, and how many are made.
  * They are counted in pictures, because what one costs is known only from the bill. Without a stored

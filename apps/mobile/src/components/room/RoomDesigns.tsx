@@ -11,6 +11,7 @@ import { ApiError, NetworkError } from '@/lib/api';
 import { bedroomApi, type RoomProject, type RoomVersion } from '@/lib/bedroom';
 import { color, radius, space } from '@/theme';
 import { DesignPictures, useDesignPictures } from './DesignPictures';
+import { RoomIdeas, useRoomIdeas } from './RoomIdeas';
 
 const T = bedroom.DESIGNS;
 const why = (e: unknown): string =>
@@ -38,6 +39,7 @@ export function RoomDesigns({
   off,
   furnish = false,
   picture = false,
+  ideas = false,
 }: {
   room: RoomProject;
   version: RoomVersion;
@@ -46,6 +48,8 @@ export function RoomDesigns({
   furnish?: boolean;
   /** One of them can be made into a realistic picture (`lab_room_picture`, signed in). */
   picture?: boolean;
+  /** Tatva AI can write ideas for it (`lab_room_ideas`), for whoever may have pictures. */
+  ideas?: boolean;
 }) {
   const key = `${room.id}/${v.n}`;
   const [now, setNow] = useState<Seen | null>(seen?.key === key ? seen.now : null);
@@ -97,6 +101,16 @@ export function RoomDesigns({
 
   const designs = now?.got.designs ?? [];
   const pictures = useDesignPictures(v, picture);
+  const written = useRoomIdeas(key, facts, v);
+  const ideasOpen = ideas && pictures.open;
+  const [writing, setWriting] = useState(false);
+  const own = writing && ideasOpen;
+  const working = own ? written.busy : busy;
+  const show = (typed: string) => {
+    setText(typed);
+    if (own) void written.ask(typed);
+    else go(typed, 0);
+  };
   const row = (id: string, title: string, lines: { head: string; body: string }[]) => (
     <View>
       <ListRow
@@ -123,21 +137,32 @@ export function RoomDesigns({
     <View style={styles.stack} testID="room-designs">
       <View>
         <Text variant="title3" accessibilityRole="header">
-          {T.title}
+          {own ? bedroom.IDEAS.title : T.title}
         </Text>
-        <Text tone="secondary">{full ? T.furnishLede : T.lede}</Text>
+        <Text tone="secondary">{own ? bedroom.IDEAS.lede : full ? T.furnishLede : T.lede}</Text>
       </View>
-      {furnish ? (
+      {furnish || ideasOpen ? (
         <View style={styles.chips} accessibilityLabel={T.choose}>
-          {[false, true].map((all) => (
+          {(furnish ? [false, true] : [false]).map((all) => (
             <FilterChip
               key={String(all)}
               label={all ? T.furnish : T.plain}
-              selected={full === all}
-              disabled={busy || off}
-              onPress={() => full !== all && go(text, 0, all)}
+              selected={!own && full === all}
+              disabled={busy || written.busy || off}
+              onPress={() => {
+                setWriting(false);
+                if (full !== all) go(text, 0, all);
+              }}
             />
           ))}
+          {ideasOpen ? (
+            <FilterChip
+              label={bedroom.IDEAS.choose}
+              selected={own}
+              disabled={busy || off}
+              onPress={() => setWriting(true)}
+            />
+          ) : null}
         </View>
       ) : null}
       <TextField
@@ -148,7 +173,7 @@ export function RoomDesigns({
         maxLength={500}
         showCounter={false}
         returnKeyType="send"
-        onSubmitEditing={() => !busy && !off && go(text, 0)}
+        onSubmitEditing={() => !working && !off && show(text)}
         testID="room-likes"
       />
       <View style={styles.chips}>
@@ -156,23 +181,23 @@ export function RoomDesigns({
           <FilterChip
             key={x}
             label={x}
-            selected={now?.typed === x}
-            disabled={busy || off}
-            onPress={() => go(x, 0)}
+            selected={own ? text === x : now?.typed === x}
+            disabled={working || off}
+            onPress={() => show(x)}
           />
         ))}
       </View>
       <Button
-        label={T.show}
+        label={own ? bedroom.IDEAS.write : T.show}
         variant="secondary"
         size="md"
-        loading={busy}
-        loadingLabel={full ? T.furnishWorking : T.working}
+        loading={working}
+        loadingLabel={own ? bedroom.IDEAS.working : full ? T.furnishWorking : T.working}
         disabled={off}
-        onPress={() => go(text, 0)}
+        onPress={() => show(text)}
         testID="room-designs-show"
       />
-      {problem ? (
+      {problem && !own ? (
         <Banner
           tone="danger"
           title={problem.why}
@@ -188,9 +213,10 @@ export function RoomDesigns({
         />
       ) : null}
       <DesignPictures of={pictures} />
-      {!now && busy ? <Skeleton preset="image" /> : null}
-      {now && !designs.length && !busy ? <Text>{T.none}</Text> : null}
-      {designs.map((d, i) => (
+      {own ? <RoomIdeas of={written} pictures={pictures} off={off} /> : null}
+      {!now && busy && !own ? <Skeleton preset="image" /> : null}
+      {now && !designs.length && !busy && !own ? <Text>{T.none}</Text> : null}
+      {(own ? [] : designs).map((d, i) => (
         <View key={d.title} style={[styles.card, busy && styles.old]}>
           {d.drawing ? (
             <Image
@@ -271,12 +297,12 @@ export function RoomDesigns({
           ])}
         </View>
       ))}
-      {designs.length ? (
+      {designs.length && !own ? (
         <Text variant="small" tone="secondary">
           {now?.full ? ROOM_FURNISH_LINE : ROOM_DESIGN_LINE}
         </Text>
       ) : null}
-      {now && designs.length && now.round < bedroom.LAST_ROUND ? (
+      {now && !own && designs.length && now.round < bedroom.LAST_ROUND ? (
         <Button
           label={T.others}
           variant="secondary"
@@ -285,7 +311,7 @@ export function RoomDesigns({
           testID="room-designs-others"
         />
       ) : null}
-      {now?.got.open.length
+      {now?.got.open.length && !own
         ? row(
             'room-designs-open',
             T.open,
